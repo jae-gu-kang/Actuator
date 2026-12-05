@@ -111,13 +111,17 @@ async function sweep(page, tag){
       const mx = window.__deck.maxSub(i), ats = [...s.querySelectorAll('aside.note p[data-at]')].map(p => +p.getAttribute('data-at'));
       return ats.some(a => a > mx) ? i + 1 : 0; }).filter(Boolean));
     rec('대본 단계 표시가 실제 단계 안에 있음', atBad.length === 0, atBad.join(','));
-    /* 클릭 단계마다 그 순간 읽을 대본 문단이 있고, 장마다 클릭은 1–2번 (P22 만 3번) */
+    /* 클릭 단계: 번호 목록이 있는 장 = 번호 항목이 처음 강조되는 단계마다 (표지는 Q1–Q3),
+       번호 목록이 없는 장 = 1–2번. 클릭마다 그 순간 읽을 대본 문단이 있어야 한다 */
     const keyBad = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((s, i) => {
       const ks = (s.getAttribute('data-keys') || '').split(',').filter(Boolean).map(Number);
       const ats = [...s.querySelectorAll('aside.note p[data-at]')].map(p => +p.getAttribute('data-at'));
-      const lim = i === 21 ? 3 : 2;
-      return (ks.length > lim || ks.some(k => ats.indexOf(k) < 0) || (window.__deck.maxSub(i) && !s.hasAttribute('data-keys'))) ? i + 1 : 0; }).filter(Boolean));
-    rec('클릭 단계: 장마다 1–2번 · 클릭마다 대본 문단', keyBad.length === 0, keyBad.join(','));
+      const isNum = c => /^(Q?\d{1,2})$/.test(c.textContent.trim()) && (c.tagName === 'I' || c.classList.contains('n'));
+      const items = [...s.querySelectorAll('[data-hot],[data-step]')].filter(e => !e.closest('aside') && [...e.children].some(isNum));
+      const first = [...new Set(items.map(e => e.hasAttribute('data-hot') ? Math.min(...e.getAttribute('data-hot').split(',').map(Number)) : +e.getAttribute('data-step')))].sort((a, b) => a - b);
+      const okN = first.length ? ks.join() === first.join() : ks.length <= 2;
+      return (!okN || ks.some(k => ats.indexOf(k) < 0) || (window.__deck.maxSub(i) && !s.hasAttribute('data-keys'))) ? i + 1 + ':' + ks + '/' + first : 0; }).filter(Boolean));
+    rec('클릭 단계: 번호 항목마다 · 그 밖의 장은 1–2번 · 클릭마다 대본 문단', keyBad.length === 0, keyBad.join(' '));
 
     /* ── → 로 끝까지: 단계를 다 보인 뒤에만 다음 장 ── */
     const steps = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((_, i) => window.__deck.maxStep(i)));
@@ -145,19 +149,19 @@ async function sweep(page, tag){
     rec('← = 클릭 하나 거둠 (그 클릭 앞 단계까지 그대로)', back.v === steps[8] - 1 && back.st === back.want, JSON.stringify(back));
     rec('거둔 단계의 요소는 다시 숨음', back.hid);
 
-    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (P02: 클릭 3·4 → 1·2 는 자동) ── */
-    await page.evaluate(() => window.__deck.goTo(1)); await sleep(60);
-    const a0 = await sub(page); await sleep(700 + 1100 + 400);
+    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (3장 P03: 클릭 4 → 1·2·3 은 자동) ── */
+    await page.evaluate(() => window.__deck.goTo(2)); await sleep(60);
+    const a0 = await sub(page); await sleep(700 + 1100 * 2 + 400);
     const a1 = await sub(page), v1 = (await pos(page))[1];
     await page.keyboard.press('ArrowRight'); await sleep(60);
     const a2 = await sub(page);
-    rec('자동 진행: 들어오면 1·2 단계가 저절로, → 는 클릭 단계 3', a0 === 0 && a1 === 2 && v1 === 0 && a2 === 3, [a0, a1, v1, a2].join());
-    const s21 = 20;
+    rec('자동 진행: 들어오면 1–3 단계가 저절로, → 는 클릭 단계 4', a0 === 0 && a1 === 3 && v1 === 0 && a2 === 4, [a0, a1, v1, a2].join());
+    const s21 = 20;   /* 21장 P19: 클릭 1 · 2 → 3 · 4 · 5 는 자동 */
     await page.evaluate(n => window.__deck.goTo(n), s21); await sleep(60);
-    await page.keyboard.press('ArrowRight'); await sleep(60);
-    const b0 = await sub(page); await sleep(1100 * 2 + 400);
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(60);
+    const b0 = await sub(page); await sleep(1100 * 3 + 400);
     const b1 = await sub(page);
-    rec('자동 진행: 클릭 뒤 다음 클릭 전까지 이어서 (P21 클릭 2 → 3 · 4)', b0 === 2 && b1 === 4, b0 + ' → ' + b1);
+    rec('자동 진행: 마지막 클릭 뒤 남은 단계가 이어서 (21장 클릭 2 → 3 · 4 · 5)', b0 === 2 && b1 === 5, b0 + ' → ' + b1);
 
     /* ── 키를 누르고 있어도 한 단계만 ── */
     await page.evaluate(() => window.__deck.goTo(4)); await sleep(60);
@@ -191,7 +195,7 @@ async function sweep(page, tag){
     const nt = await page.evaluate(() => ({ on: getComputedStyle(document.getElementById('notes')).display === 'block',
       now: [...document.querySelectorAll('#notes .txt p.now')].map(p => p.getAttribute('data-at')), top: document.querySelector('#notes .top').textContent }));
     const ck = await page.$$eval('#notes .txt p.now .ck', n => n.map(e => e.textContent));
-    rec('대본(N): 지금 단계 문단 · 클릭 표시 · 계획 시간', nt.on && nt.now.join() === '3' && ck.join() === '클릭 1' && /클릭 1 \/ 2/.test(nt.top) && /110:00/.test(nt.top), JSON.stringify(nt) + ck);
+    rec('대본(N): 지금 단계 문단 · 클릭 표시 · 계획 시간', nt.on && nt.now.join() === '1' && ck.join() === '클릭 1' && /클릭 1 \/ 4/.test(nt.top) && /110:00/.test(nt.top), JSON.stringify(nt) + ck);
     await page.keyboard.press('KeyN'); await sleep(40);
 
     /* ── 인터랙티브: 슬라이더 · 버튼이 계산을 다시 한다 ── */

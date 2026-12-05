@@ -14,6 +14,8 @@
    캔버스 1920×1080 을 화면에 맞춰 통째로 확대·축소한다.
    한 장 안에서 [data-step] 이 차례로 나타난다. data-keys 에 적힌 단계만 → (클릭)을 기다리고
    그 사이 단계는 저절로 이어서 나온다. 클릭을 다 쓰면 다음 장.
+   번호 목록(1 · 2 · 3 · 4, Q1–Q3)이 있는 장은 번호 항목이 처음 강조되는 단계마다 클릭,
+   번호 목록이 없는 장은 핵심 1–2 단계만 클릭.
    ========================================================= */
 :root{
   --paper:#F4F1E8;
@@ -550,7 +552,7 @@ body.notes #notes{display:block}
 <div id="stage">
 
 <!-- ======================= P01 표지 ======================= -->
-<section class="slide s-title" data-sec="" data-nofoot data-keys="">
+<section class="slide s-title" data-sec="" data-nofoot data-keys="1,2,3">
   <div class="hero">
     <div class="kicker" data-a="fade" style="--d:.1s"><span class="dot"></span>신입사원 교육 · 110분 · 44페이지</div>
     <h1 class="giant">
@@ -595,7 +597,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P02 ======================= -->
-<section class="slide" data-sec="0" data-keys="3,4">
+<section class="slide" data-sec="0" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P02</span><h2>비행제어란 무엇인가?</h2><span class="en">What is flight control</span></div>
   <p class="key" data-a style="--d:.15s">비행제어는 원하는 항공기 운동을 구현하고, <em>외란에도</em> 필요한 안정성과 조종성을 유지하는 기술이다.</p>
   <div class="split">
@@ -855,7 +857,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P06 ======================= -->
-<section class="slide" data-sec="1" data-init="flcc" data-keys="3">
+<section class="slide" data-sec="1" data-init="flcc" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P06</span><h2>비행제어컴퓨터(FLCC)의 역할</h2><span class="en">Flight control computer</span></div>
   <p class="key" data-a style="--d:.15s">FLCC는 항공기 상태와 명령을 바탕으로 <em>실시간 제어연산</em>을 수행하는 핵심 장비이다.</p>
   <div class="split">
@@ -927,7 +929,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P08 ======================= -->
-<section class="slide" data-sec="1" data-init="imu" data-keys="3,4">
+<section class="slide" data-sec="1" data-init="imu" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P08</span><h2>항법장비: IMU와 관성센서</h2><span class="en">Inertial measurement unit</span></div>
   <p class="key" data-a style="--d:.15s">IMU는 항공기 운동을 측정하는 기본 센서이며, <em>그 자체가 완전한 항법해는 아니다.</em></p>
   <div class="split">
@@ -952,7 +954,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P09 ======================= -->
-<section class="slide" data-sec="1" data-init="ins" data-keys="3">
+<section class="slide" data-sec="1" data-init="ins" data-keys="1,2,3">
   <div class="sec-head" data-a><span class="idx">P09</span><h2>항법장비: INS와 관성항법</h2><span class="en">Inertial navigation system</span></div>
   <p class="key" data-a style="--d:.15s">INS는 관성측정값으로 자세 · 속도 · 위치를 추정하지만, <em>오차가 시간에 따라 누적</em>될 수 있다.</p>
   <figure class="fig" style="height:250px;flex:none">
@@ -1032,7 +1034,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P11 ======================= -->
-<section class="slide" data-sec="1" data-init="air" data-keys="4">
+<section class="slide" data-sec="1" data-init="air" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P11</span><h2>대기자료계통: 피토 · 정압 및 각도센서</h2><span class="en">Air data sensors</span></div>
   <p class="key" data-a style="--d:.15s">항공기가 <em>공기에 대해</em> 어떤 상태로 비행하는지 알기 위해 대기자료센서가 필요하다.</p>
   <div class="split wide">
@@ -1149,7 +1151,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P13 ======================= -->
-<section class="slide" data-sec="1" data-init="act" data-keys="2,3">
+<section class="slide" data-sec="1" data-init="act" data-keys="1,2,3">
   <div class="sec-head" data-a><span class="idx">P13</span><h2>조종면 작동기: 구조와 위치제어</h2><span class="en">Control surface actuator</span></div>
   <p class="key" data-a style="--d:.15s">작동기는 FLCC의 <em>전기적 명령</em>을 실제 <em>조종면 변위</em>로 변환한다.</p>
   <div class="split wide">
@@ -1198,7 +1200,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P14 ======================= -->
-<section class="slide" data-sec="1" data-init="actresp" data-keys="2,4">
+<section class="slide" data-sec="1" data-init="actresp" data-keys="1,2,3">
   <div class="sec-head" data-a><span class="idx">P14</span><h2>작동기 응답특성과 비행제어 영향</h2><span class="en">Actuator dynamics</span></div>
   <p class="key" data-a style="--d:.15s">작동기의 유한한 응답속도와 물리적 한계는 전체 비행제어의 <em>안정성과 성능을 제한</em>한다.</p>
   <div class="split wide">
@@ -1233,7 +1235,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P15 ======================= -->
-<section class="slide" data-sec="1" data-keys="3,4">
+<section class="slide" data-sec="1" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P15</span><h2>항재밍장치의 역할과 한계</h2><span class="en">Anti-jamming</span></div>
   <p class="key" data-a style="--d:.15s">항재밍장치는 GNSS 수신 경로의 간섭 영향을 줄여 <em>항법정보의 가용성</em>을 높이는 지원장비이다.</p>
   <div class="split wide">
@@ -1296,7 +1298,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P16 ======================= -->
-<section class="slide" data-sec="1" data-init="ralt" data-keys="4">
+<section class="slide" data-sec="1" data-init="ralt" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P16</span><h2>전파고도계와 고도 정보의 구분</h2><span class="en">Radar altimeter · altitude references</span></div>
   <p class="key" data-a style="--d:.15s">전파고도계의 <em>지표면 상대 고도</em>는 기압고도 및 GNSS 고도와 기준이 다르다.</p>
   <div class="split wide">
@@ -1359,7 +1361,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P18 ======================= -->
-<section class="slide" data-sec="1" data-init="redund" data-keys="2,3">
+<section class="slide" data-sec="1" data-init="redund" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P18</span><h2>이중화, 상태감시 및 고장관리</h2><span class="en">Redundancy · monitoring · fault management</span></div>
   <p class="key" data-a style="--d:.15s">안전한 비행제어에는 <em>고장 검출, 고장 영향 관리, 적절한 기능 전환</em>이 필요하다.</p>
   <div class="split wide">
@@ -1417,7 +1419,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P19 ======================= -->
-<section class="slide" data-sec="2" data-keys="2,5">
+<section class="slide" data-sec="2" data-keys="1,2">
   <div class="sec-head" data-a><span class="idx">P19</span><h2>항공기의 6자유도 운동과 좌표계</h2><span class="en">Six degrees of freedom</span></div>
   <p class="key" data-a style="--d:.15s">비행제어의 대상은 공간에서 <em>병진운동과 회전운동</em>을 하는 항공기이다.</p>
   <div class="split wide">
@@ -1476,7 +1478,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P20 ======================= -->
-<section class="slide" data-sec="2" data-keys="2,3,4">
+<section class="slide" data-sec="2" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P20</span><h2>조종면과 항공기 운동의 관계</h2><span class="en">Control surfaces · aircraft motion</span></div>
   <p class="key" data-a style="--d:.15s">조종면은 <em>공력과 모멘트</em>를 변화시켜 항공기의 운동을 제어한다.</p>
   <div class="split wide">
@@ -1802,7 +1804,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P28 ======================= -->
-<section class="slide" data-sec="2" data-init="trim" data-keys="2,3">
+<section class="slide" data-sec="2" data-init="trim" data-keys="1,2,3,5">
   <div class="sec-head" data-a><span class="idx">P28</span><h2>항공기 모델링, 트림 및 선형화</h2><span class="en">Modeling · trim · linearization</span></div>
   <p class="key" data-a style="--d:.15s">제어법칙을 설계하려면 항공기 동역학을 모델링하고 <em>관심 비행조건에서의 응답</em>을 분석해야 한다.</p>
   <div class="split" style="grid-template-columns:600px 1fr">
@@ -1858,7 +1860,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P30 ======================= -->
-<section class="slide" data-sec="2" data-init="sched" data-keys="3,5">
+<section class="slide" data-sec="2" data-init="sched" data-keys="1,2,3,5">
   <div class="sec-head" data-a><span class="idx">P30</span><h2>비행영역과 Gain Scheduling</h2><span class="en">Flight envelope · gain scheduling</span></div>
   <p class="key" data-a style="--d:.15s">항공기의 동역학은 <em>비행조건에 따라 달라지므로</em> 설계 조건의 변화에 대한 대응이 필요하다.</p>
   <div class="split" style="grid-template-columns:1fr 620px">
@@ -1885,7 +1887,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P31 ======================= -->
-<section class="slide" data-sec="2" data-init="timeperf" data-keys="2,6">
+<section class="slide" data-sec="2" data-init="timeperf" data-keys="2,3,4,5">
   <div class="sec-head" data-a><span class="idx">P31</span><h2>시간영역 성능 평가</h2><span class="en">Time-domain performance</span></div>
   <p class="key" data-a style="--d:.15s">시간응답을 통해 <em>명령 추종과 외란 대응 성능</em>을 직관적으로 평가할 수 있다.</p>
   <div class="split" style="grid-template-columns:520px 1fr">
@@ -1916,7 +1918,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P32 ======================= -->
-<section class="slide" data-sec="2" data-init="bode" data-keys="3,5">
+<section class="slide" data-sec="2" data-init="bode" data-keys="1,3,4,5">
   <div class="sec-head" data-a><span class="idx">P32</span><h2>주파수영역 안정성 및 성능 평가</h2><span class="en">Frequency-domain stability</span></div>
   <p class="key" data-a style="--d:.15s">주파수영역 분석은 제어계의 <em>안정 여유와 응답 특성, 지연의 영향</em>을 파악하는 데 활용된다.</p>
   <div class="split" style="grid-template-columns:520px 1fr">
@@ -2274,7 +2276,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P39 ======================= -->
-<section class="slide" data-sec="3" data-init="rtsim" data-keys="3,4">
+<section class="slide" data-sec="3" data-init="rtsim" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P39</span><h2>실시간 시뮬레이션과 시간 일관성</h2><span class="en">Real-time · timing consistency</span></div>
   <p class="key" data-a style="--d:.15s">HILS에서는 모델 계산의 정확성뿐 아니라 <em>가상환경과 실제 장비의 시간적 일관성</em>이 중요하다.</p>
   <div class="split" style="grid-template-columns:1fr 460px;gap:40px">
