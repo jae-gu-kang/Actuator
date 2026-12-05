@@ -126,7 +126,7 @@ async function sweep(page, tag){
     /* ── → 로 끝까지: 단계를 다 보인 뒤에만 다음 장 ── */
     const steps = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((_, i) => window.__deck.maxStep(i)));
     const presses = steps.reduce((a, b) => a + b + 1, 0) - 1;
-    let ok = true, prev = [0, 0], bad = '';
+    let ok = true, prev = [0, 0], bad = '', ms0;
     for(let k = 0; k < presses; k++){
       await page.keyboard.press('ArrowRight'); await sleep(12);
       const p = await pos(page);
@@ -149,13 +149,35 @@ async function sweep(page, tag){
     rec('← = 클릭 하나 거둠 (그 클릭 앞 단계까지 그대로)', back.v === steps[8] - 1 && back.st === back.want, JSON.stringify(back));
     rec('거둔 단계의 요소는 다시 숨음', back.hid);
 
-    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (3장 P03: 클릭 4 → 1·2·3 은 자동) ── */
-    await page.evaluate(() => window.__deck.goTo(2)); await sleep(60);
-    const a0 = await sub(page); await sleep(700 + 1100 * 2 + 400);
+    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (13장 P12: 클릭 3 · 4 → 1 · 2 는 자동) ── */
+    await page.evaluate(() => window.__deck.goTo(12)); await sleep(60);
+    const a0 = await sub(page); await sleep(700 + 1100 + 400);
     const a1 = await sub(page), v1 = (await pos(page))[1];
     await page.keyboard.press('ArrowRight'); await sleep(60);
     const a2 = await sub(page);
-    rec('자동 진행: 들어오면 1–3 단계가 저절로, → 는 클릭 단계 4', a0 === 0 && a1 === 3 && v1 === 0 && a2 === 4, [a0, a1, v1, a2].join());
+    rec('자동 진행: 들어오면 1 · 2 단계가 저절로, → 는 클릭 단계 3', a0 === 0 && a1 === 2 && v1 === 0 && a2 === 3, [a0, a1, v1, a2].join());
+
+    /* ── 순환 강조: 그림이 다 나오면 단계 강조가 다음 클릭 전까지 돈다 · 떠나면 멈춤 ── */
+    const loopIdx = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((s, i) => s.hasAttribute('data-loop') ? i : -1).filter(i => i >= 0));
+    let loopBad = [];
+    for(const li of loopIdx){
+      await page.evaluate(n => window.__deck.goTo(n, true), li); await sleep(50);
+      const seen = new Set(), ms = await page.evaluate(n => +document.querySelectorAll('.slide')[n].getAttribute('data-loop-ms'), li);
+      const n = await page.evaluate(n => Math.max(...[...document.querySelectorAll('.slide')[n].querySelectorAll('[data-cs]')].flatMap(e => e.getAttribute('data-cs').split(' ').map(Number))), li);
+      for(let k = 0; k < n + 1; k++){
+        seen.add(await page.evaluate(n => [...document.querySelectorAll('.slide')[n].querySelectorAll('.cy')].map(e => e.getAttribute('data-cs')).join('|'), li));
+        await sleep(ms);
+      }
+      const one = await page.evaluate(n => document.querySelectorAll('.slide')[n].querySelectorAll('.cy').length > 0, li);
+      if(seen.size < n || !one) loopBad.push((li + 1) + ':' + seen.size + '/' + n);
+    }
+    const lastLoop = loopIdx[loopIdx.length - 1];
+    await page.evaluate(n => window.__deck.goTo(n + 1), lastLoop); await sleep(ms0 = 1300);
+    const stopped = await page.evaluate(() => document.querySelectorAll('.cy').length === 0);
+    rec('순환 강조: ' + loopIdx.length + '장에서 단계가 차례로 돌고, 장을 떠나면 멈춤', loopIdx.length >= 10 && loopBad.length === 0 && stopped, loopBad.join(' ') + (stopped ? '' : ' 떠난 뒤에도 .cy'));
+    await page.evaluate(n => window.__deck.goTo(n), loopIdx[0]); await sleep(60);
+    const preLoop = await page.evaluate(() => document.querySelectorAll('.slide.active .cy').length === 0);
+    rec('순환 강조: 그림이 다 나오기 전에는 돌지 않음', preLoop);
     const s21 = 20;   /* 21장 P19: 클릭 1 · 2 → 3 · 4 · 5 는 자동 */
     await page.evaluate(n => window.__deck.goTo(n), s21); await sleep(60);
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(60);
