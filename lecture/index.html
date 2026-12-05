@@ -1143,21 +1143,28 @@ body.notes #notes{display:block}
   <figure class="fig" style="height:280px;flex:none">
     <svg viewBox="0 0 1700 270">
       <g data-step="1">
-        <g data-a="left"><rect class="bx" x="0" y="20" width="230" height="58" rx="6"/><text class="bt" x="115" y="49" style="font-size:20px">피토 · 전압</text></g>
-        <g data-a="left" style="--d:.1s"><rect class="bx" x="0" y="106" width="230" height="58" rx="6"/><text class="bt" x="115" y="135" style="font-size:20px">정압</text></g>
-        <g data-a="left" style="--d:.2s"><rect class="bx" x="0" y="192" width="230" height="58" rx="6"/><text class="bt" x="115" y="221" style="font-size:20px">온도</text></g>
+        <g data-a="left"><rect class="bx" x="0" y="20" width="230" height="58" rx="6"/><text class="bt" x="115" y="49" style="font-size:20px">전압 Pt (피토)</text></g>
+        <g data-a="left" style="--d:.1s"><rect class="bx" x="0" y="106" width="230" height="58" rx="6"/><text class="bt" x="115" y="135" style="font-size:20px">정압 Ps</text></g>
+        <g data-a="left" style="--d:.2s"><rect class="bx" x="0" y="192" width="230" height="58" rx="6"/><text class="bt" x="115" y="221" style="font-size:20px">온도 (외기)</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.3s" d="M230 49 C300 49 300 110 364 110"/>
         <path class="ln ar draw" pathLength="1" style="--d:.35s" d="M230 135 H364"/>
         <path class="ln ar draw" pathLength="1" style="--d:.4s" d="M230 221 C300 221 300 160 364 160"/>
         <g data-a="pop" style="--d:.4s"><rect class="bx k" x="370" y="70" width="260" height="130" rx="10"/><text class="bt k" x="500" y="122" style="font-size:30px">ADC</text><text class="bs" x="500" y="162" style="fill:rgba(244,241,232,.7)">보정 · 계산</text></g>
       </g>
       <g data-step="2">
-        <path class="ln ar draw" pathLength="1" d="M630 135 H714"/>
+        <!-- ADC → 출력 네 칸으로 갈라지는 분기선 (상자 사이 틈이 아니라 각 상자로) -->
+        <path class="ln draw" pathLength="1" d="M630 135 H676 M676 37 V235" style="--dur:.5s"/>
+        <path class="ln ar draw" pathLength="1" style="--d:.3s;--dur:.4s" d="M676 37 H714"/>
+        <path class="ln ar draw" pathLength="1" style="--d:.35s;--dur:.4s" d="M676 103 H714"/>
+        <path class="ln ar draw" pathLength="1" style="--d:.4s;--dur:.4s" d="M676 169 H714"/>
+        <path class="ln ar draw" pathLength="1" style="--d:.45s;--dur:.4s" d="M676 235 H714"/>
         <g data-a="left" style="--d:.1s"><rect class="bx" x="720" y="10" width="330" height="54" rx="6"/><text class="bt" x="885" y="37" style="font-size:20px">대기속도 IAS · CAS · TAS</text></g>
         <g data-a="left" style="--d:.2s"><rect class="bx" x="720" y="76" width="330" height="54" rx="6"/><text class="bt" x="885" y="103" style="font-size:20px">마하수</text></g>
         <g data-a="left" style="--d:.3s"><rect class="bx" x="720" y="142" width="330" height="54" rx="6"/><text class="bt" x="885" y="169" style="font-size:20px">기압고도</text></g>
         <g data-a="left" style="--d:.4s"><rect class="bx" x="720" y="208" width="330" height="54" rx="6"/><text class="bt" x="885" y="235" style="font-size:20px">수직속도</text></g>
-        <path class="ln ar draw" pathLength="1" style="--d:.5s" d="M1050 135 H1134"/>
+        <!-- 출력 네 칸 → 모아서 FLCC -->
+        <path class="ln draw" pathLength="1" style="--d:.5s;--dur:.5s" d="M1050 37 H1092 M1050 103 H1092 M1050 169 H1092 M1050 235 H1092 M1092 37 V235"/>
+        <path class="ln ar draw" pathLength="1" style="--d:.8s;--dur:.4s" d="M1092 135 H1134"/>
         <g data-a="pop" style="--d:.6s"><rect class="bx o" x="1140" y="40" width="560" height="190" rx="10" style="stroke-width:3"/>
           <text class="bt l" x="1170" y="80" style="font-size:24px">FLCC 에서 쓰는 곳</text>
           <text class="bs l" x="1170" y="124" style="font-size:20px;fill:var(--ink)">· 고도 · 속도 유지</text>
@@ -1175,7 +1182,7 @@ body.notes #notes{display:block}
       <div class="mini-h">센서 이상과 유효성</div>
       <div class="chips"><span class="o">피토 막힘</span><span class="o">결빙</span><span class="o">압력 오차</span><span class="t">→ 유효성 관리</span></div>
       <div class="body" style="font-size:22px">
-        <p><b>기압고도 ≠ GNSS 고도 ≠ 지면고도.</b> 기압고도는 압력 기준으로 계산하므로 다른 고도와 같지 않다 (P16).</p>
+        <p><b>기압고도 ≠ GNSS 고도 ≠ 전파고도.</b> 기압고도는 압력 기준으로 계산하므로 다른 고도와 같지 않다 (P16).</p>
         <p>실제 ADC 출력과 보정 기능은 <b>장비 사양</b>에 따라 다르다.</p>
       </div>
     </div>
@@ -1185,7 +1192,7 @@ body.notes #notes{display:block}
     <p data-at="1">ADC 는 압력과 온도를 받아 보정하고 계산합니다.</p>
     <p data-at="2">그 결과로 대기속도, 마하수, 기압고도, 수직속도 같은 대기자료가 나옵니다. FLCC 는 이것을 고도 · 속도 유지, 비행영역 판단, 그리고 Part 2 에서 볼 게인 스케줄링에 씁니다.</p>
     <p data-at="3">속도의 종류를 정리하면 이렇습니다. IAS 는 지시대기속도, CAS 는 계기 · 위치오차 등을 보정한 속도, TAS 는 공기에 대한 실제 상대속도입니다. 그래프처럼 같은 CAS 라도 <b>높이 올라갈수록 공기가 희박해져 TAS 가 커집니다</b>. 교육용 근사입니다.</p>
-    <p data-at="4">센서가 막히거나 얼면 값이 틀어지기 때문에 유효성 관리가 중요합니다. 또 기압고도는 압력 기준이라 GNSS 고도나 지면고도와 같지 않습니다. 이건 P16 에서 다시 봅니다.</p>
+    <p data-at="4">센서가 막히거나 얼면 값이 틀어지기 때문에 유효성 관리가 중요합니다. 또 기압고도는 압력 기준이라 GNSS 고도나, 전파고도계로 잰 지표면까지의 높이와 같지 않습니다. 이건 P16 에서 다시 봅니다.</p>
   </aside>
 </section>
 
@@ -2874,8 +2881,10 @@ INIT.adc = function(sl){
     });
     T(svg, cx, 340, a[1], 'bt', {style: 'font-size:20px'});
   });
-  E('rect', {x: 560, y: 4, width: 18, height: 18, fill: '#111'}, svg); T(svg, 586, 19, 'CAS', 'pl-l');
-  E('rect', {x: 650, y: 4, width: 18, height: 18, fill: '#FF4D00'}, svg); T(svg, 676, 19, 'TAS', 'pl-l');
+  /* 범례는 왼쪽 위 (오른쪽 위는 '교육용 근사' 표지) · 무엇을 비교하는지 한 줄 */
+  E('rect', {x: 300, y: 4, width: 18, height: 18, fill: '#111'}, svg); T(svg, 326, 19, 'CAS', 'pl-l');
+  E('rect', {x: 390, y: 4, width: 18, height: 18, fill: '#FF4D00'}, svg); T(svg, 416, 19, 'TAS', 'pl-l');
+  T(svg, 80, 374, '같은 CAS 120 m/s 로 날 때 — 높을수록 공기가 희박해 TAS 가 커진다', 'bs l', {style: 'font-size:16px'});
 };
 
 /* P13 — 모터 → 감속기 → 링크 → 조종면. 명령을 1차 지연 + 속도 제한으로 따라간다 (교육용) */
