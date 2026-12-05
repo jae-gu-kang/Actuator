@@ -966,6 +966,7 @@ body.notes #notes{display:block}
     <p data-at="2">자이로는 각 축 둘레로 얼마나 빨리 도는지, <b>각속도</b>를 잽니다.</p>
     <p data-at="3">가속도계는 이름과 달리 <b>비력</b>을 잽니다. 그래서 가만히 놓아 두어도 중력 때문에 1 g 를 냅니다. 가속도계가 위치나 속도를 바로 주는 것이 아니고, 좌표변환하고 중력을 고려해서 운동을 추정해야 합니다.</p>
     <p data-at="4">그리고 센서에는 오차가 있습니다. 출력이 한쪽으로 치우치는 <b>바이어스</b>, 흔들리는 <b>잡음</b>, 기울기가 틀어지는 <b>스케일 팩터</b>, 축이 비뚤게 달린 <b>장착오차</b>입니다. 특히 자이로 바이어스는 자세 추정에 누적해서 영향을 줍니다. 그래서 IMU 하나만으로는 완전한 항법해가 되지 않습니다.</p>
+    <p>이 오차들은 단계별로 보정합니다. 바이어스의 고정 성분과 온도 성분, 스케일 팩터, 센서 축 비정렬은 출고 전에 회전 시험대에서 <b>공장 보정</b>을 하고, 장착오차는 기체에 단 뒤 <b>정렬 측정</b>으로 잡습니다. 그래도 켤 때마다 조금씩 달라지는 바이어스는 남기 때문에, 초기정렬과 P10 에서 볼 <b>통합항법 필터</b>가 비행 중에 계속 추정해서 빼 줍니다. 잡음은 빼 줄 수 있는 값이 아니라서 필터로 줄이고, 사양으로 관리합니다.</p>
   </aside>
 </section>
 
@@ -1070,30 +1071,51 @@ body.notes #notes{display:block}
             <text class="bs t l" x="0" y="40" style="font-size:18px">상대풍 →</text>
           </g>
           <g data-a="fade" style="--d:.4s">
-            <rect x="300" y="134" width="600" height="32" rx="16" class="bx" style="fill:#E4DECF"/>
-            <rect x="860" y="150" width="40" height="120" class="bx" style="fill:#E4DECF"/>
+            <!-- 피토관: 관과 지지대를 한 윤곽으로 (L 자 꺾임이 끊기지 않게) -->
+            <path class="bx" style="fill:#E4DECF" d="M316 134 H884 A16 16 0 0 1 900 150 V270 H860 V166 H316 A16 16 0 0 1 316 134 Z"/>
             <rect x="760" y="262" width="240" height="18" class="bx k"/>
           </g>
           <g data-step="1">
+            <!-- 관 안의 전압(Pt) 라인 → 지지대 → 압력센서 -->
+            <path class="ln o draw" pathLength="1" d="M312 146 H888 V300 H958" style="stroke-width:3;--dur:1.4s;--d:.3s"/>
+            <g data-a="pop" style="--d:1.2s"><rect class="bx" x="960" y="282" width="190" height="60" rx="6"/>
+              <text class="bt" x="1055" y="303" style="font-size:19px">압력센서</text><text class="bs" x="1055" y="328" style="font-size:15px">→ ADC</text></g>
+            <text class="bs o l" x="906" y="292" style="font-size:15px">Pt</text>
             <circle cx="304" cy="150" r="10" fill="#FF4D00"/>
             <path class="ln o ar o" d="M240 150 H286" style="stroke-width:4"/>
             <text class="bt l" x="120" y="132" style="fill:var(--accent);font-size:22px">전압 Pt</text>
           </g>
           <g data-step="2">
+            <!-- 정압 구멍(아래) → 관 안의 정압(Ps) 라인 → 압력센서 (Pt 라인과 겹치지 않게 아래 · 안쪽으로) -->
+            <path class="ln t draw" pathLength="1" d="M600 166 V160 M640 166 V160 M600 160 H870 V322 H958" style="stroke-width:3;--dur:1.4s"/>
+            <text class="bs t l" x="882" y="336" style="font-size:15px">Ps</text>
             <circle cx="600" cy="134" r="7" fill="#0097B2"/><circle cx="600" cy="166" r="7" fill="#0097B2"/>
             <circle cx="640" cy="134" r="7" fill="#0097B2"/><circle cx="640" cy="166" r="7" fill="#0097B2"/>
             <text class="bt" x="620" y="104" style="fill:var(--accent2);font-size:22px">정압 Ps</text>
             <text class="bt l" x="30" y="320" style="font-size:24px">Pt − Ps = <tspan style="fill:var(--accent)">충격압</tspan></text>
             <text class="bs l" x="30" y="354" style="font-size:18px">저속 · 비압축성이면 ≈ 동압 ½ρV² → 속도를 구한다</text>
           </g>
-          <g data-step="3" transform="translate(40 400)">
-            <path class="ln t ar t" d="M0 70 H140"/><text class="bs t l" x="0" y="50">상대풍</text>
-            <g transform="translate(300 70) rotate(-12)"><use href="#ac-side" x="-110" y="-38" width="220" height="92" class="ac"/>
-              <path class="ln d g" d="M-150 0 H180"/></g>
-            <path class="ln o" d="M440 70 A140 140 0 0 0 437 41" style="stroke-width:3"/>
-            <path class="ln g d" d="M160 70 H480"/>
-            <text class="bt l" x="452" y="58" style="fill:var(--accent);font-family:var(--math);font-style:italic;font-size:28px">α</text>
-            <text class="bs l" x="0" y="140" style="font-size:18px;fill:var(--ink);font-weight:700">받음각 α — 기체 축과 상대풍 사이 (옆미끄럼각 β 는 위에서 본 같은 관계)</text>
+          <!-- 3단계: 받음각 α (옆에서) · 옆미끄럼각 β (위에서) — 같은 구도로 나란히 -->
+          <g data-step="3" transform="translate(30 392)">
+            <g transform="scale(.56)">
+              <path class="ln t ar t" d="M0 70 H140" style="stroke-width:4"/><text class="bs t l" x="0" y="40" style="font-size:26px">상대풍</text>
+              <g transform="translate(300 70) rotate(-12)"><use href="#ac-side" x="-110" y="-38" width="220" height="92" class="ac"/>
+                <path class="ln d g" d="M-150 0 H180" style="stroke-width:3"/></g>
+              <path class="ln o" d="M440 70 A140 140 0 0 0 437 41" style="stroke-width:5"/>
+              <path class="ln g d" d="M160 70 H480" style="stroke-width:3"/>
+              <text class="bt l" x="452" y="52" style="fill:var(--accent);font-family:var(--math);font-style:italic;font-size:44px">α</text>
+            </g>
+            <text class="bs l" x="0" y="104" style="font-size:17px;fill:var(--ink);font-weight:700">옆에서 — 받음각 α (AOA)</text>
+            <g transform="translate(300 0) scale(.56)">
+              <path class="ln t ar t" d="M0 70 H140" style="stroke-width:4"/><text class="bs t l" x="0" y="40" style="font-size:26px">상대풍</text>
+              <g transform="translate(300 70) rotate(-12)"><use href="#ac-top" x="-90" y="-74" width="180" height="148" class="ac"/>
+                <path class="ln d g" d="M-150 0 H180" style="stroke-width:3"/></g>
+              <path class="ln o" d="M440 70 A140 140 0 0 0 437 41" style="stroke-width:5"/>
+              <path class="ln g d" d="M160 70 H480" style="stroke-width:3"/>
+              <text class="bt l" x="452" y="52" style="fill:var(--accent);font-family:var(--math);font-style:italic;font-size:44px">β</text>
+            </g>
+            <text class="bs l" x="300" y="104" style="font-size:17px;fill:var(--ink);font-weight:700">위에서 — 옆미끄럼각 β (AOS)</text>
+            <text class="bs l" x="0" y="140" style="font-size:17px">둘 다 기체 축(회색 점선)과 상대풍 사이의 각</text>
           </g>
           <g data-step="4" id="p11-wind" transform="translate(620 360)"></g>
         </svg>
@@ -1107,7 +1129,8 @@ body.notes #notes{display:block}
   <aside class="note" data-t="120">
     <p>항법장비가 땅을 기준으로 한 운동을 준다면, 대기자료센서는 <b>공기를 기준으로</b> 항공기가 어떻게 날고 있는지를 줍니다. 공기력은 공기에 대한 상대 운동으로 결정되니까 비행제어에서 꼭 필요합니다.</p>
     <p data-at="1">피토관은 공기 흐름을 정면으로 막아 서서 <b>전압</b>을 잽니다.</p>
-    <p data-at="2">정압 포트는 옆면에서 <b>정압</b>을 잽니다. 전압과 정압의 차이가 충격압이고, 저속 · 비압축성 가정에서는 동압 ½ρV² 로 근사할 수 있습니다. 이 값으로 속도 정보를 구합니다.</p>
+    <p data-at="2">정압 포트는 옆면에서 <b>정압</b>을 잽니다. 전압에서 정압을 뺀 값, Pt − Ps 가 <b>충격압</b>입니다. 피토관이 실제로 재는 것은 이 충격압입니다.</p>
+    <p>여기서 <b>동압</b>과 구분해 두겠습니다. 동압은 ½ρV², 공기의 운동에너지를 압력 단위로 나타낸 정의값입니다. 저속이라 공기를 비압축성으로 볼 수 있으면 충격압과 동압이 같아서, 현장에서는 Pt − Ps 를 그냥 동압이라고 부르기도 합니다. 하지만 속도가 빨라져 공기가 압축되면 충격압이 동압보다 커집니다. 그래서 ADC 는 잰 충격압을 압축성까지 고려한 식으로 풀어서 속도와 마하수를 구합니다.</p>
     <p data-at="3">또 기체 축과 상대풍 사이의 각, <b>받음각</b>과 <b>옆미끄럼각</b>을 재거나 추정합니다. 측정 구성은 기종마다 다릅니다.</p>
     <p data-at="4">여기서 꼭 짚을 것이 있습니다. 바람이 불면 <b>대기속도와 지상속도가 달라집니다</b>. 슬라이더로 바람을 바꿔 보면, 대기속도는 그대로인데 GNSS 가 주는 지상속도만 바뀝니다. 두 값을 같은 것처럼 쓰면 안 됩니다.</p>
   </aside>
