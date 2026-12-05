@@ -1158,10 +1158,10 @@ body.notes #notes{display:block}
         <path class="ln ar draw" pathLength="1" style="--d:.35s;--dur:.4s" d="M676 103 H714"/>
         <path class="ln ar draw" pathLength="1" style="--d:.4s;--dur:.4s" d="M676 169 H714"/>
         <path class="ln ar draw" pathLength="1" style="--d:.45s;--dur:.4s" d="M676 235 H714"/>
-        <g data-a="left" style="--d:.1s"><rect class="bx" x="720" y="10" width="330" height="54" rx="6"/><text class="bt" x="885" y="37" style="font-size:20px">대기속도 IAS · CAS · TAS</text></g>
-        <g data-a="left" style="--d:.2s"><rect class="bx" x="720" y="76" width="330" height="54" rx="6"/><text class="bt" x="885" y="103" style="font-size:20px">마하수</text></g>
-        <g data-a="left" style="--d:.3s"><rect class="bx" x="720" y="142" width="330" height="54" rx="6"/><text class="bt" x="885" y="169" style="font-size:20px">기압고도</text></g>
-        <g data-a="left" style="--d:.4s"><rect class="bx" x="720" y="208" width="330" height="54" rx="6"/><text class="bt" x="885" y="235" style="font-size:20px">수직속도</text></g>
+        <g data-a="left" style="--d:.1s"><rect class="bx" x="720" y="10" width="330" height="54" rx="6"/><text class="bt" x="885" y="29" style="font-size:19px">대기속도 IAS · CAS · TAS</text><text class="bs" x="885" y="51" style="font-size:14px">← Pt − Ps (충격압) · TAS 는 + 온도</text></g>
+        <g data-a="left" style="--d:.2s"><rect class="bx" x="720" y="76" width="330" height="54" rx="6"/><text class="bt" x="885" y="95" style="font-size:19px">마하수</text><text class="bs" x="885" y="117" style="font-size:14px">← Pt · Ps (두 압력의 비)</text></g>
+        <g data-a="left" style="--d:.3s"><rect class="bx" x="720" y="142" width="330" height="54" rx="6"/><text class="bt" x="885" y="161" style="font-size:19px">기압고도</text><text class="bs" x="885" y="183" style="font-size:14px">← Ps 만</text></g>
+        <g data-a="left" style="--d:.4s"><rect class="bx" x="720" y="208" width="330" height="54" rx="6"/><text class="bt" x="885" y="227" style="font-size:19px">수직속도</text><text class="bs" x="885" y="249" style="font-size:14px">← Ps 의 변화율</text></g>
         <!-- 출력 네 칸 → 모아서 FLCC -->
         <path class="ln draw" pathLength="1" style="--d:.5s;--dur:.5s" d="M1050 37 H1092 M1050 103 H1092 M1050 169 H1092 M1050 235 H1092 M1092 37 V235"/>
         <path class="ln ar draw" pathLength="1" style="--d:.8s;--dur:.4s" d="M1092 135 H1134"/>
@@ -1190,7 +1190,7 @@ body.notes #notes{display:block}
   <aside class="note" data-t="120">
     <p>피토, 정압, 온도 센서의 값은 그대로 쓰지 않고 <b>ADC, 대기자료컴퓨터</b>가 처리합니다.</p>
     <p data-at="1">ADC 는 압력과 온도를 받아 보정하고 계산합니다.</p>
-    <p data-at="2">그 결과로 대기속도, 마하수, 기압고도, 수직속도 같은 대기자료가 나옵니다. FLCC 는 이것을 고도 · 속도 유지, 비행영역 판단, 그리고 Part 2 에서 볼 게인 스케줄링에 씁니다.</p>
+    <p data-at="2">그 결과로 대기속도, 마하수, 기압고도, 수직속도 같은 대기자료가 나옵니다. 출력마다 쓰는 입력이 다릅니다. 기압고도와 수직속도는 정압만, 대기속도는 충격압, 마하수는 두 압력의 비를 쓰고, TAS 는 온도까지 있어야 구합니다. FLCC 는 이것을 고도 · 속도 유지, 비행영역 판단, 그리고 Part 2 에서 볼 게인 스케줄링에 씁니다.</p>
     <p data-at="3">속도의 종류를 정리하면 이렇습니다. IAS 는 지시대기속도, CAS 는 계기 · 위치오차 등을 보정한 속도, TAS 는 공기에 대한 실제 상대속도입니다. 그래프처럼 같은 CAS 라도 <b>높이 올라갈수록 공기가 희박해져 TAS 가 커집니다</b>. 교육용 근사입니다.</p>
     <p data-at="4">센서가 막히거나 얼면 값이 틀어지기 때문에 유효성 관리가 중요합니다. 또 기압고도는 압력 기준이라 GNSS 고도나, 전파고도계로 잰 지표면까지의 높이와 같지 않습니다. 이건 P16 에서 다시 봅니다.</p>
   </aside>
@@ -1228,10 +1228,10 @@ body.notes #notes{display:block}
           <circle r="7" class="fd t"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#p13-fb"/></animateMotion></circle>
         </g>
         <g data-step="4" transform="translate(0 380)">
-          <path class="ln o ar o" d="M974 73 H1150" style="stroke-width:3"/>
-          <text class="bs o l" x="990" y="50" style="font-size:16px">→ FLCC</text>
-          <text class="bs l" x="990" y="104" style="font-size:16px;fill:var(--ink)">위치 피드백</text>
-          <text class="bs l" x="990" y="128" style="font-size:16px;fill:var(--ink)">상태 · 고장정보</text>
+          <path class="ln ar draw" pathLength="1" d="M974 73 H1150" style="stroke-width:3"/>
+          <text class="bs l" x="986" y="50" style="font-size:16px;fill:var(--ink);font-weight:700">조종면 변위 → 항공기</text>
+          <path class="ln o ar o draw" pathLength="1" d="M570 216 V252 H1150" style="stroke-width:3;--d:.3s"/>
+          <text class="bs o l" x="700" y="238" style="font-size:16px">위치 피드백 · 상태 · 고장정보 → FLCC</text>
         </g>
       </svg>
     </figure>
@@ -2893,14 +2893,21 @@ INIT.act = function(sl){
   E('rect', {x: 20, y: 90, width: 150, height: 100, rx: 8, 'class': 'bx k'}, g);
   T(g, 95, 140, '모터', 'bt k');
   T(g, 95, 222, '구동부', 'bs', {style: 'font-size:17px;fill:#111;font-weight:700'});
-  E('circle', {cx: 220, cy: 140, r: 28, 'class': 'bx'}, g);
-  var rotor = E('path', {d: 'M220 140 V114', 'class': 'ln w', style: 'stroke:#FF4D00'}, g);
+  /* 전력 · 유압 공급 → 모터, 모터 축 → 피니언(작은 기어)이 감속기 첫 기어와 맞물린다 */
+  T(g, 95, 40, '전력 · 유압 공급', 'bs', {style: 'font-size:16px;fill:#111;font-weight:700'});
+  E('path', {d: 'M95 52 V84', 'class': 'ln ar'}, g);
+  E('path', {d: 'M170 140 H236', 'class': 'ln w'}, g);
+  var rotorG = E('g', {}, g);
+  E('circle', {cx: 254, cy: 140, r: 22, fill: '#E4DECF', stroke: '#111', 'stroke-width': 9, 'stroke-dasharray': '5 5'}, rotorG);
+  var rotor = E('path', {d: 'M254 140 V122', 'class': 'ln w', style: 'stroke:#FF4D00'}, rotorG);
   var g1 = E('g', {}, g), g2 = E('g', {}, g);
   E('circle', {cx: 320, cy: 140, r: 38, fill: '#E4DECF', stroke: '#111', 'stroke-width': 9, 'stroke-dasharray': '7 6'}, g1);
   E('path', {d: 'M320 110 V170', 'class': 'ln'}, g1);
   E('circle', {cx: 418, cy: 140, r: 58, fill: '#E4DECF', stroke: '#111', 'stroke-width': 9, 'stroke-dasharray': '7 6'}, g2);
   E('path', {d: 'M370 140 H466', 'class': 'ln'}, g2);
   T(g, 370, 240, '감속기', 'bs', {style: 'font-size:17px;fill:#111;font-weight:700'});
+  E('path', {d: 'M236 276 V286 H824 V276', fill: 'none', stroke: '#6F6C66', 'stroke-width': 2}, g);
+  T(g, 530, 306, '전달기구 (감속기 · 링크)', 'bs', {style: 'font-size:16px'});
   E('path', {d: 'M600 140 C600 110 640 102 700 102 L816 118 L816 162 L700 178 C640 178 600 170 600 140 Z', fill: '#E4DECF', stroke: '#111', 'stroke-width': 2.5}, g);
   T(g, 700, 80, '날개 · 꼬리날개', 'bs', {style: 'font-size:16px'});
   var ghost = E('path', {d: 'M830 124 L1030 138 L1030 142 L830 156 Z', fill: 'none', stroke: '#FF4D00', 'stroke-width': 2.5, 'stroke-dasharray': '6 5'}, g);
@@ -2913,9 +2920,9 @@ INIT.act = function(sl){
   T(g, 620, 260, '링크(푸시로드)', 'bs', {style: 'font-size:17px;fill:#111;font-weight:700'});
   var rc = T(g, 860, 300, '', 'bt l', {style: 'font-size:20px;fill:#FF4D00'}), ra = T(g, 860, 330, '', 'bt l', {style: 'font-size:20px'});
   var s3 = E('g', {'data-step': 3}, g);
-  E('circle', {cx: 220, cy: 140, r: 40, fill: 'none', stroke: '#0097B2', 'stroke-width': 4}, s3);
+  E('circle', {cx: 254, cy: 140, r: 36, fill: 'none', stroke: '#0097B2', 'stroke-width': 4}, s3);
   E('circle', {cx: 830, cy: 140, r: 22, fill: 'none', stroke: '#0097B2', 'stroke-width': 4}, s3);
-  T(s3, 220, 62, '구동축 측정?', 'bs t', {style: 'font-size:17px'});
+  T(s3, 254, 86, '구동축 측정?', 'bs t', {style: 'font-size:17px'});
   T(s3, 830, 50, '조종면 측정?', 'bs t', {style: 'font-size:17px'});
   T(s3, 20, 300, '어디를 재느냐에 따라', 'bs t l', {style: 'font-size:18px'});
   T(s3, 20, 326, '백래시 · 링크 오차가 보이거나 숨는다', 'bs t l', {style: 'font-size:18px'});
@@ -2932,7 +2939,7 @@ INIT.act = function(sl){
     rod.setAttribute('d', 'M' + ax.toFixed(1) + ' ' + ay.toFixed(1) + ' L' + hx.toFixed(1) + ' ' + hy.toFixed(1));
     g2.setAttribute('transform', 'rotate(' + d.toFixed(2) + ' 418 140)');
     g1.setAttribute('transform', 'rotate(' + (-d * 58 / 38).toFixed(2) + ' 320 140)');
-    rotor.setAttribute('transform', 'rotate(' + (-d * 12).toFixed(1) + ' 220 140)');
+    rotorG.setAttribute('transform', 'rotate(' + (d * 58 / 22).toFixed(2) + ' 254 140)');   /* 피니언 r22 ↔ 기어 r38 ↔ 출력 기어 r58 */
     rc.textContent = '명령 δc ' + (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(1) + '°';
     ra.textContent = '실제 δ  ' + (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(1) + '°';
     raf = requestAnimationFrame(frame);
