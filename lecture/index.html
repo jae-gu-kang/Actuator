@@ -1301,28 +1301,31 @@ body.notes #notes{display:block}
           <text class="bs l" x="880" y="46" style="font-size:17px">GNSS 위성</text>
         </g>
         <g data-step="1">
-          <path id="p15-s1" class="ln t thin d" d="M160 80 L190 360"/><path id="p15-s2" class="ln t thin d" d="M470 60 L200 360"/><path id="p15-s3" class="ln t thin d" d="M780 90 L210 360"/>
+          <path id="p15-s1" class="ln t thin d" d="M160 80 L164 344"/><path id="p15-s2" class="ln t thin d" d="M470 60 L170 340"/><path id="p15-s3" class="ln t thin d" d="M780 90 L176 344"/>
           <circle r="7" class="fd t"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#p15-s1"/></animateMotion></circle>
           <circle r="7" class="fd t"><animateMotion dur="2.3s" repeatCount="indefinite"><mpath href="#p15-s2"/></animateMotion></circle>
           <circle r="7" class="fd t"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#p15-s3"/></animateMotion></circle>
-          <text class="bs t l" x="300" y="200" style="font-size:18px">약한 위성 신호</text>
+          <text class="bs t l" x="478" y="236" style="font-size:18px">약한 위성 신호</text>
         </g>
         <g data-step="2">
           <g transform="translate(1070 200)"><path d="M0 110 L-26 110 L0 0 L26 110 Z" fill="#111"/><circle cx="0" cy="-6" r="9" fill="#FF4D00"/></g>
-          <path class="jam" d="M1050 210 L990 250 L940 280 L900 262 L850 300 L800 284 L740 330 L690 312 L620 352 L560 336 L480 372 L420 356 L330 386" fill="none" stroke="#FF4D00" stroke-width="4"/>
+          <path class="jam" d="M1050 210 L990 250 L940 280 L900 262 L850 300 L800 284 L740 330 L690 312 L620 352 L560 336 L480 360 L420 342 L340 362 L262 346" fill="none" stroke="#FF4D00" stroke-width="4"/>
+          <path class="jam" data-until="3" d="M262 346 L204 352" fill="none" stroke="#FF4D00" stroke-width="4"/>
+          <text class="bs o" data-until="3" x="660" y="506" style="font-size:17px">수신 품질 저하 → 항법정보 → 비행제어까지 영향</text>
           <text class="bs o" x="1070" y="336" style="font-size:18px">간섭원</text>
         </g>
         <g data-a="fade" style="--d:.5s">
+          <path class="ln" d="M170 362 V380"/><path d="M146 362 Q170 332 194 362 Z" fill="#111"/>
           <g data-hot="3"><rect class="bx t" x="20" y="380" width="300" height="96" rx="8" style="stroke-width:3"/><text class="bt" x="170" y="414" style="font-size:20px">안테나 · 신호처리</text><text class="bs t" x="170" y="448" style="font-size:18px">항재밍 기능</text></g>
-          <path class="ln ar" d="M320 428 H374"/>
+          <g data-hot="2"><path class="ln ar" d="M320 428 H374"/><path class="ln ar" d="M600 428 H654"/><path class="ln ar" d="M910 428 H964"/></g>
           <rect class="bx" x="380" y="390" width="220" height="76" rx="6"/><text class="bt" x="490" y="428" style="font-size:20px">GNSS 수신기</text>
-          <path class="ln ar" d="M600 428 H654"/>
           <rect class="bx" x="660" y="390" width="250" height="76" rx="6"/><text class="bt" x="785" y="420" style="font-size:20px">항법장비</text><text class="bs" x="785" y="448">통합항법</text>
-          <path class="ln ar" d="M910 428 H964"/>
           <rect class="bx k" x="970" y="390" width="170" height="76" rx="6"/><text class="bt k" x="1055" y="428" style="font-size:20px">FLCC</text>
         </g>
         <g data-step="3">
-          <path class="ln o w ar o" d="M170 520 V560 H490 V476" style="stroke-dasharray:6 6"/>
+          <path class="ln t" d="M272 318 Q292 346 272 374" style="stroke-width:7"/>
+          <text class="bs t l" x="292" y="334" style="font-size:16px">억제</text>
+          <path class="ln o w ar o" d="M170 476 V560 H490 V476" style="stroke-dasharray:6 6"/>
           <text class="bs o l" x="190" y="588" style="font-size:18px">간섭 완화 → 수신 연속성 · 항법 가용성 지원</text>
         </g>
         <g data-step="4">
