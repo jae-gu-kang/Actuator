@@ -12,7 +12,8 @@
    비행제어 개론 강의 장표 — ai/index.html 「기억에서 데이터로」와 같은 편집 디자인
    종이 · 먹 · 주황 · 청록 / Pretendard / 2px 검은 선
    캔버스 1920×1080 을 화면에 맞춰 통째로 확대·축소한다.
-   한 장 안에서 → 를 누를 때마다 [data-step] 이 한 단계씩 나타나고, 다 나오면 다음 장.
+   한 장 안에서 [data-step] 이 차례로 나타난다. data-keys 에 적힌 단계만 → (클릭)을 기다리고
+   그 사이 단계는 저절로 이어서 나온다. 클릭을 다 쓰면 다음 장.
    ========================================================= */
 :root{
   --paper:#F4F1E8;
@@ -440,7 +441,7 @@ body.m-script #stage,body.m-script #bar,body.m-script #hud,body.m-script #notes,
 .c-b{margin-top:10px;font-size:20px;line-height:1.75;color:rgba(242,240,235,.82)}
 .c-b p + p{margin-top:10px}
 .c-b b{color:var(--accent)}
-.c-b .st{display:inline-block;font-size:12px;font-weight:900;letter-spacing:.1em;color:#111;background:rgba(242,240,235,.7);border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.c-b .ck{display:inline-block;font-size:12px;font-weight:900;letter-spacing:.1em;color:#fff;background:var(--accent);border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:2px}
 .s-list li.on .c-h span,.s-list li.on .c-h em{color:var(--accent)}
 .s-list li.on{border-left:5px solid var(--accent);padding-left:11px;margin-left:-16px}
 .s-list li.on .c-b{color:var(--paper)}
@@ -493,6 +494,7 @@ body.notes #notes{display:block}
 #notes .txt p[data-at]{opacity:.45;transition:opacity .3s}
 #notes .txt p[data-at].now{opacity:1}
 #notes .txt p[data-at].now::before{content:'▶ ';color:var(--accent)}
+#notes .ck{display:inline-block;font-size:13px;font-weight:900;letter-spacing:.08em;color:#fff;background:var(--accent);border-radius:4px;padding:1px 7px;margin-right:8px;vertical-align:2px}
 
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -548,7 +550,7 @@ body.notes #notes{display:block}
 <div id="stage">
 
 <!-- ======================= P01 표지 ======================= -->
-<section class="slide s-title" data-sec="" data-nofoot>
+<section class="slide s-title" data-sec="" data-nofoot data-keys="">
   <div class="hero">
     <div class="kicker" data-a="fade" style="--d:.1s"><span class="dot"></span>신입사원 교육 · 110분 · 44페이지</div>
     <h1 class="giant">
@@ -593,7 +595,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P02 ======================= -->
-<section class="slide" data-sec="0">
+<section class="slide" data-sec="0" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P02</span><h2>비행제어란 무엇인가?</h2><span class="en">What is flight control</span></div>
   <p class="key" data-a style="--d:.15s">비행제어는 원하는 항공기 운동을 구현하고, <em>외란에도</em> 필요한 안정성과 조종성을 유지하는 기술이다.</p>
   <div class="split">
@@ -644,7 +646,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P03 ======================= -->
-<section class="slide" data-sec="0">
+<section class="slide" data-sec="0" data-keys="4">
   <div class="sec-head" data-a><span class="idx">P03</span><h2>항법 · 유도 · 제어(GNC)의 관계</h2><span class="en">Navigation · Guidance · Control</span></div>
   <p class="key" data-a style="--d:.15s"><em>항법</em>은 상태를 추정하고, <em>유도</em>는 목표 운동을 결정하며, <em>제어</em>는 이를 실현한다.</p>
   <div class="cards c3" style="margin-bottom:26px">
@@ -731,7 +733,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P04 ======================= -->
-<section class="slide" data-sec="1">
+<section class="slide" data-sec="1" data-keys="4,5">
   <div class="sec-head" data-a><span class="idx">P04</span><h2>비행제어시스템 전체 아키텍처</h2><span class="en">System architecture</span></div>
   <p class="key" data-a style="--d:.15s"><em>센서 – 컴퓨터 – 작동기 – 항공기</em>로 연결되는 폐루프가 비행제어시스템의 중심이다.</p>
   <figure class="fig grow">
@@ -795,7 +797,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P05 ======================= -->
-<section class="slide" data-sec="1">
+<section class="slide" data-sec="1" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P05</span><h2>비행제어시스템의 신호 흐름</h2><span class="en">Signal flow</span></div>
   <p class="key" data-a style="--d:.15s">제어 성능은 알고리즘뿐 아니라 데이터의 <em>정확도 · 유효성 · 전달 시점</em>에도 영향을 받는다.</p>
   <div class="chev">
@@ -853,7 +855,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P06 ======================= -->
-<section class="slide" data-sec="1" data-init="flcc">
+<section class="slide" data-sec="1" data-init="flcc" data-keys="3">
   <div class="sec-head" data-a><span class="idx">P06</span><h2>비행제어컴퓨터(FLCC)의 역할</h2><span class="en">Flight control computer</span></div>
   <p class="key" data-a style="--d:.15s">FLCC는 항공기 상태와 명령을 바탕으로 <em>실시간 제어연산</em>을 수행하는 핵심 장비이다.</p>
   <div class="split">
@@ -902,7 +904,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P07 ======================= -->
-<section class="slide" data-sec="1" data-init="rt">
+<section class="slide" data-sec="1" data-init="rt" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P07</span><h2>FLCC 소프트웨어와 실시간 처리</h2><span class="en">Real-time software</span></div>
   <p class="key" data-a style="--d:.15s">실시간 비행제어는 각 기능의 <em>수행주기와 실행시간, 데이터 전달</em>을 관리해야 한다.</p>
   <div class="chev" data-step="1">
@@ -925,7 +927,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P08 ======================= -->
-<section class="slide" data-sec="1" data-init="imu">
+<section class="slide" data-sec="1" data-init="imu" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P08</span><h2>항법장비: IMU와 관성센서</h2><span class="en">Inertial measurement unit</span></div>
   <p class="key" data-a style="--d:.15s">IMU는 항공기 운동을 측정하는 기본 센서이며, <em>그 자체가 완전한 항법해는 아니다.</em></p>
   <div class="split">
@@ -950,7 +952,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P09 ======================= -->
-<section class="slide" data-sec="1" data-init="ins">
+<section class="slide" data-sec="1" data-init="ins" data-keys="3">
   <div class="sec-head" data-a><span class="idx">P09</span><h2>항법장비: INS와 관성항법</h2><span class="en">Inertial navigation system</span></div>
   <p class="key" data-a style="--d:.15s">INS는 관성측정값으로 자세 · 속도 · 위치를 추정하지만, <em>오차가 시간에 따라 누적</em>될 수 있다.</p>
   <figure class="fig" style="height:250px;flex:none">
@@ -996,7 +998,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P10 ======================= -->
-<section class="slide" data-sec="1" data-init="gnss">
+<section class="slide" data-sec="1" data-init="gnss" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P10</span><h2>항법장비: GNSS와 통합항법</h2><span class="en">GNSS · integrated navigation</span></div>
   <p class="key" data-a style="--d:.15s">INS와 GNSS의 <em>상호보완적 특성</em>을 이용해 지속성과 정확성을 높인다.</p>
   <div class="split">
@@ -1030,7 +1032,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P11 ======================= -->
-<section class="slide" data-sec="1" data-init="air">
+<section class="slide" data-sec="1" data-init="air" data-keys="4">
   <div class="sec-head" data-a><span class="idx">P11</span><h2>대기자료계통: 피토 · 정압 및 각도센서</h2><span class="en">Air data sensors</span></div>
   <p class="key" data-a style="--d:.15s">항공기가 <em>공기에 대해</em> 어떤 상태로 비행하는지 알기 위해 대기자료센서가 필요하다.</p>
   <div class="split wide">
@@ -1094,7 +1096,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P12 ======================= -->
-<section class="slide" data-sec="1" data-init="adc">
+<section class="slide" data-sec="1" data-init="adc" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P12</span><h2>대기자료컴퓨터(ADC)의 역할</h2><span class="en">Air data computer</span></div>
   <p class="key" data-a style="--d:.15s">ADC는 압력 · 온도 등 측정값을 비행제어에 필요한 <em>대기자료로 변환</em>한다.</p>
   <figure class="fig" style="height:280px;flex:none">
@@ -1147,7 +1149,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P13 ======================= -->
-<section class="slide" data-sec="1" data-init="act">
+<section class="slide" data-sec="1" data-init="act" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P13</span><h2>조종면 작동기: 구조와 위치제어</h2><span class="en">Control surface actuator</span></div>
   <p class="key" data-a style="--d:.15s">작동기는 FLCC의 <em>전기적 명령</em>을 실제 <em>조종면 변위</em>로 변환한다.</p>
   <div class="split wide">
@@ -1196,7 +1198,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P14 ======================= -->
-<section class="slide" data-sec="1" data-init="actresp">
+<section class="slide" data-sec="1" data-init="actresp" data-keys="2,4">
   <div class="sec-head" data-a><span class="idx">P14</span><h2>작동기 응답특성과 비행제어 영향</h2><span class="en">Actuator dynamics</span></div>
   <p class="key" data-a style="--d:.15s">작동기의 유한한 응답속도와 물리적 한계는 전체 비행제어의 <em>안정성과 성능을 제한</em>한다.</p>
   <div class="split wide">
@@ -1231,7 +1233,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P15 ======================= -->
-<section class="slide" data-sec="1">
+<section class="slide" data-sec="1" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P15</span><h2>항재밍장치의 역할과 한계</h2><span class="en">Anti-jamming</span></div>
   <p class="key" data-a style="--d:.15s">항재밍장치는 GNSS 수신 경로의 간섭 영향을 줄여 <em>항법정보의 가용성</em>을 높이는 지원장비이다.</p>
   <div class="split wide">
@@ -1294,7 +1296,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P16 ======================= -->
-<section class="slide" data-sec="1" data-init="ralt">
+<section class="slide" data-sec="1" data-init="ralt" data-keys="4">
   <div class="sec-head" data-a><span class="idx">P16</span><h2>전파고도계와 고도 정보의 구분</h2><span class="en">Radar altimeter · altitude references</span></div>
   <p class="key" data-a style="--d:.15s">전파고도계의 <em>지표면 상대 고도</em>는 기압고도 및 GNSS 고도와 기준이 다르다.</p>
   <div class="split wide">
@@ -1319,7 +1321,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P17 ======================= -->
-<section class="slide" data-sec="1" data-init="sync">
+<section class="slide" data-sec="1" data-init="sync" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P17</span><h2>장비 간 통신 인터페이스와 시간동기화</h2><span class="en">Interfaces · time synchronization</span></div>
   <p class="key" data-a style="--d:.15s">데이터가 정확히 전달되는 것뿐 아니라 <em>데이터의 의미와 측정 시점</em>이 일치해야 한다.</p>
   <div class="split" style="grid-template-columns:700px 1fr">
@@ -1357,7 +1359,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P18 ======================= -->
-<section class="slide" data-sec="1" data-init="redund">
+<section class="slide" data-sec="1" data-init="redund" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P18</span><h2>이중화, 상태감시 및 고장관리</h2><span class="en">Redundancy · monitoring · fault management</span></div>
   <p class="key" data-a style="--d:.15s">안전한 비행제어에는 <em>고장 검출, 고장 영향 관리, 적절한 기능 전환</em>이 필요하다.</p>
   <div class="split wide">
@@ -1415,7 +1417,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P19 ======================= -->
-<section class="slide" data-sec="2">
+<section class="slide" data-sec="2" data-keys="2,5">
   <div class="sec-head" data-a><span class="idx">P19</span><h2>항공기의 6자유도 운동과 좌표계</h2><span class="en">Six degrees of freedom</span></div>
   <p class="key" data-a style="--d:.15s">비행제어의 대상은 공간에서 <em>병진운동과 회전운동</em>을 하는 항공기이다.</p>
   <div class="split wide">
@@ -1474,7 +1476,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P20 ======================= -->
-<section class="slide" data-sec="2">
+<section class="slide" data-sec="2" data-keys="2,3,4">
   <div class="sec-head" data-a><span class="idx">P20</span><h2>조종면과 항공기 운동의 관계</h2><span class="en">Control surfaces · aircraft motion</span></div>
   <p class="key" data-a style="--d:.15s">조종면은 <em>공력과 모멘트</em>를 변화시켜 항공기의 운동을 제어한다.</p>
   <div class="split wide">
@@ -1539,7 +1541,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P21 ======================= -->
-<section class="slide" data-sec="2" data-init="stab">
+<section class="slide" data-sec="2" data-init="stab" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P21</span><h2>정적 안정성과 동적 안정성</h2><span class="en">Static · dynamic stability</span></div>
   <p class="key" data-a style="--d:.15s">외란에 대한 <em>초기 복원 경향</em>과 시간에 따른 <em>응답의 수렴 여부</em>는 서로 다른 안정성 개념이다.</p>
   <div class="cards c3" data-step="1" style="margin-bottom:18px">
@@ -1575,7 +1577,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P22 ======================= -->
-<section class="slide" data-sec="2" data-init="modes2">
+<section class="slide" data-sec="2" data-init="modes2" data-keys="3">
   <div class="sec-head" data-a><span class="idx">P22</span><h2>항공기의 주요 운동 모드</h2><span class="en">Dynamic modes</span></div>
   <p class="key" data-a style="--d:.15s">항공기의 복합 운동은 대표적인 <em>동적 모드</em>로 나누어 이해할 수 있다.</p>
   <div class="split" style="grid-template-columns:720px 1fr">
@@ -1608,7 +1610,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P23 ======================= -->
-<section class="slide" data-sec="2" data-init="olcl">
+<section class="slide" data-sec="2" data-init="olcl" data-keys="4,5">
   <div class="sec-head" data-a><span class="idx">P23</span><h2>개루프와 폐루프 제어</h2><span class="en">Open loop · closed loop</span></div>
   <p class="key" data-a style="--d:.15s">피드백은 실제 항공기 응답을 이용하여 <em>목표 상태와의 차이를 줄이는</em> 데 사용된다.</p>
   <figure class="fig" style="height:230px;flex:none">
@@ -1659,7 +1661,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P24 ======================= -->
-<section class="slide" data-sec="2" data-init="pid">
+<section class="slide" data-sec="2" data-init="pid" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P24</span><h2>PID 제어의 기본 원리</h2><span class="en">PID control</span></div>
   <p class="key" data-a style="--d:.15s">P · I · D는 <em>현재 오차, 누적 오차, 오차 변화율</em>에 서로 다른 방식으로 반응한다.</p>
   <div class="split" style="grid-template-columns:600px 1fr">
@@ -1697,7 +1699,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P25 ======================= -->
-<section class="slide" data-sec="2" data-init="cascade">
+<section class="slide" data-sec="2" data-init="cascade" data-keys="4">
   <div class="sec-head" data-a><span class="idx">P25</span><h2>내부루프와 외부루프</h2><span class="en">Inner · outer loops</span></div>
   <p class="key" data-a style="--d:.15s">서로 다른 <em>시간척도</em>의 제어 기능을 계층화하면 항공기 운동과 상위 비행목표를 연결할 수 있다.</p>
   <figure class="fig" style="height:290px;flex:none">
@@ -1745,7 +1747,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P26 ======================= -->
-<section class="slide" data-sec="2" data-init="sascas">
+<section class="slide" data-sec="2" data-init="sascas" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P26</span><h2>SAS와 CAS</h2><span class="en">Stability · control augmentation</span></div>
   <p class="key" data-a style="--d:.15s"><em>안정성 증강</em>과 <em>조종성 증강</em>은 서로 관련되지만 설계 목적이 구분된다.</p>
   <div class="split even grow" style="gap:48px">
@@ -1777,7 +1779,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P27 ======================= -->
-<section class="slide" data-sec="2" data-init="apmodes">
+<section class="slide" data-sec="2" data-init="apmodes" data-keys="2,4">
   <div class="sec-head" data-a><span class="idx">P27</span><h2>Autopilot과 비행제어 모드</h2><span class="en">Autopilot modes</span></div>
   <p class="key" data-a style="--d:.15s">자동비행 기능은 비행 목표를 <em>하위 운동 명령</em>으로 변환하고 <em>운용 모드</em>를 관리한다.</p>
   <div class="cards c4" data-step="1" style="margin-bottom:18px">
@@ -1800,7 +1802,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P28 ======================= -->
-<section class="slide" data-sec="2" data-init="trim">
+<section class="slide" data-sec="2" data-init="trim" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P28</span><h2>항공기 모델링, 트림 및 선형화</h2><span class="en">Modeling · trim · linearization</span></div>
   <p class="key" data-a style="--d:.15s">제어법칙을 설계하려면 항공기 동역학을 모델링하고 <em>관심 비행조건에서의 응답</em>을 분석해야 한다.</p>
   <div class="split" style="grid-template-columns:600px 1fr">
@@ -1835,7 +1837,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P29 ======================= -->
-<section class="slide" data-sec="2" data-init="tune">
+<section class="slide" data-sec="2" data-init="tune" data-keys="2,4">
   <div class="sec-head" data-a><span class="idx">P29</span><h2>제어법칙 설계와 게인 조정</h2><span class="en">Design · gain tuning</span></div>
   <p class="key" data-a style="--d:.15s">제어게인은 <em>응답속도 · 안정성 · 명령 추종 · 작동기 사용량</em> 사이의 절충으로 결정한다.</p>
   <div class="split" style="grid-template-columns:560px 1fr">
@@ -1856,7 +1858,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P30 ======================= -->
-<section class="slide" data-sec="2" data-init="sched">
+<section class="slide" data-sec="2" data-init="sched" data-keys="3,5">
   <div class="sec-head" data-a><span class="idx">P30</span><h2>비행영역과 Gain Scheduling</h2><span class="en">Flight envelope · gain scheduling</span></div>
   <p class="key" data-a style="--d:.15s">항공기의 동역학은 <em>비행조건에 따라 달라지므로</em> 설계 조건의 변화에 대한 대응이 필요하다.</p>
   <div class="split" style="grid-template-columns:1fr 620px">
@@ -1883,7 +1885,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P31 ======================= -->
-<section class="slide" data-sec="2" data-init="timeperf">
+<section class="slide" data-sec="2" data-init="timeperf" data-keys="2,6">
   <div class="sec-head" data-a><span class="idx">P31</span><h2>시간영역 성능 평가</h2><span class="en">Time-domain performance</span></div>
   <p class="key" data-a style="--d:.15s">시간응답을 통해 <em>명령 추종과 외란 대응 성능</em>을 직관적으로 평가할 수 있다.</p>
   <div class="split" style="grid-template-columns:520px 1fr">
@@ -1914,7 +1916,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P32 ======================= -->
-<section class="slide" data-sec="2" data-init="bode">
+<section class="slide" data-sec="2" data-init="bode" data-keys="3,5">
   <div class="sec-head" data-a><span class="idx">P32</span><h2>주파수영역 안정성 및 성능 평가</h2><span class="en">Frequency-domain stability</span></div>
   <p class="key" data-a style="--d:.15s">주파수영역 분석은 제어계의 <em>안정 여유와 응답 특성, 지연의 영향</em>을 파악하는 데 활용된다.</p>
   <div class="split" style="grid-template-columns:520px 1fr">
@@ -1945,7 +1947,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= 휴식 ======================= -->
-<section class="slide brk" data-sec="2" data-init="brk">
+<section class="slide brk" data-sec="2" data-init="brk" data-keys="1,2">
   <div class="sec-head" data-a><span class="idx">BREAK</span><h2>휴식 5분</h2><span class="en">Break · 질의 메모</span></div>
   <div class="split even grow" style="gap:60px">
     <div class="col" style="justify-content:center">
@@ -2005,7 +2007,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P33 ======================= -->
-<section class="slide" data-sec="3">
+<section class="slide" data-sec="3" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P33</span><h2>비행제어 검증의 목적과 개발 흐름</h2><span class="en">Verification · development flow</span></div>
   <p class="key" data-a style="--d:.15s">검증은 요구사항을 충족하는 <em>객관적인 증거</em>를 확보하는 활동이다.</p>
   <figure class="fig grow">
@@ -2059,7 +2061,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P34 ======================= -->
-<section class="slide" data-sec="3" data-init="sixdof">
+<section class="slide" data-sec="3" data-init="sixdof" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P34</span><h2>6-DOF 비행 시뮬레이션</h2><span class="en">6-DOF flight simulation</span></div>
   <p class="key" data-a style="--d:.15s">비행 시뮬레이터는 가상의 항공기와 환경에서 <em>조종 입력에 따른 운동을 계산</em>한다.</p>
   <figure class="fig grow">
@@ -2117,7 +2119,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P35 ======================= -->
-<section class="slide" data-sec="3" data-init="senmodel">
+<section class="slide" data-sec="3" data-init="senmodel" data-keys="1,6">
   <div class="sec-head" data-a><span class="idx">P35</span><h2>센서 · 작동기 · 환경 모델</h2><span class="en">Sensor · actuator · environment models</span></div>
   <p class="key" data-a style="--d:.15s">현실적인 검증을 위해 이상적인 운동뿐 아니라 <em>장비와 환경의 비이상적 특성</em>도 모델링한다.</p>
   <div class="split" style="grid-template-columns:520px 1fr">
@@ -2148,7 +2150,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P36 ======================= -->
-<section class="slide" data-sec="3" data-init="mils">
+<section class="slide" data-sec="3" data-init="mils" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P36</span><h2>MILS와 SILS</h2><span class="en">Model · software in the loop</span></div>
   <p class="key" data-a style="--d:.15s">MILS와 SILS는 하드웨어 연동 전에 <em>모델과 구현 소프트웨어의 문제를 조기에</em> 확인하는 환경이다.</p>
   <div class="split even grow" style="gap:48px">
@@ -2185,7 +2187,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P37 ======================= -->
-<section class="slide" data-sec="3">
+<section class="slide" data-sec="3" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P37</span><h2>PILS와 HILS</h2><span class="en">Processor · hardware in the loop</span></div>
   <p class="key" data-a style="--d:.15s">실제 프로세서와 하드웨어를 단계적으로 포함하면 <em>구현 및 인터페이스 수준의 문제</em>를 추가로 확인할 수 있다.</p>
   <table class="tbl" style="font-size:21px">
@@ -2213,7 +2215,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P38 ======================= -->
-<section class="slide" data-sec="3">
+<section class="slide" data-sec="3" data-keys="4">
   <div class="sec-head" data-a><span class="idx">P38</span><h2>HILS 전체 구성 및 폐루프</h2><span class="en">HILS configuration</span></div>
   <p class="key" data-a style="--d:.15s">HILS는 <em>실제 비행제어장비</em>가 가상 항공기와 환경을 대상으로 동작하도록 구성한 시험환경이다.</p>
   <figure class="fig grow">
@@ -2272,7 +2274,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P39 ======================= -->
-<section class="slide" data-sec="3" data-init="rtsim">
+<section class="slide" data-sec="3" data-init="rtsim" data-keys="3,4">
   <div class="sec-head" data-a><span class="idx">P39</span><h2>실시간 시뮬레이션과 시간 일관성</h2><span class="en">Real-time · timing consistency</span></div>
   <p class="key" data-a style="--d:.15s">HILS에서는 모델 계산의 정확성뿐 아니라 <em>가상환경과 실제 장비의 시간적 일관성</em>이 중요하다.</p>
   <div class="split" style="grid-template-columns:1fr 460px;gap:40px">
@@ -2294,7 +2296,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P40 ======================= -->
-<section class="slide" data-sec="3" data-init="ifops">
+<section class="slide" data-sec="3" data-init="ifops" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P40</span><h2>HILS 장비 인터페이스와 시험 운용</h2><span class="en">HILS interfaces · test operation</span></div>
   <p class="key" data-a style="--d:.15s">HILS의 장비 연동은 정상 데이터 교환뿐 아니라 <em>실제 인터페이스 특성의 재현</em>을 고려해야 한다.</p>
   <div class="split even grow" style="gap:48px">
@@ -2336,7 +2338,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P41 ======================= -->
-<section class="slide" data-sec="3" data-init="fault">
+<section class="slide" data-sec="3" data-init="fault" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P41</span><h2>검증 시나리오와 고장주입</h2><span class="en">Test scenarios · fault injection</span></div>
   <p class="key" data-a style="--d:.15s">정상 조건뿐 아니라 <em>예상 가능한 비정상 조건</em>에서도 시스템이 요구사항에 맞게 동작하는지 검증한다.</p>
   <div class="split" style="grid-template-columns:620px 1fr;gap:40px">
@@ -2364,7 +2366,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P42 ======================= -->
-<section class="slide" data-sec="3">
+<section class="slide" data-sec="3" data-keys="2,5">
   <div class="sec-head" data-a><span class="idx">P42</span><h2>지상시험과 비행시험</h2><span class="en">Ground test · flight test</span></div>
   <p class="key" data-a style="--d:.15s">HILS는 중요한 검증 단계이지만 <em>실제 항공기의 통합과 비행환경 검증</em>을 모두 대체할 수 없다.</p>
   <figure class="fig grow">
@@ -2420,7 +2422,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P43 ======================= -->
-<section class="slide" data-sec="4" data-init="integ">
+<section class="slide" data-sec="4" data-init="integ" data-keys="2,3">
   <div class="sec-head" data-a><span class="idx">P43</span><h2>통합 사례: 자동 고도 유지 기능</h2><span class="en">Integrated example</span></div>
   <p class="key" data-a style="--d:.15s">비행제어는 상태 측정부터 제어명령, 실제 운동, 검증에 이르는 <em>전체 폐루프의 개발</em>이다.</p>
   <figure class="fig grow">
@@ -2472,7 +2474,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P44 ======================= -->
-<section class="slide" data-sec="4">
+<section class="slide" data-sec="4" data-keys="5,6">
   <div class="sec-head" data-a><span class="idx">P44</span><h2>핵심 정리 및 질의응답</h2><span class="en">Summary · Q&amp;A</span></div>
   <p class="key" data-a style="--d:.15s">비행제어 엔지니어는 <em>장비와 제어법칙, 검증환경의 상호 관계</em>를 이해해야 한다.</p>
   <div class="split" style="grid-template-columns:780px 1fr;gap:56px">
@@ -3780,8 +3782,20 @@ INIT.integ = function(sl){
     });
     if(s.hasAttribute('data-steps')) mx = Math.max(mx, +s.getAttribute('data-steps'));
     s._max = mx; s._st = 0;
+    /* 클릭 단계: data-keys 에 적힌 단계만 클릭(→)을 기다리고, 나머지 단계는 저절로 이어서 나온다.
+       data-keys 가 없으면 모든 단계가 클릭. */
+    var ks = s.hasAttribute('data-keys')
+      ? s.getAttribute('data-keys').split(',').map(Number).filter(function(v){ return v >= 1 && v <= mx; })
+      : Array.from({length: mx}, function(_, k){ return k + 1; });
+    s._keys = ks; s._v = 0;
+    s.querySelectorAll('aside.note p[data-at]').forEach(function(p){
+      var k = ks.indexOf(+p.getAttribute('data-at'));
+      if(k < 0) return;
+      var c = document.createElement('span'); c.className = 'ck'; c.textContent = '클릭 ' + (k + 1);
+      p.insertBefore(c, p.firstChild);
+    });
     var pp = s.querySelector('.foot .pips');
-    if(pp) for(var k = 0; k < mx; k++) pp.appendChild(document.createElement('i'));
+    if(pp) for(var k = 0; k < ks.length; k++) pp.appendChild(document.createElement('i'));
   });
 
   /* 4. 숫자 올라가기 */
@@ -3817,10 +3831,10 @@ INIT.integ = function(sl){
       e.classList.toggle('hot', list.indexOf(st) >= 0);
     });
     s.querySelectorAll('[data-until]').forEach(function(e){ e.classList.toggle('off', st >= +e.getAttribute('data-until')); });
-    s.querySelectorAll('.foot .pips i').forEach(function(p, k){ p.classList.toggle('on', k < st); });
+    s.querySelectorAll('.foot .pips i').forEach(function(p, k){ p.classList.toggle('on', k < s._v); });
     if(hooks[i].step) try { hooks[i].step(st, dir); } catch(err){ console.error(err); }
     if(i === cur){
-      hud.querySelector('.n').textContent = (i + 1) + ' / ' + total + (s._max ? ' · ' + st + '/' + s._max : '');
+      hud.querySelector('.n').textContent = (i + 1) + ' / ' + total + (s._keys.length ? ' · 클릭 ' + s._v + '/' + s._keys.length : '');
       markNote(); renderClock();
     }
   }
@@ -3850,17 +3864,39 @@ INIT.integ = function(sl){
     var late = el > before + plan[cur];
     notes.querySelector('.top').innerHTML =
       '<b>' + String(cur + 1).padStart(2, '0') + ' / ' + total + '</b>' +
-      (slides[cur]._max ? '<span>단계 <span class="t">' + slides[cur]._st + ' / ' + slides[cur]._max + '</span></span>' : '') +
+      (slides[cur]._keys.length ? '<span>클릭 <span class="t">' + slides[cur]._v + ' / ' + slides[cur]._keys.length + '</span></span>' : '') +
       '<span>이 장 <span class="t">' + mmss(plan[cur]) + '</span></span>' +
       '<span>여기까지 계획 <span class="t">' + mmss(before + plan[cur]) + '</span> / 전체 ' + mmss(planTotal) + '</span>' +
       '<span>경과 <span class="t' + (late ? ' late' : '') + '">' + (clockT0 === null ? '—' : mmss(el)) + '</span></span>';
   }
   setInterval(function(){ if(body.classList.contains('notes')) renderClock(); }, 1000);
 
-  /* 7. 이동 */
+  /* 7. 이동
+     클릭 v 번째(v = 0 은 장에 들어온 직후) 묶음 = 원래 단계 (keys[v-1] .. keys[v]-1).
+     묶음 첫 단계는 클릭과 함께, 나머지는 AUTO 간격으로 저절로 이어서 나온다. */
+  var AUTO_FIRST = 700, AUTO = 1100;
+  function groupEnd(s, v){ return v < s._keys.length ? s._keys[v] - 1 : s._max; }
+  function stopAuto(s){ if(s && s._tm){ clearTimeout(s._tm); s._tm = null; } }
+  function setClick(i, v, play, dir){
+    var s = slides[i], end = groupEnd(s, v);
+    stopAuto(s);
+    s._v = v;
+    if(!play || reduce){ s._st = end; applyStep(i, dir); return; }
+    s._st = v ? s._keys[v - 1] : 0;
+    applyStep(i, dir);
+    (function tick(first){
+      if(s._st >= end) return;
+      s._tm = setTimeout(function(){
+        s._tm = null;
+        if(i !== cur || s._v !== v) return;
+        s._st++; applyStep(i, 1); tick(false);
+      }, first ? AUTO_FIRST : AUTO);
+    })(v === 0);
+  }
   function goTo(n, atEnd){
     if(n < 0 || n >= total) return;
-    if(n === cur){ slides[n]._st = atEnd ? slides[n]._max : 0; applyStep(n, 0); return; }
+    if(n === cur){ setClick(n, atEnd ? slides[n]._keys.length : 0, !atEnd, 0); return; }
+    stopAuto(slides[cur]);
     var prevEl = slides[cur], prevI = cur;
     if(prevEl){
       prevEl.classList.remove('active'); prevEl.classList.add('leaving');
@@ -3876,7 +3912,7 @@ INIT.integ = function(sl){
     next.classList.add('active');
     runCounts(next);
     if(hooks[n].enter) try { hooks[n].enter(atEnd); } catch(err){ console.error(err); }
-    applyStep(n, atEnd ? -1 : 1);
+    setClick(n, atEnd ? next._keys.length : 0, !atEnd, atEnd ? -1 : 1);
     document.dispatchEvent(new CustomEvent('deck:slide', {detail: n}));
     if(clockT0 === null && n > 0) clockT0 = Date.now();
     if(prevEl){ var ro = document.getElementById('rot'); if(ro) ro.classList.add('gone'); }
@@ -3886,12 +3922,12 @@ INIT.integ = function(sl){
   }
   function next(){
     var s = slides[cur];
-    if(s && s._st < s._max){ s._st++; applyStep(cur, 1); return; }
+    if(s && s._v < s._keys.length){ setClick(cur, s._v + 1, true, 1); return; }
     goTo(cur + 1);
   }
   function prev(){
     var s = slides[cur];
-    if(s && s._st > 0){ s._st--; applyStep(cur, -1); return; }
+    if(s && s._v > 0){ setClick(cur, s._v - 1, false, -1); return; }
     goTo(cur - 1, true);
   }
 
@@ -4032,7 +4068,7 @@ INIT.integ = function(sl){
       n.textContent = String(i + 1).padStart(2, '0'); t.textContent = titles[i];
       m.textContent = mmss(plan[i]) + ' · ' + mmss(endAt[i]) + '까지';
       var note = sl.querySelector('aside.note'); bd.innerHTML = note ? note.innerHTML : '';   /* 이 파일 안의 대본 — 외부 입력 아님 */
-      bd.querySelectorAll('p[data-at]').forEach(function(p){ var s = document.createElement('span'); s.className = 'st'; s.textContent = '단계 ' + p.getAttribute('data-at'); p.insertBefore(s, p.firstChild); });
+      /* 클릭 표시(.ck)는 대본 원문에 이미 들어 있다 — 3. 쪽 번호 · 단계 수 */
       h.appendChild(n); h.appendChild(t); h.appendChild(m); li.appendChild(h); li.appendChild(bd);
       li.addEventListener('click', function(){ set(i, true); });
       list.appendChild(li);
@@ -4110,8 +4146,8 @@ INIT.integ = function(sl){
     var start = parseInt((location.hash || '').replace('#', ''), 10);
     goTo(start > 0 && start <= total ? start - 1 : 0);
   }
-  window.__deck = {goTo: goTo, next: next, prev: prev, cur: function(){ return cur; }, step: function(){ return cur >= 0 ? slides[cur]._st : 0; },
-    maxStep: function(i){ return slides[i === undefined ? cur : i]._max; }, total: total, planTotal: planTotal, mode: MODE};
+  window.__deck = {goTo: goTo, next: next, prev: prev, cur: function(){ return cur; }, step: function(){ return cur >= 0 ? slides[cur]._v : 0; }, sub: function(){ return cur >= 0 ? slides[cur]._st : 0; },
+    maxStep: function(i){ return slides[i === undefined ? cur : i]._keys.length; }, maxSub: function(i){ return slides[i === undefined ? cur : i]._max; }, total: total, planTotal: planTotal, mode: MODE};
 })();
 </script>
 </body>
