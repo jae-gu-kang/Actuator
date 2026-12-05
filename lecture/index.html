@@ -612,16 +612,22 @@ body.notes #notes{display:block}
   <p class="key" data-a style="--d:.15s">비행제어는 원하는 항공기 운동을 구현하고, <em>외란에도</em> 필요한 안정성과 조종성을 유지하는 기술이다.</p>
   <div class="split">
     <ul class="pts">
-      <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>명령을 실제 운동으로</b>조종사나 자동비행 기능의 명령을 항공기 운동으로 구현</span></li>
-      <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>안정성 · 명령 추종 · 외란 억제</b>세 가지를 동시에 만족시켜야 한다</span></li>
-      <li data-a style="--d:.5s" data-hot="3"><i>3</i><span><b>예: 돌풍이 불어도</b>고도와 자세를 유지한다</span></li>
-      <li data-a style="--d:.6s" data-hot="4"><i>4</i><span><b>조종계통의 개념적 발전</b>기계식 → 보조 · 증강 → 디지털 Fly-by-Wire</span></li>
+      <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>명령 → 실제 운동</b>조종사 · 자동비행 기능의 명령을 항공기 운동으로 구현한다</span></li>
+      <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>제어가 없으면</b>돌풍 같은 외란에 밀려난 채로 계속 간다</span></li>
+      <li data-a style="--d:.5s" data-hot="3"><i>3</i><span><b>제어가 있으면</b>안정성 · 명령 추종 · 외란 억제 — 돌풍에도 고도와 자세를 유지한다</span></li>
+      <li data-a style="--d:.6s" data-hot="4"><i>4</i><span><b>조종계통의 발전</b>기계식 → 보조 · 증강 → 디지털 Fly-by-Wire (개념적)</span></li>
     </ul>
     <figure class="fig">
       <div class="tagbox"><span class="tag">개념도</span></div>
       <svg viewBox="0 0 1076 680">
-        <path class="ln d" d="M30 200 H1050" style="stroke:var(--accent2)"/>
-        <text class="bs t l" x="30" y="176">목표 비행경로</text>
+        <g data-step="1">
+          <!-- 목표 비행경로: 점선이 왼쪽부터 한 칸씩 찍힌다 (마스크를 계단식으로 연다 — 7+6 간격 → 79칸) -->
+          <mask id="p02-path-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1076" height="680">
+            <path class="draw" pathLength="1" d="M24 200 H1056" fill="none" stroke="#fff" stroke-width="14" style="--dur:2.4s;animation-timing-function:steps(79,end)"/>
+          </mask>
+          <path class="ln d" d="M30 200 H1050" style="stroke:var(--accent2);stroke-width:3" mask="url(#p02-path-m)"/>
+          <text class="bs t l" x="30" y="176" data-a="fade" style="--d:.2s">목표 비행경로</text>
+        </g>
         <g data-until="3"><use href="#ac-side" x="70" y="174" width="110" height="46" class="ac"/></g>
         <g data-step="2">
           <g style="stroke:var(--accent2)">
@@ -651,44 +657,44 @@ body.notes #notes{display:block}
   <aside class="note" data-t="120">
     <p>비행제어가 무엇인지부터 정리하겠습니다. 조종면을 움직이는 것과, 항공기를 <b>원하는 상태로 만드는 것</b>은 다릅니다.</p>
     <p data-at="1">조종사나 자동비행 기능이 명령을 내리면, 그 명령이 실제 항공기 운동으로 나타나야 합니다. 그림의 점선이 우리가 가고 싶은 경로입니다.</p>
-    <p data-at="2">그런데 하늘에는 돌풍 같은 <b>외란</b>이 있습니다. 제어가 없으면 항공기는 밀려난 채로 계속 갑니다. 그래서 비행제어는 안정성, 명령 추종, 외란 억제 세 가지를 함께 다룹니다.</p>
-    <p data-at="3">제어가 있으면 같은 돌풍을 맞아도 다시 목표 경로로 돌아옵니다. 제어가 필요한 이유는 항공기에 동역학이 있고, 비행환경이 계속 바뀌기 때문입니다.</p>
+    <p data-at="2">그런데 하늘에는 돌풍 같은 <b>외란</b>이 있습니다. 제어가 없으면 항공기는 밀려난 채로 계속 갑니다.</p>
+    <p data-at="3">제어가 있으면 같은 돌풍을 맞아도 다시 목표 경로로 돌아옵니다. 그래서 비행제어는 <b>안정성, 명령 추종, 외란 억제</b> 세 가지를 함께 다룹니다. 제어가 필요한 이유는 항공기에 동역학이 있고, 비행환경이 계속 바뀌기 때문입니다.</p>
     <p data-at="4">조종계통은 개념적으로 기계식에서 보조·증강 계통을 거쳐 디지털 Fly-by-Wire 로 발전해 왔습니다. 다만 모든 기종이 같은 길을 거친 것은 아니고, 디지털 제어에 기계적 링크가 함께 남아 있는 구조도 있습니다.</p>
   </aside>
 </section>
 
 <!-- ======================= P03 ======================= -->
-<section class="slide" data-sec="0" data-keys="" data-loop="4" data-loop-ms="1500">
+<section class="slide" data-sec="0" data-keys="1,2,3" data-loop="0" data-loop-ms="1500">
   <div class="sec-head" data-a><span class="idx">P03</span><h2>항법 · 유도 · 제어(GNC)의 관계</h2><span class="en">Navigation · Guidance · Control</span></div>
   <p class="key" data-a style="--d:.15s"><em>항법</em>은 상태를 추정하고, <em>유도</em>는 목표 운동을 결정하며, <em>제어</em>는 이를 실현한다.</p>
   <div class="cards c3" style="margin-bottom:26px">
-    <div class="card" data-a style="--d:.3s" data-hot="1" data-cs="1"><span class="no">NAVIGATION · 항법</span><h3>지금 어디에, 어떤 자세로?</h3><p>현재 위치 · 속도 · 자세를 추정</p></div>
-    <div class="card" data-a style="--d:.4s" data-hot="2" data-cs="2"><span class="no">GUIDANCE · 유도</span><h3>어디로 가야 하나?</h3><p>목표 방향 · 경로와 필요한 운동 명령을 결정</p></div>
-    <div class="card" data-a style="--d:.5s" data-hot="3" data-cs="3 4"><span class="no">CONTROL · 제어</span><h3>무엇을 움직여야 하나?</h3><p>운동 명령을 조종면 명령으로 바꿈</p></div>
+    <div class="card" data-a style="--d:.3s" data-hot="1"><span class="no">NAVIGATION · 항법</span><h3>지금 어디에, 어떤 자세로?</h3><p>현재 위치 · 속도 · 자세를 추정</p></div>
+    <div class="card" data-a style="--d:.4s" data-hot="2"><span class="no">GUIDANCE · 유도</span><h3>어디로 가야 하나?</h3><p>목표 방향 · 경로와 필요한 운동 명령을 결정</p></div>
+    <div class="card" data-a style="--d:.5s" data-hot="3"><span class="no">CONTROL · 제어</span><h3>무엇을 움직여야 하나?</h3><p>운동 명령을 조종면 명령으로 바꿈</p></div>
   </div>
   <figure class="fig grow">
     <div class="tagbox"><span class="tag">개념도 · 기능 분할은 기종마다 다름</span></div>
     <svg viewBox="0 0 1700 400">
       <g data-a="fade" style="--d:.6s">
         <rect class="bx f" x="0" y="40" width="200" height="86" rx="6"/><text class="bt" x="100" y="83">임무 · 목표</text>
-        <g data-hot="2" data-cs="2"><rect class="bx" x="290" y="40" width="220" height="86" rx="6"/><text class="bt" x="400" y="83">유도</text></g>
-        <g data-hot="3" data-cs="3"><rect class="bx" x="600" y="40" width="220" height="86" rx="6"/><text class="bt" x="710" y="83">제어</text></g>
-        <g data-hot="3" data-cs="4"><rect class="bx" x="910" y="40" width="200" height="86" rx="6"/><text class="bt" x="1010" y="83">작동기</text></g>
+        <g data-cs="2"><rect class="bx" x="290" y="40" width="220" height="86" rx="6"/><text class="bt" x="400" y="83">유도</text></g>
+        <g data-cs="3"><rect class="bx" x="600" y="40" width="220" height="86" rx="6"/><text class="bt" x="710" y="83">제어</text></g>
+        <g data-cs="4"><rect class="bx" x="910" y="40" width="200" height="86" rx="6"/><text class="bt" x="1010" y="83">작동기</text></g>
         <rect class="bx k" data-cs="5" x="1200" y="40" width="250" height="86" rx="6"/><text class="bt k" x="1325" y="83">항공기</text>
-        <g data-hot="1" data-cs="1"><rect class="bx" x="740" y="270" width="300" height="86" rx="6"/><text class="bt" x="890" y="313">센서 · 항법</text></g>
+        <g data-cs="1"><rect class="bx" x="740" y="270" width="300" height="86" rx="6"/><text class="bt" x="890" y="313">센서 · 항법</text></g>
       </g>
-      <g data-step="1">
-        <path class="ln ar draw" pathLength="1" d="M740 313 H400 V132"/>
-        <path class="ln ar draw" pathLength="1" d="M710 313 V132"/>
+      <g>
+        <path class="ln ar draw" pathLength="1" style="--d:.7s" d="M740 313 H400 V132"/>
+        <path class="ln ar draw" pathLength="1" style="--d:.7s" d="M710 313 V132"/>
         <circle cx="710" cy="313" r="6" fill="#111"/>
         <text class="bs" x="560" y="345">추정 상태 (위치 · 속도 · 자세)</text>
       </g>
-      <g data-step="2"><path class="ln ar draw" pathLength="1" d="M200 83 H284"/><text class="bs" x="245" y="20">목표 고도</text>
-        <path class="ln ar draw" pathLength="1" style="--d:.3s" d="M510 83 H594"/><text class="bs" x="555" y="20">운동 명령</text></g>
-      <g data-step="3"><path class="ln ar draw" pathLength="1" d="M820 83 H904"/><text class="bs" x="862" y="20">조종면 명령</text>
-        <path class="ln ar draw" pathLength="1" style="--d:.3s" d="M1110 83 H1194"/><text class="bs" x="1155" y="20">변위</text></g>
-      <g data-step="4">
-        <path id="p03-fb" class="ln o w ar o draw" pathLength="1" d="M1325 126 V313 H1046"/>
+      <g><path class="ln ar draw" pathLength="1" style="--d:.9s" d="M200 83 H284"/><text class="bs" x="245" y="20">목표 고도</text>
+        <path class="ln ar draw" pathLength="1" style="--d:1.1s" d="M510 83 H594"/><text class="bs" x="555" y="20">운동 명령</text></g>
+      <g><path class="ln ar draw" pathLength="1" style="--d:1.3s" d="M820 83 H904"/><text class="bs" x="862" y="20">조종면 명령</text>
+        <path class="ln ar draw" pathLength="1" style="--d:1.5s" d="M1110 83 H1194"/><text class="bs" x="1155" y="20">변위</text></g>
+      <g>
+        <path id="p03-fb" class="ln o w ar o draw" pathLength="1" style="--d:1.7s" d="M1325 126 V313 H1046"/>
         <text class="bs o" x="1190" y="296">항공기 운동을 다시 측정</text>
         <text x="1540" y="250" class="bt" style="font-size:44px;fill:var(--accent);font-weight:900">폐루프</text>
         <text x="1540" y="296" class="bs">Closed Loop</text>
@@ -703,7 +709,7 @@ body.notes #notes{display:block}
     <p data-at="1"><b>항법</b>은 "지금 어디에, 어떤 자세로 있는가"에 답합니다. 항법장비와 대기자료계통이 현재 상태를 추정해서 유도와 제어 <b>양쪽에</b> 줍니다.</p>
     <p data-at="2"><b>유도</b>는 "어디로 가야 하는가"입니다. 목표 고도와 현재 상태를 보고 필요한 운동 명령, 예를 들어 피치각 명령을 만듭니다.</p>
     <p data-at="3"><b>제어</b>는 "무엇을 움직여야 하는가"입니다. 운동 명령을 조종면 명령으로 바꾸고, 작동기가 실제로 조종면을 움직입니다.</p>
-    <p data-at="4">그리고 항공기가 움직인 결과를 센서가 다시 잽니다. 이렇게 고리가 닫히는 것이 <b>폐루프</b>입니다. 다만 기능을 어디서 나누고 명령을 어떤 형태로 주고받는지는 기종마다 다를 수 있습니다.</p>
+    <p>그리고 아래 그림처럼 항공기가 움직인 결과를 센서가 다시 잽니다. 이렇게 고리가 닫히는 것이 <b>폐루프</b>입니다. 다만 기능을 어디서 나누고 명령을 어떤 형태로 주고받는지는 기종마다 다를 수 있습니다.</p>
     <p>그렇다면 이러한 기능을 구현하려면 어떤 장비가 필요한지 살펴보겠습니다.</p>
   </aside>
 </section>
@@ -755,8 +761,8 @@ body.notes #notes{display:block}
         <text class="bs o l" x="0" y="14" style="font-size:18px;letter-spacing:.2em">입력 · 센서</text>
         <g data-a="left" style="--d:0s" data-cs="1"><rect class="bx f" x="0" y="40" width="330" height="64" rx="6"/><text class="bt" x="165" y="72">조종 · 유도 명령</text></g>
         <g data-a="left" style="--d:.1s" data-cs="1"><rect class="bx" x="0" y="124" width="330" height="64" rx="6"/><text class="bt" x="165" y="156">INS · 관성항법</text></g>
-        <g data-a="left" style="--d:.2s" data-hot="5" data-cs="1"><rect class="bx t dash" x="0" y="208" width="130" height="64" rx="6"/><text class="bt" x="65" y="240" style="font-size:19px">항재밍</text></g>
-        <path class="ln t ar t" d="M132 240 H146" data-a="fade" style="--d:.2s"/>
+        <g data-a="left" style="--d:.2s" data-cs="1"><rect class="bx" x="0" y="208" width="130" height="64" rx="6"/><text class="bt" x="65" y="240" style="font-size:19px">항재밍</text></g>
+        <path class="ln ar" d="M132 240 H146" data-a="fade" style="--d:.2s"/>
         <g data-a="left" style="--d:.2s" data-cs="1"><rect class="bx" x="150" y="208" width="180" height="64" rx="6"/><text class="bt" x="240" y="240">GNSS 수신기</text></g>
         <g data-a="left" style="--d:.3s" data-cs="1"><rect class="bx" x="0" y="292" width="330" height="64" rx="6"/><text class="bt" x="165" y="324">ADC · 대기자료</text></g>
         <g data-a="left" style="--d:.4s" data-cs="1"><rect class="bx" x="0" y="376" width="330" height="64" rx="6"/><text class="bt" x="165" y="408">전파고도계</text></g>
@@ -933,8 +939,8 @@ body.notes #notes{display:block}
     <p>FLCC 안의 소프트웨어는 어떻게 돌까요?</p>
     <p data-at="1">매 주기마다 입력 처리, 상태와 모드 관리, 제어법칙, 출력 처리를 차례로 수행합니다. 이것이 정해진 주기로 계속 반복됩니다.</p>
     <p data-at="2">시간축으로 펼쳐 보면, 센서마다 갱신주기가 다르고 어떤 데이터는 주기와 상관없이 비동기로 들어옵니다. 제어 태스크는 정해진 주기로 돕니다.</p>
-    <p data-at="3">여기서 봐야 할 것이 <b>실행시간</b>과 <b>마감(Deadline)</b>입니다. 빠른 CPU 가 있다고 실시간성이 저절로 생기지 않습니다. 실행시간과 통신 지연이 제한 안에 있어야 합니다.</p>
-    <p data-at="4">또 명령이 나가는 시점이 주기마다 조금씩 흔들리는 <b>Jitter</b>, 그리고 제어법칙이 쓰는 데이터가 얼마나 오래된 것인지, 즉 <b>데이터 최신성</b>도 봐야 합니다. 한 계산 안에서 쓰는 데이터끼리 시간이 맞아야 합니다.</p>
+    <p data-at="3">여기서 봐야 할 것이 <b>실행시간</b>과 <b>마감(Deadline)</b>입니다. 빠른 CPU 가 있다고 실시간성이 저절로 생기지 않습니다. 실행시간과 통신 지연이 제한 안에 있어야 합니다. 주황 세로선이 각 주기의 끝, 마감입니다. 그림은 모든 계산이 마감 전에 끝나는 <b>정상</b> 상황이고, 마감을 넘기는 Overrun 은 P39 에서 보겠습니다.</p>
+    <p data-at="4">또 명령이 나가는 시점이 주기마다 조금씩 흔들리는 <b>Jitter</b>, 그리고 제어법칙이 쓰는 데이터가 측정된 지 얼마나 지났는지, 즉 <b>측정 후 경과시간(데이터 최신성)</b>도 봐야 합니다. 한 계산 안에서 쓰는 데이터끼리 시간이 맞아야 합니다.</p>
   </aside>
 </section>
 
@@ -1365,7 +1371,7 @@ body.notes #notes{display:block}
     <p>장비들이 서로 어떻게 데이터를 주고받는지 보겠습니다.</p>
     <p data-at="1">통신 방식의 예로 MIL-STD-1553B, CAN, RS-422, Ethernet 등이 있습니다. 일반적인 예시이고, 우리 체계에 모두 쓰인다는 뜻은 아닙니다.</p>
     <p data-at="2">방식보다 중요한 것이 <b>ICD, 인터페이스 통제문서</b>입니다. 메시지 구조, 단위, 부호, 주기, 유효성을 정합니다. ICD 를 검토할 때는 데이터 정의뿐 아니라 주기, 최대 지연, 유효성 규칙까지 확인해야 합니다. P05 에서 말씀드린 단위 · 부호 문제를 막는 문서입니다.</p>
-    <p data-at="3">그리고 시간 문제입니다. 여러 센서가 서로 다른 시점에 데이터를 만들고, FLCC 는 같은 제어주기에 그것을 받습니다. 그림의 주황 막대처럼 <b>데이터마다 나이가 다릅니다</b>. 수신 시점과 측정 시점은 다를 수 있습니다.</p>
+    <p data-at="3">그리고 시간 문제입니다. 여러 센서가 서로 다른 시점에 데이터를 만들고, FLCC 는 같은 제어주기에 그것을 받습니다. 그림의 주황 막대처럼 <b>데이터마다 측정 후 경과시간이 다릅니다</b>. 수신 시점과 측정 시점은 다를 수 있습니다.</p>
     <p data-at="4">예를 들어 기동 중에 자세 측정값과 가속도 측정값의 시점이 다르면 오차가 생깁니다. 그래서 <b>타임스탬프</b>를 붙이고, 필요하면 PPS 나 PTP 같은 공통 시간 기준으로 장비들의 시계를 맞춥니다.</p>
   </aside>
 </section>
@@ -2667,7 +2673,7 @@ INIT.flcc = function(sl){
   T(g, 660, 50, '← 주기', 'bs l', {style: 'font-size:16px'});
 };
 
-/* P07 — 센서 갱신 · 제어 태스크 · 마감 · Jitter · 데이터 나이 */
+/* P07 — 센서 갱신 · 제어 태스크 · 마감 · Jitter · 측정 후 경과시간 */
 INIT.rt = function(sl){
   var svg = sl.querySelector('#p07-svg'), X0 = 210, P = 280, NF = 5;
   var rows = [['센서 A (빠름)', 50], ['센서 B (비동기)', 122], ['제어 태스크', 200], ['명령 출력', 280]];
@@ -2688,14 +2694,14 @@ INIT.rt = function(sl){
     E('path', {d: 'M' + e0 + ' 217 V286', 'class': 'ln ar', style: 'stroke-width:2'}, svg);
   }
   /* 지금 시각을 훑는 커서 */
-  E('line', {x1: X0, x2: X0, y1: 14, y2: 336, 'class': 'cursor', stroke: '#FF4D00', 'stroke-width': 3}, svg);
+  E('line', {x1: X0, x2: X0, y1: 14, y2: 336, 'class': 'cursor', stroke: '#6F6C66', 'stroke-width': 2, 'stroke-dasharray': '6 5'}, svg);   /* 지금 시각 — 회색 (주황 = 마감) */
   /* 3단계: 실행시간 · Deadline */
   var g3 = E('g', {'data-step': 3}, svg), f1 = X0 + P + 12 + jit[1];
   E('path', {d: 'M' + f1 + ' 170 V162 H' + (f1 + len[1]) + ' V170', 'class': 'pl-al k', style: 'stroke-width:2.5'}, g3);
   T(g3, f1 + len[1] / 2, 152, '실행시간', 'pl-ann k', {'text-anchor': 'middle'});
   for(f = 1; f <= NF; f++) E('path', {d: 'M' + (X0 + f * P) + ' 176 V226', 'class': 'ln o', style: 'stroke-width:4'}, g3);
-  T(g3, X0 + P + 8, 254, 'Deadline', 'pl-ann', {'text-anchor': 'start'});
-  /* 4단계: Jitter · 데이터 나이 */
+  T(g3, X0 + P + 8, 254, 'Deadline = 주기 끝', 'pl-ann', {'text-anchor': 'start'});
+  /* 4단계: Jitter · 측정 후 경과시간 (쓰는 값이 언제 잰 것인가) */
   var g4 = E('g', {'data-step': 4}, svg), F3 = X0 + 3 * P;
   var offs = ends.map(function(e, k){ return e - (X0 + k * P); }), mn = Math.min.apply(null, offs), mx = Math.max.apply(null, offs);
   offs.forEach(function(o){ E('line', {x1: F3 + o, x2: F3 + o, y1: 290, y2: 312, stroke: '#FF4D00', 'stroke-width': 3, opacity: .7}, g4); });
@@ -2703,7 +2709,7 @@ INIT.rt = function(sl){
   T(g4, F3 + (mn + mx) / 2 + 60, 302, 'Jitter', 'pl-ann', {'text-anchor': 'start'});
   var t3 = X0 + 4 * P + 12 + jit[4], last = bT.filter(function(b){ return b < t3; }).pop();
   E('path', {d: 'M' + last + ' 140 C' + last + ' 166 ' + (t3 - 20) + ' 150 ' + t3 + ' 180', 'class': 'ln o ar o', style: 'stroke-width:3'}, g4);
-  T(g4, (last + t3) / 2 + 30, 158, '데이터 나이', 'pl-ann', {'text-anchor': 'middle'});
+  T(g4, last - 14, 166, '측정 후 경과시간', 'pl-ann', {'text-anchor': 'end'});
 };
 
 /* P08 — IMU 상자 · 축 · 자이로 · 비력 · 오차 */
@@ -3007,7 +3013,7 @@ INIT.ralt = function(sl){
   return {enter: function(){ last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }, leave: function(){ cancelAnimationFrame(raf); }};
 };
 
-/* P17 — 센서마다 다른 데이터 나이 · 타임스탬프 · 공통 시간 기준 */
+/* P17 — 센서마다 다른 측정 후 경과시간 · 타임스탬프 · 공통 시간 기준 */
 INIT.sync = function(sl){
   var svg = sl.querySelector('#p17-svg'), X0 = 170, X1 = 960, K = 560;
   var rows = [['센서 1 · IMU', 140, 60, 180], ['센서 2 · ADC', 230, 130, 210], ['센서 3 · 항법', 320, 200, 300]];
@@ -3026,7 +3032,7 @@ INIT.sync = function(sl){
   T(svg, K + 10, 470, '제어주기 k 시작 — 가장 최근 값을 쓴다', 'pl-ann', {'text-anchor': 'start'});
   used.forEach(function(u, i){
     E('rect', {x: u[0], y: u[1] - 26, width: K - u[0], height: 10, fill: '#FF4D00', 'data-a': 'grow', style: '--d:' + (.4 + i * .2) + 's;transform-origin:right'}, svg);
-    T(svg, u[0] - 12, u[1] - 16, '나이', 'pl-ann', {'text-anchor': 'end', style: 'font-size:15px'});
+    T(svg, u[0] - 12, u[1] - 16, '경과시간', 'pl-ann', {'text-anchor': 'end', style: 'font-size:15px'});
   });
   var g4 = E('g', {'data-step': 4}, svg);
   T(g4, 156, 57, 'PPS · PTP', 'bt r', {style: 'font-size:18px;fill:#0097B2'});
@@ -3650,7 +3656,7 @@ INIT.rtsim = function(sl){
   T(g4, X0 + 4 * P + 40, 110, 'Overrun — 마감을 넘김', 'pl-ann', {'text-anchor': 'start'});
   E('rect', {x: X0, y: 486, width: 960, height: 60, rx: 8, 'class': 'bx o', style: 'fill:#FFF3EC'}, g4);
   T(g4, X0 + 20, 516, '시험환경이 인위적인 지연을 추가한 것 → 실시간성 · 오버런 기록으로 시험 유효성을 판단', 'bt l', {style: 'font-size:19px'});
-  E('line', {x1: X0, x2: X0, y1: 30, y2: 440, 'class': 'cursor', stroke: '#FF4D00', 'stroke-width': 3, style: 'animation-duration:7s'}, svg);
+  E('line', {x1: X0, x2: X0, y1: 30, y2: 440, 'class': 'cursor', stroke: '#6F6C66', 'stroke-width': 2, 'stroke-dasharray': '6 5', style: 'animation-duration:7s'}, svg);
 };
 
 /* P40 — 신호 형태 · 점검표 */
@@ -3857,8 +3863,9 @@ INIT.integ = function(sl){
   /* 5-1. 순환 강조: data-loop="n" 인 장은 n 단계부터 [data-cs="k"] 를 k = 1, 2, … 차례로
      강조하며 다음 클릭 전까지 계속 돈다 (순차 · 순환 설명). data-loop-ms = 한 칸 시간 */
   function loopSync(i){
-    var s = slides[i], from = +s.getAttribute('data-loop') || 0;
-    if(!from) return;
+    var s = slides[i];
+    if(!s.hasAttribute('data-loop')) return;
+    var from = +s.getAttribute('data-loop') || 0;   /* 0 = 장에 들어오자마자 */
     var on = i === cur && s._st >= from && MODE === 'deck';
     if(on && !s._lt){
       var els = [].slice.call(s.querySelectorAll('[data-cs]')), n = 0;

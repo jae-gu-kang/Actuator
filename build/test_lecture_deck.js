@@ -111,13 +111,14 @@ async function sweep(page, tag){
       const mx = window.__deck.maxSub(i), ats = [...s.querySelectorAll('aside.note p[data-at]')].map(p => +p.getAttribute('data-at'));
       return ats.some(a => a > mx) ? i + 1 : 0; }).filter(Boolean));
     rec('대본 단계 표시가 실제 단계 안에 있음', atBad.length === 0, atBad.join(','));
-    /* 클릭 단계: 번호 목록이 있는 장 = 번호 항목이 처음 강조되는 단계마다 (표지는 Q1–Q3),
+    /* 클릭 단계: 번호 목록 · 분류 카드가 있는 장 = 항목이 처음 강조되는 단계마다 (표지는 Q1–Q3),
        번호 목록이 없는 장 = 1–2번. 클릭마다 그 순간 읽을 대본 문단이 있어야 한다 */
     const keyBad = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((s, i) => {
       const ks = (s.getAttribute('data-keys') || '').split(',').filter(Boolean).map(Number);
       const ats = [...s.querySelectorAll('aside.note p[data-at]')].map(p => +p.getAttribute('data-at'));
       const isNum = c => /^(Q?\d{1,2})$/.test(c.textContent.trim()) && (c.tagName === 'I' || c.classList.contains('n'));
-      const items = [...s.querySelectorAll('[data-hot],[data-step]')].filter(e => !e.closest('aside') && [...e.children].some(isNum));
+      /* 번호 항목 + 분류 카드(.card[data-hot], 예: P03 항법 · 유도 · 제어) */
+      const items = [...s.querySelectorAll('[data-hot],[data-step]')].filter(e => !e.closest('aside') && ([...e.children].some(isNum) || (e.classList.contains('card') && e.hasAttribute('data-hot'))));
       const first = [...new Set(items.map(e => e.hasAttribute('data-hot') ? Math.min(...e.getAttribute('data-hot').split(',').map(Number)) : +e.getAttribute('data-step')))].sort((a, b) => a - b);
       const okN = first.length ? ks.join() === first.join() : ks.length <= 2;
       return (!okN || ks.some(k => ats.indexOf(k) < 0) || (window.__deck.maxSub(i) && !s.hasAttribute('data-keys'))) ? i + 1 + ':' + ks + '/' + first : 0; }).filter(Boolean));
@@ -175,9 +176,16 @@ async function sweep(page, tag){
     await page.evaluate(n => window.__deck.goTo(n + 1), lastLoop); await sleep(ms0 = 1300);
     const stopped = await page.evaluate(() => document.querySelectorAll('.cy').length === 0);
     rec('순환 강조: ' + loopIdx.length + '장에서 단계가 차례로 돌고, 장을 떠나면 멈춤', loopIdx.length >= 10 && loopBad.length === 0 && stopped, loopBad.join(' ') + (stopped ? '' : ' 떠난 뒤에도 .cy'));
-    await page.evaluate(n => window.__deck.goTo(n), loopIdx[0]); await sleep(60);
+    const lateIdx = await page.evaluate(() => [...document.querySelectorAll('.slide')].findIndex(s => +s.getAttribute('data-loop') > 1));
+    await page.evaluate(n => window.__deck.goTo(n), lateIdx); await sleep(60);
     const preLoop = await page.evaluate(() => document.querySelectorAll('.slide.active .cy').length === 0);
-    rec('순환 강조: 그림이 다 나오기 전에는 돌지 않음', preLoop);
+    /* data-loop="0" (P03 아래 GNC 고리) 은 들어오자마자 돌고, 위 카드는 클릭으로만 강조 */
+    await page.evaluate(() => window.__deck.goTo(2)); await sleep(80);
+    const p03 = await page.evaluate(() => { const s = document.querySelectorAll('.slide')[2];
+      return { cy: s.querySelectorAll('.cy').length, cardCy: s.querySelectorAll('.card.cy').length, hot: s.querySelectorAll('.card.hot').length }; });
+    await page.keyboard.press('ArrowRight'); await sleep(80);
+    const p03b = await page.evaluate(() => [...document.querySelectorAll('.slide')[2].querySelectorAll('.card.hot .no')].map(e => e.textContent).join());
+    rec('순환 강조: 그림이 다 나오기 전에는 돌지 않음 · P03 고리는 처음부터 · 카드는 클릭', preLoop && p03.cy > 0 && p03.cardCy === 0 && p03.hot === 0 && /NAVIGATION/.test(p03b), JSON.stringify(p03) + p03b);
     const s21 = 20;   /* 21장 P19: 클릭 1 · 2 → 3 · 4 · 5 는 자동 */
     await page.evaluate(n => window.__deck.goTo(n), s21); await sleep(60);
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(60);
