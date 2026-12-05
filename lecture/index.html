@@ -2974,7 +2974,10 @@ INIT.actresp = function(sl){
   var g3 = E('g', {'data-step': 3}, svg);
   var wCmd = pw.line([], 'pl-c', {}, g3), wRes = pw.line([], 'pl-y', {}, g3);
   var rd = T(g3, 1120, 446, '', 'pl-ann', {'text-anchor': 'end'});
-  T(ps.g, 1110, 200, '- - 명령', 'pl-l', {'text-anchor': 'end'});
+  var lagG = E('g', {}, g3), lagA = E('path', {'class': 'pl-al', style: 'stroke-width:2.5;marker-start:url(#aho);marker-end:url(#aho)'}, lagG),
+      lagC = E('line', {stroke: '#111', 'stroke-width': 1.5, 'stroke-dasharray': '3 3'}, lagG), lagR = E('line', {stroke: '#FF4D00', 'stroke-width': 1.5, 'stroke-dasharray': '3 3'}, lagG),
+      lagT = T(lagG, 0, 0, '지연', 'pl-ann', {'text-anchor': 'middle'});
+  T(ps.g, 1110, 200, '— 명령', 'pl-l', {'text-anchor': 'end'});   /* 명령선은 검은 실선 */
   T(ps.g, 1110, 226, '— 실제', 'pl-ann', {'text-anchor': 'end'});
   var btns = [].slice.call(sl.querySelectorAll('.seg button'));
   function draw(){
@@ -2986,7 +2989,7 @@ INIT.actresp = function(sl){
     var a = null, b = null;
     for(var i = 1; i < s.length; i++){ var r = (s[i][1] - s[i - 1][1]) / (s[i][0] - s[i - 1][0]); if(r > R * .98){ if(a === null) a = s[i - 1]; b = s[i]; } }
     if(a && b && b[0] - a[0] > .02){
-      slope.setAttribute('d', 'M' + ps.sx(a[0] - .03) + ' ' + ps.sy(a[1] - R * .03) + ' L' + ps.sx(b[0] + .05) + ' ' + ps.sy(b[1] + R * .05));
+      slope.setAttribute('d', 'M' + ps.sx(a[0]) + ' ' + ps.sy(a[1]) + ' L' + ps.sx(b[0] + .03) + ' ' + ps.sy(Math.min(11.5, b[1] + R * .03)));
       slopeT.setAttribute('x', ps.sx(b[0]) + 24); slopeT.setAttribute('y', ps.sy(b[1] / 2) + 6); slopeT.textContent = '속도 제한 — 기울기가 일정 (' + R + ' °/s)';
     } else { slope.setAttribute('d', ''); slopeT.setAttribute('x', ps.sx(.3)); slopeT.setAttribute('y', ps.sy(4)); slopeT.textContent = '속도 제한에 걸리지 않음'; }
     var cmd = function(t){ return 5 * Math.sin(2 * Math.PI * f * t); };
@@ -2998,6 +3001,13 @@ INIT.actresp = function(sl){
     last.forEach(function(p){ if(p[1] > mx){ mx = p[1]; tm = p[0]; } if(p[1] < mn) mn = p[1]; });
     var tc = (Math.floor(tm * f - .25) + .25) / f, lag = ((tm - tc) % P + P) % P;
     rd.textContent = (f < 1 ? '저주파' : '고주파') + ' · 진폭비 ' + ((mx - mn) / 10).toFixed(2) + ' · 위상 지연 ' + Math.round(360 * f * lag) + '°';
+    /* 명령 꼭짓점(검정 점선)과 실제 꼭짓점(주황 점선) 사이를 화살표로 — 오른쪽 위 수치와 겹치지 않게 앞쪽 주기에 */
+    var thr = f < 1 ? .4 : .9, tcp = (Math.ceil(thr * f - .25) + .25) / f;
+    var xc = pw.sx(tcp), xr = pw.sx(tcp + lag), yA = pw.sy(6.1);
+    lagC.setAttribute('x1', xc); lagC.setAttribute('x2', xc); lagC.setAttribute('y1', pw.sy(5)); lagC.setAttribute('y2', yA);
+    lagR.setAttribute('x1', xr); lagR.setAttribute('x2', xr); lagR.setAttribute('y1', pw.sy(mx)); lagR.setAttribute('y2', yA);
+    lagA.setAttribute('d', 'M' + xc + ' ' + yA + ' H' + xr);
+    lagT.setAttribute('x', (xc + xr) / 2); lagT.setAttribute('y', yA - 12);
     btns.forEach(function(bt){ bt.classList.toggle('on', +bt.getAttribute('data-f') === f); });
   }
   sl.querySelector('#p14-w').addEventListener('input', draw);
