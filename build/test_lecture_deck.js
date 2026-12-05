@@ -1,0 +1,260 @@
+#!/usr/bin/env node
+/* Verification of lecture/index.html (「비행제어 개론」 신입사원 교육 장표)
+ *
+ * 발표 중에 실제로 일어나는 조작을 재현한다: → 로 단계 · 장 넘기기, ← 로 되돌리기,
+ * 키 자동 반복, 대본(N), 폰 대본(?script), 슬라이더 · 버튼 조작, 인쇄 · 모션감소.
+ *
+ *   node build/test_lecture_deck.js [경로]
+ *
+ * 종료 코드: 0 = 통과, 1 = 장표에 결함, 2 = 테스트 자체가 깨짐 */
+const puppeteer = require('puppeteer-core');
+const path = require('path');
+
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const FILE = 'file://' + path.resolve(process.argv[2] ||
+  path.join(__dirname, '..', 'lecture', 'index.html'));
+const SLIDES = 48;
+const PLAN = 110 * 60;                 /* 강의 110분 (휴식 5분 포함) */
+
+const results = [];
+function rec(name, pass, detail){
+  results.push({ name, pass, detail: detail || '' });
+  console.log((pass ? '  \x1b[32mPASS\x1b[0m ' : '  \x1b[31mFAIL\x1b[0m ') + name + (detail ? ('  — ' + detail) : ''));
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pos = page => page.evaluate(() => [window.__deck.cur(), window.__deck.step()]);
+/* 외부 글꼴 · QR 라이브러리를 못 받는 환경의 잡음은 장표 결함이 아니다 */
+const netNoise = /net::ERR_|Failed to load resource/i;
+
+/* 등장 모션이 끝날 때까지 기다린다 (무한 반복 모션은 제외) */
+async function settle(page, i){
+  await page.waitForFunction(n => {
+    const sl = document.querySelectorAll('.slide')[n];
+    return [...sl.getAnimations({ subtree: true })].every(a =>
+      a.playState !== 'running' || a.effect.getTiming().iterations === Infinity);
+  }, { timeout: 15000 }, i);
+  await sleep(80);
+}
+
+/* 한 장씩 마지막 단계까지 열고 잰다:
+ * (1) 무대(1920×1080) 밖으로 나간 요소
+ * (2) 다 나온 뒤에도 투명한 [data-a] · [data-step] 요소 (기하 검사는 opacity 를 못 본다)
+ *     — data-until 로 일부러 거둔 요소, display:none 인 시나리오 묶음은 제외 */
+async function sweep(page, tag){
+  let hidMax = 0, hidWhere = '', seenAll = 0, overWorst = 0, overWhere = '';
+  for(let i = 0; i < SLIDES; i++){
+    await page.evaluate(n => window.__deck.goTo(n, true), i);
+    await settle(page, i);
+    const r = await page.evaluate(n => {
+      const sl = document.querySelectorAll('.slide')[n], box = sl.getBoundingClientRect();
+      let worst = 0, who = '', hid = 0, seen = 0, hidWho = '';
+      sl.querySelectorAll('[data-a],[data-step]').forEach(el => {
+        if(el.closest('[data-until].off') || el.closest('aside.note')) return;
+        const cs = getComputedStyle(el);
+        if(cs.display === 'none' || el.closest('[style*="display: none"]')) return;
+        seen++;
+        /* 조상까지 곱한 실제 불투명도 */
+        let op = 1; for(let e = el; e && e !== sl; e = e.parentElement) op *= parseFloat(getComputedStyle(e).opacity);
+        if(op < .5 && !el.closest('.faded')){ hid++; hidWho = el.tagName + '.' + (el.getAttribute('class') || '') + '[' + (el.getAttribute('data-step') || '') + ']'; }
+      });
+      sl.querySelectorAll('*').forEach(el => {
+        if(el.closest('svg') && el.tagName.toLowerCase() !== 'svg') return;
+        if(el.closest('aside.note') || el.closest('.marquee .track')) return;
+        const b = el.getBoundingClientRect();
+        if(!b.width && !b.height) return;
+        const d = Math.max(b.bottom - box.bottom, b.right - box.right, box.top - b.top, box.left - b.left);
+        if(d > worst){ worst = d; who = el.tagName + '.' + (el.getAttribute('class') || '').slice(0, 30); }
+      });
+      return { worst: Math.round(worst), who, hid, seen, hidWho };
+    }, i);
+    if(r.worst > overWorst){ overWorst = r.worst; overWhere = (i + 1) + '장 ' + r.who; }
+    seenAll += r.seen;
+    if(r.hid > hidMax){ hidMax = r.hid; hidWhere = (i + 1) + '장 ' + r.hidWho; }
+  }
+  rec(tag + ' 모든 장이 무대 안에 배치', overWorst <= 2, overWorst > 2 ? ('+' + overWorst + 'px @' + overWhere) : '');
+  rec(tag + ' 마지막 단계에서 모든 요소가 보임', hidMax === 0 && seenAll > 400,
+      hidMax ? (hidMax + '개 안 보임 @' + hidWhere) : (seenAll + '개 요소 확인'));
+}
+
+(async () => {
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new',
+    args: ['--allow-file-access-from-files', '--force-device-scale-factor=1'] });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1920, height: 1080 });
+    const errs = [];
+    page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+    page.on('console', m => { if(m.type() === 'error' && !netNoise.test(m.text())) errs.push('console: ' + m.text()); });
+    await page.goto(FILE, { waitUntil: 'networkidle2' });
+    await sleep(500);
+
+    const total = await page.$$eval('.slide', n => n.length);
+    rec('슬라이드 ' + SLIDES + '장', total === SLIDES, 'found ' + total);
+    if(total !== SLIDES){ console.error('\nSLIDES 상수를 맞추세요.'); process.exitCode = 1; return; }
+    rec('시작 시 활성 1장 · 0단계', (await page.$$eval('.slide.active', n => n.length)) === 1 && (await pos(page)).join() === '0,0');
+
+    /* ── 교안과 1:1: P01–P44 가 순서대로 한 번씩 ── */
+    const idx = await page.$$eval('.slide .sec-head .idx', n => n.map(e => e.textContent));
+    const pages = idx.filter(s => /^P\d\d$/.test(s));
+    const want = [...Array(44)].map((_, i) => 'P' + String(i + 1).padStart(2, '0')).filter(p => p !== 'P01');
+    rec('교안 페이지 P02–P44 순서대로 (P01 = 표지)', JSON.stringify(pages) === JSON.stringify(want), pages.length + '개');
+
+    /* ── 계획 시간 = 110분 · 모든 장에 대본 ── */
+    const plan = await page.evaluate(() => window.__deck.planTotal);
+    rec('대본 계획 시간 합계 110분', plan === PLAN, (plan / 60) + '분');
+    const noNote = await page.$$eval('.slide', ss => ss.map((s, i) => s.querySelector('aside.note p') ? -1 : i + 1).filter(i => i > 0));
+    rec('모든 장에 대본이 있음', noNote.length === 0, noNote.join(','));
+    /* 단계마다 대본 문단: data-at 의 최댓값이 그 장의 단계 수를 넘지 않는다 */
+    const atBad = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((s, i) => {
+      const mx = window.__deck.maxStep(i), ats = [...s.querySelectorAll('aside.note p[data-at]')].map(p => +p.getAttribute('data-at'));
+      return ats.some(a => a > mx) ? i + 1 : 0; }).filter(Boolean));
+    rec('대본 단계 표시가 실제 단계 안에 있음', atBad.length === 0, atBad.join(','));
+
+    /* ── → 로 끝까지: 단계를 다 보인 뒤에만 다음 장 ── */
+    const steps = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((_, i) => window.__deck.maxStep(i)));
+    const presses = steps.reduce((a, b) => a + b + 1, 0) - 1;
+    let ok = true, prev = [0, 0], bad = '';
+    for(let k = 0; k < presses; k++){
+      await page.keyboard.press('ArrowRight'); await sleep(12);
+      const p = await pos(page);
+      const exp = prev[1] < steps[prev[0]] ? [prev[0], prev[1] + 1] : [prev[0] + 1, 0];
+      if(p.join() !== exp.join()){ ok = false; bad = 'press ' + k + ' got ' + p + ' want ' + exp; break; }
+      prev = p;
+    }
+    rec('→ ' + presses + '번 = 모든 단계 후 다음 장 (' + steps.reduce((a, b) => a + b, 0) + '단계)', ok && prev[0] === SLIDES - 1, bad || ('끝 ' + prev));
+    await page.keyboard.press('ArrowRight'); await sleep(40);
+    rec('마지막에서 더 안 넘어감', (await pos(page)).join() === [SLIDES - 1, steps[SLIDES - 1]].join());
+
+    /* ── ← : 단계를 하나씩 거두고, 0단계에서 ← 는 이전 장의 마지막 단계로 ── */
+    await page.evaluate(() => window.__deck.goTo(9)); await sleep(60);
+    await page.keyboard.press('ArrowLeft'); await sleep(60);
+    rec('0단계에서 ← = 이전 장의 마지막 단계', (await pos(page)).join() === [8, steps[8]].join(), String(await pos(page)));
+    await page.keyboard.press('ArrowLeft'); await sleep(60);
+    rec('← = 한 단계 거둠', (await pos(page)).join() === [8, steps[8] - 1].join());
+    const hidden = await page.evaluate(m => {
+      const s = document.querySelectorAll('.slide')[8];
+      return [...s.querySelectorAll('[data-step="' + m + '"]')].every(e => !e.classList.contains('on'));
+    }, steps[8]);
+    rec('거둔 단계의 요소는 다시 숨음', hidden);
+
+    /* ── 키를 누르고 있어도 한 단계만 ── */
+    await page.evaluate(() => window.__deck.goTo(4)); await sleep(60);
+    await page.keyboard.down('ArrowRight'); await sleep(40);
+    for(let i = 0; i < 5; i++){ await page.keyboard.down('ArrowRight', { autoRepeat: true }); await sleep(25); }
+    await page.keyboard.up('ArrowRight'); await sleep(60);
+    rec('키를 누르고 있어도 한 단계만', (await pos(page)).join() === '4,1', String(await pos(page)));
+    for(const k of ['Space', 'PageDown', 'Enter']){
+      const before = await pos(page);
+      await page.keyboard.press(k); await sleep(40);
+      rec(k + ' 도 한 단계 전진', (await pos(page))[1] === before[1] + 1);
+    }
+
+    /* ── 리모컨 · 화면 가리기 ── */
+    await page.keyboard.press('KeyB'); await sleep(60);
+    await page.keyboard.press('PageDown'); await sleep(60);
+    rec('화면 가리기(B): 넘기기 키는 화면만 되돌림', await page.evaluate(() => getComputedStyle(document.getElementById('blackout')).display === 'none') && (await pos(page)).join() === '4,4');
+    const f5 = await page.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true }); document.dispatchEvent(e); return e.defaultPrevented; });
+    rec('F5: 새로 고침 대신 전체 화면', f5);
+
+    /* ── 쪽 번호 · 단계 점 ── */
+    const foots = await page.$$eval('.slide', ss => ss.map((s, i) => { const r = s.querySelector('.foot .r'); return !r || r.textContent === String(i + 1).padStart(2, '0') + ' / ' + ss.length; }));
+    rec('쪽 번호가 실제 순서와 일치', foots.every(Boolean));
+    const pips = await page.evaluate(() => [...document.querySelectorAll('.slide')].every((s, i) => { const p = s.querySelector('.foot .pips'); return !p || p.children.length === window.__deck.maxStep(i); }));
+    rec('바닥줄 단계 점 수 = 단계 수', pips);
+
+    /* ── 대본(N): 지금 단계 문단을 밝힌다 ── */
+    await page.evaluate(() => window.__deck.goTo(2)); await sleep(60);
+    await page.keyboard.press('KeyN'); await sleep(80);
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(80);
+    const nt = await page.evaluate(() => ({ on: getComputedStyle(document.getElementById('notes')).display === 'block',
+      now: [...document.querySelectorAll('#notes .txt p.now')].map(p => p.getAttribute('data-at')), top: document.querySelector('#notes .top').textContent }));
+    rec('대본(N): 지금 단계 문단 표시 · 계획 시간', nt.on && nt.now.join() === '2' && /단계 2 \/ 4/.test(nt.top) && /110:00/.test(nt.top), JSON.stringify(nt));
+    await page.keyboard.press('KeyN'); await sleep(40);
+
+    /* ── 인터랙티브: 슬라이더 · 버튼이 계산을 다시 한다 ── */
+    const slideOf = id => page.evaluate(id => [...document.querySelectorAll('.slide')].indexOf(document.querySelector(id).closest('.slide')), id);
+    async function slide(id, value){
+      await page.evaluate((id, v) => { const i = document.querySelector(id); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, id, value);
+      await sleep(60);
+    }
+    let s = await slideOf('#p24-kp'); await page.evaluate(n => window.__deck.goTo(n, true), s); await sleep(200);
+    const d0 = await page.$eval('#p24-svg g[data-step="4"] path', p => p.getAttribute('d'));
+    await slide('#p24-ki', 0);
+    const pid = await page.evaluate(() => ({ d: document.querySelector('#p24-svg g[data-step="4"] path').getAttribute('d'), rd: document.querySelector('#p24-rd').textContent }));
+    rec('P24 PID: Ki=0 이면 곡선이 바뀌고 정상상태 오차가 남음', pid.d !== d0 && /정상상태 오차\s*3\d%/.test(pid.rd), pid.rd);
+
+    s = await slideOf('#p32-t'); await page.evaluate(n => window.__deck.goTo(n, true), s); await sleep(200);
+    const pmOf = () => page.$eval('#p32-svg', svg => { const m = svg.textContent.match(/PM (-?\d+)°/); return m ? +m[1] : null; });
+    const pmA = await pmOf(); await slide('#p32-t', .6); const pmB = await pmOf();
+    rec('P32 Bode: 지연을 늘리면 위상여유가 준다', pmA !== null && pmB !== null && pmB < pmA, pmA + '° → ' + pmB + '°');
+    await slide('#p32-t', .1);
+
+    s = await slideOf('#p11-w'); await page.evaluate(n => window.__deck.goTo(n, true), s); await sleep(150);
+    await slide('#p11-w', 15);
+    rec('P11 바람: 뒷바람 15 → 지상속도 115', (await page.$eval('#p11-r2', e => e.textContent)) === '115 m/s');
+
+    s = await slideOf('#p35-seg'); await page.evaluate(n => window.__deck.goTo(n), s); await sleep(150);
+    const sen0 = await page.$eval('#p35-svg path.pl-y', p => p.getAttribute('d'));
+    await page.click('#p35-seg button[data-k="hold"]'); await sleep(80);
+    const sen1 = await page.$eval('#p35-svg path.pl-y', p => p.getAttribute('d'));
+    rec('P35 센서 모델 버튼: 갱신주기를 켜면 출력이 바뀜', sen0 !== sen1);
+    await page.keyboard.press('ArrowRight'); await sleep(60);
+    rec('버튼을 누른 뒤에도 → 는 장표 넘기기', (await pos(page)).join() === s + ',1', String(await pos(page)));
+
+    s = await slideOf('#p41-seg'); await page.evaluate(n => window.__deck.goTo(n), s); await sleep(100);
+    for(let k = 0; k < 3; k++){ await page.keyboard.press('ArrowRight'); await sleep(40); }
+    const fl = await page.$eval('#p41-svg', svg => svg.textContent);
+    rec('P41 비정상 단계: 고도값 멈춤 → 자세 유지 전환 표시', /유효성 상실 판정/.test(fl) && /PITCH/.test(fl));
+
+    /* 휴식 타이머: 1단계에서 시작 · 장을 떠나면 초기화 */
+    s = await slideOf('#brk-timer'); await page.evaluate(n => window.__deck.goTo(n), s); await sleep(100);
+    await page.keyboard.press('ArrowRight'); await sleep(1300);
+    const tm = await page.$eval('#brk-timer', e => e.textContent);
+    await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await sleep(100);
+    rec('휴식 타이머: 시작하면 줄어들고 떠나면 5:00', tm === '4:59' || tm === '4:58', tm + ' → ' + await page.$eval('#brk-timer', e => e.textContent));
+
+    /* ── 주소 #번호로 바로 열기 ── */
+    await page.goto(FILE + '#30', { waitUntil: 'networkidle2' }); await sleep(300);
+    rec('주소 #30 → 30장', (await pos(page))[0] === 29);
+
+    /* ── 전체 훑기 (마지막 단계) ── */
+    await sweep(page, '[기본]');
+
+    rec('페이지 오류 없음', errs.length === 0, errs.slice(0, 3).join(' | '));
+
+    /* ── 모션감소 ── */
+    const p2 = await browser.newPage();
+    await p2.setViewport({ width: 1920, height: 1080 });
+    await p2.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await p2.goto(FILE, { waitUntil: 'networkidle2' }); await sleep(300);
+    await sweep(p2, '[모션감소]');
+    await p2.close();
+
+    /* ── 인쇄: 모든 단계가 보이고 조절판은 숨김 ── */
+    await page.emulateMediaType('print'); await sleep(200);
+    const pr = await page.evaluate(() => {
+      const hid = [...document.querySelectorAll('[data-step]')].filter(e => !e.closest('[data-until]') && parseFloat(getComputedStyle(e).opacity) < .5).length;
+      const ctl = [...document.querySelectorAll('.ctl')].every(c => getComputedStyle(c).display === 'none');
+      const vis = [...document.querySelectorAll('.slide')].every(s => getComputedStyle(s).visibility === 'visible');
+      return { hid, ctl, vis };
+    });
+    rec('인쇄: 모든 장 · 모든 단계 표시, 조절판 숨김', pr.hid === 0 && pr.ctl && pr.vis, JSON.stringify(pr));
+    await page.emulateMediaType('screen');
+
+    /* ── 폰 대본(?script) ── */
+    const p3 = await browser.newPage();
+    await p3.setViewport({ width: 390, height: 844, isMobile: true });
+    await p3.goto(FILE + '?script', { waitUntil: 'networkidle2' }); await sleep(300);
+    const sc = await p3.evaluate(() => ({ n: document.querySelectorAll('#scr .s-list li').length, stage: getComputedStyle(document.getElementById('stage')).display,
+      first: document.querySelector('#scr .s-list li .c-h b').textContent, step: document.querySelectorAll('#scr .c-b .st').length }));
+    rec('폰 대본: 48장 목록 · 장표 숨김 · 단계 표시', sc.n === SLIDES && sc.stage === 'none' && sc.step > 100, JSON.stringify(sc));
+    await p3.close();
+  } catch(e){
+    console.error(e); process.exitCode = 2; return;
+  } finally {
+    await browser.close();
+  }
+  const fail = results.filter(r => !r.pass).length;
+  console.log('\n' + (results.length - fail) + ' / ' + results.length + ' 통과');
+  process.exitCode = fail ? 1 : 0;
+})();
