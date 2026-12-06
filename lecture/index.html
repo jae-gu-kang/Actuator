@@ -938,9 +938,9 @@ body.notes #notes{display:block}
   <aside class="note" data-t="120">
     <p>FLCC 안의 소프트웨어는 어떻게 돌까요?</p>
     <p data-at="1">매 주기마다 입력 처리, 상태와 모드 관리, 제어법칙, 출력 처리를 차례로 수행합니다. 이것이 정해진 주기로 계속 반복됩니다.</p>
-    <p data-at="2">시간축으로 펼쳐 보면, 센서마다 갱신주기가 다르고 어떤 데이터는 주기와 상관없이 비동기로 들어옵니다. 제어 태스크는 정해진 주기로 돕니다.</p>
+    <p data-at="2">시간축으로 펼쳐 보면, 센서마다 갱신주기가 다르고 어떤 데이터는 주기와 상관없이 비동기로 들어옵니다. 제어 태스크는 정해진 주기로 돕니다. 세로 점선이 주기 경계인데 간격이 모두 같습니다. <b>주기 T 는 타이머가 정하는 고정값</b>입니다. 검은 막대의 시작이 조금씩 늦고 길이가 다른 것은 주기가 흔들려서가 아니라, 시작 지연과 실행시간이 매번 조금씩 다르기 때문입니다.</p>
     <p data-at="3">여기서 봐야 할 것이 <b>실행시간</b>과 <b>마감(Deadline)</b>입니다. 빠른 CPU 가 있다고 실시간성이 저절로 생기지 않습니다. 실행시간과 통신 지연이 제한 안에 있어야 합니다. 주황 세로선이 각 주기의 끝, 마감입니다. 그림은 모든 계산이 마감 전에 끝나는 <b>정상</b> 상황이고, 마감을 넘기는 Overrun 은 P39 에서 보겠습니다.</p>
-    <p data-at="4">또 명령이 나가는 시점이 주기마다 조금씩 흔들리는 <b>Jitter</b>, 그리고 제어법칙이 쓰는 데이터가 측정된 지 얼마나 지났는지, 즉 <b>측정 후 경과시간(데이터 최신성)</b>도 봐야 합니다. 한 계산 안에서 쓰는 데이터끼리 시간이 맞아야 합니다.</p>
+    <p data-at="4">또 명령이 나가는 시점이 주기마다 조금씩 흔들리는 <b>Jitter</b>, 그리고 제어법칙이 쓰는 데이터가 측정된 지 얼마나 지났는지, 즉 <b>측정 후 경과시간(데이터 최신성)</b>도 봐야 합니다. 한 계산 안에서 쓰는 데이터끼리 시간이 맞아야 합니다. 출력 Jitter 를 줄이려고, 계산이 언제 끝나든 <b>명령을 정해진 시각에 한꺼번에 내보내도록</b> 설계하기도 합니다.</p>
   </aside>
 </section>
 
@@ -2720,12 +2720,17 @@ INIT.rt = function(sl){
   }
   for(var i = 0; i * 70 + 35 < NF * P; i++) E('circle', {cx: X0 + 35 + i * 70, cy: 50, r: 6, fill: '#0097B2'}, svg);
   var bT = []; for(var b = 330; b < X0 + NF * P; b += 410){ bT.push(b); E('circle', {cx: b, cy: 122, r: 8, fill: '#6F6C66'}, svg); }
-  var jit = [0, 18, 6, 26, 10], len = [150, 190, 165, 176, 158], ends = [];
+  /* 주기 T 는 고정 — 흔들리는 것은 시작 지연(작게)과 실행시간(막대 길이) */
+  var jit = [0, 4, 2, 6, 3], len = [150, 190, 165, 176, 158], ends = [];
   for(f = 0; f < NF; f++){
     var s0 = X0 + f * P + 12 + jit[f], e0 = s0 + len[f]; ends.push(e0);
     E('rect', {x: s0, y: 183, width: len[f], height: 34, rx: 3, fill: '#111'}, svg);
     E('path', {d: 'M' + e0 + ' 217 V286', 'class': 'ln ar', style: 'stroke-width:2'}, svg);
   }
+  /* 주기 T (일정) 치수선 */
+  [X0 + P, X0 + 2 * P].forEach(function(x){ E('path', {d: 'M' + x + ' 384 V408', 'class': 'pl-al k', style: 'stroke-width:2'}, svg); });
+  E('path', {d: 'M' + (X0 + P + 4) + ' 396 H' + (X0 + 2 * P - 4), 'class': 'pl-al k', style: 'stroke-width:2;marker-start:url(#ah);marker-end:url(#ah)'}, svg);
+  T(svg, X0 + P * 1.5, 430, '주기 T (일정)', 'pl-ann k', {'text-anchor': 'middle'});
   /* 지금 시각을 훑는 커서 */
   E('line', {x1: X0, x2: X0, y1: 14, y2: 336, 'class': 'cursor', stroke: '#6F6C66', 'stroke-width': 2, 'stroke-dasharray': '6 5'}, svg);   /* 지금 시각 — 회색 (주황 = 마감) */
   /* 3단계: 실행시간 · Deadline */
