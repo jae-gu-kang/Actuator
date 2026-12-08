@@ -16,6 +16,11 @@ ai/*.mp4
 ai/*.MP4
 ai/*.mov
 ai/*.MOV
+# 강의 여는 영상 원본 (웹용 사본은 lecture/media/)
+lecture/*.mp4
+lecture/*.MP4
+lecture/*.mov
+lecture/*.MOV
 
 # Banshee Blender 모델 — .blend·.glb 원본과 중간 산출물은 로컬에만 둔다 (생성 스크립트·미리보기만 추적)
 ai/banshee_model/*.blend

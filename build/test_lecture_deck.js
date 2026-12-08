@@ -87,7 +87,7 @@ async function sweep(page, tag){
     const errs = [];
     page.on('pageerror', e => errs.push('pageerror: ' + e.message));
     page.on('console', m => { if(m.type() === 'error' && !netNoise.test(m.text())) errs.push('console: ' + m.text()); });
-    await page.goto(FILE, { waitUntil: 'networkidle2' });
+    await page.goto(FILE + '?nointro', { waitUntil: 'networkidle2' });
     await sleep(500);
 
     const total = await page.$$eval('.slide', n => n.length);
@@ -308,7 +308,7 @@ async function sweep(page, tag){
     const p2 = await browser.newPage();
     await p2.setViewport({ width: 1920, height: 1080 });
     await p2.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
-    await p2.goto(FILE, { waitUntil: 'networkidle2' }); await sleep(300);
+    await p2.goto(FILE + '?nointro', { waitUntil: 'networkidle2' }); await sleep(300);
     await sweep(p2, '[모션감소]');
     await p2.close();
 
@@ -322,6 +322,32 @@ async function sweep(page, tag){
     });
     rec('인쇄: 모든 장 · 모든 단계 표시, 조절판 숨김', pr.hid === 0 && pr.ctl && pr.vis, JSON.stringify(pr));
     await page.emulateMediaType('screen');
+
+    /* ── 여는 영상: 첫 화면에서 클릭 대기 → 영상 → (건너뛰기) 세 질문 → 표지 ── */
+    {
+      const p4 = await browser.newPage();
+      await p4.setViewport({ width: 1280, height: 720 });
+      const e4 = [];
+      p4.on('pageerror', e => e4.push(e.message));
+      await p4.goto(FILE, { waitUntil: 'networkidle2' }); await sleep(300);
+      const st = () => p4.evaluate(() => [document.getElementById('intro').getAttribute('data-st'), document.getElementById('intro').classList.contains('on'), window.__deck.cur()].join());
+      const a0 = await st();
+      await p4.keyboard.press('ArrowRight'); await sleep(300);
+      const a1 = await st();
+      await p4.keyboard.press('ArrowRight'); await sleep(300);
+      const a2 = await st();
+      const qs = await p4.$$eval('#intro .i-row .i-q', n => n.map(x => x.textContent));
+      await p4.keyboard.press('ArrowRight'); await sleep(900);
+      const a3 = await st();
+      await p4.keyboard.press('ArrowRight'); await sleep(100);
+      const a4 = await p4.evaluate(() => [window.__deck.cur(), window.__deck.step()].join());
+      rec('여는 영상: 클릭 대기 → 영상 → 세 질문 → 표지, 질문은 표지와 같은 글',
+        a0 === 'ready,true,-1' && a1 === 'video,true,-1' && a2 === 'qs,true,-1' && a3 === ',false,0' && a4 === '0,1' && qs.length === 3 && /무엇으로/.test(qs[0]) && !e4.length,
+        [a0, a1, a2, a3, a4, qs.join('/'), e4.join('|')].join(' · '));
+      await p4.goto(FILE + '#12', { waitUntil: 'networkidle2' }); await sleep(200);
+      rec('여는 영상: #번호로 열면 나오지 않음', await p4.evaluate(() => !document.getElementById('intro').classList.contains('on') && window.__deck.cur() === 11));
+      await p4.close();
+    }
 
     /* ── 폰 대본(?script) ── */
     const p3 = await browser.newPage();

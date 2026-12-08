@@ -444,7 +444,7 @@ h1.giant .cyan{color:var(--accent2)}
 html.m-script{height:auto;overflow:auto}
 body.m-script{height:auto;overflow:visible}
 body.m-script{background:#111;color:var(--paper);font-size:17px}
-body.m-script #stage,body.m-script #bar,body.m-script #hud,body.m-script #notes,body.m-script #rot{display:none!important}
+body.m-script #stage,body.m-script #bar,body.m-script #hud,body.m-script #notes,body.m-script #rot,body.m-script #intro{display:none!important}
 #scr .c-d{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:14px}
 #scr .c-d b{color:var(--accent2);letter-spacing:.14em;font-weight:900}
 #scr .c-d a{color:var(--accent2);border:1.5px solid var(--accent2);border-radius:999px;padding:2px 11px;font-weight:800}
@@ -526,6 +526,57 @@ body.notes #notes{display:block}
 #notes .txt p[data-at].now{opacity:1}
 #notes .txt p[data-at].now::before{content:'▶ ';color:var(--accent)}
 #notes .ck{display:inline-block;font-size:13px;font-weight:900;letter-spacing:.08em;color:#fff;background:var(--accent);border-radius:4px;padding:1px 7px;margin-right:8px;vertical-align:2px}
+
+/* ---------- 여는 영상 → 세 가지 질문 (첫 화면에서 클릭) ---------- */
+#intro{position:fixed;inset:0;z-index:70;background:#000;color:#F4F1E8;display:none;cursor:pointer;overflow:hidden;-webkit-user-select:none;user-select:none}
+#intro.on{display:block}
+#intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity 1s ease}
+#intro[data-st="video"] video{opacity:1}
+#intro .i-ready{position:absolute;left:0;right:0;bottom:7vh;display:flex;justify-content:center;align-items:center;gap:14px;font-size:clamp(13px,1vw,17px);font-weight:700;letter-spacing:.3em;color:rgba(244,241,232,.38);transition:opacity .6s}
+#intro .i-ready i{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:iPulse 1.8s ease-in-out infinite}
+#intro:not([data-st="ready"]) .i-ready{opacity:0}
+#intro .i-skip{position:absolute;right:28px;bottom:22px;font-size:13px;letter-spacing:.2em;color:rgba(244,241,232,.0);transition:color .6s}
+#intro[data-st="video"]:hover .i-skip{color:rgba(244,241,232,.4)}
+@keyframes iPulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+
+#intro .i-qs{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 9vw;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
+#intro[data-st="qs"] .i-qs{opacity:1}
+#intro .i-glow{position:absolute;width:70vw;height:70vw;left:55%;top:50%;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle,rgba(255,77,0,.16) 0%,rgba(255,77,0,.05) 38%,transparent 66%);animation:iGlow 9s ease-in-out infinite;pointer-events:none}
+@keyframes iGlow{0%,100%{transform:translate(-50%,-50%) scale(.92)}50%{transform:translate(-46%,-52%) scale(1.06)}}
+#intro .i-path{position:absolute;left:0;right:0;bottom:2vh;width:100%;height:14vh;opacity:.5;pointer-events:none}
+#intro .i-path path{fill:none;stroke:rgba(244,241,232,.25);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1}
+#intro[data-st="qs"] .i-path path{animation:iDraw 3.2s cubic-bezier(.6,0,.2,1) .3s forwards}
+#intro .i-path path.t{stroke:rgba(0,151,178,.55);stroke-dasharray:6 8;stroke-dashoffset:0;opacity:0;transition:opacity 1s 1.2s}
+#intro[data-st="qs"] .i-path path.t{opacity:1;animation:none}
+@keyframes iDraw{to{stroke-dashoffset:0}}
+#intro .i-k{position:relative;display:flex;gap:18px;align-items:center;font-size:clamp(12px,1vw,18px);font-weight:800;letter-spacing:.42em;color:rgba(244,241,232,.5);margin-bottom:5vh;opacity:0;transform:translateY(14px)}
+#intro .i-k::before{content:'';width:44px;height:2px;background:var(--accent)}
+#intro .i-row{position:relative;display:grid;grid-template-columns:clamp(70px,7.5vw,150px) 1fr auto;align-items:baseline;column-gap:2.2vw;padding:2.4vh 0;}
+#intro .i-row::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:rgba(244,241,232,.16);transform:scaleX(0);transform-origin:left}
+#intro .i-row::before{content:'';position:absolute;left:0;bottom:0;height:2px;width:clamp(70px,7.5vw,150px);background:var(--accent);transform:scaleX(0);transform-origin:left;z-index:1}
+#intro .i-n{font-size:clamp(30px,4.2vw,84px);font-weight:900;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:1.5px var(--accent);opacity:0;transform:translateY(30px)}
+#intro .i-q{font-size:clamp(28px,3.9vw,78px);font-weight:900;letter-spacing:-.045em;line-height:1.15;clip-path:inset(0 100% 0 0);transform:translateX(-12px)}
+#intro .i-q em{font-style:normal;color:var(--accent)}
+#intro .i-e{font-size:clamp(11px,.95vw,17px);font-weight:800;letter-spacing:.34em;color:rgba(244,241,232,.42);opacity:0}
+#intro .i-go{position:absolute;left:9vw;bottom:6vh;display:flex;align-items:center;gap:14px;font-size:clamp(12px,1vw,17px);font-weight:700;letter-spacing:.3em;color:rgba(244,241,232,.45);opacity:0}
+#intro .i-go i{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:iPulse 1.8s ease-in-out infinite}
+#intro[data-st="qs"] .i-k{transition:opacity .9s .2s,transform .9s .2s;opacity:1;transform:none}
+#intro[data-st="qs"] .i-row:nth-of-type(1) *{--qd:.8s}
+#intro[data-st="qs"] .i-row:nth-of-type(2) *{--qd:2.1s}
+#intro[data-st="qs"] .i-row:nth-of-type(3) *{--qd:3.4s}
+#intro[data-st="qs"] .i-row:nth-of-type(1){--qd:.8s}
+#intro[data-st="qs"] .i-row:nth-of-type(2){--qd:2.1s}
+#intro[data-st="qs"] .i-row:nth-of-type(3){--qd:3.4s}
+#intro[data-st="qs"] .i-n{transition:opacity .8s var(--qd),transform .8s cubic-bezier(.2,.7,.2,1) var(--qd);opacity:1;transform:none}
+#intro[data-st="qs"] .i-q{transition:clip-path 1.1s cubic-bezier(.7,0,.2,1) calc(var(--qd) + .15s),transform 1.1s cubic-bezier(.2,.7,.2,1) calc(var(--qd) + .15s);clip-path:inset(0 0 0 0);transform:none}
+#intro[data-st="qs"] .i-e{transition:opacity 1s calc(var(--qd) + .8s);opacity:1}
+#intro[data-st="qs"] .i-row::after{transition:transform 1.2s cubic-bezier(.7,0,.2,1) calc(var(--qd) + .3s);transform:scaleX(1)}
+#intro[data-st="qs"] .i-row::before{transition:transform .9s cubic-bezier(.7,0,.2,1) calc(var(--qd) + .1s);transform:scaleX(1)}
+#intro[data-st="qs"] .i-go{transition:opacity 1s 5s;opacity:1}
+#intro.out{opacity:0;transition:opacity .7s ease}
+@media(prefers-reduced-motion:reduce){ #intro *{transition-delay:0s!important} }
+@media print{ #intro{display:none!important} }
 
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -2828,9 +2879,21 @@ body.notes #notes{display:block}
 </div>
 
 <div id="bar"></div>
-<div id="hud"><span class="n">1 / 1</span><span class="k">→ 다음 단계 · ← 이전 · N 대본 · F 전체화면 · P 폰 대본 · D 심화 목록 · B 화면 가리기</span></div>
+<div id="hud"><span class="n">1 / 1</span><span class="k">→ 다음 단계 · ← 이전 · N 대본 · F 전체화면 · P 폰 대본 · D 심화 목록 · I 여는 영상 · B 화면 가리기</span></div>
 <div id="rot">가로로 돌려 보세요 · 화면 <b>오른쪽</b>을 누르면 다음, <b>왼쪽</b>은 이전</div>
 <div id="notes"><div class="top"></div><div class="txt"></div></div>
+<div id="intro" aria-label="여는 영상">
+  <video src="media/intro.mp4" preload="auto" playsinline></video>
+  <div class="i-ready"><i></i>클릭하면 시작</div>
+  <div class="i-skip">→ 건너뛰기</div>
+  <div class="i-qs">
+    <div class="i-glow"></div>
+    <svg class="i-path" viewBox="0 0 1600 220" preserveAspectRatio="none" aria-hidden="true"><path class="t" d="M0 70 H1600"/><path pathLength="1" d="M0 190 L260 190 C470 190 520 64 780 70 C960 74 1100 72 1600 70"/></svg>
+    <div class="i-k">오늘 함께 풀 세 가지 질문</div>
+    <div class="i-list"></div>
+    <div class="i-go"><i></i>클릭하면 시작</div>
+  </div>
+</div>
 
 <script>
 /* ===== 그래프 · 시뮬레이션 공용 도구 (모든 결과는 교육용 단순 모델) ===== */
@@ -4365,7 +4428,7 @@ INIT.integ = function(sl){
   });
   var tx = null, ty = null;
   document.addEventListener('touchstart', function(e){
-    if(MODE !== 'deck' || (qrBox && qrBox.classList.contains('on')) || e.touches.length !== 1 || e.target.closest('#notes, .ctl, .seg')){ tx = null; return; }
+    if(MODE !== 'deck' || (qrBox && qrBox.classList.contains('on')) || e.touches.length !== 1 || e.target.closest('#notes, .ctl, .seg, #intro')){ tx = null; return; }
     tx = e.touches[0].clientX; ty = e.touches[0].clientY;
   }, {passive: true});
   document.addEventListener('touchend', function(e){
@@ -4569,12 +4632,81 @@ INIT.integ = function(sl){
   /* 뒤로 가기(bfcache)로 돌아오면 장표가 그대로 살아 있으니 적어 둔 것만 지운다 */
   window.addEventListener('pageshow', function(e){ if(e.persisted) try { sessionStorage.removeItem(RET); } catch(err){} });
 
+
+  /* 8-5. 여는 영상 → 세 가지 질문 → 첫 장
+     첫 장으로 열리면(주소에 #번호 없음, ?nointro 아님) 검은 화면에서 클릭을 기다린다.
+     클릭 → 영상(media/intro.mp4, 소리 포함 · 전체화면) → 끝나면 검은 배경에 표지의 Q1 – Q3 → 클릭하면 표지.
+     영상 중 → · PageDown 은 건너뛰기, 클릭은 멈춤/재생, Esc 는 바로 표지. 영상이 없으면 질문 화면부터.
+     장표에서 I 키 = 다시 보기. */
+  var intro = document.getElementById('intro'), iv = intro.querySelector('video'), iBroken = false;
+  iv.addEventListener('error', function(){ iBroken = true; if(intro.getAttribute('data-st') === 'video') iStage('qs'); });
+  iv.addEventListener('ended', function(){ iStage('qs'); });
+  (function(){
+    var list = intro.querySelector('.i-list');
+    slides[0].querySelectorAll('.q3 > div').forEach(function(d){
+      var r = document.createElement('div'); r.className = 'i-row';
+      var n = d.querySelector('.n'), q = d.querySelector('.q'), e = d.querySelector('.e');
+      r.innerHTML = '<span class="i-n"></span><span class="i-q"></span><span class="i-e"></span>';
+      r.children[0].textContent = n ? n.textContent : '';
+      r.children[1].textContent = q ? q.textContent : '';
+      r.children[2].textContent = e ? e.textContent : '';
+      list.appendChild(r);
+    });
+  })();
+  function iStage(st){
+    intro.setAttribute('data-st', st);
+    if(st === 'video'){
+      if(iBroken){ iStage('qs'); return; }
+      try { iv.currentTime = 0; } catch(err){}
+      var pr = iv.play(); if(pr && pr.catch) pr.catch(function(){ iStage('qs'); });
+    } else { try { iv.pause(); } catch(err){} }
+  }
+  function iShow(){
+    intro.classList.remove('out'); intro.classList.add('on'); iStage('ready');
+  }
+  function iDone(){
+    if(!intro.classList.contains('on')) return;
+    try { iv.pause(); } catch(err){}
+    intro.classList.add('out');
+    goTo(0);
+    setTimeout(function(){ intro.classList.remove('on', 'out'); intro.removeAttribute('data-st'); }, 700);
+  }
+  function iNext(){
+    var st = intro.getAttribute('data-st');
+    if(st === 'ready'){
+      if(!fullEl()) toggleFull();
+      iStage('video');
+    } else if(st === 'video') iStage('qs');
+    else if(st === 'qs') iDone();
+  }
+  intro.addEventListener('click', function(e){
+    e.stopPropagation();
+    if(intro.classList.contains('out')) return;
+    var st = intro.getAttribute('data-st');
+    if(st === 'video'){ if(iv.paused) iv.play(); else iv.pause(); return; }
+    iNext();
+  });
+  window.addEventListener('keydown', function(e){
+    if(!intro.classList.contains('on')) {
+      if(MODE === 'deck' && e.code === 'KeyI' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey){ iShow(); e.preventDefault(); e.stopPropagation(); }
+      return;
+    }
+    e.preventDefault(); e.stopPropagation();
+    if(e.repeat || intro.classList.contains('out')) return;
+    if(e.key === 'Escape') iDone();
+    else if(e.key === 'F5' || e.code === 'KeyF') toggleFull();
+    else if(NEXT[e.key]) iNext();
+  }, true);
+  var useIntro = MODE === 'deck' && !/[?&]nointro\b/.test(location.search) && hashIndex() <= 0 && !/^#./.test(location.hash) && !(function(){
+    try { return !!sessionStorage.getItem('fc-deck-ret'); } catch(err){ return false; }
+  })();
+
   /* 9. 시작 */
   if(MODE === 'script') script();
   else {
     var start = hashIndex();
-    goTo(start >= 0 ? start : 0);
-    restoreRet(cur);
+    if(useIntro){ iShow(); }
+    else { goTo(start >= 0 ? start : 0); restoreRet(cur); }
   }
   window.__deck = {goTo: goTo, next: next, prev: prev, cur: function(){ return cur; }, step: function(){ return cur >= 0 ? slides[cur]._v : 0; }, sub: function(){ return cur >= 0 ? slides[cur]._st : 0; },
     maxStep: function(i){ return slides[i === undefined ? cur : i]._keys.length; }, maxSub: function(i){ return slides[i === undefined ? cur : i]._max; }, total: total, planTotal: planTotal, mode: MODE};
