@@ -347,8 +347,10 @@ h1.giant .cyan{color:var(--accent2)}
 .hero-sub .sub1{font-size:40px;font-weight:800;letter-spacing:-.035em;line-height:1.3}
 .hero-sub .sub2{margin-top:12px;font-size:23px;font-weight:700;letter-spacing:.16em;color:var(--grey)}
 .hero-sub .sub2 b{color:var(--accent)}
-.hero-meta{text-align:right;font-size:19px;font-weight:700;letter-spacing:.14em;line-height:2;color:var(--grey)}
-.hero-meta b{display:block;font-size:34px;letter-spacing:-.01em;color:var(--ink)}
+.hero-meta{text-align:right;font-size:19px;font-weight:700;letter-spacing:.14em;line-height:1.5;color:var(--grey);border-right:8px solid var(--accent);padding-right:26px}
+.hero-meta .lbl{display:block;font-size:18px;font-weight:800;letter-spacing:.4em;color:var(--accent)}
+.hero-meta b{display:block;font-size:68px;font-weight:900;letter-spacing:-.02em;line-height:1.15;color:var(--ink);margin:4px 0 6px}
+.hero-meta .cr{display:block;font-size:17px;letter-spacing:.3em}
 .hero-plane{position:absolute;right:110px;top:110px;width:640px;height:330px;pointer-events:none}
 .marquee{
   border-top:2px solid var(--line);overflow:hidden;white-space:nowrap;background:var(--ink);color:var(--paper);
@@ -358,12 +360,6 @@ h1.giant .cyan{color:var(--accent2)}
 .marquee em{font-style:normal;color:var(--accent);margin:0 46px 0 20px;font-size:17px;letter-spacing:.16em;font-weight:800}
 .marquee em:nth-of-type(even){color:var(--accent2)}
 @keyframes mq{to{transform:translateX(-50%)}}
-.q3{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:2px solid var(--ink);margin-top:40px}
-.q3 > div{padding:20px 26px;border-right:2px solid var(--ink);display:flex;gap:18px;align-items:baseline}
-.q3 > div:last-child{border-right:none}
-.q3 .n{font-size:15px;font-weight:900;letter-spacing:.2em;color:var(--accent)}
-.q3 .q{font-size:26px;font-weight:800;letter-spacing:-.03em}
-.q3 .e{font-size:15px;font-weight:700;letter-spacing:.2em;color:var(--grey);margin-left:auto}
 
 /* 흐름 화살 띠 */
 .chev{display:flex;gap:0;margin-bottom:24px}
@@ -632,7 +628,7 @@ body.notes #notes{display:block}
 <div id="stage">
 
 <!-- ======================= P01 표지 ======================= -->
-<section class="slide s-title" data-sec="" data-nofoot data-keys="1,2,3">
+<section class="slide s-title" data-sec="" data-nofoot data-keys="">
   <div class="hero">
     <div class="kicker" data-a="fade" style="--d:.1s"><span class="dot"></span>신입사원 교육 · 110분 · 47페이지</div>
     <h1 class="giant">
@@ -644,12 +640,7 @@ body.notes #notes{display:block}
         <div class="sub1">Introduction to Flight Control Systems</div>
         <div class="sub2">— <b>시스템 구성</b> · <b>제어법칙</b> · <b>검증환경</b></div>
       </div>
-      <div class="hero-meta" data-a style="--d:2.2s"><b>강재구</b>FLIGHT CONTROL 101</div>
-    </div>
-    <div class="q3">
-      <div data-step="1" data-a><span class="n">Q1</span><span class="q">무엇으로 제어하는가?</span><span class="e">SYSTEM</span></div>
-      <div data-step="2" data-a><span class="n">Q2</span><span class="q">어떻게 제어하는가?</span><span class="e">CONTROL LAW</span></div>
-      <div data-step="3" data-a><span class="n">Q3</span><span class="q">제대로 제어하는지 어떻게 확인하는가?</span><span class="e">VERIFICATION</span></div>
+      <div class="hero-meta" data-a style="--d:2.2s"><span class="lbl">발표</span><b>강재구</b><span class="cr">FLIGHT CONTROL 101</span></div>
     </div>
     <svg class="hero-plane" viewBox="0 0 640 330" aria-hidden="true">
       <path class="ln d" d="M0 90 H640" style="stroke:var(--accent2)"/>
@@ -670,9 +661,8 @@ body.notes #notes{display:block}
   <aside class="note" data-t="60">
     <p>안녕하십니까. 오늘 110분 동안 <b>비행제어 개론</b>을 함께 보겠습니다.</p>
     <p>비행제어라고 하면 흔히 PID 게인 조정이나 비행제어컴퓨터 개발을 떠올리시는데, 오늘은 그보다 넓게 봅니다. 항공기 상태를 재는 센서부터 조종면을 움직이는 작동기, 그 사이의 소프트웨어, 그리고 이것을 확인하는 시험환경까지 <b>하나의 시스템</b>으로 보는 것이 오늘의 목표입니다.</p>
-    <p data-at="1">그래서 세 가지 질문을 들고 가겠습니다. 첫째, <b>무엇으로</b> 제어하는가 — 장비입니다.</p>
-    <p data-at="2">둘째, <b>어떻게</b> 제어하는가 — 제어법칙입니다.</p>
-    <p data-at="3">셋째, <b>제대로 제어하는지 어떻게 확인</b>하는가 — 검증입니다. 오른쪽 위 그림처럼 목표 고도를 찾아가는 <b>자동 고도 유지</b>를 오늘 끝까지 예제로 씁니다.</p>
+    <p>그래서 방금 본 세 가지 질문을 들고 가겠습니다. <b>무엇으로</b> 제어하는가 — 장비, <b>어떻게</b> 제어하는가 — 제어법칙, <b>제대로 제어하는지 어떻게 확인</b>하는가 — 검증입니다.</p>
+    <p>오른쪽 위 그림처럼 목표 고도를 찾아가는 <b>자동 고도 유지</b>를 오늘 끝까지 예제로 씁니다.</p>
   </aside>
 </section>
 
@@ -2890,7 +2880,11 @@ body.notes #notes{display:block}
     <div class="i-glow"></div>
     <svg class="i-path" viewBox="0 0 1600 220" preserveAspectRatio="none" aria-hidden="true"><path class="t" d="M0 70 H1600"/><path pathLength="1" d="M0 190 L260 190 C470 190 520 64 780 70 C960 74 1100 72 1600 70"/></svg>
     <div class="i-k">오늘 함께 풀 세 가지 질문</div>
-    <div class="i-list"></div>
+    <div class="i-list">
+      <div class="i-row"><span class="i-n">Q1</span><span class="i-q">무엇으로 제어하는가?</span><span class="i-e">SYSTEM</span></div>
+      <div class="i-row"><span class="i-n">Q2</span><span class="i-q">어떻게 제어하는가?</span><span class="i-e">CONTROL LAW</span></div>
+      <div class="i-row"><span class="i-n">Q3</span><span class="i-q">제대로 제어하는지 어떻게 확인하는가?</span><span class="i-e">VERIFICATION</span></div>
+    </div>
     <div class="i-go"><i></i>클릭하면 시작</div>
   </div>
 </div>
@@ -4635,24 +4629,12 @@ INIT.integ = function(sl){
 
   /* 8-5. 여는 영상 → 세 가지 질문 → 첫 장
      첫 장으로 열리면(주소에 #번호 없음, ?nointro 아님) 검은 화면에서 클릭을 기다린다.
-     클릭 → 영상(media/intro.mp4, 소리 포함 · 전체화면) → 끝나면 검은 배경에 표지의 Q1 – Q3 → 클릭하면 표지.
+     클릭 → 영상(media/intro.mp4, 소리 포함 · 전체화면) → 끝나면 검은 배경에 세 가지 질문 Q1 – Q3 → 클릭하면 표지.
      영상 중 → · PageDown 은 건너뛰기, 클릭은 멈춤/재생, Esc 는 바로 표지. 영상이 없으면 질문 화면부터.
      장표에서 I 키 = 다시 보기. */
   var intro = document.getElementById('intro'), iv = intro.querySelector('video'), iBroken = false;
   iv.addEventListener('error', function(){ iBroken = true; if(intro.getAttribute('data-st') === 'video') iStage('qs'); });
   iv.addEventListener('ended', function(){ iStage('qs'); });
-  (function(){
-    var list = intro.querySelector('.i-list');
-    slides[0].querySelectorAll('.q3 > div').forEach(function(d){
-      var r = document.createElement('div'); r.className = 'i-row';
-      var n = d.querySelector('.n'), q = d.querySelector('.q'), e = d.querySelector('.e');
-      r.innerHTML = '<span class="i-n"></span><span class="i-q"></span><span class="i-e"></span>';
-      r.children[0].textContent = n ? n.textContent : '';
-      r.children[1].textContent = q ? q.textContent : '';
-      r.children[2].textContent = e ? e.textContent : '';
-      list.appendChild(r);
-    });
-  })();
   function iStage(st){
     intro.setAttribute('data-st', st);
     if(st === 'video'){

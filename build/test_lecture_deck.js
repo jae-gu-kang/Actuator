@@ -111,7 +111,7 @@ async function sweep(page, tag){
       const mx = window.__deck.maxSub(i), ats = [...s.querySelectorAll('aside.note p[data-at]')].map(p => +p.getAttribute('data-at'));
       return ats.some(a => a > mx) ? i + 1 : 0; }).filter(Boolean));
     rec('대본 단계 표시가 실제 단계 안에 있음', atBad.length === 0, atBad.join(','));
-    /* 클릭 단계: 번호 목록 · 분류 카드가 있는 장 = 항목이 처음 강조되는 단계마다 (표지는 Q1–Q3),
+    /* 클릭 단계: 번호 목록 · 분류 카드가 있는 장 = 항목이 처음 강조되는 단계마다 (세 질문은 여는 화면으로 옮김),
        번호 목록이 없는 장 = 1–2번. 클릭마다 그 순간 읽을 대본 문단이 있어야 한다 */
     const keyBad = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((s, i) => {
       const ks = (s.getAttribute('data-keys') || '').split(',').filter(Boolean).map(Number);
@@ -341,8 +341,8 @@ async function sweep(page, tag){
       const a3 = await st();
       await p4.keyboard.press('ArrowRight'); await sleep(100);
       const a4 = await p4.evaluate(() => [window.__deck.cur(), window.__deck.step()].join());
-      rec('여는 영상: 클릭 대기 → 영상 → 세 질문 → 표지, 질문은 표지와 같은 글',
-        a0 === 'ready,true,-1' && a1 === 'video,true,-1' && a2 === 'qs,true,-1' && a3 === ',false,0' && a4 === '0,1' && qs.length === 3 && /무엇으로/.test(qs[0]) && !e4.length,
+      rec('여는 영상: 클릭 대기 → 영상 → 세 질문 → 표지, 표지에서 → 는 다음 장',
+        a0 === 'ready,true,-1' && a1 === 'video,true,-1' && a2 === 'qs,true,-1' && a3 === ',false,0' && a4 === '1,0' && qs.length === 3 && /무엇으로/.test(qs[0]) && !e4.length,
         [a0, a1, a2, a3, a4, qs.join('/'), e4.join('|')].join(' · '));
       await p4.goto(FILE + '#12', { waitUntil: 'networkidle2' }); await sleep(200);
       rec('여는 영상: #번호로 열면 나오지 않음', await p4.evaluate(() => !document.getElementById('intro').classList.contains('on') && window.__deck.cur() === 11));
