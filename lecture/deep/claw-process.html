@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>제어법칙 개발 프로세스 — 비행제어 개론 심화</title>
+<meta name="description" content="모델링 · 트림 · 제어이득 설계 · 시뮬레이션 검증 · 코드 생성 · 시험 — 제어법칙이 만들어지는 순서">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="claw-process" data-rel="claw,dev-standards,xils,simulation,flight-test">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>제어법칙 개발 프로세스</h1>
+  <p class="lead">제어법칙은 코드를 바로 짜서 만들지 않습니다. <b>요구를 정하고 → 항공기를 수식으로 만들고 → 비행점마다 게인을 설계하고 → 시뮬레이션으로 검증한 뒤 → 코드를 자동 생성해 → 지상과 하늘에서 시험</b>합니다. 그리고 시험에서 나온 차이로 모델과 게인을 고쳐 다시 돕니다. 이 페이지는 그 과정을 <b>설계 · 구현 · 검증 및 배포 · 시험</b> 네 줄로 나눠 단계마다 무엇을 왜 하는지, 어떤 도구와 산출물이 남는지 설명합니다(일반적인 구성 예).</p>
+</header>
+
+<section id="overview">
+  <h2 data-short="전체 흐름">전체 흐름 — 네 줄을 따라</h2>
+  <p>장표 P29 에서 게인 설계가 "요구사항 확인 → 모델 · 구조 선택 → 게인 설계 → 응답 평가 → 수정"의 반복이라고 했습니다. 실제 개발에서는 이 반복이 더 큰 흐름 안에 들어갑니다. 아래 그림은 제어법칙 하나가 만들어져 비행하기까지의 흐름 예입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 560" id="ov-svg" role="img" aria-label="제어법칙 개발 전체 흐름 움직이는 그림"></svg>
+    <figcaption><b>그림 1.</b> 제어법칙 개발 흐름(예). 위에서부터 설계 · 구현 · 검증 및 배포 · 시험 네 줄을 지그재그로 따라간다. 시험 줄은 실제 기체 없이 하는 <span class="tc">SIM</span> 시험과 실제 기체로 하는 <b>REAL</b> 시험으로 나뉜다. 주황 점선은 시험 결과가 앞 단계로 돌아가는 반복 고리다.</figcaption>
+  </figure>
+  <div class="grid4">
+    <div class="card"><span class="no">설계</span><h4>무엇을, 어디서</h4><p>요구를 정리하고, 설계할 비행점을 고르고, 항공기 모델을 만들어 비행점마다 특성을 분석합니다.</p></div>
+    <div class="card"><span class="no">구현</span><h4>어떻게</h4><p>제어기 구조와 게인을 설계하고, 제한 · 모드 · 스케줄까지 넣은 실제 법칙 모델과 검증환경을 만듭니다.</p></div>
+    <div class="card"><span class="no">검증 및 배포</span><h4>정말 되는가</h4><p>시뮬레이션으로 기능 · 성능을 확인하고, 확정된 모델에서 C 코드를 자동 생성해 OFP 에 넣습니다.</p></div>
+    <div class="card hl"><span class="no">시험</span><h4>실제로도 되는가</h4><p>OFP 와 연동 시험, HILS 비행성 평가, 지상 활주, 비행시험 순으로 실제에 다가갑니다.</p></div>
+  </div>
+  <p>이 흐름은 소프트웨어 개발 표준의 V-모델과 겹쳐 볼 수 있습니다. 왼쪽 아래로 내려가며 요구 → 설계 → 구현으로 나누고, 오른쪽 위로 올라가며 시뮬레이션 → 통합시험 → 비행시험으로 확인합니다(→ <a href="dev-standards.html">개발 표준과 V-모델</a>, <a href="sw-process.html">탑재 소프트웨어 개발 프로세스</a>). 제어법칙에서 특별한 점은 <b>모델이 곧 설계서</b>라는 것 — 설계에 쓴 모델과 시험 결과를 비교해 모델을 계속 고쳐 나갑니다.</p>
+</section>
+
+<section id="req">
+  <h2 data-short="요구도 분석 · V-n">요구도 분석 — 비행성 요구와 V-n 선도</h2>
+  <p>설계의 출발점은 <b>상위 요구사항</b>입니다. 체계 수준에서 내려온 임무 · 성능 요구(순항 속도, 체공 시간, 이착륙 거리, 측풍 한계, 경로 추종 정확도 등)와 기체의 구조 · 공력 한계를 모아, 제어법칙이 만족해야 할 <b>측정 가능한</b> 요구로 바꿉니다. 이것이 요구도 분석입니다.</p>
+
+  <h3>비행성(FQ) 요구도 — "좋은 응답"을 숫자로</h3>
+  <p>비행성(Flying Qualities, FQ)은 항공기가 명령에 얼마나 다루기 좋게 반응하는지입니다. "부드럽게, 너무 느리지 않게"를 그대로는 시험할 수 없으므로, 운동 모드의 감쇠비 · 시정수 같은 숫자 기준으로 씁니다. 대표적인 기준 문헌(MIL-F-8785C, MIL-STD-1797 계열)의 예를 들면 다음과 같습니다. 모드의 뜻은 <a href="modes.html">항공기 운동 모드</a>를 보세요.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>항목</th><th>무엇을 보나</th><th>기준 예(Level 1, 정밀 기동 단계)</th></tr></thead>
+    <tbody>
+      <tr><th>단주기 감쇠비 ζ<sub>sp</sub></th><td>피치 명령 후 출렁임</td><td class="num">0.35 – 1.30</td></tr>
+      <tr><th>롤 모드 시정수 τ<sub>R</sub></th><td>롤 명령에 얼마나 빨리 반응하나</td><td class="num">≤ 1.0 s (소형 · 고기동기)</td></tr>
+      <tr><th>더치롤 ζ<sub>d</sub> · ζ<sub>d</sub>ω<sub>d</sub></th><td>요 · 롤 흔들림 감쇠</td><td class="num">≥ 0.19 · ≥ 0.35 rad/s</td></tr>
+      <tr><th>나선 모드</th><td>천천히 기울어지는 경향</td><td class="num">진폭 2배 시간 ≥ 12 s</td></tr>
+      <tr class="hot"><th>안정 여유</th><td>모델이 틀려도 버티는 정도</td><td class="num">이득 여유 ≥ 6 dB · 위상 여유 ≥ 45°</td></tr>
+    </tbody>
+  </table></div>
+  <p>이 기준은 원래 <b>조종사가 타는 항공기</b>를 위한 것입니다. 무인기는 조종사가 직접 느끼지 않으므로, 체계마다 기준을 골라 고치고(재단, tailoring) "고도 명령 계단 응답의 넘침 ≤ 10 %, 정착 시간 ≤ 10 s", "경로 이탈 ≤ 20 m" 같은 <b>명령 추종 성능</b> 요구를 더합니다. 안정 여유 기준은 유 · 무인 공통으로 거의 그대로 씁니다(→ <a href="frequency.html">주파수영역 해석</a>).</p>
+
+  <h3>V-n 선도 — 낼 수 있는 하중의 한계</h3>
+  <p>V-n 선도는 <b>속도(V)</b>에 따라 기체가 낼 수 있는 / 견딜 수 있는 <b>하중배수(n = 양력 ÷ 무게)</b>의 범위를 그린 그림입니다. 수평 비행이 n = 1, 경사각 60° 정상 선회가 n = 2 입니다.</p>
+  <ul>
+    <li><b>왼쪽 곡선(실속 한계)</b>: 낼 수 있는 최대 양력은 동압에 비례하므로 n<sub>max</sub> = (V / V<sub>S</sub>)². 실속속도 V<sub>S</sub> 에서 겨우 1 g 입니다.</li>
+    <li><b>위 · 아래 수평선(구조 한계)</b>: 날개가 견디도록 설계된 최대 · 최소 하중배수.</li>
+    <li><b>오른쪽 세로선(V<sub>D</sub>)</b>: 설계 강하 속도 — 이보다 빠르면 플러터 · 구조 문제.</li>
+    <li><b>V<sub>A</sub>(기동 속도)</b>: 실속 곡선과 최대 하중선이 만나는 속도. 이보다 느리면 조종면을 끝까지 써도 실속이 먼저 와서 구조 한계를 넘지 못합니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="vn-svg" role="img" aria-label="V-n 선도와 속도별 최대 하중배수"></svg>
+    <div class="ctl">
+      <label>속도 V <input type="range" id="vn-v" min="15" max="88" step="1" value="40" data-out="#vn-vo" data-fmt="0" data-unit=" m/s"><output id="vn-vo"></output></label>
+      <span class="g">교육용 소형 무인기 값: V<sub>S</sub> 25 m/s · n +4.0 / −1.5 · V<sub>D</sub> 80 m/s</span>
+    </div>
+    <figcaption><b>그림 2.</b> V-n 선도(교육용). 청록 영역이 안전하게 날 수 있는 속도 · 하중배수 범위. 조절판으로 속도를 바꾸면 그 속도에서 낼 수 있는 최대 하중배수와, 수평 선회에서 쓸 수 있는 최대 경사각(cos φ = 1/n)이 바뀐다.</figcaption>
+  </figure>
+  <p>제어법칙 개발에서 V-n 선도가 필요한 이유는 세 가지입니다.</p>
+  <ol>
+    <li><b>보호 기능의 한계값</b>: Flight Envelope Protection 의 하중배수 · 경사각 · 받음각 · 속도 제한값이 여기서 나옵니다(→ <a href="claw.html#ap">CLAW 의 Autopilot</a>).</li>
+    <li><b>설계 · 검증 범위</b>: 게인을 설계하고 시험할 속도 범위, 기동 명령의 크기 범위를 정합니다. 경계 근처는 반드시 시험점에 넣습니다.</li>
+    <li><b>유도 명령의 현실성</b>: 예를 들어 40 m/s 에서 최대 n = 2.56 이면 이론상 경사각은 67° 까지지만, 여유를 두어 30° 로 제한하면 최소 선회 반지름은 V²/(g tan 30°) ≈ 280 m 입니다. 경로 계획이 이보다 급한 선회를 요구하면 안 됩니다.</li>
+  </ol>
+</section>
+
+<section id="points">
+  <h2 data-short="설계점 · 모델 · 트림">설계점 선정 → 모델링 → 트림 · 선형화</h2>
+  <p>항공기 특성은 속도 · 고도에 따라 크게 바뀌므로, 하나의 게인으로 전 비행영역을 덮기 어렵습니다(장표 P30). 그래서 비행영역 안에 <b>설계점 격자</b>를 잡고, 점마다 같은 작업을 반복합니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">설계점 선정</span><h4>어디서 설계할까</h4><p>속도 × 고도 격자에 무게 · 무게중심 · 형상(플랩 · 착륙장치)을 곱합니다. 운용이 많은 곳과 경계 근처는 촘촘하게, 특성이 완만한 곳은 성기게 잡습니다(→ <a href="gain-sched.html#points">게인 스케줄링의 운용점 격자</a>).</p></div>
+    <div class="card"><span class="no">비행동역학 모델링</span><h4>항공기를 수식으로</h4><p><b>공력 모델</b>(풍동 · 해석 자료로 만든 계수 표), <b>엔진 모델</b>(추력 · 연료 소모 · 응답 지연), 이 둘을 받는 <b>6자유도 운동방정식</b>(→ <a href="eom.html">운동방정식</a>)을 묶습니다.</p></div>
+    <div class="card"><span class="no">트림 분석</span><h4>균형 상태 찾기</h4><p>설계점마다 힘 · 모멘트가 균형을 이루는 받음각 · 승강타 · 추력을 수치로 풉니다(→ <a href="trim-lin.html">트림 · 선형화</a>).</p></div>
+    <div class="card"><span class="no">선형화 · 동특성 분석</span><h4>작은 움직임의 성질</h4><p>트림점 주변을 선형화해 A, B, C, D 를 얻고, 고유값으로 단주기 · 더치롤 같은 모드와 조종 안정성을 봅니다(→ <a href="modes.html">운동 모드</a>).</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="dp-svg" role="img" aria-label="설계점마다 트림 · 선형화 · 분석 · 게인 설계를 반복해 게인 표를 채우는 움직이는 그림"></svg>
+    <figcaption><b>그림 3.</b> 설계점 반복(교육용 숫자). 왼쪽 비행영역의 설계점(점)을 하나씩 골라 트림 → 선형화 → 분석 → 게인 설계를 거치고, 결과 게인을 오른쪽 아래 표에 채운다. 여기서는 단순하게 피치 댐퍼 게인 K<sub>q</sub> ∝ 1/q̄ 로 계산했다. 다 채운 표가 비행 중 보간해 쓰는 <b>게인 스케줄</b>이 된다.</figcaption>
+  </figure>
+  <p>이 반복은 수십 – 수백 개 점에서 일어나므로 손으로 하지 않습니다. <b>트림 · 선형화 자동화 도구</b>가 비행점 목록을 받아 트림 표와 선형 모델 묶음을 내고, <b>설계 도구</b>가 그 묶음으로 게인 표를 만듭니다. 이때 트림이 안 풀리는 점(실속 근처 등)이 나오면 그것 자체가 비행영역 경계의 정보입니다.</p>
+  <div class="warn"><span class="h">모델의 질이 상한</span><p>설계 결과는 공력 모델보다 좋을 수 없습니다. 공력 계수의 불확실성(예: 풍동 자료 ±10 – 20 %)을 함께 기록해 두고, 다음 단계의 안정 여유 · 몬테카를로 검증에서 그 범위를 흔들어 봅니다.</p></div>
+</section>
+
+<section id="gain">
+  <h2 data-short="구조 · 제어이득 설계">선형 제어기 구조 설계 → 제어이득 설계</h2>
+  <p>설계점마다 선형 모델이 준비되면 먼저 <b>구조</b>를 정합니다 — 어떤 신호를 되먹임할지(q, θ, h, ḣ, p, φ, r …), 어디에 적분기를 둘지, 앞먹임을 쓸지. 장표 P25 의 다중 루프, P26 의 SAS · CAS 가 여기서 구체적인 블록도가 됩니다. 구조는 모든 설계점에서 같게 두고, <b>게인 값만</b> 점마다 다르게 하는 것이 보통입니다 — 그래야 점 사이를 보간할 수 있습니다.</p>
+  <p>그다음 <b>제어이득(게인)</b>을 설계합니다. 장표 P29 처럼 게인은 응답 속도 · 안정성 · 명령 추종 · 작동기 사용량의 절충입니다. 설계 도구로 다음을 반복합니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>분석</th><th>무엇을 보나</th><th>판정 예</th></tr></thead>
+    <tbody>
+      <tr><th>개루프(Open Loop) 분석</th><td>루프를 한 곳에서 끊고 주파수 응답을 봄 — 이득 여유 · 위상 여유 · 교차 주파수</td><td>이득 여유 ≥ 6 dB, 위상 여유 ≥ 45°, 모든 루프 · 모든 끊는 점에서</td></tr>
+      <tr><th>폐루프(Close Loop) 분석</th><td>명령 → 응답의 계단 응답 · 대역폭 · 극점 위치</td><td>FQ 기준(단주기 감쇠비 등), 넘침 · 정착 시간</td></tr>
+      <tr><th>작동기 · 잡음 영향</th><td>명령 · 외란에 대한 조종면 변위 · 속도, 센서 잡음이 조종면에 가는 양</td><td>작동기 속도 한계의 일정 비율 이하</td></tr>
+      <tr class="hot"><th>FQ 요구도 검증</th><td>위 결과를 모든 설계점에서 요구도 표와 대조</td><td>불만족 점이 있으면 게인 · 구조로 돌아감</td></tr>
+      <tr><th>고도 · 속도 · 형상 스케줄링</th><td>점별 게인을 표로 만들고 점 사이 · 형상 전환에서 확인</td><td>보간한 점에서도 여유 유지</td></tr>
+    </tbody>
+  </table></div>
+  <p>개루프와 폐루프를 함께 보는 이유: 폐루프 계단 응답이 좋아 보여도 개루프 여유가 작으면, 모델이 조금만 틀리거나 지연이 조금만 늘어도 출렁이다 불안정해집니다. 반대로 여유는 충분한데 응답이 너무 느릴 수도 있습니다. 여유는 "얼마나 튼튼한가", 폐루프는 "얼마나 잘 하는가"입니다. 계산 방법은 <a href="frequency.html">주파수영역 해석</a>, PI · PID 의 구조는 <a href="pid.html">PID 심화</a>, 점 사이 보간과 전환은 <a href="gain-sched.html">게인 스케줄링</a>에서 다룹니다.</p>
+</section>
+
+<section id="nonlin">
+  <h2 data-short="비선형 모델 · 검증환경">비선형 제어기 모델링 · 모델 고도화 · 검증환경 통합</h2>
+  <p>선형 설계에서 나온 것은 "설계점마다의 게인 숫자"뿐입니다. 실제로 비행할 제어법칙에는 선형 해석에서 빠졌던 것들이 들어가야 합니다. 이것을 모두 넣은 모델이 <b>비선형 제어기 모델</b>이고, 나중에 그대로 C 코드가 됩니다. 단계를 넘기며 하나씩 더해 보겠습니다.</p>
+  <figure class="fig" data-stepper id="nl-fig">
+    <svg viewBox="0 0 1000 360" role="img" aria-label="선형 제어기에서 비선형 제어기 모델로 — 단계 그림">
+      <text class="tx-b" x="16" y="186">θ 명령</text>
+      <path class="ln ar" d="M86 180 H96" data-s-only="3,4,5,6"/>
+      <path class="ln ar" d="M86 180 H222" data-s-only="1,2"/>
+      <g data-s="3"><rect class="bx o d" x="98" y="152" width="110" height="56" rx="4"/><text class="tx-b mid" x="153" y="178">명령 제한</text><text class="tx-s mid" x="153" y="198">크기 · 변화율</text><path class="ln ar" d="M208 180 H222"/></g>
+      <circle class="bx" cx="240" cy="180" r="17"/><text class="tx-b mid" x="240" y="186">Σ</text>
+      <path class="ln ar" d="M257 180 H288"/>
+      <rect class="bx t" x="290" y="148" width="160" height="64" rx="4"/><text class="tx-b mid" x="370" y="178">PI 제어기</text><text class="tx-s mid" x="370" y="200" id="nl-k">K<tspan dy="4" font-size="11">p</tspan><tspan dy="-4">, K</tspan><tspan dy="4" font-size="11">i</tspan><tspan dy="-4"> = 상수</tspan></text>
+      <path class="ln ar" d="M450 180 H486" data-s-only="4,5,6"/>
+      <path class="ln ar" d="M450 180 H600" data-s-only="1,2,3"/>
+      <g data-s="4">
+        <rect class="bx o d" x="488" y="152" width="96" height="56" rx="4"/><text class="tx-b mid" x="536" y="178">포화</text><text class="tx-s mid" x="536" y="198">±20°</text>
+        <path class="ln ar" d="M584 180 H600"/>
+        <path class="ln o d ar" d="M536 152 V128 H400 V146"/><text class="tx-s tx-o" x="410" y="120">포화 중 적분 멈춤</text>
+      </g>
+      <text class="tx-b" x="606" y="186">δe 명령</text>
+      <path class="ln g ar" d="M640 196 V280 H240 V199"/><text class="tx-s" x="420" y="300">되먹임 θ · q</text>
+      <g data-s="2"><rect class="bx t" x="290" y="40" width="160" height="50" rx="4"/><text class="tx-b mid" x="370" y="64">게인 표 K(q̄)</text><text class="tx-s mid" x="370" y="82">설계점 사이 보간</text><path class="ln t ar" d="M370 90 V108"/></g>
+      <g data-s="5">
+        <rect class="bx" x="720" y="40" width="262" height="96" rx="4"/>
+        <text class="tx-b" x="736" y="68">모드 로직 · 초기화 · 페이드</text>
+        <text class="tx-s" x="736" y="94">모드에 따라 명령원 선택</text>
+        <text class="tx-s" x="736" y="118">전환 순간 적분기 맞춤</text>
+        <path class="ln ar" d="M720 88 H690 V22 H153 V148" style="stroke-dasharray:3 5"/>
+      </g>
+      <g data-s="6">
+        <rect class="bx" x="720" y="200" width="262" height="96" rx="4"/>
+        <text class="tx-b" x="736" y="228">이산화 · 신호 처리</text>
+        <text class="tx-s" x="736" y="254">고정 주기(예: 20 ms) 차분식</text>
+        <text class="tx-s" x="736" y="278">센서 유효성 · 대체 신호 · 필터</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="선형 설계 결과">선형 설계에서 나온 것은 한 설계점에서의 <b>PI 게인 숫자 두 개</b>입니다. 이 점 근처에서 작은 움직임에만 맞습니다.</li>
+      <li data-label="게인 표">설계점마다 다른 게인을 <b>표</b>로 넣고, 비행 중 동압 · 속도 · 고도로 보간해 꺼냅니다(Gain Scheduling).</li>
+      <li data-label="명령 제한">명령의 <b>크기와 변화율</b>을 제한합니다. 비행영역 보호(V-n 선도의 한계)가 여기 들어가고, 급한 명령이 작동기 속도 한계를 넘지 않게 합니다.</li>
+      <li data-label="포화 · 와인드업">작동기는 ±20° 이상 못 움직입니다. 포화된 동안 적분기가 계속 쌓이면 포화가 풀린 뒤 크게 넘칩니다(와인드업). 그래서 <b>포화 중에는 적분을 멈추는</b> 안티와인드업을 넣습니다(→ <a href="pid.html">PID 심화</a>).</li>
+      <li data-label="모드 로직">어떤 명령을 쓸지 <b>모드 로직</b>이 고르고, 모드가 바뀌는 순간 적분기를 현재 출력에 맞추거나 페이드로 섞어 명령이 튀지 않게 합니다(장표 P27).</li>
+      <li data-label="이산화 · 신호">마지막으로 FLCC 의 <b>고정 주기 차분식</b>으로 바꾸고, 센서 유효성 · 대체 신호 · 필터 처리를 넣습니다. 이 모델이 C 코드 생성의 원본이 됩니다.</li>
+    </ol>
+    <figcaption><b>그림 4.</b> 선형 제어기 → 비선형 제어기 모델(피치 루프 예). 주황 점선 = 한계 처리, 청록 = 스케줄. 선형 해석으로는 2 – 6 단계의 효과를 볼 수 없으므로, 이후 검증은 비선형 시뮬레이션으로 한다.</figcaption>
+  </figure>
+
+  <h3>플랜트 모델 고도화 — 실제에 가깝게</h3>
+  <p>제어기만 비선형이 되는 것이 아닙니다. 검증에 쓸 항공기 모델(플랜트)도 설계용보다 자세하게 만듭니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">환경 모델</span><p>표준대기, 바람 · 돌풍 · 난류, 지면 효과. 이착륙 검증에는 측풍과 돌풍이 핵심입니다.</p></div>
+    <div class="card"><span class="no">계통 모델</span><p>연료 소모에 따른 무게 · 무게중심 변화, 전원 · 착륙장치 · 브레이크 등 제어에 영향을 주는 계통.</p></div>
+    <div class="card"><span class="no">센서 모델</span><p>잡음 · 바이어스 · 지연 · 갱신 주기 · 양자화 — 참값을 측정값으로 바꿉니다.</p></div>
+    <div class="card"><span class="no">추력 · 작동기 수학적 모델</span><p>엔진 응답 지연, 작동기의 대역폭 · 속도 제한 · 위치 제한 · 백래시.</p></div>
+  </div>
+  <p>각 모델의 구조와 검증은 <a href="simulation.html">비행 시뮬레이션 모델</a>, 작동기 모델은 <a href="actuator-control.html">작동기 캐스케이드 제어</a>에서 자세히 봅니다.</p>
+  <h3>제어법칙 시뮬레이션 검증환경 통합</h3>
+  <p>마지막으로 <b>비선형 제어기 모델 + 고도화한 플랜트 모델 + 다른 블록 모델</b>(비행 모드 관리 · 유도 · 자동비행 등 CLAW 의 나머지 블록)을 하나의 시뮬레이션 환경에 묶습니다. 이 환경이 이후 모든 기능 · 성능 검증, 그리고 코드와 모델을 비교하는 기준이 됩니다. 블록마다 다른 사람이 만들므로, 인터페이스(변수 이름 · 단위 · 좌표계 · 부호 · 주기)를 문서로 맞추는 일이 통합의 대부분입니다.</p>
+</section>
+
+<section id="verify">
+  <h2 data-short="기능 · 성능 검증">제어법칙 기능 · 성능 검증 — 몬테카를로까지</h2>
+  <p>통합된 검증환경에서 요구도를 하나씩 확인합니다. 크게 세 갈래입니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">비행제어 성능검증</span><h4>루프가 잘 도는가</h4><p>설계점과 그 사이 점에서 계단 · 더블릿 응답, 안정 여유, 작동기 사용량. 비선형 요소(제한 · 포화)가 들어간 상태에서 다시 봅니다.</p></div>
+    <div class="card"><span class="no">자동비행 기능검증</span><h4>모드가 맞게 바뀌는가</h4><p>모드 진입 · 해제 조건, 모든 전환 경로, 경로 추종, 명령 두절 시나리오, 센서 고장 시 대체 동작(→ <a href="fault-injection.html">고장주입</a>).</p></div>
+    <div class="card hl"><span class="no">자동이착륙 성능검증</span><h4>어떤 조건에서도 되는가</h4><p>바람 · 무게 · 센서 오차가 무작위로 섞인 수백 – 수천 번의 착륙으로 <b>성공 확률</b>을 봅니다(Monte-Carlo).</p></div>
+  </div>
+  <h3>자동착륙 몬테카를로 — 한 번이 아니라 수백 번</h3>
+  <p>공칭 조건(무풍 · 표준 무게 · 오차 없음)에서 한 번 착륙해 보는 것으로는 부족합니다. 실제로는 바람이 불고, 무게가 다르고, 센서에 오차가 있습니다. 그래서 각 요소를 정해진 분포에서 <b>무작위로 뽑아</b> 착륙을 수백 번 시뮬레이션하고, 접지점이 <b>요구 범위</b>(예: 활주로 시작점에서 200 – 450 m, 중심선 ±4 m) 안에 든 비율을 셉니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 460" id="mc-svg" role="img" aria-label="자동착륙 몬테카를로 — 접지점 분포가 쌓이는 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>바람 세기(최대) <input type="range" id="mc-w" min="0" max="15" step="1" value="8" data-out="#mc-wo" data-fmt="0" data-unit=" m/s"><output id="mc-wo"></output></label>
+      <span class="g">바꾸면 처음부터 다시 400 번</span>
+    </div>
+    <figcaption><b>그림 5.</b> 자동착륙 몬테카를로(교육용 단순 모델, 세로 축척 과장). 매 실행마다 바람 방향 · 세기, 돌풍, 무게(±5 %), 높이 · 횡 위치 측정 오차를 무작위로 뽑아 접지점을 계산한다. 주황 상자가 요구 범위, 아래 막대는 접지 거리 분포. 바람을 키우면 분포가 넓어지고 상자 밖 비율이 늘어난다.</figcaption>
+  </figure>
+  <p>그림의 모델은 교육용으로 아주 단순하게 만든 것입니다 — 뒷바람 1 m/s 마다 약 7 m 길게, 측풍의 일부가 횡 오차로, 높이 측정 오차 1 m 가 약 19 m(3° 활공각에서 1 / tan 3°)의 거리 오차로 갑니다. 실제 검증에서는 위의 6자유도 비선형 검증환경 전체를 수백 번 돌립니다.</p>
+  <ul>
+    <li><b>몇 번 돌리나</b>: N 번 중 실패가 0 번이면 실패 확률은 95 % 신뢰도로 약 3/N 미만이라고 말할 수 있습니다. 400 번이면 0.75 % 미만입니다(→ <a href="simulation.html#valid">시뮬레이션 모델의 몬테카를로</a>).</li>
+    <li><b>실패한 실행은 하나씩 연다</b>: 평균이 아니라 꼬리에 문제가 숨어 있습니다. 실패 조건(예: 강한 뒷바람 + 무거운 무게)을 찾아 그 조합을 최악 조건 시험에 추가합니다.</li>
+    <li><b>분포가 맞아야 의미가 있다</b>: 바람 · 오차 분포를 너무 좁게 잡으면 결과가 실제보다 좋아 보입니다. 분포의 근거(센서 규격, 기상 자료)를 함께 기록합니다.</li>
+  </ul>
+</section>
+
+<section id="code">
+  <h2 data-short="배포 · 코드 생성 · SW 통합">배포 · C 코드 자동 생성 · SW 통합</h2>
+  <p>검증을 통과한 제어법칙 모델은 <b>배포</b>됩니다. 배포는 "이 버전의 모델 · 게인 표 · 요구도 · 검증 결과를 한 묶음으로 고정한다"는 뜻입니다(형상 기준선). 이후 무엇을 고치든 어느 기준선에서 무엇이 바뀌었는지 추적할 수 있어야 합니다.</p>
+  <h3>C 코드 자동 생성</h3>
+  <p>배포된 모델에서 <b>C 코드를 자동으로 생성</b>합니다. 사람이 모델을 보고 손으로 옮겨 적으면 부호 · 단위 · 순서 실수가 생기기 쉽고, 모델을 고칠 때마다 코드를 다시 맞춰야 합니다. 자동 생성은 이 번역 단계를 없애 <b>모델 = 코드</b>를 유지하게 해 줍니다. 그래도 생성된 코드를 그대로 믿지는 않습니다 — 코드 생성기의 설정(정밀도 · 최적화 · 데이터형)이나 생성기 자체의 결함이 차이를 만들 수 있기 때문입니다.</p>
+  <h3>back-to-back 비교 — 모델과 코드가 같은가</h3>
+  <p>같은 입력을 <b>모델</b>과 <b>생성된 코드</b>에 넣고 출력을 매 주기 비교합니다. 차이가 허용 기준(부동소수점 반올림 수준) 안이면 통과입니다. 아래 그림에서 코드에 흔한 오류 하나(제한값 단위 오류)를 넣어 보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="bb-svg" role="img" aria-label="모델과 코드 출력 back-to-back 비교 움직이는 그림"></svg>
+    <div class="ctl">
+      <label><input type="checkbox" id="bb-bug"> 코드에 오류 넣기 — 제한값 20° 를 라디안 값(0.349)으로 잘못 씀</label>
+    </div>
+    <figcaption><b>그림 6.</b> back-to-back 비교. 위: 시험 입력(회색), 모델 출력(검정), 생성 코드 출력(주황 점선). 아래: 두 출력의 차이(확대)와 허용 범위(청록 띠). 정상이면 차이는 단정밀도 반올림 수준(10<sup>−6</sup> 도)이라 0 에 붙어 있다. 오류를 넣으면 출력이 제한에 걸리는 순간부터 차이가 허용 범위를 벗어나 바로 잡힌다.</figcaption>
+  </figure>
+  <p>이 비교는 SILS · PILS 단계에서 시험 벡터 수천 개로 자동 수행합니다(→ <a href="xils.html#xl-sils">XILS 상세의 back-to-back</a>). 입력을 고를 때는 <b>제한 · 포화 · 모드 전환 · 표 경계</b>를 반드시 지나게 해야 합니다 — 그림처럼 오류는 대개 평범한 구간이 아니라 경계에서 드러납니다.</p>
+  <h3>SW 통합 — OFP 와 CLAW 연동</h3>
+  <p>생성된 제어법칙 코드는 OFP 의 한 부분으로 들어갑니다(→ <a href="flcc-sw.html">FLCC 소프트웨어 구성</a>). OFP 의 입출력 관리가 센서 값을 제어법칙 입력 변수에 채우고, 제어법칙 출력을 작동기 명령으로 내보냅니다. 통합에서 확인하는 것은 <b>인터페이스</b>입니다 — 변수 대응 · 단위 · 부호 · 좌표계, 실행 주기와 순서, 초기화 시점, 실행 시간(주기 안에 끝나는가). 이 연동을 시험하는 것이 다음 절의 SW 통합시험입니다.</p>
+</section>
+
+<section id="test">
+  <h2 data-short="시험 · SIM · REAL">시험 — SIM 에서 REAL 로</h2>
+  <p>시험은 실제 기체 없이 하는 <span class="tc">SIM</span> 시험에서 실제 기체로 하는 <b>REAL</b> 시험으로 넘어갑니다. 위험과 비용이 작은 단계에서 문제를 최대한 먼저 찾는 것이 원칙입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>시험</th><th>구분</th><th>무엇을 확인하나</th><th>관련 심화</th></tr></thead>
+    <tbody>
+      <tr><th>SW 통합시험<br><span class="g">OFP-CLAW 연동시험</span></th><td><span class="tc">SIM</span></td><td>제어법칙 코드가 OFP 안에서 모델과 같게 동작하는가 — 인터페이스 · 주기 · 초기화 · 모드 전환</td><td><a href="xils.html">XILS 상세</a></td></tr>
+      <tr><th>비행조종 HILS<br><span class="g">비행성(FQ) 평가</span></th><td><span class="tc">SIM</span></td><td>실제 FLCC 와 작동기 · 센서 신호를 실시간 시뮬레이터에 연결해 비행성 · 고장 대응 평가</td><td><a href="test-env.html">FLCC 검증환경</a>, <a href="fault-injection.html">고장주입</a></td></tr>
+      <tr><th>지상시험<br><span class="g">활주 기능 · 성능</span></th><td><b>REAL</b></td><td>실제 기체로 저속 · 고속 활주 — 지상 활주 유도, 조향 · 브레이크, 이륙 중단 로직</td><td><a href="flight-test.html#ground">지상시험</a></td></tr>
+      <tr><th>비행시험<br><span class="g">비행 기능 · 성능</span></th><td><b>REAL</b></td><td>비행영역을 한 걸음씩 넓히며 기능 · 성능 · 안정 여유 확인</td><td><a href="flight-test.html">지상 · 비행시험</a></td></tr>
+      <tr class="hot"><th>데이터 수집 · 분석<br><span class="g">기능 · 성능 평가</span></th><td><b>REAL</b></td><td>비행 기록을 시뮬레이션과 겹쳐 차이를 찾고, 모델 · 게인 수정 여부 판단</td><td><a href="flight-test.html#feedback">결과의 되먹임</a></td></tr>
+    </tbody>
+  </table></div>
+  <p>지상 활주시험이 비행시험보다 먼저인 이유: 이륙 전까지의 위험(활주로 이탈, 이륙 중단)을 비행 위험과 분리해 따로 확인하고, 실제 기체에서 센서 · 작동기 · 데이터 기록이 모두 정상인지 비행 전에 확인하기 위해서입니다. 활주 속도를 단계적으로 올려 이륙 직전 속도까지 시험합니다.</p>
+</section>
+
+<section id="tools">
+  <h2 data-short="도구 · 산출물">단계별 도구와 산출물 — 왜 도구도 함께 남기나</h2>
+  <p>각 단계에는 그 일을 자동화하는 도구가 있고, 단계가 끝나면 <b>결과 보고서와 함께 도구 소프트웨어 · 매뉴얼</b>이 산출물로 남습니다(→ 도구 다섯 가지의 역할은 <a href="claw.html#tools">CLAW 구성의 개발환경</a>).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>단계</th><th>도구</th><th>주요 산출물</th></tr></thead>
+    <tbody>
+      <tr><th>설계</th><td>트림 및 선형화 자동화 도구</td><td>트림 · 선형화 결과 보고서, 도구 SW 와 매뉴얼</td></tr>
+      <tr><th>구현</th><td>제어기 설계 자동화 도구, 비행제어 검증 모의환경</td><td>제어기 설계 결과 보고서, 검증 모의환경 SW 와 매뉴얼, 개발 보고서</td></tr>
+      <tr><th>검증 및 배포</th><td>기능 · 성능 시험 자동화 도구</td><td>기능 · 성능 시험 결과 보고서, 시험 자동화 도구 SW 와 매뉴얼</td></tr>
+      <tr><th>시험</th><td>비행시험 성능 분석 도구</td><td>기능 · 성능 시험 결과 보고서(비행), 분석 도구 SW</td></tr>
+    </tbody>
+  </table></div>
+  <h3>보고서만 남기면 안 되는 이유</h3>
+  <ul>
+    <li><b>재현</b>: "위상 여유 52°" 라는 숫자는 그 숫자를 낸 도구 · 모델 · 설정이 있어야 다시 만들 수 있습니다. 1 년 뒤 비행시험에서 문제가 생겼을 때 같은 도구로 같은 조건을 다시 돌려야 원인을 비교할 수 있습니다.</li>
+    <li><b>수정 후 재검증</b>: 게인 하나를 고치면 관련 시험 수백 개를 다시 돌려야 합니다. 도구가 함께 관리되어 있어야 버튼 하나로 다시 검증할 수 있습니다.</li>
+    <li><b>도구도 검증 대상</b>: 도구가 틀리면 결과도 틀립니다. 검증 결과를 인증 증거로 쓰는 도구는 그 도구 자체의 신뢰성을 보여야 합니다(도구 적격성, DO-330 → <a href="dev-standards.html">개발 표준</a>).</li>
+    <li><b>인계</b>: 개발자가 바뀌어도 도구와 매뉴얼이 있으면 같은 방법으로 일을 이어 갈 수 있습니다.</li>
+  </ul>
+  <div class="key">제어법칙의 산출물은 <em>숫자(게인 표)</em>가 아니라 <em>그 숫자를 다시 만들 수 있는 모델 · 도구 · 기록 전체</em>입니다.</div>
+</section>
+
+<section id="loop">
+  <h2 data-short="반복 고리">반복 고리 — 시험 결과로 모델과 게인을 고친다</h2>
+  <p>이 흐름은 한 번 지나가고 끝나지 않습니다. 시험에서 예측과 다른 결과가 나오면 원인에 따라 앞 단계로 돌아갑니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 350" data-smil role="img" aria-label="제어법칙 개발의 반복 고리">
+      <path id="lp-path" class="ln s" d="M500 50 A340 122 0 1 1 499.9 50" style="stroke-width:6"/>
+      <rect class="bx" x="400" y="23" width="200" height="54" rx="6"/><text class="tx-b mid" x="500" y="48">요구 · 설계</text><text class="tx-s mid" x="500" y="68">설계점 · 모델 · 트림</text>
+      <rect class="bx t" x="694" y="84" width="200" height="54" rx="6"/><text class="tx-b mid" x="794" y="109">제어이득 · 법칙</text><text class="tx-s mid" x="794" y="129">구조 · 게인 · 비선형</text>
+      <rect class="bx t" x="694" y="206" width="200" height="54" rx="6"/><text class="tx-b mid" x="794" y="231">검증 · 코드 생성</text><text class="tx-s mid" x="794" y="251">몬테카를로 · back-to-back</text>
+      <rect class="bx" x="400" y="267" width="200" height="54" rx="6"/><text class="tx-b mid" x="500" y="292">SIM · REAL 시험</text><text class="tx-s mid" x="500" y="312">HILS · 활주 · 비행</text>
+      <rect class="bx o" x="106" y="206" width="200" height="54" rx="6"/><text class="tx-b mid" x="206" y="231">데이터 분석</text><text class="tx-s mid" x="206" y="251">예측과의 차이 · 원인 구분</text>
+      <rect class="bx o" x="106" y="84" width="200" height="54" rx="6"/><text class="tx-b mid" x="206" y="109">모델 · 요구 갱신</text><text class="tx-s mid" x="206" y="129">공력 보정 · 기준 조정</text>
+      <circle r="10" class="dot"><animateMotion dur="9s" repeatCount="indefinite"><mpath href="#lp-path"/></animateMotion></circle>
+      <text class="tx-b mid" x="500" y="160">한 바퀴 = 한 번의 개발 반복</text>
+      <text class="tx-s mid" x="500" y="186">시험에서 찾은 차이가 다음 설계의 입력이 된다</text>
+    </svg>
+    <figcaption><b>그림 7.</b> 반복 고리. 주황 테두리가 시험 뒤에 일어나는 일 — 결과를 분석해 원인을 가리고, 모델 · 요구를 고친 뒤 다시 설계부터 돈다. 고친 것은 반드시 앞의 검증을 다시 거친 뒤 다음 시험에 들어간다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>시험에서 본 것(예)</th><th>원인</th><th>돌아갈 곳</th></tr></thead>
+    <tbody>
+      <tr><th>피치 응답이 예측보다 덜 감쇠됨</th><td>공력 모델(피치 감쇠 계수)이 실제와 다름</td><td>모델링 → 트림 · 선형화 → 게인 재확인</td></tr>
+      <tr><th>모든 설계점에서 조금씩 느림</th><td>작동기 · 센서 지연을 작게 잡음</td><td>모델 고도화 → 여유 재계산</td></tr>
+      <tr><th>모드 전환 때 명령이 튐</th><td>초기화 로직 누락</td><td>비선형 제어기 모델 → 코드 재생성</td></tr>
+      <tr><th>시뮬레이션과 시간 축이 어긋남</th><td>기록 시각 동기 문제(계측)</td><td>분석 방법 수정 · 재처리(설계 수정 아님)</td></tr>
+    </tbody>
+  </table></div>
+  <p>원인 구분이 가장 중요합니다. 계측 문제를 모델 문제로 착각하면 멀쩡한 모델을 고치게 됩니다. 시험 결과의 원인 구분 방법은 <a href="flight-test.html#feedback">지상 · 비행시험의 결과 되먹임</a>에서 자세히 다룹니다. 비행시험 자료로 공력 계수를 보정하는 일(시스템 식별)은 개발 후반에 모델 정확도를 크게 올리고, 이후 기체 개량 · 형상 변경 때 그 모델을 출발점으로 다시 씁니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>비선형 시뮬레이션이 있는데 왜 선형화해서 설계하나요?</summary><div><p>게인을 고르려면 "이 게인이면 여유가 몇 도인가"를 빠르게 계산해야 하는데, 그것은 선형 모델에서만 해석적으로 나옵니다(극점, Bode, 여유). 비선형 시뮬레이션은 한 번 돌려 한 장면을 볼 뿐이라 설계 도구로는 느리고, 왜 그런지 설명하기 어렵습니다. 그래서 <b>선형으로 설계하고 비선형으로 확인</b>하는 것이 표준 흐름입니다(장표 P28 의 "비선형 모델로 재평가").</p></div></details>
+  <details><summary>자동 생성한 코드도 시험해야 하나요?</summary><div><p>해야 합니다. 생성기 설정(데이터형 · 최적화)이나 생성기 결함, 모델에 없던 OFP 와의 인터페이스가 차이를 만들 수 있습니다. back-to-back 비교로 모델과 코드의 동등성을 보이고, 코드 커버리지 · 실행 시간 분석과 OFP 연동시험을 거칩니다. 생성기를 적격성 인정(qualification)받은 경우 일부 검증을 줄일 수 있지만 없앨 수는 없습니다(→ <a href="dev-standards.html">개발 표준</a>).</p></div></details>
+  <details><summary>몬테카를로를 몇 번 돌려야 충분한가요?</summary><div><p>보이고 싶은 확률에 따라 다릅니다. 실패 0 번일 때 실패 확률 상한은 대략 3/N(95 % 신뢰도)이므로, 1 % 미만을 보이려면 약 300 번, 0.1 % 미만은 약 3000 번이 필요합니다. 10<sup>−5</sup> 같은 아주 작은 확률은 몬테카를로만으로는 비현실적이라, 최악 조건 조합 해석과 고장 해석을 함께 씁니다.</p></div></details>
+  <details><summary>HILS 에서 다 확인했는데 지상 활주시험이 왜 또 필요한가요?</summary><div><p>HILS 의 기체 · 바퀴 · 활주로 모델은 실제의 근사입니다. 바퀴 마찰, 브레이크 특성, 조향 유격, 실제 센서의 진동 잡음, 배선 · 접지 문제는 실제 기체에서만 드러납니다. 또 이륙 직전까지의 위험을 비행 위험과 분리해 낮은 위험에서 먼저 확인하는 의미도 있습니다(→ <a href="flight-test.html">지상 · 비행시험</a>).</p></div></details>
+  <details><summary>비행시험 결과가 시뮬레이션과 다르면 게인부터 바꾸나요?</summary><div><p>아닙니다. 먼저 원인을 가립니다 — 모델 · 장비 · 구현 · 계측 중 어디인지. 모델 문제면 공력 모델을 보정한 뒤 그 모델로 게인을 다시 확인하고, 그래도 요구를 못 맞출 때 게인을 바꿉니다. 게인만 시험 결과에 맞춰 고치면 그 시험점에서는 맞아도 다른 비행점에서 근거 없는 게인이 됩니다.</p></div></details>
+  <details><summary>V-n 선도는 구조 설계용 아닌가요? 제어법칙과 무슨 관계인가요?</summary><div><p>V-n 선도는 구조 설계에서 나오지만, 제어법칙은 그 한계 안에서만 기체를 움직여야 합니다. 보호 기능의 하중배수 · 속도 · 경사각 제한값, 유도의 최소 선회 반지름, 시험할 비행영역 경계가 모두 V-n 선도에서 나옵니다. 제어법칙이 V-n 선도를 모르면 구조가 견디지 못하는 기동을 명령할 수 있습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D = Math.PI / 180;
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function sg(v, d){ d = d === undefined ? 1 : d; var r = +v.toFixed(d); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r).toFixed(d); }
+  function poly(pts){ return pts.map(function(p, i){ return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' '); }
+  function along(pts, u){
+    var L = 0, ls = [], k;
+    for(k = 1; k < pts.length; k++){ var l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); ls.push(l); L += l; }
+    var d = u * L;
+    for(k = 1; k < pts.length; k++){
+      if(d <= ls[k - 1]){ var f = ls[k - 1] ? d / ls[k - 1] : 0; return [pts[k - 1][0] + f * (pts[k][0] - pts[k - 1][0]), pts[k - 1][1] + f * (pts[k][1] - pts[k - 1][1])]; }
+      d -= ls[k - 1];
+    }
+    return pts[pts.length - 1];
+  }
+
+  /* ---- 그림 1 : 전체 흐름 ---- */
+  (function(){
+    var svg = document.getElementById('ov-svg');
+    var lanes = [['설계', 46, 100], ['구현', 158, 112], ['검증 · 배포', 282, 90], ['시험', 384, 116]];
+    lanes.forEach(function(l){
+      E('rect', {x: 0, y: l[1], width: 1000, height: l[2], 'class': 'bx soft'}, svg);
+      T(svg, 48, l[1] + l[2] / 2 + 6, l[0], 'tx-b mid');
+    });
+    E('rect', {x: 110, y: 392, width: 515, height: 22, rx: 3, 'class': 'bx f'}, svg); T(svg, 367, 408, 'REAL — 실제 기체', 'tx-s tx-w mid');
+    E('rect', {x: 635, y: 392, width: 335, height: 22, rx: 3, 'class': 'bx ft'}, svg); T(svg, 802, 408, 'SIM — 기체 없이', 'tx-s tx-w mid');
+    var W4 = 160;
+    var S = [
+      {x: 110, y: 64, w: 200, a: '요구도 분석', b: '상위 요구 · V-n 선도', p: '측정 가능한 요구로 정리'},
+      {x: 330, y: 64, w: 200, a: '설계점 선정', b: '비행영역 격자', p: '어디서 설계할지 정한다'},
+      {x: 550, y: 64, w: 200, a: '비행동역학 모델링', b: '공력 · 엔진 · 6DOF', p: '항공기를 수식으로'},
+      {x: 770, y: 64, w: 200, a: '트림 · 선형화', b: '동특성 · 조종안정성 분석', p: '설계점마다 선형 모델과 모드'},
+      {x: 770, y: 176, w: 200, a: '선형제어기 구조 설계', b: '무엇을 되먹임할까', p: '모든 점에 같은 구조'},
+      {x: 550, y: 176, w: 200, a: '제어이득 설계', b: '스케줄 · FQ · 루프 분석', p: '점마다 게인, 여유 · FQ 확인'},
+      {x: 330, y: 176, w: 200, a: '비선형 제어기 모델링', b: '제한 · 모드 · 스케줄', p: '실제로 비행할 법칙 전체'},
+      {x: 110, y: 176, w: 200, a: '검증환경 통합', b: '+ 모델 고도화', p: '제어법칙 + 플랜트 + 다른 블록'},
+      {x: 110, y: 298, w: 200, a: '기능 · 성능 검증', b: '성능 · 자동비행 · MC', p: '요구도 하나씩 시뮬레이션으로'},
+      {x: 330, y: 298, w: 200, a: '배포', b: '형상 기준선', p: '검증된 버전을 고정'},
+      {x: 550, y: 298, w: 200, a: 'SW 통합', b: 'C 코드 자동 생성', p: '모델에서 코드를 만든다'},
+      {x: 810, y: 424, w: W4, a: 'SW 통합시험', b: 'OFP-CLAW 연동', p: 'OFP 안에서 모델과 같은가'},
+      {x: 635, y: 424, w: W4, a: '비행조종 HILS', b: '비행성(FQ) 평가', p: '실제 FLCC + 실시간 시뮬레이터'},
+      {x: 460, y: 424, w: W4, a: '지상시험', b: '활주 기능 · 성능', p: '실제 기체로 활주'},
+      {x: 285, y: 424, w: W4, a: '비행시험', b: '기능 · 성능', p: '비행영역을 한 걸음씩'},
+      {x: 110, y: 424, w: W4, a: '데이터 분석', b: '수집 · 분석 · 평가', p: '예측과 비교 → 반복 고리'}
+    ];
+    var H = 58, rects = [];
+    S.forEach(function(s){
+      rects.push(E('rect', {x: s.x, y: s.y, width: s.w, height: H, rx: 5, 'class': 'bx'}, svg));
+      T(svg, s.x + s.w / 2, s.y + 25, s.a, 'tx-b mid');
+      T(svg, s.x + s.w / 2, s.y + 46, s.b, 'tx-s mid');
+    });
+    function L(s){ return [s.x, s.y + H / 2]; } function R(s){ return [s.x + s.w, s.y + H / 2]; }
+    function Tp(s){ return [s.x + s.w / 2, s.y]; } function B(s){ return [s.x + s.w / 2, s.y + H]; }
+    var P = [];
+    for(var i = 0; i < S.length - 1; i++){
+      var a = S[i], b = S[i + 1], p;
+      if(a.y === b.y) p = a.x < b.x ? [R(a), L(b)] : [L(a), R(b)];
+      else if(i === 10) p = [R(a), [890, a.y + H / 2], Tp(b)];
+      else p = [B(a), Tp(b)];
+      P.push(p);
+      E('path', {d: poly(p), 'class': 'ln ar'}, svg);
+    }
+    var ret = [L(S[15]), [100, 453], [100, 205], [110, 205]];
+    var ret2 = [[100, 205], [100, 93], [110, 93]];
+    E('path', {d: poly(ret), 'class': 'ln o d ar'}, svg);
+    E('path', {d: poly(ret2), 'class': 'ln o d ar'}, svg);
+    T(svg, 234, 258, '+ 환경 · 계통 · 센서 · 추력/작동기 모델 고도화', 'tx-s');
+    var now = T(svg, 110, 512, '', 'tx-b'), now2 = T(svg, 110, 536, '', 'tx-s');
+    var tok = E('circle', {r: 9, 'class': 'dot'}, svg);
+    var SEG = 1.15, N = S.length;
+    DP.anim(svg, function(t){
+      var tot = N * SEG + 1.6, ph = t % tot, i = Math.floor(ph / SEG), u = ph / SEG - i;
+      var pos, k;
+      if(i >= N){
+        var v = (ph - N * SEG) / 1.6; pos = v < 0.75 ? along(ret, v / 0.75) : along(ret2, (v - 0.75) / 0.25);
+        for(k = 0; k < N; k++) rects[k].setAttribute('class', 'bx');
+        now.textContent = '반복 고리 — 시험 결과로 모델 · 게인 · 요구를 고쳐 다시';
+        now.setAttribute('class', 'tx-b tx-o'); now2.textContent = '고친 뒤에는 검증부터 다시 거친다';
+      } else {
+        var s = S[i];
+        for(k = 0; k < N; k++){ rects[k].setAttribute('class', k === i ? 'bx o' : 'bx'); rects[k].style.strokeWidth = k === i ? '3.5' : ''; }
+        if(i < N - 1 && u > 0.72) pos = along(P[i], (u - 0.72) / 0.28); else pos = [s.x + s.w / 2, s.y + H];
+        now.textContent = (i + 1) + '. ' + s.a + ' — ' + s.p;
+        now.setAttribute('class', 'tx-b');
+        now2.textContent = i >= 11 ? (i <= 12 ? 'SIM 시험: 실제 기체 없이' : 'REAL 시험: 실제 기체로') : ['설계', '설계', '설계', '설계', '구현', '구현', '구현', '구현', '검증 및 배포', '검증 및 배포', '검증 및 배포'][i] + ' 단계';
+      }
+      tok.style.opacity = (i >= N || (i < N - 1 && u > 0.72)) ? 1 : 0;
+      tok.setAttribute('cx', pos[0]); tok.setAttribute('cy', pos[1]);
+    });
+  })();
+
+  /* ---- 그림 2 : V-n 선도 ---- */
+  (function(){
+    var svg = document.getElementById('vn-svg'), vs = document.getElementById('vn-v');
+    var VS = 25, VSN = 32, NP = 4, NN = -1.5, VD = 80, VC = 65;
+    var X0 = 90, Y0 = 280, SX = 6, SY = 48;
+    function X(v){ return X0 + v * SX; } function Y(n){ return Y0 - n * SY; }
+    for(var n = -2; n <= 5; n++){ E('path', {d: 'M' + X0 + ' ' + Y(n) + ' H' + X(90), 'class': 'grid'}, svg); T(svg, X0 - 10, Y(n) + 5, (n > 0 ? '+' : '') + n, 'tx-s end'); }
+    E('path', {d: 'M' + X0 + ' ' + Y(0) + ' H' + X(100), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y(-2.2) + ' V' + Y(5.2), 'class': 'axis'}, svg);
+    T(svg, X0 + 8, Y(5.2) + 6, '하중배수 n', 'tx-s');
+    T(svg, X(100), Y(0) + 24, '속도 V [m/s]', 'tx-s end');
+    var VA = VS * Math.sqrt(NP), VAn = VSN * Math.sqrt(-NN);
+    var top = [], bot = [], v;
+    for(v = 0; v <= VA; v += 0.5) top.push([X(v), Y((v / VS) * (v / VS))]);
+    top.push([X(VA), Y(NP)], [X(VD), Y(NP)], [X(VD), Y(NN)]);
+    for(v = VD; v >= VAn; v -= 1) bot.push([X(v), Y(NN)]);
+    for(v = VAn; v >= 0; v -= 0.5) bot.push([X(v), Y(-(v / VSN) * (v / VSN))]);
+    var all = top.concat(bot);
+    E('path', {d: poly(all) + ' Z', 'class': 'area-t'}, svg);
+    E('path', {d: poly(all) + ' Z', 'class': 'pl t'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y(1) + ' H' + X(100), 'class': 'ln g d'}, svg); T(svg, X(100), Y(1) - 8, '수평 비행 n = 1', 'tx-s end');
+    [[VS, 'V', 'S'], [VA, 'V', 'A'], [VC, 'V', 'C'], [VD, 'V', 'D']].forEach(function(m){
+      E('path', {d: 'M' + X(m[0]) + ' ' + Y(0) + ' v6', 'class': 'axis'}, svg);
+      var tt = T(svg, X(m[0]), Y(0) + 24, m[1], 'tx-s mid'); var ts = E('tspan', {dy: 4, 'font-size': 11}, tt); ts.textContent = m[2];
+      T(svg, X(m[0]), Y(0) + 42, String(Math.round(m[0])), 'tx-s mid');
+    });
+    T(svg, X(34) + 4, Y(2.4), '실속 한계', 'tx-s tx-t end');
+    T(svg, X(64), Y(NP) - 10, '최대 하중 +4.0 (구조)', 'tx-s tx-t mid');
+    T(svg, X(62), Y(NN) + 22, '최소 하중 −1.5', 'tx-s tx-t mid');
+    T(svg, X(VD) + 8, Y(1.8), '설계 강하 속도', 'tx-s tx-t');
+    var vl = E('path', {'class': 'ln o w'}, svg), dot = E('circle', {r: 8, 'class': 'dot'}, svg);
+    var tx = [];
+    for(var k = 0; k < 6; k++) tx.push(T(svg, 712, 60 + k * 34, '', k === 0 ? 'tx-b' : (k === 2 ? 'tx-b tx-o' : 'tx-s')));
+    function up(){
+      var V = +vs.value, nm = Math.min((V / VS) * (V / VS), NP), stall = (V / VS) * (V / VS) < NP;
+      vl.setAttribute('d', 'M' + X(V) + ' ' + Y(-2) + ' V' + Y(5));
+      dot.setAttribute('cx', X(V)); dot.setAttribute('cy', Y(nm));
+      tx[0].textContent = '속도 V = ' + V + ' m/s';
+      if(V > VD){
+        tx[1].textContent = '설계 강하 속도 V_D 초과';
+        tx[2].textContent = '구조 · 플러터 위험 — 비행 금지';
+        tx[3].textContent = '보호 기능: 속도 상한으로 명령 제한';
+        tx[4].textContent = ''; tx[5].textContent = '';
+        dot.style.opacity = 0; return;
+      }
+      dot.style.opacity = 1;
+      tx[1].textContent = '낼 수 있는 최대 하중배수 (' + (stall ? '실속 한계' : '구조 한계') + ')';
+      if(nm < 1){
+        tx[2].textContent = 'n = ' + nm.toFixed(2) + ' < 1 — 수평 비행 불가(실속)';
+        tx[3].textContent = '보호 기능: 속도 하한 · 받음각 제한';
+        tx[4].textContent = ''; tx[5].textContent = '';
+        return;
+      }
+      var bank = Math.acos(1 / nm) / D;
+      tx[2].textContent = 'n = ' + nm.toFixed(2);
+      tx[3].textContent = '수평 선회 최대 경사각 = acos(1/n) = ' + bank.toFixed(0) + '°';
+      tx[4].textContent = '경사각 30° 제한 시 최소 선회 반지름';
+      tx[5].textContent = 'R = V² / (g tan 30°) = ' + (V * V / (9.81 * Math.tan(30 * D))).toFixed(0) + ' m';
+    }
+    vs.addEventListener('input', up); up();
+  })();
+
+  /* ---- 그림 3 : 설계점 반복 ---- */
+  (function(){
+    var svg = document.getElementById('dp-svg');
+    var PX0 = 70, PX1 = 420, PY0 = 360, PY1 = 70;
+    var VMIN = 22, VMAX = 72, HMAX = 4000;
+    function X(v){ return PX0 + (v - VMIN) / (VMAX - VMIN) * (PX1 - PX0); }
+    function Y(h){ return PY0 - h / HMAX * (PY0 - PY1); }
+    function rho(h){ return 1.225 * Math.pow(1 - 2.2558e-5 * h, 4.2559); }
+    function vs(h){ return 25 * Math.sqrt(1.225 / rho(h)); }
+    function vmax(h){ return 70 - 0.003 * h; }
+    E('path', {d: 'M' + PX0 + ' ' + PY0 + ' H' + PX1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + PX0 + ' ' + PY0 + ' V' + (PY1 - 10), 'class': 'axis'}, svg);
+    T(svg, PX0 + 8, PY1 - 14, '고도 h [m]', 'tx-s'); T(svg, PX1, PY0 + 40, '속도 V [m/s]', 'tx-s end');
+    [0, 1500, 3000].forEach(function(h){ T(svg, PX0 - 8, Y(h) + 5, String(h), 'tx-s end'); });
+    [30, 40, 50, 60].forEach(function(v){ T(svg, X(v), PY0 + 20, String(v), 'tx-s mid'); });
+    var env = [], h;
+    for(h = 0; h <= 3600; h += 200) env.push([X(vs(h)), Y(h)]);
+    for(h = 3600; h >= 0; h -= 200) env.push([X(vmax(h)), Y(h)]);
+    E('path', {d: poly(env) + ' Z', 'class': 'area-t'}, svg);
+    E('path', {d: poly(env) + ' Z', 'class': 'pl t'}, svg);
+    T(svg, X(vs(2400)) - 6, Y(2400), '실속', 'tx-s tx-t end');
+    T(svg, X(vmax(2400)) + 6, Y(2400), '최대 속도', 'tx-s tx-t');
+    var VV = [30, 40, 50, 60], HH = [0, 1500, 3000], pts = [];
+    HH.forEach(function(hh, r){ VV.forEach(function(v, c){
+      var ok = v >= vs(hh) * 1.15 && v <= vmax(hh);
+      var el = E('circle', {cx: X(v), cy: Y(hh), r: ok ? 7 : 5, 'class': ok ? 'dot k' : 'ln g'}, svg);
+      pts.push({v: v, h: hh, r: r, c: c, ok: ok, el: el});
+    }); });
+    var act = pts.filter(function(p){ return p.ok; });
+    /* 파이프라인 */
+    var PL = [['트림', 'α · δe · 추력'], ['선형화', 'A, B, C, D'], ['분석', '고유값 · 여유 · FQ'], ['게인 설계', 'Kq']];
+    var pr = PL.map(function(p, k){
+      var x = 480 + k * 128;
+      var r = E('rect', {x: x, y: 70, width: 112, height: 58, rx: 5, 'class': 'bx'}, svg);
+      T(svg, x + 56, 96, p[0], 'tx-b mid'); T(svg, x + 56, 117, p[1], 'tx-s mid');
+      if(k) E('path', {d: 'M' + (x - 16) + ' 99 H' + (x - 2), 'class': 'ln ar'}, svg);
+      return r;
+    });
+    var r1 = T(svg, 480, 166, '', 'tx-b'), r2 = T(svg, 480, 192, '', 'tx-s'), r3 = T(svg, 480, 216, '', 'tx-s');
+    /* 게인 표 */
+    T(svg, 480, 262, '게인 표 Kq (→ 스케줄)', 'tx-b');
+    var TX = 600, TY = 296, CW = 92, RH = 34;
+    VV.forEach(function(v, c){ T(svg, TX + c * CW + CW / 2, TY - 8, 'V ' + v, 'tx-s mid'); });
+    HH.forEach(function(hh, r){ T(svg, TX - 12, TY + r * RH + 23, 'h ' + hh, 'tx-s end'); });
+    var cells = pts.map(function(p){
+      var rc = E('rect', {x: TX + p.c * CW + 3, y: TY + p.r * RH + 2, width: CW - 6, height: RH - 4, rx: 3, 'class': 'bx'}, svg);
+      var tt = T(svg, TX + p.c * CW + CW / 2, TY + p.r * RH + 23, p.ok ? '' : '—', 'tx-s mid');
+      return {r: rc, t: tt};
+    });
+    var PER = 2.2;
+    DP.anim(svg, function(t){
+      var tot = act.length * PER + 2.5, ph = t % tot, i = Math.floor(ph / PER), u = ph / PER - i;
+      pts.forEach(function(p, k){
+        var ai = act.indexOf(p);
+        var done = p.ok && (ai < i || (ai === i && u > 0.8) || i >= act.length);
+        cells[k].t.textContent = p.ok ? (done ? (0.1 * 1000 / (0.5 * rho(p.h) * p.v * p.v)).toFixed(3) : '') : '—';
+        cells[k].r.setAttribute('class', ai === i ? 'bx o' : 'bx');
+        p.el.setAttribute('class', !p.ok ? 'ln g' : (ai === i ? 'dot' : 'dot k'));
+        p.el.setAttribute('r', ai === i ? 11 : (p.ok ? 7 : 5));
+      });
+      if(i >= act.length){
+        pr.forEach(function(r){ r.setAttribute('class', 'bx'); });
+        r1.textContent = '모든 설계점 완료 → 표가 게인 스케줄이 된다'; r2.textContent = '비행 중에는 현재 동압으로 표를 보간해 꺼내 쓴다'; r3.textContent = '';
+        return;
+      }
+      var p = act[i], st = Math.min(3, Math.floor(u * 4.4));
+      pr.forEach(function(r, k){ r.setAttribute('class', k === st ? 'bx o' : 'bx'); });
+      var q = 0.5 * rho(p.h) * p.v * p.v, CL = 600 * 9.81 / (q * 10), al = (CL - 0.25) / 5.0, de = (0.04 - 0.8 * al) / 1.5;
+      r1.textContent = '설계점 ' + (i + 1) + '/' + act.length + ': V = ' + p.v + ' m/s, h = ' + p.h + ' m → q̄ = ½ρV² = ' + q.toFixed(0) + ' Pa';
+      r2.textContent = st >= 0 ? '트림: α = ' + (al / D).toFixed(1) + '°, δe = ' + sg(de / D) + '°' : '';
+      r3.textContent = st >= 3 ? 'Kq = 0.1 × (1000 / q̄) = ' + (100 / q).toFixed(3) : (st >= 1 ? '선형 모델 → 단주기 · 더치롤 고유값 계산' : '');
+    });
+  })();
+
+  /* ---- 그림 5 : 몬테카를로 착륙 ---- */
+  (function(){
+    var svg = document.getElementById('mc-svg'), ws = document.getElementById('mc-w');
+    var RX0 = 60, RX1 = 940, LEN = 600, CY = 205, LS = 7;
+    function X(m){ return RX0 + m / LEN * (RX1 - RX0); } function Y(m){ return CY - m * LS; }
+    E('rect', {x: RX0, y: Y(15), width: RX1 - RX0, height: 30 * LS, 'class': 'bx soft'}, svg);
+    E('path', {d: 'M' + RX0 + ' ' + Y(15) + ' H' + RX1 + ' M' + RX0 + ' ' + Y(-15) + ' H' + RX1, 'class': 'ln g'}, svg);
+    E('path', {d: 'M' + RX0 + ' ' + CY + ' H' + RX1, 'class': 'ln g d'}, svg);
+    for(var k = 0; k < 8; k++) E('path', {d: 'M' + (RX0 + 6) + ' ' + (Y(13) + k * 26) + ' h28', 'class': 'ln g w'}, svg);
+    T(svg, RX0, Y(15) - 10, '활주로 시작', 'tx-s');
+    [0, 100, 200, 300, 400, 500, 600].forEach(function(m){ T(svg, X(m), Y(-15) + 22, m + ' m', 'tx-s mid'); });
+    E('rect', {x: X(200), y: Y(4), width: X(450) - X(200), height: 8 * LS, 'class': 'ln o w'}, svg);
+    T(svg, X(450) + 8, Y(4) + 4, '요구 범위', 'tx-s tx-o');
+    T(svg, X(450) + 8, Y(4) + 22, '200 – 450 m, ±4 m', 'tx-s tx-o');
+    E('path', {d: 'M' + X(300) + ' ' + (Y(15) + 4) + ' V' + (Y(-15) - 4), 'class': 'ln s'}, svg);
+    T(svg, X(300), Y(15) - 10, '목표 접지점 300 m', 'tx-s mid');
+    var dots = E('g', {}, svg), last = E('circle', {r: 9, 'class': 'ln o w', style: 'opacity:0'}, svg);
+    var HB = 300, HH = 120, BW = 20, NB = LEN / BW;
+    E('path', {d: 'M' + RX0 + ' ' + (HB + HH) + ' H' + RX1, 'class': 'axis'}, svg);
+    var bars = [];
+    for(k = 0; k < NB; k++) bars.push(E('rect', {x: X(k * BW) + 1, width: X(BW) - X(0) - 2, y: HB + HH, height: 0, 'class': 'bx f'}, svg));
+    E('path', {d: 'M' + X(200) + ' ' + (HB + 20) + ' V' + (HB + HH) + ' M' + X(450) + ' ' + (HB + 20) + ' V' + (HB + HH), 'class': 'ln o d'}, svg);
+    T(svg, RX0, HB + HH + 30, '접지 거리 분포', 'tx-s');
+    var r1 = T(svg, RX0, 40, '', 'tx-b'), r2 = T(svg, RX0, 66, '', 'tx-b tx-o');
+    function gauss(){ var u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+    var NMAX = 400, n, inBox, hist, acc, maxH;
+    function reset(){ n = 0; inBox = 0; hist = []; for(var j = 0; j < NB; j++) hist.push(0); acc = 0; maxH = 1; while(dots.firstChild) dots.removeChild(dots.firstChild); last.style.opacity = 0; bars.forEach(function(b){ b.setAttribute('y', HB + HH); b.setAttribute('height', 0); }); }
+    reset();
+    function run(W){
+      var dir = Math.random() * 2 * Math.PI, w = W * (0.5 + 0.5 * Math.random());
+      var head = w * Math.cos(dir), cross = w * Math.sin(dir);
+      var gx = gauss() * 0.2 * W, gy = gauss() * 0.15 * W;
+      var dm = gauss() * 0.05, hb = gauss() * 0.5, yb = gauss() * 0.7;
+      var x = 300 - 7 * head + 8 * gx + 250 * dm + 19 * hb;
+      var y = 0.3 * cross + 0.5 * gy + yb;
+      return [x, y];
+    }
+    var anim = DP.anim(svg, function(t, dt){
+      if(t === 0) reset();
+      var W = +ws.value;
+      acc += dt;
+      while(acc > 0.04 && n < NMAX){
+        acc -= 0.04;
+        var p = run(W), ok = p[0] >= 200 && p[0] <= 450 && Math.abs(p[1]) <= 4;
+        n++; if(ok) inBox++;
+        var cx = X(clamp(p[0], 0, LEN)), cy = Y(clamp(p[1], -15, 15));
+        E('circle', {cx: cx, cy: cy, r: 3.2, 'class': ok ? 'dot k' : 'dot', style: 'opacity:.7'}, dots);
+        last.setAttribute('cx', cx); last.setAttribute('cy', cy); last.style.opacity = 1;
+        var bi = clamp(Math.floor(p[0] / BW), 0, NB - 1); hist[bi]++; maxH = Math.max(maxH, hist[bi]);
+      }
+      if(n >= NMAX){ acc = 0; last.style.opacity = 0; }
+      bars.forEach(function(b, j){ var hh = hist[j] / maxH * (HH - 20); b.setAttribute('y', HB + HH - hh); b.setAttribute('height', hh); b.setAttribute('class', (j * BW >= 200 && j * BW < 450) ? 'bx f' : 'bx fo'); });
+      r1.textContent = '실행 ' + n + ' / ' + NMAX + ' 번 · 바람 최대 ' + W + ' m/s';
+      r2.textContent = '요구 범위 안: ' + inBox + ' 번 (' + (n ? (100 * inBox / n).toFixed(1) : '0.0') + ' %)';
+    });
+    ws.addEventListener('input', function(){ anim.reset(); });
+  })();
+
+  /* ---- 그림 6 : back-to-back ---- */
+  (function(){
+    var svg = document.getElementById('bb-svg'), bug = document.getElementById('bb-bug');
+    var GX = 150, GW = 820, TT = 10, Y1 = 120, S1 = 3.2, Y2 = 320, TOL = 1e-3, S2 = 40 / TOL;
+    function X(t){ return GX + t / TT * GW; }
+    E('path', {d: 'M' + GX + ' ' + Y1 + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + GX + ' ' + (Y1 - 20 * S1) + ' H' + (GX + GW) + ' M' + GX + ' ' + (Y1 + 20 * S1) + ' H' + (GX + GW), 'class': 'ln g d'}, svg);
+    T(svg, GX - 10, Y1 - 20 * S1 + 5, '+20°', 'tx-s end'); T(svg, GX - 10, Y1 + 20 * S1 + 5, '−20°', 'tx-s end'); T(svg, GX - 10, Y1 + 5, '0', 'tx-s end');
+    T(svg, 16, Y1 - 40, '출력', 'tx-b'); T(svg, 16, Y1 - 18, '(제한 ±20°)', 'tx-s');
+    E('rect', {x: GX, y: Y2 - 40, width: GW, height: 80, 'class': 'area-t'}, svg);
+    E('path', {d: 'M' + GX + ' ' + Y2 + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    T(svg, 16, Y2 - 8, '차이', 'tx-b'); T(svg, 16, Y2 + 14, '모델 − 코드', 'tx-s');
+    T(svg, GX - 10, Y2 - 40 + 5, '+0.001°', 'tx-s end'); T(svg, GX - 10, Y2 + 40 + 5, '−0.001°', 'tx-s end');
+    T(svg, GX + GW, Y2 + 66, '허용 범위 ±0.001° (청록 띠)', 'tx-s tx-t end');
+    var pu = E('path', {'class': 'pl g'}, svg), pm = E('path', {'class': 'pl'}, svg), pc = E('path', {'class': 'pl o', style: 'stroke-dasharray:8 6'}, svg), pd = E('path', {'class': 'pl o'}, svg);
+    var rd = T(svg, GX, 226, '', 'tx-b');
+    var f = Math.fround, h = 0.02, st;
+    function reset(){ st = {t: 0, ym: 0, yc: f(0), U: [], M: [], C: [], Dd: [], mx: 0}; }
+    reset();
+    var anim = DP.anim(svg, function(t, dt){
+      if(t === 0) reset();
+      var n = Math.round(dt * 2 / h), lim = bug.checked ? 0.349 : 20;
+      for(var k = 0; k < n; k++){
+        if(st.t >= TT){ st.t += h; continue; }
+        var tt = st.t, u = 15 * Math.sin(0.9 * tt) + 10 * Math.sin(2.3 * tt + 0.5);
+        st.ym = clamp(st.ym + (u - st.ym) * h / 0.3, -20, 20);
+        st.yc = f(Math.max(f(-lim), Math.min(f(lim), f(st.yc + f(f(f(u) - st.yc) * f(h / 0.3))))));
+        if(bug.checked && Math.abs(st.yc) >= lim) st.yc = f(st.yc);
+        var d = st.ym - st.yc;
+        st.mx = Math.max(st.mx, Math.abs(d));
+        st.U.push([X(tt), Y1 - clamp(u, -26, 26) * S1]); st.M.push([X(tt), Y1 - st.ym * S1]); st.C.push([X(tt), Y1 - st.yc * S1]);
+        st.Dd.push([X(tt), Y2 - clamp(d * S2, -70, 70)]);
+        st.t += h;
+      }
+      if(st.t > TT + 2) reset();
+      if(st.U.length > 1){ pu.setAttribute('d', poly(st.U)); pm.setAttribute('d', poly(st.M)); pc.setAttribute('d', poly(st.C)); pd.setAttribute('d', poly(st.Dd)); }
+      var bad = st.mx > TOL;
+      rd.textContent = '최대 차이 = ' + (st.mx === 0 ? '0' : (st.mx >= 0.01 ? st.mx.toFixed(2) : st.mx.toExponential(1))) + '°  →  ' + (bad ? '허용 기준 초과 — 불일치 검출' : '허용 기준 안 — 통과');
+      rd.setAttribute('class', 'tx-b' + (bad ? ' tx-o' : ' tx-t'));
+    });
+    bug.addEventListener('change', function(){ anim.reset(); });
+  })();
+})();
+</script>
+</body>
+</html>

@@ -783,11 +783,11 @@ body.notes #notes{display:block}
         <path class="ln ar draw" pathLength="1" d="M900 120 C940 120 930 300 964 300"/>
         <path class="ln ar draw" pathLength="1" d="M900 300 H964"/>
         <path class="ln ar draw" pathLength="1" d="M900 480 C940 480 930 300 964 300"/>
-        <g data-cs="4" data-a="pop" style="--d:.2s"><rect class="bx" x="970" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
+        <g data-deep-go="test-env" data-cs="4" data-a="pop" style="--d:.2s"><rect class="bx" x="970" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
           <rect x="1018" y="244" width="44" height="34" rx="3" fill="#111"/><text x="1040" y="262" text-anchor="middle" dominant-baseline="central" style="font-size:12px;font-weight:900;fill:#FF4D00">FLCC</text>
           <rect x="1094" y="228" width="28" height="66" rx="2" fill="#111"/><path d="M1098 242 H1118 M1098 256 H1118 M1098 270 H1118" stroke="#F4F1E8" stroke-width="2"/>
           <path d="M1062 262 C1076 262 1078 248 1094 248 M1062 270 C1078 270 1078 282 1094 282" fill="none" stroke="#0097B2" stroke-width="2.5"/>
-          <text class="bt" x="1075" y="350" style="font-size:22px">시스템 통합시험</text><text class="bs" x="1075" y="380" style="font-size:15px">HILS 에 실제 장비 연동</text></g>
+          <text class="bt" x="1075" y="350" style="font-size:22px">시스템 통합시험</text><text class="bs" x="1075" y="380" style="font-size:15px">STE → HILS → 체계 SIL</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.4s" d="M1180 300 H1224"/>
         <g data-deep-go="flight-test" data-cs="5" data-a="pop" style="--d:.5s"><rect class="bx" x="1230" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
           <use href="#ac-side" x="1262" y="236" width="130" height="54" class="ac"/>
@@ -826,7 +826,7 @@ body.notes #notes{display:block}
     <p>본론에 들어가기 전에, 비행제어가 <b>개발되는 전체 흐름</b>을 한 장으로 보겠습니다. 오늘 강의는 이 흐름의 어느 지점을 이야기하는지 계속 짚으면서 가겠습니다.</p>
     <p data-at="1">출발점은 <b>요구사항</b>입니다. 항공기가 무엇을 해야 하고 얼마나 잘 해야 하는지에서 시작해서, <b>시스템 설계</b>로 장비 구성과 인터페이스를 정합니다.</p>
     <p data-at="2">그다음 세 갈래가 나란히 갑니다. FLCC 와 장비, 탑재 소프트웨어를 만드는 <b>탑재 HW/SW 개발</b>, 모델로 제어법칙을 설계하고 MILS · SILS 로 확인하는 <b>제어법칙 개발</b>, 그리고 이 둘을 실제처럼 시험할 <b>HILS 개발</b>입니다. 세 갈래는 따로 노는 것이 아니라 같은 요구사항과 ICD 를 기준으로 갑니다.</p>
-    <p data-at="3">세 갈래가 HILS 에서 만나 <b>시스템 통합시험</b>을 하고, 항공기에 탑재해 <b>지상시험</b>, 마지막으로 <b>비행시험</b>을 합니다. 오른쪽으로 갈수록 실제에 가깝지만 비용과 위험도 커집니다.</p>
+    <p data-at="3">세 갈래가 만나 <b>시스템 통합시험</b>을 합니다. 실무에서는 대부분 STE 환경에서 소프트웨어를 검증하고, HILS 에서 비행성을 보고, 체계 SIL 에서 다른 계통 장비와 연동을 확인합니다. 그다음 항공기에 탑재해 <b>지상시험</b>, 마지막으로 <b>비행시험</b>을 합니다. 오른쪽으로 갈수록 실제에 가깝지만 비용과 위험도 커집니다.</p>
     <p data-at="4">그리고 이것은 한 번에 끝나는 직선이 아닙니다. 시험 결과는 모델, 설계, 요구사항으로 다시 돌아갑니다. 위의 주황 선입니다. 각 단계에 붙은 표시처럼 Part 1 은 시스템 설계와 장비, Part 2 는 제어법칙, Part 3 은 HILS 와 시험을 다룹니다.</p>
   </aside>
 </section>
@@ -1061,11 +1061,11 @@ body.notes #notes{display:block}
         <text class="bt l" x="222" y="72" style="font-size:26px;font-weight:900">FLCC</text>
         <g data-hot="1"><rect class="bx" x="228" y="110" width="150" height="270" rx="6"/><text class="bt" x="303" y="232">입력</text><text class="bt" x="303" y="262" style="font-size:18px">통신 · I/O</text></g>
         <g data-hot="1"><rect class="bx" x="698" y="110" width="150" height="270" rx="6"/><text class="bt" x="773" y="232">출력</text><text class="bt" x="773" y="262" style="font-size:18px">통신 · I/O</text></g>
-        <g data-hot="1"><rect class="bx" x="408" y="110" width="260" height="160" rx="6"/><text class="bt" x="538" y="132" style="font-size:17px">처리장치</text></g>
-        <g data-hot="3"><rect class="bx o" x="424" y="210" width="228" height="48" rx="4"/><text class="bt" x="538" y="234" style="font-size:19px">비행제어법칙</text></g>
+        <g data-deep-go="flcc-sw" data-hot="1"><rect class="bx" x="408" y="110" width="260" height="160" rx="6"/><text class="bt" x="538" y="132" style="font-size:17px">처리장치</text></g>
+        <g data-deep-go="claw" data-hot="3"><rect class="bx o" x="424" y="210" width="228" height="48" rx="4"/><text class="bt" x="538" y="234" style="font-size:19px">비행제어법칙</text></g>
         <rect class="bx f" x="424" y="152" width="228" height="48" rx="4"/><text class="bt" x="538" y="176" style="font-size:17px">운영 SW (입출력 · 모드)</text>
         <g data-hot="1"><rect class="bx" x="408" y="290" width="260" height="90" rx="6"/><text class="bt" x="538" y="335">메모리</text></g>
-        <g data-hot="4"><rect class="bx" x="228" y="400" width="620" height="54" rx="6"/><text class="bt" x="538" y="427" style="font-size:20px">상태감시 · 고장 처리 · 데이터 기록</text></g>
+        <g data-deep-go="redundancy" data-hot="4"><rect class="bx" x="228" y="400" width="620" height="54" rx="6"/><text class="bt" x="538" y="427" style="font-size:20px">상태감시 · 고장 처리 · 데이터 기록</text></g>
         <g data-hot="1"><rect class="bx f" x="228" y="466" width="620" height="44" rx="6"/><text class="bt" x="538" y="488" style="font-size:19px">전원</text></g>
         <g data-step="2">
           <path class="ln ar draw" pathLength="1" d="M20 160 H222"/><text class="bs l" x="20" y="140" style="font-size:18px;fill:var(--ink)">센서 데이터</text>
@@ -2451,7 +2451,7 @@ body.notes #notes{display:block}
         <rect x="0" y="10" width="820" height="230" rx="12" class="bx dash" style="fill:#EFEBDF"/>
         <text class="bt l" x="24" y="46" style="font-size:24px">MILS <tspan class="bs" style="font-size:16px">Model-in-the-Loop</tspan></text>
         <text class="bs r" x="796" y="46" style="font-size:15px">PC · 시뮬레이션 도구</text>
-        <g data-a="left"><rect class="bx o" x="40" y="90" width="300" height="110" rx="8" style="stroke-width:3"/><text class="bt" x="190" y="132">제어법칙 모델</text><text class="bs" x="190" y="166" style="font-size:16px">블록선도 · 수식</text></g>
+        <g data-deep-go="claw-process" data-a="left"><rect class="bx o" x="40" y="90" width="300" height="110" rx="8" style="stroke-width:3"/><text class="bt" x="190" y="132">제어법칙 모델</text><text class="bs" x="190" y="166" style="font-size:16px">블록선도 · 수식</text></g>
         <path class="ln ar" d="M340 125 H474"/><path class="ln ar" d="M480 165 H346"/>
         <g data-a="right"><rect class="bx" x="480" y="90" width="300" height="110" rx="8"/><text class="bt" x="630" y="132">플랜트 모델</text><text class="bs" x="630" y="166" style="font-size:16px">항공기 · 센서 · 작동기</text></g>
       </g>
@@ -2459,7 +2459,7 @@ body.notes #notes{display:block}
         <rect x="0" y="290" width="820" height="230" rx="12" class="bx dash" style="fill:#EFEBDF"/>
         <text class="bt l" x="24" y="326" style="font-size:24px">SILS <tspan class="bs" style="font-size:16px">Software-in-the-Loop</tspan></text>
         <text class="bs r" x="796" y="326" style="font-size:15px">PC · 호스트에서 실행</text>
-        <g data-a="left"><rect class="bx k" x="40" y="370" width="300" height="110" rx="8"/><text class="bt k" x="190" y="412">구현 · 생성 코드</text><text class="bs" x="190" y="446" style="font-size:16px;fill:rgba(244,241,232,.7)">C 등 실행 소프트웨어</text></g>
+        <g data-deep-go="sw-process" data-a="left"><rect class="bx k" x="40" y="370" width="300" height="110" rx="8"/><text class="bt k" x="190" y="412">구현 · 생성 코드</text><text class="bs" x="190" y="446" style="font-size:16px;fill:rgba(244,241,232,.7)">C 등 실행 소프트웨어</text></g>
         <path class="ln ar" d="M340 405 H474"/><path class="ln ar" d="M480 445 H346"/>
         <g data-a="right"><rect class="bx" x="480" y="370" width="300" height="110" rx="8"/><text class="bt" x="630" y="412">같은 플랜트 모델</text><text class="bs" x="630" y="446" style="font-size:16px">항공기 · 센서 · 작동기</text></g>
       </g>
@@ -2660,56 +2660,69 @@ body.notes #notes{display:block}
 <!-- ======================= P42 ======================= -->
 <section class="slide" data-sec="3" data-keys="">
   <div class="sec-head" data-a><span class="idx">P42</span><h2>지상시험과 비행시험</h2><span class="en">Ground test · flight test</span></div>
-  <p class="key" data-a style="--d:.15s">HILS는 중요한 검증 단계이지만 <em>실제 항공기의 통합과 비행환경 검증</em>을 모두 대체할 수 없다.</p>
+  <p class="key" data-a style="--d:.15s">검증은 STE → HILS → 체계 SIL 로 실물을 늘려 가지만, <em>실제 항공기의 통합과 비행환경 검증</em>을 모두 대체할 수는 없다.</p>
   <figure class="fig grow">
     <svg viewBox="0 0 1700 600">
       <defs><linearGradient id="p42-g" x1="0" x2="1"><stop offset="0" stop-color="#E4DECF"/><stop offset="1" stop-color="#FF4D00"/></linearGradient></defs>
-      <g data-step="1"><g data-a="left">
-        <rect class="bx" x="0" y="90" width="370" height="270" rx="12" style="stroke-width:3"/>
-        <rect x="120" y="140" width="130" height="90" rx="8" fill="#111"/><circle cx="185" cy="185" r="18" fill="#FF4D00"/>
-        <path class="ln" d="M250 185 H310 V250" style="stroke-width:4"/><circle cx="310" cy="258" r="8" fill="#111"/>
-        <text class="bt" x="185" y="282" style="font-size:26px">장비 시험</text>
-        <text class="bs" x="185" y="318" style="font-size:17px">구성품 기능 · 성능</text></g></g>
-      <g data-step="2"><path class="ln w ar" d="M370 225 H434"/><g data-a="left">
-        <rect class="bx" x="440" y="90" width="370" height="270" rx="12" style="stroke-width:3"/>
-        <rect x="490" y="140" width="130" height="90" rx="8" class="bx dash" style="fill:#EFEBDF"/><text class="bt" x="555" y="185" style="font-size:17px">가상</text>
-        <rect x="650" y="150" width="110" height="70" rx="8" fill="#FF4D00"/><path class="ln o" d="M620 185 H650" style="stroke-width:4"/>
-        <text class="bt" x="625" y="282" style="font-size:26px">HILS</text>
-        <text class="bs" x="625" y="318" style="font-size:17px">실제 장비 + 가상 항공기</text></g></g>
-      <g data-step="3"><path class="ln w ar" d="M810 225 H874"/><g data-a="left">
-        <rect class="bx" x="880" y="90" width="370" height="270" rx="12" style="stroke-width:3"/>
-        <use href="#ac-side" x="935" y="140" width="260" height="108" class="ac"/>
-        <path class="ln" d="M910 240 H1220" style="stroke-width:3"/>
-        <text class="bt" x="1065" y="282" style="font-size:26px">지상 통합시험</text>
-        <text class="bs" x="1065" y="318" style="font-size:17px">탑재상태 · 전원 · 배선 · 통신 · 조종계통</text></g></g>
-      <g data-step="4"><path class="ln w ar" d="M1250 225 H1314"/><g data-a="left">
-        <rect class="bx o" x="1320" y="90" width="380" height="270" rx="12" style="stroke-width:3"/>
-        <path class="ln o d" d="M1350 240 C1420 240 1460 150 1560 150 C1620 150 1650 170 1680 170" style="stroke-width:3"/>
-        <use href="#ac-side" x="1480" y="112" width="160" height="66" class="ac"/>
-        <text class="bt" x="1510" y="282" style="font-size:26px">비행시험</text>
-        <text class="bs" x="1510" y="318" style="font-size:17px">실제 비행환경 · 모델 일치성</text></g></g>
+      <g data-step="1"><g data-deep-go="test-env" data-a="left">
+        <rect class="bx" x="0" y="90" width="300" height="270" rx="12" style="stroke-width:3"/>
+        <rect x="46" y="140" width="96" height="76" rx="8" fill="#111"/><text x="94" y="178" text-anchor="middle" dominant-baseline="central" style="font-size:17px;font-weight:900;fill:#FF4D00">FLCC</text>
+        <rect x="186" y="128" width="64" height="100" rx="4" class="bx dash" style="fill:#EFEBDF"/>
+        <path d="M194 148 H242 M194 166 H242 M194 184 H242 M194 202 H242" stroke="#0097B2" stroke-width="3"/>
+        <path class="ln t" d="M142 166 H186 M142 190 H186" style="stroke-width:3"/>
+        <text class="bt" x="150" y="282" style="font-size:26px">STE 환경</text>
+        <text class="bs" x="150" y="318" style="font-size:17px">SW 검증 · 주변 장비 모사</text></g></g>
+      <g data-step="2"><path class="ln w ar" d="M300 225 H344"/><g data-deep-go="xils" data-a="left">
+        <rect class="bx" x="350" y="90" width="300" height="270" rx="12" style="stroke-width:3"/>
+        <rect x="386" y="140" width="116" height="80" rx="8" class="bx dash" style="fill:#EFEBDF"/><text class="bt" x="444" y="180" style="font-size:17px">가상 항공기</text>
+        <rect x="530" y="148" width="90" height="64" rx="8" fill="#FF4D00"/><text x="575" y="180" text-anchor="middle" dominant-baseline="central" style="font-size:16px;font-weight:900;fill:#fff">FLCC</text>
+        <path class="ln o" d="M502 172 H530 M502 188 H530" style="stroke-width:3"/>
+        <text class="bt" x="500" y="282" style="font-size:26px">HILS</text>
+        <text class="bs" x="500" y="318" style="font-size:17px">실제 FLCC + 가상 항공기</text></g></g>
+      <g data-step="3"><path class="ln w ar" d="M650 225 H694"/><g data-deep-go="test-env" data-a="left">
+        <rect class="bx" x="700" y="90" width="300" height="270" rx="12" style="stroke-width:3"/>
+        <rect x="806" y="150" width="88" height="64" rx="8" fill="#FF4D00"/><text x="850" y="182" text-anchor="middle" dominant-baseline="central" style="font-size:16px;font-weight:900;fill:#fff">FLCC</text>
+        <rect x="730" y="122" width="52" height="38" rx="4" fill="#111"/><rect x="730" y="204" width="52" height="38" rx="4" fill="#111"/>
+        <rect x="918" y="122" width="52" height="38" rx="4" fill="#111"/><rect x="918" y="204" width="52" height="38" rx="4" fill="#111"/>
+        <path class="ln" d="M782 141 C796 141 796 166 806 166 M782 223 C796 223 796 198 806 198 M918 141 C904 141 904 166 894 166 M918 223 C904 223 904 198 894 198" style="stroke-width:2.5"/>
+        <text class="bt" x="850" y="282" style="font-size:26px">체계 SIL</text>
+        <text class="bs" x="850" y="318" style="font-size:17px">다른 계통 실제 장비와 연동</text></g></g>
+      <g data-step="4"><path class="ln w ar" d="M1000 225 H1044"/><g data-deep-go="flight-test" data-a="left">
+        <rect class="bx" x="1050" y="90" width="300" height="270" rx="12" style="stroke-width:3"/>
+        <use href="#ac-side" x="1090" y="142" width="220" height="92" class="ac"/>
+        <path class="ln" d="M1074 236 H1326" style="stroke-width:3"/>
+        <text class="bt" x="1200" y="282" style="font-size:26px">지상시험</text>
+        <text class="bs" x="1200" y="318" style="font-size:17px">탑재 · 전원 · 배선 · 조종계통</text></g></g>
+      <g data-step="5"><path class="ln w ar" d="M1350 225 H1394"/><g data-deep-go="flight-test" data-a="left">
+        <rect class="bx o" x="1400" y="90" width="300" height="270" rx="12" style="stroke-width:3"/>
+        <path class="ln o d" d="M1420 240 C1480 240 1510 160 1590 156 C1640 154 1660 168 1684 168" style="stroke-width:3"/>
+        <use href="#ac-side" x="1510" y="116" width="150" height="62" class="ac"/>
+        <text class="bt" x="1550" y="282" style="font-size:26px">비행시험</text>
+        <text class="bs" x="1550" y="318" style="font-size:17px">실제 비행환경 · 모델 일치성</text></g></g>
       <g data-step="2">
         <rect x="0" y="34" width="1700" height="14" rx="7" fill="url(#p42-g)"/>
         <text class="bs l" x="0" y="20" style="font-size:16px">실제에 가까움 →</text>
         <text class="bs r" x="1700" y="20" style="font-size:16px;fill:#FF4D00;font-weight:800">비용 · 위험 · 준비 ↑</text>
       </g>
-      <g data-step="5">
-        <path class="ln o w ar o" d="M1510 360 V470 H1150" style="stroke-width:4"/>
+      <g data-step="6">
+        <path class="ln o w ar o" d="M1550 360 V470 H1150" style="stroke-width:4"/>
         <rect class="bx o" x="560" y="430" width="580" height="80" rx="10" style="stroke-width:3;fill:#FFF3EC"/>
         <text class="bt" x="850" y="470" style="font-size:22px">결과 분석 → 모델 · 설계 · 요구사항 검토</text>
-        <path class="ln o w ar o" d="M560 470 H185 V366" style="stroke-width:4"/>
+        <path class="ln o w ar o" d="M560 470 H150 V366" style="stroke-width:4"/>
+        <text class="bs" x="355" y="452" style="font-size:16px;fill:#FF4D00;font-weight:800">수정한 SW 는 STE 회귀시험부터</text>
         <text class="bs" x="850" y="548" style="font-size:18px;fill:#111;font-weight:700">결과가 모델과 다르면 — 모델 · 장비 · 구현 · 계측 중 어디인지 원인을 구분한다</text>
         <text class="bs" x="850" y="578" style="font-size:16px">비행시험은 승인된 시험계획과 안전관리 절차에 따라 수행한다</text>
       </g>
     </svg>
   </figure>
   <aside class="note" data-t="120">
-    <p>마지막으로 HILS 다음 단계입니다.</p>
-    <p data-at="1">먼저 구성품 하나하나의 기능과 성능을 확인하는 <b>장비 시험</b>이 있습니다.</p>
-    <p data-at="2">그다음 실제 장비와 가상 항공기를 묶는 <b>HILS</b> 입니다. 오른쪽으로 갈수록 실제에 가까워지지만 비용, 위험, 준비도 커집니다.</p>
-    <p data-at="3"><b>지상 통합시험</b>에서는 실제 항공기에 탑재한 상태로 전원, 배선, 통신, 조종계통을 확인합니다. HILS 는 모델에 없는 실제 환경이나 장착 상태의 영향을 다 보지 못하기 때문입니다.</p>
-    <p data-at="4"><b>비행시험</b>에서는 실제 비행환경에서 기능과 성능, 그리고 모델이 실제와 맞는지를 평가합니다. 승인된 시험계획과 안전관리 절차를 따릅니다.</p>
-    <p data-at="5">그리고 결과를 분석해서 다시 모델, 설계, 요구사항으로 돌려보냅니다. 결과가 모델과 다르면 모델 문제인지, 장비인지, 구현인지, 계측인지 원인을 구분하는 것이 중요합니다.</p>
+    <p>마지막으로 검증 단계를 처음부터 끝까지 이어 보겠습니다. 실무에서는 대부분 이 순서로 갑니다.</p>
+    <p data-at="1">먼저 <b>STE 환경</b>입니다. 실제 FLCC 에 소프트웨어 시험 장비를 붙여 주변 장비를 모사하고, 소프트웨어가 요구사항대로 동작하는지 검증합니다. 스크립트로 회귀시험을 반복하는 곳도 여기입니다.</p>
+    <p data-at="2">그다음 실제 FLCC 와 가상 항공기를 폐루프로 묶는 <b>HILS</b> 에서 비행성과 제어 성능, 고장 시 거동을 봅니다. 오른쪽으로 갈수록 실제에 가까워지지만 비용, 위험, 준비도 커집니다.</p>
+    <p data-at="3"><b>체계 SIL</b>, 시스템 통합 시험실에서는 항법, 데이터링크, 임무 장비 같은 다른 계통의 실제 장비와 연결해 체계 차원의 연동을 확인합니다. 이름이 비슷하지만 앞에서 본 SILS 와는 다른 것입니다.</p>
+    <p data-at="4"><b>지상시험</b>에서는 실제 항공기에 탑재한 상태로 전원, 배선, 통신, 조종계통을 확인합니다. 시험실은 모델에 없는 실제 환경이나 장착 상태의 영향을 다 보지 못하기 때문입니다.</p>
+    <p data-at="5"><b>비행시험</b>에서는 실제 비행환경에서 기능과 성능, 그리고 모델이 실제와 맞는지를 평가합니다. 승인된 시험계획과 안전관리 절차를 따릅니다.</p>
+    <p data-at="6">그리고 결과를 분석해서 다시 모델, 설계, 요구사항으로 돌려보냅니다. 소프트웨어를 고치면 다시 STE 회귀시험부터 올라옵니다. 결과가 모델과 다르면 모델 문제인지, 장비인지, 구현인지, 계측인지 원인을 구분하는 것이 중요합니다.</p>
   </aside>
 </section>
 

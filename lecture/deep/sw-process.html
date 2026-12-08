@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>탑재 소프트웨어 개발 프로세스 — 비행제어 개론 심화</title>
+<meta name="description" content="요구사항 분석 · 설계 · 구현 · 시험 · 통합 검증, 단계별 산출물, 정적 · 동적 분석, 결함 되먹임">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="sw-process" data-rel="flcc-sw,claw-process,test-env,xils">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>탑재 소프트웨어 개발 프로세스</h1>
+  <p class="lead">FLCC 소프트웨어(OFP)는 "코드를 짜서 올리는" 일이 아니라, <b>상위 요구사항에서 출발해 요구사항 분석 → 설계 → 구현 → 시험 → 통합 검증 → 배포</b>를 거치고, 비행체 통합시험에서 나온 결함이 다시 요구사항으로 돌아오는 고리입니다. 이 페이지는 그 고리를 한 장의 움직이는 그림으로 본 뒤, 단계마다 <b>무엇을 하고 무엇을 남기는지</b>, 정적 분석과 동적 분석이 무엇을 잡는지, 결함이 어떻게 처리되는지를 차례로 설명합니다. 단계 이름과 나누는 방식은 조직 · 사업마다 다르며, 여기서는 일반적인 예시 흐름을 씁니다.</p>
+</header>
+
+<section id="flow">
+  <h2 data-short="전체 흐름">전체 흐름 — 세 갈래로 나뉘었다가 하나로 모인다</h2>
+  <p>장표 P03-1 은 비행제어 개발 전체를 "요구사항 → 시스템 설계 → 세 갈래(탑재 HW/SW · 제어법칙 · HILS) → 통합 · 시험"으로 보여 줍니다. 그중 <b>소프트웨어</b>만 확대하면 아래와 같습니다. 출발점은 체계와 비행조종계통에서 내려온 <b>상위 요구사항</b>이고, 이것이 다시 세 갈래로 나뉩니다.</p>
+  <ul>
+    <li><b>OFP</b> — FLCC 에서 도는 운용 프로그램 자체(입출력 · 데이터 관리 · 모드 · 다중화 · 고장관리 등, → <a href="flcc-sw.html">FLCC 소프트웨어 구성</a>).</li>
+    <li><b>제어법칙</b> — OFP 안에 들어갈 비행제어법칙. 모델로 설계 · 검증하고 코드(또는 코드 생성용 모델)로 넘긴다(→ <a href="claw-process.html">제어법칙 개발 프로세스</a>).</li>
+    <li><b>검증환경</b> — 위 두 가지를 시험할 환경. 시뮬레이터 · 시험 장비 · 시험 소프트웨어를 만들고 시험을 지원한다(→ <a href="test-env.html">FLCC 검증환경</a>).</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 570" id="sp-flow" role="img" aria-label="탑재 소프트웨어 개발 전체 흐름 움직임"></svg>
+    <figcaption><b>그림 1.</b> 탑재 소프트웨어 개발 전체 흐름(예시). 세 점이 각 갈래의 요구사항 분석과 설계 › 구현 › 시험을 지나 <b>통합 SW 검증</b>에서 만나고, 배포된 버전이 체계 · 비행체 · 계통 통합시험(HILS · SIL · 지상 · 비행)을 거친다. 결함이 나오면(주황) 결함 → 요구사항 변경 → 해당 갈래의 요구사항 분석으로 돌아가 다음 버전이 된다. 단순 코드 결함은 점선처럼 설계 · 구현으로 바로 돌아가기도 한다.</figcaption>
+  </figure>
+  <p>여기서 <b>SIL</b> 은 여러 계통의 실제 장비를 연결해 시험하는 시스템 통합 시험실(System Integration Laboratory)을 뜻합니다. 소프트웨어만 PC 에서 돌리는 SILS(Software-in-the-Loop)와 이름이 비슷하지만 다른 것입니다(→ <a href="xils.html">XILS 상세</a>).</p>
+  <div class="key">이 흐름은 한 번 지나가고 끝나는 직선이 아니라 <em>버전이 올라가며 여러 번 도는 고리</em>입니다. 비행시험까지 가는 동안 OFP 는 수십 번 배포되고, 매번 같은 단계와 같은 산출물을 거칩니다.</div>
+  <p>단계 하나하나는 장표 P33 의 V-모델(왼쪽 팔: 요구사항 → 설계 → 구현, 오른쪽 팔: 단위 시험 → 통합 시험 → 시스템 검증)과 같은 구조입니다. V-모델과 추적성, 표준이 요구하는 목표는 <a href="dev-standards.html">개발 표준과 V-모델</a>에서 다루고, 이 페이지는 <b>실제로 어떤 순서로 무엇을 하는가</b>에 집중합니다.</p>
+</section>
+
+<section id="three">
+  <h2 data-short="세 갈래가 함께 가는 이유">세 갈래는 왜 동시에 가야 하는가</h2>
+  <div class="grid3">
+    <div class="card"><span class="no">OFP</span><h4>운용 프로그램</h4><p>요구사항 분석 → 설계 → 구현 → 시험. 산출물은 실행파일과 문서. 제어법칙이 들어갈 자리(입출력 변수 · 호출 주기 · 모드 신호)를 미리 정해 둬야 한다.</p></div>
+    <div class="card"><span class="no">제어법칙</span><h4>비행제어법칙</h4><p>설계 → 구현 → 검증 및 배포. 모델로 설계하고 시뮬레이션으로 검증한 뒤, 코드나 코드 생성용 모델을 OFP 쪽에 "배포"한다. OFP 와 주고받을 변수의 단위 · 부호 · 주기가 약속되어야 한다.</p></div>
+    <div class="card t"><span class="no">검증환경</span><h4>시험할 환경</h4><p>설계 → 구현 → 시험 환경 구성 및 시험 지원. 비행체 · 센서 · 작동기 모델, 실시간 시뮬레이터, 입출력 장비, 시험 자동화 소프트웨어. <b>이것이 없으면 위 둘을 시험할 수 없다.</b></p></div>
+  </div>
+  <p>세 갈래를 차례로 하면 일정이 세 배가 됩니다. 그래서 같은 상위 요구사항과 같은 인터페이스 약속(ICD, OFP–제어법칙 인터페이스)을 기준으로 <b>나란히</b> 진행합니다. 특히 검증환경은 "시험할 대상이 다 만들어진 뒤에" 시작하면 늦습니다. 아래 그림에서 검증환경 준비가 늦어지면 무슨 일이 생기는지 조절판으로 보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 360" id="sp-gantt" role="img" aria-label="세 갈래 일정과 검증환경 지연의 영향"></svg>
+    <div class="ctl">
+      <label>검증환경 준비 지연 <input type="range" id="sp-delay" min="0" max="5" step="1" value="0" data-out="#sp-delayo" data-fmt="0" data-unit=" 개월"><output id="sp-delayo"></output></label>
+      <span class="g">OFP · 제어법칙 일정은 그대로 두고 검증환경만 늦춘다</span>
+    </div>
+    <figcaption><b>그림 2.</b> 세 갈래의 일정(교육용 개월 수). 검증환경이 늦으면 OFP 의 하드웨어 통합시험이 시작하지 못하고(주황 빗금 = 대기), 통합 SW 검증과 배포가 그만큼 밀린다. 회색 점선은 현재 시점.</figcaption>
+  </figure>
+  <div class="warn"><span class="h">늦게 정해진 인터페이스</span><p>세 갈래가 나란히 가려면 <b>경계가 먼저 정해져야</b> 합니다. OFP 가 제어법칙에 주는 입력 변수가 "도"인지 "라디안"인지, 피치 각속도의 부호가 기수 올림이 양(+)인지, 제어법칙이 몇 Hz 로 호출되는지가 늦게 정해지면, 세 갈래가 각자 다르게 가정한 채 만들다가 통합에서 한꺼번에 터집니다. 이런 결함은 각 갈래의 단위 시험에서는 모두 합격하기 때문에 더 늦게 발견됩니다.</p></div>
+</section>
+
+<section id="req">
+  <h2 data-short="요구사항 분석">요구사항 분석 — 무엇을, 얼마나</h2>
+  <p>상위 요구사항은 "고도 유지 모드를 제공한다"처럼 비행체 · 계통 수준으로 쓰여 있습니다. 소프트웨어 요구사항 분석은 이것을 <b>소프트웨어가 해야 할 일</b>로 풀어, 시험으로 확인할 수 있는 문장으로 바꾸는 일입니다. 보통 네 종류로 나눠 정리합니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>종류</th><th>무엇을 쓰는가</th><th>예 (교육용)</th></tr></thead>
+    <tbody>
+      <tr><th>기능 요구사항</th><td>소프트웨어가 해야 하는 동작</td><td>자동비행 모드에서 지상체의 고도 명령을 받으면 목표 고도를 그 값으로 바꾼다</td></tr>
+      <tr><th>성능 요구사항</th><td>시간 · 정확도 · 용량</td><td>제어 주기 10 ms, 최악 실행시간은 주기의 50 % 이하, 입력에서 출력까지 지연 20 ms 이하</td></tr>
+      <tr><th>연동 요구사항</th><td>다른 장비 · 소프트웨어와 주고받는 것</td><td>INS 의 자세 메시지를 50 Hz 로 받아 ICD 의 형식으로 해석한다. 3 주기 연속 미수신이면 무효로 표시한다</td></tr>
+      <tr><th>기타 요구사항</th><td>안전 · 품질 · 개발 제약</td><td>동적 메모리 할당 금지, 정해진 코딩 규칙 준수, 메모리 사용률 여유 50 %, 고장 기록을 비휘발성 메모리에 남긴다</td></tr>
+    </tbody>
+  </table></div>
+  <p>요구사항마다 고유 번호를 붙이고, 어느 상위 요구사항에서 왔는지 적습니다. 위에서 내려오지 않았지만 소프트웨어 설계상 필요해서 생긴 요구(예: 버퍼 크기, 시동 순서)는 <b>파생 요구사항</b>으로 표시해 안전 분석 쪽에 알립니다. 좋은 요구사항의 조건과 추적성은 <a href="dev-standards.html">개발 표준</a>에서 다룹니다.</p>
+  <h3>설계 전략 수립</h3>
+  <p>요구사항 분석과 함께 "어떻게 만들지"의 큰 방향을 정합니다. 이것이 다음 단계 모두의 출발점입니다.</p>
+  <ul>
+    <li><b>구조 방침</b>: 계층 구조와 계층 사이 호출 규칙, 제어법칙이 들어갈 자리.</li>
+    <li><b>구현 방침</b>: 수기 코딩할 부분과 모델에서 자동 생성할 부분, 사용할 언어 · 컴파일러 · 코딩 규칙.</li>
+    <li><b>시간 · 메모리 예산</b>: 기능 묶음마다 실행시간과 메모리를 얼마씩 쓸지 미리 나눠 준다.</li>
+    <li><b>재사용</b>: 이전 장비의 BSP · 드라이버 · 공통 모듈 중 무엇을 가져올지.</li>
+  </ul>
+  <p>이 단계의 산출물은 <b>소프트웨어 요구사항명세서</b>입니다. 이후 모든 설계와 시험은 이 문서의 번호를 가리키게 됩니다.</p>
+</section>
+
+<section id="design">
+  <h2 data-short="설계">설계 — 구조 설계에서 상세 설계, 설계 검증까지</h2>
+  <p>설계는 두 층입니다. <b>구조 설계</b>는 소프트웨어를 어떤 덩어리(구성모듈)로 나누고 덩어리끼리, 그리고 바깥 장비와 어떻게 연결할지 정합니다. <b>상세 설계</b>는 덩어리 하나하나의 안을 정합니다. 단계 버튼으로 따라가 보세요.</p>
+  <figure class="fig" data-stepper id="sp-design">
+    <svg viewBox="0 0 1000 470" role="img" aria-label="소프트웨어 구조 설계와 상세 설계 단계">
+      <!-- 1 설계결정사항 -->
+      <g data-s="1" data-s-dim="4">
+        <text class="tx-b" x="20" y="36">기능별 설계결정사항</text>
+        <rect class="bx o" x="20" y="52" width="270" height="56" rx="4"/><text class="tx-s" x="34" y="76">프레임 10 ms · 레이트 그룹 3개</text><text class="tx-s" x="34" y="98">(100 · 50 · 10 Hz)</text>
+        <rect class="bx o" x="20" y="120" width="270" height="56" rx="4"/><text class="tx-s" x="34" y="144">2 채널 · 매 프레임 동기</text><text class="tx-s" x="34" y="166">CCDL 로 입력 교환 후 계산</text>
+        <rect class="bx o" x="20" y="188" width="270" height="56" rx="4"/><text class="tx-s" x="34" y="212">출력 래칭</text><text class="tx-s" x="34" y="234">명령은 다음 프레임 시작에 출력</text>
+        <rect class="bx o" x="20" y="256" width="270" height="56" rx="4"/><text class="tx-s" x="34" y="280">이득 표는 코드와 분리</text><text class="tx-s" x="34" y="302">별도 데이터 영역 · 별도 형상</text>
+        <rect class="bx o" x="20" y="324" width="270" height="56" rx="4"/><text class="tx-s" x="34" y="348">제어법칙은 자동코드 생성</text><text class="tx-s" x="34" y="370">나머지는 수기 코딩</text>
+      </g>
+      <!-- 2 구성모듈 -->
+      <g data-s="2" data-s-dim="4">
+        <text class="tx-b" x="330" y="36">구성모듈 식별</text>
+        <rect class="bx" x="330" y="52" width="380" height="80" rx="6"/><text class="tx-s" x="342" y="72">응용</text>
+        <rect class="bx" x="342" y="80" width="82" height="40"/><text class="tx-s mid" x="383" y="105">비행체</text>
+        <rect class="bx" x="432" y="80" width="82" height="40"/><text class="tx-s mid" x="473" y="105">임무</text>
+        <rect class="bx t" x="522" y="80" width="82" height="40"/><text class="tx-s mid" x="563" y="105">제어법칙</text>
+        <rect class="bx" x="612" y="80" width="86" height="40"/><text class="tx-s mid" x="655" y="105">다중화</text>
+        <rect class="bx" x="330" y="144" width="380" height="60" rx="6"/><text class="tx-s" x="342" y="164">데이터 관리</text>
+        <rect class="bx" x="450" y="152" width="120" height="40"/><text class="tx-s mid" x="510" y="177">장비 · 지상체</text>
+        <rect class="bx" x="580" y="152" width="118" height="40"/><text class="tx-s mid" x="639" y="177">내부 · 저장</text>
+        <rect class="bx" x="330" y="216" width="380" height="60" rx="6"/><text class="tx-s" x="342" y="236">입출력 관리</text>
+        <rect class="bx" x="450" y="224" width="120" height="40"/><text class="tx-s mid" x="510" y="249">송수신</text>
+        <rect class="bx" x="580" y="224" width="118" height="40"/><text class="tx-s mid" x="639" y="249">ADIO · CCDL</text>
+        <rect class="bx" x="330" y="288" width="380" height="60" rx="6"/><text class="tx-s" x="342" y="308">컴퓨터 관리</text>
+        <rect class="bx" x="450" y="296" width="120" height="40"/><text class="tx-s mid" x="510" y="321">BSP</text>
+        <rect class="bx" x="580" y="296" width="118" height="40"/><text class="tx-s mid" x="639" y="321">스케줄러</text>
+      </g>
+      <!-- 3 외부 연동 -->
+      <g data-s="3" data-s-dim="4">
+        <text class="tx-b" x="760" y="36">외부 연동구조</text>
+        <rect class="bx t" x="760" y="52" width="220" height="40" rx="4"/><text class="tx-s mid" x="870" y="77">INS · GNSS</text>
+        <rect class="bx t" x="760" y="102" width="220" height="40" rx="4"/><text class="tx-s mid" x="870" y="127">ADC · 전파고도계</text>
+        <rect class="bx t" x="760" y="152" width="220" height="40" rx="4"/><text class="tx-s mid" x="870" y="177">작동기 (아날로그)</text>
+        <rect class="bx t" x="760" y="202" width="220" height="40" rx="4"/><text class="tx-s mid" x="870" y="227">지상체 데이터링크</text>
+        <rect class="bx t" x="760" y="252" width="220" height="40" rx="4"/><text class="tx-s mid" x="870" y="277">상대 채널 (CCDL)</text>
+        <rect class="bx t" x="760" y="302" width="220" height="40" rx="4"/><text class="tx-s mid" x="870" y="327">기록 · 정비 포트</text>
+        <path class="ln t" d="M758 72 H735 V246 H712 M758 122 H735 M758 172 H735 M758 222 H735 M758 272 H735 M758 322 H735 V246"/>
+        <text class="tx-s tx-t" x="760" y="374">메시지 · 주기 · 방향은 ICD 대로</text>
+      </g>
+      <!-- 4 상세 설계 -->
+      <g data-s-only="4">
+        <rect class="bx o" x="330" y="20" width="650" height="430" rx="8" style="stroke-width:3"/>
+        <text class="tx-l" x="352" y="58">상세 설계 예 — 데이터 송수신 관리 모듈</text>
+        <text class="tx-b" x="352" y="98">모듈별 기능 설계</text>
+        <text class="tx-s" x="352" y="122">메시지를 ICD 형식으로 풀고 묶는다 · 수신 무결성 확인 · 송신 주기 유지</text>
+        <text class="tx-b" x="352" y="160">내부 연동구조</text>
+        <text class="tx-s" x="352" y="184">받음: 통신장치 버퍼(입출력)  →  줌: 장비별 데이터(데이터 관리)</text>
+        <text class="tx-s" x="352" y="206">호출: 매 프레임 입력 단계 1회, 출력 단계 1회</text>
+        <text class="tx-b" x="352" y="244">통신기능 · 데이터 송수신 구조</text>
+        <rect class="bx soft" x="352" y="258" width="606" height="32"/>
+        <text class="tx-s" x="364" y="280">메시지</text><text class="tx-s" x="560" y="280">방향</text><text class="tx-s" x="650" y="280">주기</text><text class="tx-s" x="740" y="280">길이</text><text class="tx-s" x="830" y="280">무결성</text>
+        <text class="tx-s" x="364" y="316">INS 자세 · 각속도</text><text class="tx-s" x="560" y="316">수신</text><text class="tx-s" x="650" y="316">50 Hz</text><text class="tx-s" x="740" y="316">32 B</text><text class="tx-s" x="830" y="316">CRC · 카운터</text>
+        <text class="tx-s" x="364" y="346">ADC 대기자료</text><text class="tx-s" x="560" y="346">수신</text><text class="tx-s" x="650" y="346">25 Hz</text><text class="tx-s" x="740" y="346">24 B</text><text class="tx-s" x="830" y="346">CRC</text>
+        <text class="tx-s" x="364" y="376">지상체 상태 보고</text><text class="tx-s" x="560" y="376">송신</text><text class="tx-s" x="650" y="376">10 Hz</text><text class="tx-s" x="740" y="376">64 B</text><text class="tx-s" x="830" y="376">CRC · 순서 번호</text>
+        <text class="tx-s tx-o" x="352" y="424">교육용 예시 — 실제 메시지 정의는 ICD 를 따른다</text>
+      </g>
+      <!-- 5 설계 검증 · 모델 기반 -->
+      <g data-s-only="5">
+        <rect class="bx t" x="330" y="20" width="650" height="430" rx="8" style="stroke-width:3"/>
+        <text class="tx-l" x="352" y="58">설계 검증 · 모델 기반 설계</text>
+        <text class="tx-b" x="352" y="100">① 추적성: 모든 요구사항이 설계 어딘가에 있는가</text>
+        <text class="tx-b" x="352" y="134">② 예산: 모듈 실행시간 · 메모리 합이 예산 안인가</text>
+        <text class="tx-b" x="352" y="168">③ 인터페이스: 단위 · 부호 · 주기가 양쪽에서 같은가</text>
+        <text class="tx-b" x="352" y="202">④ 동작: 실행 가능한 모델로 돌려 보았는가</text>
+        <text class="tx-s" x="352" y="244">모델 기반 설계 예 — 비행체 모드 상태기계</text>
+        <rect class="bx" x="352" y="262" width="120" height="46" rx="22"/><text class="tx-s mid" x="412" y="290">지상 점검</text>
+        <rect class="bx" x="510" y="262" width="100" height="46" rx="22"/><text class="tx-s mid" x="560" y="290">이륙</text>
+        <rect class="bx" x="648" y="262" width="100" height="46" rx="22"/><text class="tx-s mid" x="698" y="290">순항</text>
+        <rect class="bx" x="786" y="262" width="100" height="46" rx="22"/><text class="tx-s mid" x="836" y="290">착륙</text>
+        <rect class="bx o" x="590" y="360" width="170" height="46" rx="22"/><text class="tx-s tx-o mid" x="675" y="388">비상 (귀환)</text>
+        <path class="ln ar" d="M474 285 H506"/><path class="ln ar" d="M612 285 H644"/><path class="ln ar" d="M750 285 H782"/>
+        <path class="ln o ar" d="M560 310 Q 570 360 588 378"/><path class="ln o ar" d="M698 310 V356"/><path class="ln o ar" d="M836 310 Q 820 360 762 380"/>
+        <text class="tx-s" x="352" y="340">전환 조건까지 모델에 넣고</text>
+        <text class="tx-s" x="352" y="362">시뮬레이션으로 먼저 확인</text>
+        <text class="tx-s" x="352" y="384">→ 코드 자동 생성</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="설계결정사항"><b>기능별 설계결정사항 식별.</b> 여러 모듈에 한꺼번에 영향을 주는 큰 결정을 먼저 정하고 이유와 함께 적습니다. 프레임 주기와 레이트 그룹, 채널 동기 방식, 출력 래칭 여부, 데이터와 코드의 분리, 자동코드 생성 범위 같은 것들입니다. 나중에 바꾸기 가장 비싼 결정들입니다.</li>
+      <li data-label="구성모듈"><b>구성모듈 식별.</b> 소프트웨어를 계층과 모듈로 나누고, 요구사항마다 어느 모듈이 맡을지 배정합니다. 제어법칙(청록)은 별도 갈래에서 만들어 이 자리에 들어옵니다. 계층의 뜻은 <a href="flcc-sw.html">FLCC 소프트웨어 구성</a>에서 봤습니다.</li>
+      <li data-label="외부 연동구조"><b>외부 연동구조 설계.</b> 어떤 장비와 어떤 신호 · 버스로 연결되는지, 메시지의 주기와 방향은 무엇인지를 ICD 에 맞춰 정합니다. 외부 장비가 고장 나거나 메시지가 끊겼을 때의 동작도 이때 정합니다.</li>
+      <li data-label="상세 설계"><b>상세 설계.</b> 모듈 하나하나에 대해 기능, 내부 연동구조(무엇을 받아 무엇을 넘기는지, 언제 호출되는지), 통신기능, 데이터 송수신 구조(메시지 표)를 씁니다. 이 정도로 써 두면 다른 사람이 코드를 짜도 같은 결과가 나와야 합니다.</li>
+      <li data-label="설계 검증 · 모델"><b>설계 검증과 모델 기반 설계.</b> 설계가 요구사항을 빠짐없이 담았는지, 시간 · 메모리 예산 안인지, 인터페이스가 양쪽에서 같은지 검토합니다. 모드 논리 · 제어법칙처럼 동작이 복잡한 부분은 <b>실행 가능한 모델</b>로 설계해 시뮬레이션으로 먼저 확인하고, 그 모델에서 코드를 생성합니다.</li>
+    </ol>
+    <figcaption><b>그림 3.</b> 구조 설계(1 – 3)와 상세 설계 · 설계 검증(4 – 5). 숫자와 메시지는 교육용 예시.</figcaption>
+  </figure>
+  <p>이 단계의 산출물은 <b>소프트웨어 설계기술서</b>(구성모듈별 실행 개념 포함), <b>소프트웨어 구조도</b>, 그리고 <b>추적성 데이터(요구사항 → 설계)</b>입니다. 설계와 나란히 <b>구현 전략</b>(코딩 규칙, 빌드 환경, 자동코드 생성 설정)도 정합니다.</p>
+</section>
+
+<section id="impl">
+  <h2 data-short="구현">구현 — 수기 코딩, 자동코드 생성, 소스코드 통합</h2>
+  <p>탑재 소프트웨어의 코드는 두 경로로 만들어집니다. 하드웨어 · 통신 · 메모리를 다루는 부분은 사람이 직접 쓰고(수기 코딩, hand coding), 제어법칙이나 모드 논리처럼 모델로 설계한 부분은 도구로 생성합니다(자동코드 생성).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>수기 코딩</th><th>자동코드 생성</th></tr></thead>
+    <tbody>
+      <tr><th>잘 맞는 부분</th><td>BSP · 드라이버 · 인터럽트 · 통신 · 메모리 관리 — 하드웨어와 맞닿은 부분</td><td>제어법칙 · 필터 · 상태기계 — 수식과 블록도로 표현되는 부분</td></tr>
+      <tr><th>장점</th><td>하드웨어를 세밀하게 다룰 수 있다, 실행시간을 손으로 최적화</td><td>모델과 코드가 일치, 설계 변경이 빠름, 사람의 옮겨 쓰기 실수가 없다</td></tr>
+      <tr><th>주의</th><td>코딩 규칙 · 정적 분석으로 사람의 실수를 걸러야 한다</td><td>생성 설정(데이터 형, 고정소수점, 이름 규칙)을 관리해야 하고, 모델과 코드가 같은지 확인(back-to-back)해야 한다</td></tr>
+      <tr><th>검증 대상</th><td>코드 자체</td><td>모델 + 생성된 코드 (도구가 자격을 갖췄다면 일부 생략 가능)</td></tr>
+    </tbody>
+  </table></div>
+  <h3>모델 기반 검증</h3>
+  <p>모델로 설계한 부분은 코드를 만들기 전에 <b>모델 단계에서 먼저 검증</b>합니다. 요구사항마다 시뮬레이션 시험을 만들어 돌리고, 모델의 어느 블록 · 어느 분기가 실행됐는지(모델 커버리지)를 봅니다. 코드를 생성한 뒤에는 같은 입력을 모델과 코드에 넣어 출력이 허용 오차 안에서 같은지 비교합니다. 이 비교는 <a href="xils.html">XILS 상세</a>의 SILS · back-to-back 비교와 같은 것입니다.</p>
+  <h3>소스코드 통합</h3>
+  <p>수기 코드, 생성된 코드, 제어법칙 갈래에서 넘어온 코드가 <b>하나의 빌드</b>로 모입니다. 이때 정할 것은 다음과 같습니다.</p>
+  <ul>
+    <li>빌드 환경 고정: 컴파일러 버전, 최적화 옵션, 링커 설정. 같은 소스에서 언제 빌드해도 <b>같은 실행파일</b>이 나와야 합니다.</li>
+    <li>형상 관리: 어떤 버전의 소스 파일들이 이 빌드에 들어갔는지 목록과 체크섬을 남깁니다.</li>
+    <li>메모리 배치: 코드 · 상수 · 이득 표 · 변수 · 스택 영역을 링커 설정으로 고정합니다.</li>
+  </ul>
+  <p>구현 단계에서 동시에 <b>시험 계획 및 절차</b>를 세웁니다. 어떤 요구사항을 어떤 조건 · 입력 · 합격 기준으로 시험할지 쓴 <b>소프트웨어 통합시험절차서</b>가 이 단계의 산출물입니다. 시험 절차를 코드와 같은 시점에 쓰는 이유는, 시험할 방법이 없는 요구사항을 일찍 발견하기 위해서입니다.</p>
+</section>
+
+<section id="test">
+  <h2 data-short="시험 · 정적/동적 분석">시험 — 정적 분석 · 단위시험 · HW 통합시험 · 동적 분석</h2>
+  <p>구현된 코드는 네 가지 방법으로 확인합니다. 둘은 코드를 <b>실행하지 않고</b>(정적), 둘은 <b>실행해서</b>(동적) 봅니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">신뢰성 시험 · 정적 분석</span><h4>코드를 읽어서 찾는다</h4><ul><li><b>코딩 규칙 분석</b>: 정한 규칙 집합(예: MISRA C)을 어긴 곳</li><li><b>실행시간 오류 분석</b>: 실행하면 날 수 있는 오류 — 0 나누기, 배열 범위 초과, 오버플로, 초기화 안 된 변수 — 를 모든 입력 범위에 대해 수학적으로 따져 본다</li></ul></div>
+    <div class="card t"><span class="no">단위시험 · 구현 검증</span><h4>모듈 하나씩 실행해 본다</h4><ul><li><b>구현 단위별 동작 검증</b>: 함수 · 모듈에 입력을 넣고 설계대로 출력이 나오는지</li><li><b>HW 통합시험</b>: 실제 FLCC 보드 위에서 — 인터럽트, 타이밍, 실제 입출력 장치와 함께</li></ul></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><span class="no">신뢰성 시험 · 동적 분석</span><h4>실행하면서 무엇이 실행됐는지 잰다</h4><p><b>커버리지 분석</b>: 요구사항 기반 시험을 돌리는 동안 코드의 어느 문장 · 어느 분기가 실행됐는지 기록합니다. 실행되지 않은 코드는 시험이 빠졌거나, 요구사항에 없는 코드이거나, 죽은 코드입니다. 문장 · 결정 · MC/DC 커버리지의 차이는 <a href="dev-standards.html">개발 표준</a>에서 그림으로 다룹니다.</p></div>
+    <div class="card"><span class="no">비교</span><h4>정적 vs 동적</h4><p>정적 분석은 <b>모든 경로</b>를 보지만 "그럴 수도 있다"는 경고가 많습니다. 동적 분석은 <b>실제로 실행한 경로</b>만 보지만 결과가 확실합니다. 그래서 둘을 함께 씁니다 — 정적으로 넓게 걸러내고, 동적으로 확인합니다.</p></div>
+  </div>
+  <p>아래 짧은 코드에는 문제가 여럿 숨어 있습니다. 단계 버튼으로 각 분석이 무엇을 찾는지 보세요.</p>
+  <figure class="fig" data-stepper id="sp-code">
+    <svg viewBox="0 0 1000 440" role="img" aria-label="코드 예와 정적 · 동적 분석이 찾는 문제">
+      <rect class="bx" x="20" y="20" width="560" height="400" rx="6"/>
+      <!-- 강조 띠 -->
+      <g data-s-only="2"><rect class="area-o" x="22" y="236" width="556" height="28"/><rect class="area-o" x="22" y="320" width="556" height="28"/></g>
+      <g data-s-only="3"><rect class="area-o" x="22" y="124" width="556" height="28"/><rect class="area-o" x="22" y="236" width="556" height="28"/><rect class="area-o" x="22" y="264" width="556" height="28"/></g>
+      <g data-s-only="4">
+        <rect class="bx ft" x="26" y="128" width="8" height="20"/><rect class="bx ft" x="26" y="240" width="8" height="20"/>
+        <rect class="bx ft" x="26" y="268" width="8" height="20"/><rect class="bx ft" x="26" y="296" width="8" height="20"/><rect class="bx ft" x="26" y="324" width="8" height="20"/><rect class="bx ft" x="26" y="352" width="8" height="20"/>
+      </g>
+      <g id="sp-code-lines" style="font-family:ui-monospace,Menlo,Consolas,monospace">
+        <text class="tx-g" x="44" y="58" style="font-size:13px">1</text><text x="80" y="58" style="font-family:inherit;font-size:16px">int16_t lost_cnt;</text>
+        <text class="tx-g" x="44" y="86" style="font-size:13px">2</text><text x="80" y="86" style="font-family:inherit;font-size:16px">float   sel[3];</text>
+        <text class="tx-g" x="44" y="114" style="font-size:13px">3</text><text x="80" y="114" style="font-family:inherit;font-size:16px">float ratio(float a, float b) {</text>
+        <text class="tx-g" x="44" y="142" style="font-size:13px">4</text><text x="118" y="142" style="font-family:inherit;font-size:16px">return a / b;</text>
+        <text class="tx-g" x="44" y="170" style="font-size:13px">5</text><text x="80" y="170" style="font-family:inherit;font-size:16px">}</text>
+        <text class="tx-g" x="44" y="198" style="font-size:13px">6</text><text x="80" y="198" style="font-family:inherit;font-size:16px">void update(int k, float span) {</text>
+        <text class="tx-g" x="44" y="226" style="font-size:13px">7</text><text x="118" y="226" style="font-family:inherit;font-size:16px">/* 링크 두절 프레임 수 */</text>
+        <text class="tx-g" x="44" y="254" style="font-size:13px">8</text><text x="118" y="254" style="font-family:inherit;font-size:16px">lost_cnt = lost_cnt + 1;</text>
+        <text class="tx-g" x="44" y="282" style="font-size:13px">9</text><text x="118" y="282" style="font-family:inherit;font-size:16px">sel[k] = ratio(raw[k], span);</text>
+        <text class="tx-g" x="44" y="310" style="font-size:13px">10</text><text x="118" y="310" style="font-family:inherit;font-size:16px">gain = G_MANUAL;</text>
+        <text class="tx-g" x="44" y="338" style="font-size:13px">11</text><text x="118" y="338" style="font-family:inherit;font-size:16px">if (mode = MODE_AUTO) {</text>
+        <text class="tx-g" x="44" y="366" style="font-size:13px">12</text><text x="157" y="366" style="font-family:inherit;font-size:16px">gain = G_AUTO;</text>
+        <text class="tx-g" x="44" y="394" style="font-size:13px">13</text><text x="118" y="394" style="font-family:inherit;font-size:16px">}  }</text>
+      </g>
+      <!-- 오른쪽 설명 -->
+      <g data-s-only="1">
+        <text class="tx-l" x="610" y="56">짧은 함수 하나</text>
+        <text class="tx-s" x="610" y="92">링크 두절 프레임을 세고,</text>
+        <text class="tx-s" x="610" y="116">센서 값을 비율로 바꾸고,</text>
+        <text class="tx-s" x="610" y="140">모드에 따라 이득을 고른다.</text>
+        <text class="tx-b" x="610" y="190">컴파일 오류 없이 빌드된다.</text>
+        <text class="tx-b" x="610" y="218">정상 입력으로 돌리면 잘 돈다.</text>
+        <text class="tx-s tx-o" x="610" y="262">어디가 위험할까요?</text>
+      </g>
+      <g data-s-only="2">
+        <text class="tx-l" x="610" y="56">코딩 규칙 분석</text>
+        <text class="tx-b tx-o" x="610" y="96">11행 — 조건문 안의 대입</text>
+        <text class="tx-s" x="610" y="122"><tspan>== 대신 = : mode 를 덮어쓰고</tspan></text>
+        <text class="tx-s" x="610" y="144">조건은 늘 참이 된다</text>
+        <text class="tx-b tx-o" x="610" y="190">8행 — 암묵적 형 변환</text>
+        <text class="tx-s" x="610" y="216">int 계산 결과를 int16 에 넣으며</text>
+        <text class="tx-s" x="610" y="238">말없이 잘라 낸다</text>
+        <text class="tx-s" x="610" y="286">규칙은 "실수하기 쉬운 문법"을</text>
+        <text class="tx-s" x="610" y="308">아예 못 쓰게 막는다</text>
+      </g>
+      <g data-s-only="3">
+        <text class="tx-l" x="610" y="56">실행시간 오류 분석</text>
+        <text class="tx-b tx-o" x="610" y="96">4행 — 0 나누기</text>
+        <text class="tx-s" x="610" y="120">span 이 0 이 될 수 있는가?</text>
+        <text class="tx-b tx-o" x="610" y="162">9행 — 배열 범위 초과</text>
+        <text class="tx-s" x="610" y="186">k 가 0 – 2 밖이면 남의 메모리를 쓴다</text>
+        <text class="tx-b tx-o" x="610" y="228">8행 — 오버플로</text>
+        <text class="tx-s" x="610" y="252">int16 최대 32767, 10 ms 마다 +1 이면</text>
+        <text class="tx-s" x="610" y="274">327.67 초 ≈ 5.5 분 뒤 음수로 넘어간다</text>
+        <text class="tx-s" x="610" y="318">호출하는 쪽까지 따라가 입력 범위를</text>
+        <text class="tx-s" x="610" y="340">증명하지 못하면 경고로 남는다</text>
+      </g>
+      <g data-s-only="4">
+        <text class="tx-l" x="610" y="56">단위시험 + 커버리지</text>
+        <text class="tx-s" x="610" y="92">시험 A: mode = 수동, k = 0, span = 2</text>
+        <text class="tx-s" x="610" y="116">시험 B: mode = 자동, k = 2, span = 4</text>
+        <text class="tx-b tx-t" x="610" y="160">청록 = 실행된 줄</text>
+        <text class="tx-b tx-o" x="610" y="204">11행 if 는 두 시험 모두 참</text>
+        <text class="tx-s" x="610" y="228">"거짓" 쪽이 한 번도 실행되지 않음</text>
+        <text class="tx-s" x="610" y="250">→ 결정 커버리지 미달</text>
+        <text class="tx-s" x="610" y="294">수동 모드 시험인데 자동 이득이 나왔다</text>
+        <text class="tx-s" x="610" y="316">— 커버리지 구멍이 버그의 단서가 된다</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="코드">컴파일러는 이 코드를 오류 없이 받아들이고(설정에 따라 경고 한두 개가 나올 뿐), 평범한 입력으로 시험하면 잘 돕니다. 하지만 비행 중에는 "평범하지 않은" 입력이 언젠가 들어옵니다.</li>
+      <li data-label="코딩 규칙"><b>코딩 규칙 분석</b>은 실수하기 쉬운 문법 자체를 금지합니다. 조건문 안의 대입(<code>=</code> 와 <code>==</code> 혼동), 말없는 형 변환, <code>switch</code> 의 <code>default</code> 누락, 초기화 없는 변수 같은 것들입니다. 도구로 자동 검사하고, 꼭 필요한 예외는 이유를 적어 승인받습니다.</li>
+      <li data-label="실행시간 오류"><b>실행시간 오류 분석</b>은 변수가 가질 수 있는 <b>모든 값의 범위</b>를 따라가며, 0 나누기 · 배열 범위 초과 · 오버플로가 "절대 일어나지 않음"을 증명하려 합니다. 증명이 되면 안전(초록), 반드시 나면 오류(빨강), 어느 쪽도 증명하지 못하면 확인 필요(주황)로 표시하는 방식이 흔합니다. 8행처럼 오래 켜 두어야만 나는 오류는 짧은 시험으로는 잡히지 않습니다.</li>
+      <li data-label="커버리지"><b>단위시험과 커버리지 분석</b>은 실제로 실행하며 어느 줄 · 어느 분기를 지났는지 잽니다. 수동 · 자동 두 시험을 했는데도 11행의 "거짓" 쪽이 한 번도 실행되지 않았습니다 — 조건문 안의 대입 때문에 조건이 늘 참이기 때문입니다. 커버리지는 시험이 부족한 곳을 알려 주고, 그 구멍이 결함을 가리키는 경우가 많습니다(→ <a href="dev-standards.html">개발 표준 · MC/DC</a>).</li>
+    </ol>
+    <figcaption><b>그림 4.</b> 정적 분석(2 · 3)과 동적 분석(4)이 같은 코드에서 찾는 것. 교육용 예시 코드.</figcaption>
+  </figure>
+  <p>8행의 오버플로는 계산해 보면 실감이 납니다. <span class="m">int16</span> 의 최댓값은 32 767 입니다. 10 ms 프레임마다 1 씩 더하면 32 767 × 0.01 s = <b>327.67 초, 약 5.5 분</b> 뒤 −32 768 로 넘어갑니다. 링크 두절 시간을 이 변수로 재고 "30 초 이상 두절이면 귀환"하는 논리가 있다면, 5.5 분 넘게 두절된 순간 두절 시간이 음수가 되어 귀환 조건이 풀릴 수 있습니다. 실험실 시험은 대부분 몇 분 안에 끝나므로 이런 오류는 정적 분석이 아니면 비행 중에 처음 만납니다.</p>
+  <div class="tip"><span class="h">HW 통합시험에서 처음 보이는 것들</span><p>PC 에서 합격한 코드도 실제 보드에서는 달라질 수 있습니다. 인터럽트가 겹칠 때의 타이밍, 실제 실행시간과 마감, 엔디안(바이트 순서), 부동소수점 장치의 차이, 메모리 배치, 실제 버스 칩의 동작. 그래서 단위시험 다음에 <b>보드 위에서</b> 하드웨어와 함께 시험합니다. 실행시간 · 여유율 측정은 <a href="realtime.html">실시간 처리와 지터</a>를 보세요.</p></div>
+</section>
+
+<section id="integ">
+  <h2 data-short="통합 · 검증 · 배포">통합 및 검증, 배포, 그리고 비행체 통합시험</h2>
+  <p>모듈 단위 시험이 끝나면 전체 OFP 를 실제 FLCC 에 올려 <b>통합 SW 검증</b>을 합니다. 확인하는 것은 세 가지입니다.</p>
+  <div class="grid3">
+    <div class="card hl"><span class="no">요구사항 기반</span><h4>기능 검증</h4><p>요구사항명세서의 <b>모든 요구사항</b>을 시험절차서대로 시험합니다. 요구사항마다 최소 하나의 시험이 있어야 하고, 정상 범위뿐 아니라 경계값 · 고장 상황도 포함합니다.</p></div>
+    <div class="card hl"><span class="no">내부 연동</span><h4>OFP ↔ 제어법칙</h4><p>두 갈래가 만나는 곳. 변수의 단위 · 부호 · 범위, 호출 주기, 모드 신호의 전달, 모드 전환 때 제어법칙의 초기화와 명령의 연속성을 확인합니다.</p></div>
+    <div class="card hl"><span class="no">외부 연동</span><h4>타 계통 장비</h4><p>센서 · 작동기 · 지상체 · 다른 계통 장비(또는 그 모의기)와 ICD 대로 메시지를 주고받는지. 메시지가 늦거나 끊기거나 깨졌을 때의 동작도 봅니다.</p></div>
+  </div>
+  <p>시험 중에는 데이터를 수집 · 분석해 합격 기준과 비교하고, 결과를 <b>소프트웨어 통합시험결과서</b>로 남깁니다. 통과하면 버전 번호를 확정해 <b>배포</b>합니다. 배포는 "파일을 보내는 것"이 아니라 제품명세서 · 버전기술서 · 설치계획서와 함께 <b>정해진 형상</b>을 넘기는 일입니다. 탑재할 때는 체크섬으로 받은 파일이 배포한 파일과 같은지 확인합니다.</p>
+  <h3>체계 · 비행체 · 계통 통합시험</h3>
+  <p>배포 전 통합 SW 검증은 대부분 <b>STE 환경</b>(실제 FLCC 에 주변 장비를 모사해 붙인 소프트웨어 시험 장비)에서 합니다. 배포된 OFP 는 이제 더 큰 환경에서 시험됩니다. 실제에 가까울수록 비용과 위험이 커지므로 <b>STE → HILS → 체계 SIL → 지상 → 비행</b> 순서로 갑니다(단계별로 무엇이 실물인지는 <a href="test-env.html#stages">FLCC 검증환경 · 검증 단계</a>).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>시험</th><th>환경</th><th>주로 찾는 것</th></tr></thead>
+    <tbody>
+      <tr><th>STE 환경</th><td>실제 FLCC + 주변 장비(LRU)를 ICD 대로 모사하는 소프트웨어 시험 장비</td><td>요구사항 기반 기능, 내부 논리, 인터페이스, 회귀 결함 (→ <a href="test-env.html">FLCC 검증환경</a>)</td></tr>
+      <tr><th>HILS</th><td>실제 FLCC + 실시간 비행 시뮬레이터 + 센서 · 작동기 모델</td><td>폐루프 비행 성능, 모드 전환, 고장주입 시 동작 (→ <a href="xils.html">XILS</a>, <a href="fault-injection.html">고장주입</a>)</td></tr>
+      <tr><th>체계 SIL</th><td>여러 계통의 실제 장비를 연결한 시스템 통합 시험실</td><td>계통 간 연동, 전원 · 버스 부하, 실제 장비 응답</td></tr>
+      <tr><th>지상시험</th><td>항공기에 탑재한 상태</td><td>실제 배선 · 작동기 · 구조와의 결합, 탑재 절차 (→ <a href="flight-test.html">지상 · 비행시험</a>)</td></tr>
+      <tr class="hot"><th>비행시험</th><td>실제 비행</td><td>모델로 예측하지 못한 것 — 실제 공력, 진동, 환경</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="docs">
+  <h2 data-short="단계별 산출물">단계별 산출물 — 무엇이고, 누가 왜 보는가</h2>
+  <p>탑재 소프트웨어에서 문서는 "작업 후 정리"가 아니라 <b>다음 단계의 입력</b>이자 <b>요구사항을 만족했다는 증거</b>입니다. 같은 내용을 여러 문서에 쓰는 것처럼 보이지만, 문서마다 읽는 사람과 목적이 다릅니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>단계</th><th>산출물</th><th>무엇이 들어 있나</th><th>누가 · 왜 보나</th></tr></thead>
+    <tbody>
+      <tr><th>요구사항 분석</th><td><b>소프트웨어 요구사항명세서</b></td><td>기능 · 성능 · 연동 · 기타 요구사항, 번호, 상위 요구 출처</td><td>설계자(무엇을 만들지), 시험자(무엇을 확인할지), 체계 담당(상위 요구가 빠짐없이 내려왔는지)</td></tr>
+      <tr><th rowspan="3">설계</th><td><b>소프트웨어 설계기술서</b></td><td>설계결정사항과 이유, 모듈별 기능 · 연동 · 데이터 구조, 구성모듈별 실행 개념</td><td>구현자(어떻게 짤지), 검토자, 몇 년 뒤 유지보수할 사람(왜 이렇게 했는지)</td></tr>
+      <tr><td><b>소프트웨어 구조도</b></td><td>계층 · 모듈 · 외부 장비 연결을 한 장에</td><td>새로 온 사람, 변경 영향 분석(어디까지 번지는지)</td></tr>
+      <tr><td><b>추적성 데이터</b> (요구사항 → 설계)</td><td>요구사항마다 담당 설계 항목</td><td>검토 · 인증 기관(빠진 요구가 없는지), 변경 시 영향 범위</td></tr>
+      <tr><th rowspan="4">구현 및 시험</th><td><b>소프트웨어 통합시험절차서</b></td><td>시험 조건 · 입력 · 순서 · 합격 기준, 요구사항 번호</td><td>시험자(그대로 따라 하면 같은 결과), 입회자 · 품질보증(공정하게 시험했는지)</td></tr>
+      <tr><td><b>소스코드</b></td><td>수기 · 자동 생성 코드 전체, 형상 관리 버전</td><td>개발자, 검토자, 정적 분석 도구</td></tr>
+      <tr><td><b>실행파일</b></td><td>탑재할 이진 파일과 체크섬</td><td>통합시험 · 탑재 담당 — 시험한 것과 탑재할 것이 같은지</td></tr>
+      <tr><td><b>추적성 데이터</b> (요구사항 → 시험)</td><td>요구사항마다 시험 케이스 · 절차 번호</td><td>시험이 빠진 요구가 없는지, 요구 없는 시험이 없는지</td></tr>
+      <tr><th rowspan="3">통합 및 검증</th><td><b>소프트웨어 통합시험결과서</b></td><td>절차별 결과, 합격 / 불합격, 발견된 결함, 측정 데이터</td><td>승인권자(배포해도 되는지), 다음 시험 팀</td></tr>
+      <tr class="hot"><td><b>제품명세서 · 버전기술서</b></td><td>이 버전을 이루는 파일 목록 · 체크섬 · 빌드 환경, 이전 버전과 달라진 점, 해결한 결함, 알려진 제한</td><td>HILS · 비행시험 팀(무엇이 바뀌었으니 무엇을 볼지), 형상 관리</td></tr>
+      <tr><td><b>설치계획서</b></td><td>탑재 장비 · 절차 · 확인 방법(버전 · 체크섬 확인)</td><td>지상시험 · 정비 현장 — 정확한 버전을 정확하게 올리기</td></tr>
+    </tbody>
+  </table></div>
+  <p>표의 추적성 데이터 두 개가 이어지면 <b>요구사항 → 설계 → 코드 → 시험 → 결과</b>가 한 줄로 연결됩니다. 이 연결이 있어야 결함이 나왔을 때 무엇을 다시 시험할지 정할 수 있습니다(→ <a href="dev-standards.html">추적성</a>).</p>
+</section>
+
+<section id="defect">
+  <h2 data-short="결함 관리">결함 관리 — 결함은 요구사항까지 거슬러 올라간다</h2>
+  <p>통합시험에서 결함이 나오면 "코드를 고친다"로 끝나지 않습니다. 결함이 <b>왜</b> 생겼는지 거슬러 올라가 원인이 있는 단계부터 다시 내려옵니다. 원인은 코드일 수도 있지만, 요구사항이 빠졌거나 틀렸을 수도, 설계가 잘못됐을 수도, 시험 환경(모델)이나 시험 절차가 틀렸을 수도 있습니다.</p>
+  <figure class="fig" data-stepper id="sp-defect">
+    <svg viewBox="0 0 1000 440" role="img" aria-label="결함 처리 순환과 예시">
+      <g id="sp-cyc"></g>
+      <rect class="bx" x="470" y="24" width="510" height="392" rx="8"/>
+      <g data-s-only="1">
+        <text class="tx-l" x="494" y="64">① 결함 보고</text>
+        <text class="tx-s" x="494" y="104">시험: HILS, OFP 버전 v1.3</text>
+        <text class="tx-s" x="494" y="130">조건: 순항 중 자동 → 수동 조종 방식 전환</text>
+        <text class="tx-b tx-o" x="494" y="164">현상: 전환 순간 승강타 명령이 0.1 초 동안 3° 튐</text>
+        <text class="tx-s" x="494" y="200">첨부: 시험 데이터 기록, 재현 절차</text>
+        <text class="tx-s" x="494" y="226">심각도: 높음 (비행 안전 관련)</text>
+        <text class="tx-s tx-t" x="494" y="280">재현할 수 있게 쓰는 것이 핵심 —</text>
+        <text class="tx-s tx-t" x="494" y="304">버전 · 조건 · 데이터가 없으면 분석할 수 없다</text>
+      </g>
+      <g data-s-only="2">
+        <text class="tx-l" x="494" y="64">② 영향 분석</text>
+        <text class="tx-b" x="494" y="104">원인: 전환 시 적분기를 초기화하지 않음</text>
+        <text class="tx-s" x="494" y="134">수동 쪽 적분기에 예전 값이 남아 있었다</text>
+        <text class="tx-b tx-o" x="494" y="176">근본 원인: 요구사항에 "전환 시 명령 연속"</text>
+        <text class="tx-b tx-o" x="494" y="200">조건이 없었다 — 요구사항 누락</text>
+        <text class="tx-s" x="494" y="240">영향 범위: 조종 방식 관리 · 자동비행,</text>
+        <text class="tx-s" x="494" y="264">같은 구조의 다른 전환 3곳도 점검 대상</text>
+        <text class="tx-s tx-t" x="494" y="316">추적성을 따라 관련 요구 · 설계 · 시험을 찾는다</text>
+      </g>
+      <g data-s-only="3">
+        <text class="tx-l" x="494" y="64">③ 요구사항 변경</text>
+        <text class="tx-b" x="494" y="104">추가: 조종 방식 전환 시 조종면 명령의</text>
+        <text class="tx-b" x="494" y="128">변화는 0.5° 이하여야 한다 (교육용 값)</text>
+        <text class="tx-s" x="494" y="170">변경 요청 → 검토 · 승인 → 요구사항명세서 개정</text>
+        <text class="tx-s" x="494" y="196">상위(계통) 요구와도 맞는지 확인</text>
+        <text class="tx-s" x="494" y="222">추적성 데이터 갱신</text>
+        <text class="tx-s tx-t" x="494" y="280">요구사항을 고치지 않고 코드만 고치면,</text>
+        <text class="tx-s tx-t" x="494" y="304">다음 시험에서 이 조건을 확인할 근거가 없다</text>
+      </g>
+      <g data-s-only="4">
+        <text class="tx-l" x="494" y="64">④ 설계 · 코드 수정</text>
+        <text class="tx-s" x="494" y="104">설계: 전환 순간 새 경로의 적분기를</text>
+        <text class="tx-s" x="494" y="128">현재 명령값으로 초기화 (무충격 전환)</text>
+        <text class="tx-s" x="494" y="170">모델 수정 → 모델 시험 → 코드 재생성</text>
+        <text class="tx-s" x="494" y="196">→ 정적 분석 → 단위시험</text>
+        <text class="tx-s" x="494" y="238">같은 구조의 다른 전환 3곳도 함께 수정</text>
+        <text class="tx-s tx-t" x="494" y="292">설계기술서도 함께 고친다 — 코드와 문서가</text>
+        <text class="tx-s tx-t" x="494" y="316">어긋나면 다음 사람이 문서를 믿을 수 없다</text>
+      </g>
+      <g data-s-only="5">
+        <text class="tx-l" x="494" y="64">⑤ 회귀시험</text>
+        <text class="tx-b" x="494" y="104">새 시험: 전환 과도 ≤ 0.5° 확인</text>
+        <text class="tx-s" x="494" y="140">+ 바뀐 모듈과 그 값을 쓰는 기능의 시험</text>
+        <text class="tx-s" x="494" y="166">+ 자동화된 기본 시험 세트 전체</text>
+        <text class="tx-b tx-o" x="494" y="212">목적: 고친 것이 고쳐졌는가</text>
+        <text class="tx-b tx-o" x="494" y="238">그리고 안 고친 것이 망가지지 않았는가</text>
+        <text class="tx-s tx-t" x="494" y="292">시험이 자동화되어 있을수록</text>
+        <text class="tx-s tx-t" x="494" y="316">회귀시험 범위를 넓게 잡을 수 있다</text>
+      </g>
+      <g data-s-only="6">
+        <text class="tx-l" x="494" y="64">⑥ 새 버전 배포 · 결함 종결</text>
+        <text class="tx-b" x="494" y="104">OFP v1.4 배포</text>
+        <text class="tx-s" x="494" y="140">버전기술서: 해결한 결함 번호 · 변경 내용</text>
+        <text class="tx-s" x="494" y="166">· 다시 시험한 범위 · 남은 제한 사항</text>
+        <text class="tx-s" x="494" y="208">HILS 에서 같은 조건으로 재시험</text>
+        <text class="tx-s" x="494" y="234">→ 보고자가 확인하면 결함 종결</text>
+        <text class="tx-s tx-t" x="494" y="292">결함 기록은 남는다 — 같은 유형의 결함이</text>
+        <text class="tx-s tx-t" x="494" y="316">반복되면 프로세스 자체를 고친다</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="결함 보고">결함은 <b>재현할 수 있게</b> 보고합니다. 어느 시험 환경에서, 어느 버전으로, 어떤 조건에서, 무엇이 일어났는지, 데이터와 함께. 심각도를 매겨 처리 순서를 정합니다.</li>
+      <li data-label="영향 분석"><b>영향 분석</b>은 직접 원인과 근본 원인을 나눠 찾습니다. 이 예에서 직접 원인은 코드(적분기 초기화 없음)지만, 근본 원인은 요구사항에 전환 조건이 없었다는 것입니다. 추적성을 따라 같은 요구 · 설계를 쓰는 다른 곳도 찾습니다.</li>
+      <li data-label="요구사항 변경">근본 원인이 요구사항이면 <b>요구사항부터</b> 고칩니다. 변경 요청 → 검토 · 승인 → 명세서 개정 → 추적성 갱신. 결함의 원인이 순수한 코딩 실수라면 이 단계를 건너뛰고 설계 · 구현으로 바로 갑니다(그림 1 의 점선).</li>
+      <li data-label="수정">설계와 코드를 고칩니다. 모델 기반이면 모델을 고치고 모델 시험 → 코드 재생성 → 정적 분석 → 단위시험을 다시 거칩니다. 문서도 함께 고칩니다.</li>
+      <li data-label="회귀시험"><b>회귀시험</b>은 두 가지를 확인합니다 — 고친 것이 고쳐졌는가, 그리고 고치지 않은 것이 망가지지 않았는가. 영향 분석에서 정한 범위에 자동화된 기본 시험 세트를 더해 돌립니다.</li>
+      <li data-label="배포 · 종결">새 버전을 배포하고 버전기술서에 결함 번호와 변경 내용을 적습니다. 결함을 처음 발견한 시험에서 다시 확인되면 종결합니다. 같은 종류의 결함이 반복되면 코딩 규칙이나 검토 항목처럼 <b>프로세스</b>를 고칩니다.</li>
+    </ol>
+    <figcaption><b>그림 5.</b> 결함 처리 순환과 예시(교육용 — 조종 방식 전환 시 명령 튐). 왼쪽의 현재 단계가 주황으로 표시된다.</figcaption>
+  </figure>
+  <h3>왜 결함을 일찍 잡아야 하는가</h3>
+  <p>같은 결함이라도 늦게 발견될수록 고치는 비용이 커집니다. 요구사항 단계에서는 문장 하나를 고치면 되지만, 비행시험에서 발견되면 원인 분석 → 요구사항 · 설계 · 코드 수정 → 단위 · 통합 · HILS 회귀시험 → 재배포 → 지상 · 비행시험 재수행까지 모든 단계를 다시 거칩니다. 흔히 인용되는 경험적 배율로는 요구사항 단계에서 1 이라면 통합시험에서 수십 배, 운용 · 비행 단계에서는 100 배 이상이라고 합니다(교육용 대략값). 정적 분석, 설계 검토, 모델 기반 검증을 앞쪽에 두는 이유가 이것입니다.</p>
+  <div class="key">결함 처리의 끝은 "코드 수정"이 아니라 <em>요구사항 · 설계 · 시험 · 문서가 다시 일치</em>하는 것입니다. 그래야 다음 버전에서도 같은 결함이 돌아오지 않습니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>제어법칙을 모델로 만들어 코드를 생성하면 OFP 팀은 무엇을 하나요?</summary><div><p>제어법칙 코드는 OFP 전체의 일부입니다. OFP 팀은 그 코드가 들어갈 자리 — 입력을 모아 단위를 맞춰 주고, 정해진 주기에 호출하고, 출력을 작동기 명령으로 바꾸고, 모드 신호를 전달하는 일 — 와 나머지 계층 전부(입출력 · 데이터 관리 · 다중화 · 고장관리 · 기록)를 만듭니다. 그리고 생성된 코드와 수기 코드를 하나로 통합해 실제 보드에서 시간 안에 도는지, 연동이 맞는지 확인합니다. 내부 연동 검증(OFP ↔ 제어법칙)이 따로 있는 이유입니다.</p></div></details>
+  <details><summary>문서를 왜 이렇게 많이 남기나요? 코드에 주석을 잘 달면 되지 않나요?</summary><div><p>주석은 "이 코드가 무엇을 하는지"는 알려 주지만, "이것이 요구사항을 만족한다는 증거"는 되지 못합니다. 탑재 소프트웨어는 검토 · 인증 기관과 사용자에게 <b>무엇을 요구받았고, 어떻게 만들었고, 어떻게 확인했는지</b>를 보여 줘야 합니다. 또 소프트웨어는 10 년, 20 년 쓰이므로, 만든 사람이 없을 때도 왜 이렇게 했는지 알 수 있어야 합니다. 문서마다 읽는 사람이 다르다는 점은 산출물 표에서 봤습니다.</p></div></details>
+  <details><summary>정적 분석 도구가 경고를 수천 개 내면 다 고쳐야 하나요?</summary><div><p>처음 도입하면 흔히 그렇습니다. 실무에서는 ① 명백한 규칙 위반은 고치고, ② 도구가 증명하지 못한 "확인 필요" 경고는 사람이 근거(호출하는 쪽에서 범위를 보장함 등)를 적어 하나씩 판정하고, ③ 꼭 필요한 규칙 예외는 이유를 적어 승인받습니다. 그래서 개발 초기부터 매 빌드마다 돌려 경고가 쌓이지 않게 하는 것이 중요합니다. 경고를 무시하는 습관이 생기면 진짜 오류가 그 사이에 묻힙니다.</p></div></details>
+  <details><summary>자동 생성된 코드도 코딩 규칙 분석과 커버리지를 하나요?</summary><div><p>보통은 합니다. 생성 도구가 규칙을 지키도록 설정할 수 있지만, 설정이 맞는지 확인해야 하고, 모델에 쓴 블록이나 데이터 형에 따라 규칙 위반이 생기기도 합니다. 커버리지는 모델 수준과 코드 수준에서 각각 재는 경우가 많습니다. 코드 생성 도구 자체가 자격(도구 인정)을 받은 경우에는 일부 검증을 줄일 수 있는데, 이것은 사업에서 정한 개발 표준에 따라 다릅니다(→ <a href="dev-standards.html">개발 표준</a>).</p></div></details>
+  <details><summary>비행시험에서 결함이 나오면 처음부터 다시 하나요?</summary><div><p>단계는 처음부터 다시 거치지만, <b>범위</b>는 영향 분석으로 좁힙니다. 추적성이 잘 되어 있으면 "바뀐 요구사항 → 바뀐 설계 · 코드 → 다시 해야 할 시험"이 정해지고, 나머지는 이전 결과를 그대로 인정받을 수 있습니다. 그래서 수정 범위가 작고 회귀시험이 자동화되어 있으면, 비행시험 결함이라도 짧은 주기로 새 버전을 낼 수 있습니다. 반대로 추적성이 끊겨 있으면 안전하게 하려면 전부 다시 시험해야 합니다.</p></div></details>
+  <details><summary>검증환경도 소프트웨어인데, 그것은 누가 검증하나요?</summary><div><p>검증환경도 자체 요구사항 → 설계 → 구현 → 시험을 거칩니다(그림 1 의 세 번째 갈래). 시뮬레이션 모델은 기준 자료(풍동 · 해석 · 비행시험 데이터)와 비교해 확인하고, 시험 장비의 입출력은 계측기로 교정합니다. 검증환경이 틀리면 틀린 OFP 가 합격하거나 맞는 OFP 가 불합격하므로, 통합시험에서 결함이 나왔을 때 원인이 시험 환경 쪽일 가능성도 늘 함께 봅니다(→ <a href="test-env.html">FLCC 검증환경</a>).</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+
+  /* ---- 그림 1 : 전체 흐름 ---- */
+  (function(){
+    var svg = document.getElementById('sp-flow');
+    /* 머리 띠 */
+    [['상위 요구사항', 77], ['요구사항 분석', 240], ['설계 › 구현 › 시험', 500], ['통합 및 검증', 752], ['배포', 915]].forEach(function(h){ T(svg, h[1], 84, h[0], 'tx-s mid'); });
+    E('path', {d: 'M15 98 H985', 'class': 'ln s'}, svg);
+    /* 상위 요구사항 */
+    E('rect', {x: 15, y: 120, width: 125, height: 240, rx: 6, 'class': 'bx'}, svg);
+    T(svg, 77, 226, '상위', 'tx-b mid'); T(svg, 77, 250, '요구사항', 'tx-b mid');
+    T(svg, 77, 290, '체계 · 비행조종', 'tx-s mid'); T(svg, 77, 310, '계통 요구사항', 'tx-s mid');
+    var lanes = [['OFP', '설계 › 구현 › 시험', 160], ['제어법칙', '설계 › 구현 › 검증 · 배포', 240], ['검증환경', '설계 › 구현 › 시험 환경 구성 · 지원', 320]];
+    var fills = [];
+    lanes.forEach(function(l){
+      var y = l[2] - 28;
+      E('path', {d: 'M140 ' + l[2] + ' H168', 'class': 'ln ar'}, svg);
+      E('rect', {x: 170, y: y, width: 140, height: 56, rx: 4, 'class': 'bx'}, svg);
+      T(svg, 240, y + 24, l[0], 'tx-b mid'); T(svg, 240, y + 45, '요구사항 분석', 'tx-s mid');
+      E('path', {d: 'M310 ' + l[2] + ' H338', 'class': 'ln ar'}, svg);
+      E('rect', {x: 340, y: y, width: 320, height: 56, rx: 4, 'class': 'bx'}, svg);
+      fills.push(E('rect', {x: 342, y: y + 2, width: 0, height: 52, 'class': 'area-t'}, svg));
+      T(svg, 500, y + 34, l[1], 'tx-s mid');
+      E('path', {d: 'M660 ' + l[2] + ' H688', 'class': 'ln ar'}, svg);
+    });
+    E('rect', {x: 690, y: 120, width: 125, height: 240, rx: 6, 'class': 'bx'}, svg);
+    T(svg, 752, 226, '통합 및', 'tx-b mid'); T(svg, 752, 250, '통합 SW 검증', 'tx-b mid');
+    var waitT = T(svg, 752, 300, '', 'tx-s mid');
+    E('path', {d: 'M815 240 H843', 'class': 'ln ar'}, svg);
+    var dep = E('rect', {x: 845, y: 120, width: 140, height: 240, rx: 6, 'class': 'bx'}, svg);
+    T(svg, 915, 226, '통합 SW', 'tx-b mid'); T(svg, 915, 250, '배포', 'tx-b mid');
+    var verT = T(svg, 915, 300, '', 'tx-l mid');
+    E('path', {d: 'M915 360 V398', 'class': 'ln ar'}, svg);
+    /* 통합시험 */
+    E('rect', {x: 600, y: 400, width: 385, height: 160, rx: 6, 'class': 'bx'}, svg);
+    T(svg, 792, 428, '체계 · 비행체 · 계통 통합시험', 'tx-b mid');
+    var chips = [['HILS', 615, 444], ['SIL', 800, 444], ['지상시험', 615, 500], ['비행시험', 800, 500]].map(function(c){
+      var r = E('rect', {x: c[1], y: c[2], width: 170, height: 44, rx: 4, 'class': 'bx soft'}, svg);
+      var tx = T(svg, c[1] + 85, c[2] + 28, c[0], 'tx-b mid');
+      return [r, tx, c[1] + 85, c[2] + 22];
+    });
+    /* 결함 · 요구사항 변경 */
+    var dfx = E('rect', {x: 400, y: 440, width: 150, height: 70, rx: 4, 'class': 'bx'}, svg);
+    T(svg, 475, 470, '결함', 'tx-b mid'); T(svg, 475, 494, '보고 · 영향 분석', 'tx-s mid');
+    var rcx = E('rect', {x: 170, y: 440, width: 150, height: 70, rx: 4, 'class': 'bx'}, svg);
+    T(svg, 245, 470, '요구사항 변경', 'tx-b mid'); T(svg, 245, 494, '검토 · 승인', 'tx-s mid');
+    E('path', {d: 'M600 475 H552', 'class': 'ln o ar'}, svg);
+    E('path', {d: 'M400 475 H322', 'class': 'ln o ar'}, svg);
+    E('path', {d: 'M245 440 V350', 'class': 'ln o ar'}, svg);
+    E('path', {d: 'M475 440 V350', 'class': 'ln o d ar'}, svg);
+    T(svg, 489, 410, '설계 · 코드 수정', 'tx-s tx-o');
+    T(svg, 266, 410, '다시 분석', 'tx-s tx-o');
+    var status = T(svg, 15, 545, '', 'tx-b');
+    var dots = [E('circle', {r: 10, 'class': 'dot k'}, svg), E('circle', {r: 10, 'class': 'dot k'}, svg), E('circle', {r: 10, 'class': 'dot t'}, svg)];
+    var one = E('circle', {r: 12, 'class': 'dot k'}, svg);
+    function lerp(a, b, f){ f = Math.max(0, Math.min(1, f)); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
+    function path(pts, f){ /* pts: [[x,y],...] 균등 시간 */
+      var n = pts.length - 1, s = Math.max(0, Math.min(0.9999, f)) * n, i = Math.floor(s);
+      return lerp(pts[i], pts[i + 1], s - i);
+    }
+    var C = 11;
+    DP.anim(svg, function(t){
+      var cyc = Math.floor(t / C), u = t - cyc * C, bad = cyc % 2 === 1;
+      verT.textContent = 'v1.' + (u >= 6.2 ? cyc + 1 : cyc);
+      var tag = '';
+      chips.forEach(function(c){ c[0].setAttribute('class', 'bx soft'); c[1].setAttribute('class', 'tx-b mid'); });
+      dfx.setAttribute('class', 'bx'); rcx.setAttribute('class', 'bx');
+      lanes.forEach(function(l, i){
+        var yc = l[2], p, d = dots[i];
+        /* 검증환경(i=2)은 조금 늦게 출발 — 통합은 셋이 모두 도착해야 시작 */
+        var lag = i === 2 ? 0.5 : 0;
+        if(u < 0.8) p = lerp([140, 240], [240, yc], u / 0.8);
+        else if(u < 1.6) p = lerp([240, yc], [360, yc], (u - 0.8) / 0.8);
+        else if(u < 4.4 + lag) p = lerp([360, yc], [640, yc], (u - 1.6) / (2.8 + lag));
+        else if(u < 5.4) p = lerp([640, yc], [752, 240], (u - 4.4 - lag) / (1.0 - lag));
+        else p = null;
+        if(p){ d.setAttribute('cx', p[0]); d.setAttribute('cy', p[1]); d.style.opacity = 1; } else d.style.opacity = 0;
+        var fw = u < 1.6 ? 0 : (u < 4.4 + lag ? (u - 1.6) / (2.8 + lag) : (u < 5.4 ? 1 : 0));
+        fills[i].setAttribute('width', 316 * fw);
+      });
+      waitT.textContent = (u > 4.4 && u < 4.9) ? '검증환경 기다리는 중' : '';
+      var q = null;
+      if(u < 0.8) tag = '상위 요구사항이 OFP · 제어법칙 · 검증환경 세 갈래로 나뉜다';
+      else if(u < 1.6) tag = '갈래마다 요구사항 분석';
+      else if(u < 4.9) tag = '세 갈래가 나란히 설계 › 구현 › 시험';
+      else if(u < 5.4) tag = '셋이 모두 도착해야 통합 SW 검증을 시작한다';
+      else if(u < 6.2){ q = lerp([752, 240], [915, 240], (u - 5.4) / 0.8); tag = '통합 SW 검증 합격 → 버전 확정 · 배포'; }
+      else if(u < 6.8){ q = lerp([915, 240], [637, 466], (u - 6.2) / 0.6); tag = '배포된 버전으로 통합시험'; }
+      else {
+        var seq = [[637, 466], [822, 466], [637, 522], [822, 522]];
+        var stopAt = bad ? 3 : 4;          /* 결함 버전은 지상시험에서 결함 */
+        var k = Math.floor((u - 6.8) / 0.5);
+        if(k < stopAt){
+          q = seq[Math.min(k, 3)];
+          chips[Math.min(k, 3)][0].setAttribute('class', 'bx ft'); chips[Math.min(k, 3)][1].setAttribute('class', 'tx-b tx-w mid');
+          tag = chips[Math.min(k, 3)][1].textContent + ' 진행 중';
+        } else if(!bad){
+          q = [822, 522]; chips[3][0].setAttribute('class', 'bx ft'); chips[3][1].setAttribute('class', 'tx-b tx-w mid');
+          tag = '이번 버전 합격 — 다음 기능을 더해 다음 버전으로';
+        } else {
+          var v = (u - 6.8 - stopAt * 0.5);
+          chips[2][0].setAttribute('class', 'bx fo'); chips[2][1].setAttribute('class', 'tx-b tx-w mid');
+          if(v < 0.7){ q = path([[637, 522], [600, 475], [475, 475]], v / 0.7); tag = '지상시험에서 결함 발견 → 결함 보고 · 영향 분석'; dfx.setAttribute('class', 'bx o'); }
+          else if(v < 1.4){ q = lerp([475, 475], [245, 475], (v - 0.7) / 0.7); tag = '근본 원인이 요구사항 누락 → 요구사항 변경'; rcx.setAttribute('class', 'bx o'); }
+          else { q = lerp([245, 475], [245, 320], (v - 1.4) / 0.8); tag = '해당 갈래의 요구사항 분석부터 다시 — 다음 버전에 반영'; rcx.setAttribute('class', 'bx o'); }
+        }
+      }
+      if(q){ one.setAttribute('cx', q[0]); one.setAttribute('cy', q[1]); one.style.opacity = 1; } else one.style.opacity = 0;
+      one.setAttribute('class', bad && u > 6.8 + 3 * 0.5 ? 'dot' : 'dot k');
+      status.textContent = tag;
+    });
+  })();
+
+  /* ---- 그림 2 : 세 갈래 일정 ---- */
+  (function(){
+    var svg = document.getElementById('sp-gantt'), dl = document.getElementById('sp-delay');
+    var X0 = 170, X1 = 970, M = 16;
+    function X(m){ return X0 + m / M * (X1 - X0); }
+    for(var m = 0; m <= M; m += 2){
+      E('path', {d: 'M' + X(m) + ' 40 V300', 'class': 'grid'}, svg);
+      T(svg, X(m), 324, String(m), 'tx-s mid');
+    }
+    T(svg, X1, 348, '개월', 'tx-s end');
+    var rows = [['OFP', 60], ['제어법칙', 115], ['검증환경', 170], ['통합 SW 검증', 245]];
+    rows.forEach(function(r){ T(svg, X0 - 14, r[1] + 27, r[0], 'tx-b end'); });
+    var g = E('g', {}, svg);
+    var hatch = E('pattern', {id: 'sp-hatch', width: 10, height: 10, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'}, svg);
+    E('rect', {width: 4, height: 10, fill: 'rgba(255,77,0,.45)'}, hatch);
+    var info = T(svg, X0, 30, '', 'tx-b');
+    var cur = E('path', {'class': 'ln g d'}, svg);
+    function bar(m0, m1, y, cls, label){
+      if(m1 <= m0) return;
+      E('rect', {x: X(m0), y: y + 4, width: X(m1) - X(m0) - 2, height: 38, rx: 3, 'class': cls}, g);
+      if(label) T(g, (X(m0) + X(m1)) / 2, y + 29, label, cls.indexOf('f') > 0 && cls.indexOf('soft') < 0 ? 'tx-s tx-w mid' : 'tx-s mid');
+    }
+    var state = {};
+    function draw(){
+      while(g.firstChild) g.removeChild(g.firstChild);
+      var d = +dl.value, envReady = 7 + d, s = Math.max(7, envReady), integ = Math.max(s + 2, 9);
+      bar(0, 4, 60, 'bx', '설계'); bar(4, 7, 60, 'bx', '구현 · 단위시험');
+      if(s > 7){ E('rect', {x: X(7), y: 64, width: X(s) - X(7) - 2, height: 38, fill: 'url(#sp-hatch)', stroke: 'none'}, g); T(g, (X(7) + X(s)) / 2, 89, '대기', 'tx-s tx-o mid'); }
+      bar(s, s + 2, 60, 'bx f', 'HW 통합시험');
+      bar(0, 5, 115, 'bx', '설계 · 모델'); bar(5, 7, 115, 'bx', '구현 · 코드'); bar(7, 9, 115, 'bx f', '검증 · 배포');
+      bar(0, 3, 170, 'bx t', '설계'); bar(3, 6 + d, 170, 'bx t', '구현'); bar(6 + d, 7 + d, 170, 'bx ft', '구성');
+      E('path', {d: 'M' + X(envReady) + ' 214 V100', 'class': 'ln t d ar'}, g);
+      bar(integ, integ + 3, 245, 'bx fo', '통합 SW 검증');
+      E('path', {d: 'M' + X(integ + 3) + ' 230 V300', 'class': 'ln o'}, g);
+      T(g, X(integ + 3) - 6, 300, '배포 ' + (integ + 3) + '개월', 'tx-s tx-o end');
+      info.textContent = d === 0 ? '검증환경이 제때 준비되면 — 통합 9개월에 시작, 12개월에 배포' : '검증환경 ' + d + '개월 지연 → OFP 대기 ' + (s - 7) + '개월, 배포 ' + (integ + 3 - 12) + '개월 늦어짐';
+      info.setAttribute('class', d === 0 ? 'tx-b' : 'tx-b tx-o');
+      state.end = integ + 3;
+    }
+    dl.addEventListener('input', draw); draw();
+    DP.anim(svg, function(t){
+      var m = (t * 1.4) % (M + 1);
+      cur.setAttribute('d', 'M' + X(Math.min(m, M)) + ' 44 V300');
+    });
+  })();
+
+  /* ---- 그림 3 : 설계 단계 ---- */
+  document.getElementById('sp-design')._setStep(1);
+
+  /* ---- 그림 4 : 코드 분석 ---- */
+  document.getElementById('sp-code')._setStep(1);
+
+  /* ---- 그림 5 : 결함 순환 ---- */
+  (function(){
+    var fig = document.getElementById('sp-defect'), g = document.getElementById('sp-cyc');
+    var names = ['결함 보고', '영향 분석', '요구사항 변경', '설계 · 코드 수정', '회귀시험', '배포 · 종결'];
+    var cx = 230, cy = 220, R = 160, nodes = [];
+    var P = names.map(function(n, i){ var a = (-90 + 60 * i) * Math.PI / 180; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+    P.forEach(function(p, i){
+      var q = P[(i + 1) % 6], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+      E('path', {d: 'M' + (p[0] + ux * 62) + ' ' + (p[1] + uy * 34) + ' L' + (q[0] - ux * 64) + ' ' + (q[1] - uy * 36), 'class': 'ln g ar'}, g);
+    });
+    P.forEach(function(p, i){
+      var r = E('rect', {x: p[0] - 78, y: p[1] - 24, width: 156, height: 48, rx: 24, 'class': 'bx'}, g);
+      var tx = T(g, p[0], p[1] + 6, (i + 1) + '. ' + names[i], 'tx-b mid', {style: 'font-size:15px'});
+      nodes.push([r, tx]);
+    });
+    T(g, cx, cy - 4, '결함', 'tx-s mid'); T(g, cx, cy + 18, '처리 순환', 'tx-s mid');
+    fig.addEventListener('dp:step', function(e){
+      nodes.forEach(function(n, i){
+        var on = i === e.detail - 1, done = i < e.detail - 1;
+        n[0].setAttribute('class', on ? 'bx fo' : (done ? 'bx t' : 'bx'));
+        n[1].setAttribute('class', on ? 'tx-b tx-w mid' : 'tx-b mid');
+      });
+    });
+    fig._setStep(1);
+  })();
+})();
+</script>
+</body>
+</html>

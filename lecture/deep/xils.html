@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
 <link rel="stylesheet" href="deep.css">
 </head>
-<body data-topic="xils" data-rel="simulation,realtime,fault-injection,dev-standards">
+<body data-topic="xils" data-rel="simulation,realtime,fault-injection,dev-standards,test-env,claw-process">
 <main class="dp">
 
 <header class="dp-hero">
@@ -82,6 +82,7 @@
     </tbody>
   </table></div>
   <p>아래로 갈수록 실제에 가까워지지만, 한 번 시험하는 데 드는 시간과 비용이 커지고 문제가 생겼을 때 원인을 좁히기도 어려워집니다. 그래서 <b>앞 단계에서 찾을 수 있는 문제는 앞 단계에서 다 찾고</b> 넘어가는 것이 원칙입니다. HILS 에서 게인 오류를 발견하는 것은 비싼 실수입니다.</p>
+  <div class="box"><span class="h">실무의 검증 순서 — STE → HILS → 체계 SIL</span><p>모델 단계(MILS · SILS)를 지나 실제 FLCC 에 OFP 를 올린 뒤에는, 대부분 <b>STE 환경</b>(주변 장비를 모사하는 소프트웨어 시험 장비)에서 소프트웨어를 검증하고, <b>HILS</b> 에서 비행역학 모델과 폐루프로 비행성을 평가하고, <b>체계 SIL</b>(다른 계통의 실제 장비를 모은 시스템 통합 시험실)에서 체계 연동을 확인한 다음 지상 · 비행시험으로 갑니다. 체계 SIL 은 이름이 비슷하지만 SILS 와 다른 것입니다. 단계별로 무엇이 실물인지는 <a href="test-env.html#stages">FLCC 검증환경 · 검증 단계</a>에 정리했습니다.</p></div>
   <div class="tip"><span class="h">같은 시나리오를 재사용</span><p>잘 짜인 검증환경은 MILS 에서 만든 시험 시나리오(초기조건 · 명령 · 외란 · 판정 기준)를 SILS · PILS · HILS 에서 <b>그대로</b> 다시 돌릴 수 있게 만듭니다. 시나리오가 같아야 단계 사이 결과를 비교할 수 있습니다.</p></div>
 </section>
 
