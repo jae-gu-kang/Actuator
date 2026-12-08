@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>항재밍 원리: 배열 안테나 · 널 · 빔포밍 — 비행제어 개론 심화</title>
+<meta name="description" content="GNSS 재밍 J/S 계산, CRPA 배열 안테나, 널링 · 빔포밍 · 자유도">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="antijam" data-rel="gnss-signals,ins-gnss,gnss">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>항재밍 원리: 배열 안테나 · 널 · 빔포밍</h1>
+  <p class="lead">GNSS 위성 신호는 지표에 도착할 때 <b>잡음보다 약합니다</b>. 그래서 1 W 짜리 작은 재머도 수십 km 밖에서 수신기를 마비시킬 수 있습니다. 항재밍 안테나는 안테나 여러 개(배열)의 신호에 가중치를 곱해 더함으로써 <b>재머 방향의 감도를 0 으로</b>(널) 만들고, 필요하면 <b>위성 방향의 감도를 높입니다</b>(빔포밍). 이 페이지는 그 원리를 숫자와 움직이는 그림으로 설명합니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 재밍에 약한가">왜 GNSS 는 재밍에 약한가</h2>
+  <p>GPS 위성은 고도 약 20,200 km 에서 수십 W 로 신호를 보냅니다. 이 거리를 지나 지표에 닿으면 L1 C/A 신호의 세기는 약 <b>−130 dBm</b>(10<sup>−16</sup> W) 수준이 됩니다. 반면 수신기 대역(약 2 MHz)에 들어오는 열잡음은 약 <b>−111 dBm</b> 입니다.</p>
+  <div class="eq c">N = <i>k T B</i> = −174 dBm/Hz + 10 log<sub>10</sub>(2×10<sup>6</sup> Hz) ≈ −111 dBm<span class="lb">상온 열잡음, 대역 2 MHz</span></div>
+  <p>즉 위성 신호는 <b>잡음보다 약 19 dB(약 80배) 약합니다</b>. 수신기는 위성마다 정해진 확산 코드와 상관(correlation)을 취해 신호를 잡음 위로 끌어올립니다(처리이득, 자세한 내용은 <a href="antijam-dsp.html">신호처리기의 항재밍 기법</a>). 그런데 재머는 바로 근처에서 같은 주파수에 훨씬 강한 전파를 쏩니다. 전파는 거리의 제곱으로만 약해지므로, 가까운 재머와 먼 위성의 차이는 엄청납니다.</p>
+  <h3>자유공간 경로손실과 J/S</h3>
+  <div class="eq c"><i>L</i> = 20 log<sub>10</sub><span class="fr"><span>4π <i>d</i></span><span>λ</span></span> = 20 log<sub>10</sub> <i>d</i><sub>km</sub> + 20 log<sub>10</sub> <i>f</i><sub>MHz</sub> + 32.44<span class="lb">자유공간 경로손실 [dB]</span></div>
+  <div class="eq c"><i>J</i> / <i>S</i> [dB] = (<i>P</i><sub>J</sub> + <i>G</i><sub>J</sub> − <i>L</i>) − <i>S</i><span class="lb">재머 수신전력 ÷ 위성 신호 전력</span></div>
+  <p><b>예시 계산</b> — 출력 1 W(= 30 dBm), 무지향 안테나 재머가 50 km 떨어져 있다고 합시다. L1 주파수 1575.42 MHz 에서</p>
+  <ul>
+    <li>경로손실 <span class="m">L</span> = 20 log 50 + 20 log 1575.42 + 32.44 = 34.0 + 64.0 + 32.4 ≈ <b>130.4 dB</b></li>
+    <li>수신 재머 전력 <span class="m">J</span> = 30 − 130.4 ≈ <b>−100.4 dBm</b> — 이미 열잡음보다 10 dB 강합니다</li>
+    <li><span class="m">J/S</span> = −100.4 − (−130) ≈ <b>30 dB</b> — 재머가 위성 신호보다 1000배 강합니다</li>
+  </ul>
+  <p>코드 상관만 쓰는 C/A 수신기가 버티는 J/S 는 재밍 종류와 수신기에 따라 다르지만 대략 <b>30 – 40 dB</b> 입니다(교육용, 아래 그림에서는 35 dB). 1 W 재머가 약 30 km 안으로 들어오면 추적을 잃기 시작한다는 뜻입니다. 고도를 올린 항공기는 지평선이 멀어져 더 먼 재머까지 <b>가시선 안</b>에 들어오므로 오히려 불리합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="aj-js" role="img" aria-label="위성 신호 · 열잡음 · 재머 수신전력 비교"></svg>
+    <div class="ctl">
+      <label>재머 출력 <input type="range" id="aj-pw" min="-1" max="3" step="0.1" value="0"><output id="aj-pwo"></output></label>
+      <label>거리 <input type="range" id="aj-d" min="0" max="2.5" step="0.05" value="1.7"><output id="aj-do"></output></label>
+      <label><input type="checkbox" id="aj-nul"> 배열 안테나 널 35 dB 적용</label>
+    </div>
+    <figcaption><b>그림 1.</b> 세로축은 수신 전력(dBm). 청록 = 위성 신호(−130 dBm), 회색 점선 = 열잡음(−111 dBm), 주황 = 재머. 거리를 줄이거나 출력을 올리면 재머 선이 올라가 견딤 한계(검정 점선)를 넘는다. 널을 켜면 재머가 35 dB 깎여, 같은 재머가 영향을 주는 거리가 약 1/56 로 줄어든다.</figcaption>
+  </figure>
+  <div class="key">위성 신호는 <em>잡음 아래</em>에 있고, 재머는 <em>거리의 제곱</em>으로만 약해집니다. 1 W 가 수십 km 밖에서도 위성을 덮는 이유입니다.</div>
+</section>
+
+<section id="kinds">
+  <h2 data-short="재밍의 종류">재밍의 종류 — 무엇을 막아야 하나</h2>
+  <p>재머는 모양(스펙트럼 · 시간 파형)에 따라 효과적인 대응이 달라집니다. 안테나 배열의 널링은 <b>방향</b>으로 막으므로 파형과 거의 무관하게 듣는다는 것이 큰 장점입니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">협대역</span><h4>연속파(CW) · 협대역</h4><p>한 주파수(또는 좁은 대역)에 에너지를 몰아 넣습니다. 만들기 쉽고 효율이 좋습니다. 주파수 영역 노치 필터로 잘 걸러집니다.</p></div>
+    <div class="card hl"><span class="no">광대역</span><h4>광대역 잡음(barrage)</h4><p>GNSS 대역 전체를 잡음으로 덮습니다. 주파수로는 신호와 구분이 안 되어 필터가 듣지 않습니다. <b>공간(방향)으로 막는 배열 안테나</b>가 사실상 유일한 대응입니다.</p></div>
+    <div class="card t"><span class="no">시간</span><h4>펄스</h4><p>짧고 강한 펄스를 반복합니다. 평균 전력은 낮아도 수신기 전단을 포화시킵니다. 펄스 구간을 지우는 블랭킹이 효과적입니다.</p></div>
+    <div class="card t"><span class="no">시간 · 주파수</span><h4>스윕 · 처프</h4><p>협대역 신호의 주파수를 빠르게 쓸고 다닙니다. 값싼 차량용 재머(PPD)에 흔합니다. 노치가 따라가야 하므로 적응 속도가 중요합니다.</p></div>
+  </div>
+  <div class="warn"><span class="h">스푸핑은 다르다</span><p>재밍은 신호를 <b>못 쓰게</b> 만드는 것이고, 스푸핑(기만)은 진짜처럼 생긴 <b>가짜 GNSS 신호</b>를 보내 틀린 위치 · 시각을 믿게 만드는 것입니다. 스푸핑 신호는 위성 신호와 비슷한 세기로 들어올 수 있어 "출력 전력을 줄이는" 방식으로는 걸러지지 않습니다. 탐지 방법은 <a href="antijam-dsp.html">신호처리기의 항재밍 기법</a>에서 다룹니다.</p></div>
+</section>
+
+<section id="layers">
+  <h2 data-short="대응 계층">대응은 여러 겹 — 수신기 · INS · 안테나</h2>
+  <p>항재밍은 한 장비가 아니라 여러 겹의 대응을 쌓는 것입니다. 각 겹이 견딜 수 있는 J/S 를 몇 dB 씩 더해 줍니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>계층</th><th>방법</th><th>얻는 것(교육용)</th><th>한계</th></tr></thead>
+    <tbody>
+      <tr><th>수신기 처리</th><td>코드 상관(처리이득), 필터 · 노치, 펄스 블랭킹</td><td class="num">처리이득 약 43 dB (기본)</td><td>광대역 재밍에는 필터가 듣지 않음</td></tr>
+      <tr><th>INS 보조</th><td>INS 가 기체 운동을 알려 주어 추적 루프 대역폭을 좁힘 (<a href="ins-gnss.html">통합항법</a>)</td><td class="num">수 – 10여 dB</td><td>INS 품질 · 결합 방식에 의존</td></tr>
+      <tr class="hot"><th>안테나 (CRPA)</th><td>배열 가중치로 재머 방향에 널, 위성 방향에 빔</td><td class="num">널 30 – 40 dB</td><td>재머 수 ≤ N−1, 방향이 겹치면 불가</td></tr>
+      <tr><th>시스템</th><td>재밍 중 INS 단독 항법, 다른 항법원 사용</td><td>항법 연속성</td><td>시간이 지나면 INS 오차 누적</td></tr>
+    </tbody>
+  </table></div>
+  <p>장표 P15 의 블록도에서 <b>「안테나 · 신호처리 — 항재밍 기능」</b> 상자가 맨 아래 두 겹(안테나와 그 뒤 신호처리)이고, 간섭원에서 오는 화살표에 붙은 <b>「억제」</b> 표시가 바로 이 페이지의 널링입니다. 항재밍은 비행제어법칙이 아니라 <b>센서의 신호환경을 개선</b>하는 기능이라는 장표의 강조점도 여기서 분명해집니다.</p>
+</section>
+
+<section id="crpa">
+  <h2 data-short="CRPA 구조">CRPA — 제어 수신 패턴 안테나의 구조</h2>
+  <p>CRPA(Controlled Reception Pattern Antenna)는 같은 안테나 소자를 <b>4개 또는 7개</b> 정도 원판 위에 배치한 배열 안테나입니다. 보통 소자 사이 간격은 <b>반파장</b>입니다. L1 의 파장은</p>
+  <div class="eq c">λ = <span class="fr"><span><i>c</i></span><span><i>f</i></span></span> = <span class="fr"><span>3×10<sup>8</sup> m/s</span><span>1575.42×10<sup>6</sup> Hz</span></span> ≈ 19 cm &nbsp;⇒&nbsp; λ/2 ≈ 9.5 cm<span class="lb">L1 파장과 반파장</span></div>
+  <p>그래서 7소자 배열도 지름 수십 cm 의 원판 하나에 들어갑니다. 각 소자의 신호는 <b>따로따로</b> 전단 증폭 · 주파수 변환 · 디지털화를 거친 뒤, 디지털 처리기에서 복소 가중치를 곱해 하나로 합칩니다. 합친 출력은 보통 안테나 하나짜리 신호처럼 생겨서 기존 GNSS 수신기에 그대로 넣을 수 있습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="aj-crpa" role="img" aria-label="CRPA 소자 배치와 가중합 처리 체인"></svg>
+    <figcaption><b>그림 2.</b> 위 왼쪽: 7소자(가운데 1 + 육각 6) · 4소자 배치(위에서 본 모습). 위 오른쪽: 소자 신호 x<sub>n</sub> 에 가중치를 곱해 더하는 구조. 아래: 신호가 지나가는 순서. 가중치를 계산하는 부분이 「신호처리」이고, 이 가중치에 따라 안테나 패턴이 바뀐다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">왜 반파장인가</span><p>간격이 반파장보다 넓으면 같은 위상차를 주는 방향이 여러 개 생겨 엉뚱한 방향에도 널 · 빔이 생깁니다(격자엽, grating lobe). 너무 좁으면 소자끼리 전자기적으로 간섭(상호결합)하고 방향을 구별하는 힘이 떨어집니다. 반파장은 그 사이의 절충입니다.</p></div>
+</section>
+
+<section id="array">
+  <h2 data-short="경로차와 위상차">배열의 원리 — 경로차가 위상차가 된다</h2>
+  <p>재머나 위성은 아주 멀리 있으므로 전파는 배열에 <b>평면파</b>로 도착합니다. 전파가 배열의 수직(천정) 방향에서 θ 만큼 기울어져 들어오면, 한 소자에 먼저 닿고 옆 소자에는 <b>d·sinθ</b> 만큼 더 간 뒤에 닿습니다. 이 길이 차이가 반송파의 <b>위상차</b>가 됩니다.</p>
+  <div class="eq c">Δφ = <span class="fr"><span>2π <i>d</i> sin θ</span><span>λ</span></span> &nbsp;&nbsp;(<i>d</i> = λ/2 이면 Δφ = π sin θ = 180° · sin θ)<span class="lb">소자 간 위상차</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="aj-wave" role="img" aria-label="비스듬히 도착하는 평면파와 소자별 위상차"></svg>
+    <div class="ctl">
+      <label>도착 방향 θ (천정에서) <input type="range" id="aj-wth" min="-70" max="70" step="1" value="30" data-out="#aj-wtho" data-fmt="0" data-unit="°"><output id="aj-wtho"></output></label>
+    </div>
+    <figcaption><b>그림 3.</b> 왼쪽: 파면(회색 선)이 일렬 배열(간격 λ/2)에 비스듬히 도착한다. 주황 선분이 각 소자가 더 가야 하는 경로차. 오른쪽: 네 소자가 받는 반송파 — 모양은 같고 시점(위상)만 일정하게 밀려 있다. θ = 0(천정)이면 모두 같은 위상.</figcaption>
+  </figure>
+  <p><b>예시</b> — θ = 30° 이면 경로차 = 9.5 cm × sin 30° = 4.8 cm, 위상차 = 180° × 0.5 = <b>90°</b>. 방향이 바뀌면 위상차가 바뀌므로, <b>위상차의 패턴이 곧 방향의 지문</b>입니다. 이 지문을 벡터로 쓴 것을 조향 벡터(steering vector) <span class="m">a</span>(θ) 라고 합니다.</p>
+  <h3>가중치를 곱해 더하면 방향마다 감도가 달라진다</h3>
+  <p>소자 신호 <span class="m">x</span><sub>n</sub> 에 복소수 가중치(크기 · 위상)를 곱해 더한 출력을 씁니다. 관례상 가중치에 켤레를 붙여 <span class="m">y</span> = <b>w</b><sup>H</sup><b>x</b> 로 씁니다. θ 방향에서 온 신호에 대한 출력의 크기가 <b>배열 인자</b>(array factor)입니다.</p>
+  <div class="eq c"><i>AF</i>(θ) = <b>w</b><sup>H</sup> <b>a</b>(θ) = Σ<sub><i>n</i></sub> <i>w</i><sub><i>n</i></sub><sup>*</sup> <i>e</i><sup><i>j</i> 2π <i>x</i><sub><i>n</i></sub> sin θ / λ</sup><span class="lb">x<sub>n</sub>: 소자 위치</span></div>
+  <p>가중치를 모두 1 로 두면 천정(Δφ = 0)에서 신호가 같은 위상으로 더해져 가장 커지고, 비스듬한 방향에서는 서로 어긋나 작아집니다. 가중치를 바꾸면 이 모양(안테나 패턴)을 <b>전자적으로</b> 바꿀 수 있습니다 — 안테나를 돌리지 않고도.</p>
+</section>
+
+<section id="null">
+  <h2 data-short="널링">널링 — 재머 방향에서 합을 0 으로</h2>
+  <p>가장 간단한 2소자 배열로 직접 계산해 봅시다. 재머가 θ<sub>J</sub> 에서 오면, 소자 2 의 재머 신호는 소자 1 보다 위상이 φ<sub>J</sub> = 180°·sin θ<sub>J</sub> 앞섭니다(소자 1 = 1, 소자 2 = <span class="m">e</span><sup>jφ<sub>J</sub></sup>).</p>
+  <ol>
+    <li>소자 2 신호에 <b>−<span class="m">e</span><sup>−jφ<sub>J</sub></sup></b> 를 곱합니다 — 위상을 φ<sub>J</sub> 만큼 되돌리고 부호를 뒤집는 것입니다.</li>
+    <li>재머 성분: 1 + <span class="m">e</span><sup>jφ<sub>J</sub></sup> · (−<span class="m">e</span><sup>−jφ<sub>J</sub></sup>) = 1 − 1 = <b>0</b>. 같은 크기, 반대 위상이라 상쇄됩니다.</li>
+    <li>다른 방향 θ 의 신호: |1 − <span class="m">e</span><sup>j(φ−φ<sub>J</sub>)</sup>| = 2 |sin((φ − φ<sub>J</sub>)/2)| — 재머 방향에서만 0 이고 나머지는 살아 있습니다.</li>
+  </ol>
+  <p><b>숫자 예</b> — θ<sub>J</sub> = 30° 이면 φ<sub>J</sub> = 90°, 곱하는 값은 −<span class="m">e</span><sup>−j90°</sup> = <span class="m">j</span>(위상 +90°). 재머: 소자 2 의 +90° 에 +90° 를 더해 180° → −1, 소자 1 의 +1 과 합쳐 0. 위성이 θ<sub>S</sub> = −40° 에 있으면 φ<sub>S</sub> = −115.7°, 가중치 후 −25.7° → 합의 크기 2 cos 12.9° ≈ 1.95, 전력으로는 소자 하나보다 <b>약 +5.8 dB</b>.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="aj-two" role="img" aria-label="2소자 배열 널 패턴과 위상 벡터 합"></svg>
+    <div class="ctl">
+      <label>재머 방향 θ<sub>J</sub> <input type="range" id="aj-tj" min="-85" max="85" step="1" value="30" data-out="#aj-tjo" data-fmt="0" data-unit="°"><output id="aj-tjo"></output></label>
+      <label><input type="checkbox" id="aj-tauto"> 재머 자동 이동</label>
+    </div>
+    <figcaption><b>그림 4.</b> 왼쪽: 하늘 반구의 2소자 배열 패턴(진폭, 회색 점선 = 소자 하나). 재머(주황 사각형) 방향에 널이 따라간다. 오른쪽: 반송파와 함께 도는 위상 벡터. 검정 = 소자 1, 청록 = 가중치를 곱한 소자 2, 주황 = 합. 재머 방향은 두 벡터가 마주 보아 합이 0, 위성 방향은 합이 남는다.</figcaption>
+  </figure>
+  <h3>위성 방향을 몰라도 된다 — 출력 전력 최소화</h3>
+  <p>위 계산에는 재머 방향 θ<sub>J</sub> 가 필요했습니다. 실제 장비는 재머 방향을 모릅니다. 대신 <b>출력 전력이 가장 작아지도록</b> 가중치를 찾습니다. 단, 가중치가 모두 0 이 되어 버리면 안 되므로 <b>기준 소자의 가중치를 1 로 고정</b>합니다(파워 미니마이제이션).</p>
+  <div class="eq c"><span class="row">min<sub><b>w</b></sub> <b>w</b><sup>H</sup><b>R w</b> &nbsp;&nbsp;조건 <i>w</i><sub>1</sub> = 1</span><span class="row">⇒ <b>w</b> = <span class="fr"><span><b>R</b><sup>−1</sup><b>e</b><sub>1</sub></span><span><b>e</b><sub>1</sub><sup>H</sup><b>R</b><sup>−1</sup><b>e</b><sub>1</sub></span></span></span><span class="lb">R: 소자 신호의 공분산 E[x xᴴ], e₁ = (1,0,…,0)</span></div>
+  <p>왜 이것이 통할까요? 위성 신호는 잡음보다 19 dB 약해서 출력 전력에 <b>거의 기여하지 않습니다</b>. 출력 전력을 차지하는 것은 강한 재머뿐이므로, 전력을 줄이면 자동으로 재머만 지워집니다. 재머가 아주 강하면 가중치는 "재머 조향 벡터들과 직교하는 방향"으로 수렴합니다.</p>
+  <div class="eq c"><b>w</b> ∝ <b>P</b><sub>⊥</sub><b>e</b><sub>1</sub>, &nbsp;&nbsp;<b>P</b><sub>⊥</sub> = <b>I</b> − <b>A</b>(<b>A</b><sup>H</sup><b>A</b>)<sup>−1</sup><b>A</b><sup>H</sup><span class="lb">A = [a(θ<sub>J1</sub>) … a(θ<sub>JK</sub>)] 재머 조향 벡터 모음</span></div>
+  <div class="key">N 소자 배열의 가중치는 N 개, 그중 하나는 1 로 묶였으므로 남은 <em>자유도는 N−1</em>. 따라서 <em>재머 최대 N−1 개</em>까지 널을 만들 수 있습니다 — 4소자는 3개, 7소자는 6개.</div>
+</section>
+
+<section id="multi">
+  <h2 data-short="여러 재머 · 자세 추적">여러 재머와 기체 자세 변화</h2>
+  <p>아래 그림은 수평 배치된 4소자(정사각형) · 7소자(육각형) 배열에서, 고도각 10° 의 수평 방향 단면 패턴을 실제로 계산한 것입니다. 소자 신호의 공분산 <b>R</b> = <b>I</b> + Σ JNR·<b>a a</b><sup>H</sup>(재머 하나당 잡음보다 40 dB 강함)를 만들고, 앞의 식으로 가중치를 구해 패턴 |<b>w</b><sup>H</sup><b>a</b>|²/‖<b>w</b>‖² 를 그립니다. 0 dB 는 소자 하나와 같은 신호 대 잡음 이득입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 500" id="aj-pat" role="img" aria-label="N소자 적응 배열의 방위 패턴과 재머 널"></svg>
+    <div class="ctl">
+      <label>소자 수 <select id="aj-n"><option value="4">4소자</option><option value="7" selected>7소자</option></select></label>
+      <label>재머 수 <select id="aj-k"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
+      <label>방식 <select id="aj-mode"><option value="pm" selected>출력 전력 최소화</option><option value="mv">MVDR (위성 빔 + 널)</option></select></label>
+      <label><input type="checkbox" id="aj-rot" checked> 기체 선회</label>
+      <label>가중치 갱신 <select id="aj-upd"><option value="0" selected>매 순간</option><option value="1">1초마다</option></select></label>
+    </div>
+    <figcaption><b>그림 5.</b> 방위 패턴(dB, 중심 = −40 dB 이하, 굵은 점선 원 = 0 dB). 재머(주황 J)는 땅에 고정, 기체는 선회하며 배열이 돈다. 「매 순간」 갱신이면 널이 재머를 계속 따라가고, 「1초마다」로 바꾸면 갱신 사이에 널이 재머에서 벗어난다. 4소자에 재머 4개를 걸면 자유도(3)를 넘어 일부 재머가 남는다.</figcaption>
+  </figure>
+  <p>그림에서 볼 점은 세 가지입니다.</p>
+  <ul>
+    <li><b>널은 좁고 깊다.</b> 재머 방향에서 30 – 40 dB 이상 떨어지지만 조금만 벗어나도 이득이 돌아옵니다. 그래서 위성이 재머와 각도가 조금만 떨어져 있어도 살릴 수 있습니다.</li>
+    <li><b>패턴의 나머지 모양은 덤이다.</b> 출력 전력 최소화는 위성 방향을 신경 쓰지 않으므로, 재머가 아닌 방향에도 우연히 움푹한 곳이 생겨 그 방향 위성이 약해질 수 있습니다.</li>
+    <li><b>기체가 돌면 재머의 상대 방향도 돈다.</b> 선회율 20 °/s 에서 가중치를 1초 동안 그대로 두면 널이 20° 벗어납니다. 실제 장비는 가중치를 매우 짧은 주기(수 kHz 이상 수준)로 다시 계산해 기동 중에도 널을 붙잡아 둡니다.</li>
+  </ul>
+</section>
+
+<section id="beam">
+  <h2 data-short="빔포밍 · MVDR">빔포밍 — 위성 방향으로 이득을 올린다</h2>
+  <p>널링이 "재머 방향을 막는 것"이라면 빔포밍은 "<b>위성 방향을 여는 것</b>"입니다. 위성 방향의 조향 벡터 <b>s</b> 를 알면 그 방향에서 소자 신호들이 같은 위상으로 더해지도록 가중치를 맞출 수 있습니다. N 개 소자의 신호는 진폭으로 N 배(전력 N² 배), 잡음은 서로 무관하므로 전력 N 배 — 신호 대 잡음비가 <b>N 배</b> 좋아집니다.</p>
+  <div class="eq c">빔포밍 이득 = 10 log<sub>10</sub> <i>N</i> &nbsp;→&nbsp; 4소자 6.0 dB, 7소자 8.5 dB<span class="lb">이상적인 경우</span></div>
+  <h3>위성 방향은 어떻게 아나</h3>
+  <ol>
+    <li>수신기가 가진 <b>위성 궤도 정보</b>(항법 메시지)와 <b>내 위치</b>로 위성까지의 시선 방향을 지구 고정 좌표에서 계산합니다.</li>
+    <li>그 방향을 북 · 동 · 아래(NED) 좌표로, 다시 <b>INS 자세</b>로 기체축(= 안테나 좌표)으로 돌립니다 (→ <a href="frames.html">좌표변환</a>, <a href="attitude.html">자세 표현</a>).</li>
+    <li>안테나 좌표의 방향에서 조향 벡터 <b>s</b> 를 만듭니다. 기체가 기동하면 1 – 2 를 계속 다시 합니다.</li>
+  </ol>
+  <p>위성마다 방향이 다르므로 빔포밍 장비는 <b>위성 수만큼 가중치 묶음</b>을 따로 계산해 위성마다 출력 채널을 만듭니다(수신기와의 인터페이스도 그만큼 복잡해집니다).</p>
+  <h3>둘을 한 번에 — MVDR</h3>
+  <p>"위성 방향 이득은 1 로 지키면서 출력 전력은 최소" 로 바꾸면, 재머에는 널을, 위성에는 빔을 동시에 만들 수 있습니다. 이것이 MVDR(최소분산 무왜곡 응답)입니다. 출력 전력 최소화의 조건 <span class="m">w</span><sub>1</sub> = 1 을 <b>w</b><sup>H</sup><b>s</b> = 1 로 바꾼 것뿐입니다.</p>
+  <div class="eq c"><b>w</b> = <span class="fr"><span><b>R</b><sup>−1</sup><b>s</b></span><span><b>s</b><sup>H</sup><b>R</b><sup>−1</sup><b>s</b></span></span><span class="lb">MVDR — 그림 5 에서 「MVDR」을 고르면 청록 위성 방향으로 빔이 선다</span></div>
+  <p>대가는 위성 방향 정보가 필요하다는 점입니다. 자세 · 위치가 크게 틀리면 빔이 엇나갑니다. 다만 7소자 배열의 빔은 폭이 수십 도로 넓어서 자세 오차 1° 정도는 문제가 되지 않습니다. 널은 방향 정보 없이 적응으로 만들고, 빔은 계산된 방향으로 만드는 셈입니다.</p>
+</section>
+
+<section id="limits">
+  <h2 data-short="한계">한계 — 언제 막지 못하나</h2>
+  <div class="grid2">
+    <div class="card hl"><span class="no">자유도</span><h4>재머 수 &gt; N−1</h4><p>널을 만들 자유도가 모자라 일부 재머가 남습니다. 광대역 재머나 재머의 반사파(다중경로)는 자유도를 하나 이상 잡아먹기도 합니다.</p></div>
+    <div class="card hl"><span class="no">방향</span><h4>재머와 위성이 같은 방향</h4><p>널은 방향으로 거르므로 같은 방향의 위성도 함께 지워집니다. 낮은 고도각 위성은 지상 재머와 방향이 가까워 잃기 쉽습니다.</p></div>
+    <div class="card t"><span class="no">세기</span><h4>근거리 고출력</h4><p>디지털 처리 전에 증폭기 · ADC 가 포화되면 가중치로 되돌릴 수 없습니다. 전단의 동적 범위가 상한을 정합니다.</p></div>
+    <div class="card t"><span class="no">정밀도</span><h4>널 깊이 · 대역폭</h4><p>채널마다 증폭 · 필터 특성이 조금씩 다르고, 대역 안에서 주파수에 따라 위상차가 변해 널 깊이가 30 – 40 dB 정도로 제한됩니다. 이를 보완하는 시공간 처리는 <a href="antijam-dsp.html">신호처리 페이지</a>에서 다룹니다.</p></div>
+  </div>
+  <p>또한 안테나를 기체 표면에 달면 주변 구조물 때문에 소자 패턴이 서로 달라지므로, 장착 상태에서의 보정이 필요합니다. 이런 한계 때문에 장표 P15 는 <b>「모든 환경에서 정확도 · 가용성이 보장되지 않음 → 유효성 · 품질 감시, 대체 센서는 별도 설계 문제」</b>라고 정리합니다. 비행제어 쪽에서는 항재밍이 실패할 수 있다고 보고, 항법장비가 내는 유효성 · 품질 정보로 판단해야 합니다.</p>
+  <div class="key">항재밍 안테나는 재머를 <em>방향으로</em> 지워 견딜 수 있는 J/S 를 수십 dB 올립니다. 하지만 <em>자유도 · 방향 · 동적 범위</em>의 한계가 있으므로, GNSS 가 끊길 때를 대비한 설계는 따로 해야 합니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>위성 방향도 모르는데 위성 신호를 지우지 않고 재머만 지울 수 있나요?</summary><div><p>위성 신호는 잡음보다 약 19 dB 약해 출력 전력에 거의 영향을 주지 않습니다. 출력 전력을 최소화하는 가중치는 전력을 많이 차지하는 강한 신호, 즉 재머만 골라 지웁니다. 위성 신호는 코드 상관을 해야 잡음 위로 올라오는데, 그 과정은 가중치 계산 뒤 수신기에서 일어납니다. 다만 패턴이 우연히 어떤 위성 방향에서 낮아질 수는 있어서, 이를 막고 싶으면 빔포밍(MVDR)을 씁니다.</p></div></details>
+  <details open><summary>소자를 많이 달수록 좋은가요?</summary><div><p>자유도(N−1)와 빔포밍 이득(10 log N)이 늘어나므로 성능은 좋아집니다. 하지만 소자마다 RF 채널 · ADC 가 하나씩 필요해 크기 · 무게 · 전력 · 비용이 늘고, 채널 간 보정도 어려워집니다. 기체에 달 수 있는 면적도 제한됩니다. 항공기용으로는 4소자 · 7소자가 흔한 절충입니다.</p></div></details>
+  <details open><summary>항재밍 장치가 있으면 스푸핑도 막을 수 있나요?</summary><div><p>부분적으로만 그렇습니다. 가짜 위성 신호들이 지상의 한 송신기에서 오면 모두 같은 방향에서 도착하므로, 이를 탐지하면 그 방향에 널을 만들 수 있습니다. 하지만 스푸핑은 위성 신호와 비슷한 세기로 들어오는 경우가 많아 출력 전력 최소화만으로는 걸러지지 않습니다. 도착 방향이 모두 같은지, C/N₀ 가 이상한지, INS 와 맞는지 같은 별도 탐지가 필요합니다 (→ <a href="antijam-dsp.html">신호처리기의 항재밍 기법</a>).</p></div></details>
+  <details><summary>재밍이 항재밍 장치를 이기면 비행제어에는 무슨 일이 생기나요?</summary><div><p>GNSS 수신기가 위성을 하나씩 잃고, 항법장비의 통합항법 필터에 GNSS 갱신이 들어오지 않습니다. 항법장비는 INS 만으로 항법을 이어가고(관성 항법), 시간이 지나며 위치 오차가 커집니다. 이 상태는 유효성 · 품질 정보로 FLCC 에 전달되고, 그 정보를 써서 모드를 바꾸거나 운용을 제한하는 것은 체계 설계의 몫입니다. 장표 P15 의 "한계" 상자가 말하는 내용입니다.</p></div></details>
+  <details><summary>널 깊이가 40 dB 면 재머 걱정은 끝인가요?</summary><div><p>그림 1 에서 해 본 것처럼, 견딜 수 있는 J/S 가 35 dB 에서 70 dB 로 올라가 같은 재머의 영향 거리가 약 1/56 로 줄어듭니다. 큰 개선이지만, 출력을 1000배(30 dB) 키운 재머나 아주 가까운 재머는 여전히 위협입니다. 또 재머 수가 자유도를 넘거나 위성과 같은 방향이면 널 깊이와 상관없이 막지 못합니다.</p></div></details>
+  <details><summary>안테나 패턴을 바꾸는 데 기계적으로 움직이는 부분이 있나요?</summary><div><p>없습니다. 소자는 모두 고정되어 있고, 패턴은 디지털 처리기에서 곱하는 숫자(가중치)로만 바뀝니다. 그래서 마이크로초 – 밀리초 단위로 패턴을 다시 만들 수 있고, 기체가 빠르게 기동해도 널이 재머를 따라갈 수 있습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  var D2R = Math.PI / 180;
+
+  /* ---- 그림 1 : J/S 사다리 ---- */
+  (function(){
+    var svg = document.getElementById('aj-js');
+    var pw = document.getElementById('aj-pw'), dd = document.getElementById('aj-d'), nul = document.getElementById('aj-nul');
+    var pwo = document.getElementById('aj-pwo'), ddo = document.getElementById('aj-do');
+    var TOP = -30, BOT = -140, Y0 = 40, Y1 = 360, AX = 140, BX0 = 160, BX1 = 470;
+    function Y(v){ return Y0 + (TOP - v) / (TOP - BOT) * (Y1 - Y0); }
+    E('path', {d: 'M' + AX + ' ' + Y0 + ' V' + Y1, 'class': 'axis'}, svg);
+    for(var v = TOP; v >= BOT; v -= 10){
+      E('path', {d: 'M' + (AX - 6) + ' ' + Y(v) + ' H' + AX, 'class': 'axis'}, svg);
+      E('path', {d: 'M' + AX + ' ' + Y(v) + ' H' + BX1, 'class': 'grid'}, svg);
+      T(svg, AX - 12, Y(v) + 5, String(v).replace('-', '−'), 'tx-s end');
+    }
+    T(svg, AX - 12, 24, 'dBm', 'tx-s end');
+    var S = -130, N = -111, LIM = 35;
+    E('path', {d: 'M' + BX0 + ' ' + Y(S) + ' H' + BX1, 'class': 'ln t w'}, svg);
+    T(svg, BX1 + 10, Y(S) + 5, 'GNSS 신호 ≈ −130 dBm', 'tx-s tx-t');
+    E('path', {d: 'M' + BX0 + ' ' + Y(N) + ' H' + BX1, 'class': 'ln g d'}, svg);
+    T(svg, BX1 + 10, Y(N) + 5, '열잡음 (2 MHz) ≈ −111', 'tx-s');
+    E('path', {d: 'M' + BX0 + ' ' + Y(S + LIM) + ' H' + BX1, 'class': 'ln d'}, svg);
+    T(svg, BX1 + 10, Y(S + LIM) + 5, '견딤 한계 J/S 35 dB', 'tx-s', {style: 'fill:#111'});
+    var jl = E('path', {'class': 'ln o w'}, svg), jn = E('path', {'class': 'ln o d'}, svg);
+    var jt = T(svg, BX0 + 6, 0, '', 'tx-b tx-o'), jnt = T(svg, BX0 + 6, 0, '', 'tx-s tx-o');
+    var br = E('path', {'class': 'ln o ar'}, svg), brT = T(svg, 0, 0, '', 'tx-b tx-o');
+    var PX = 735, lines = [];
+    for(var i = 0; i < 9; i++) lines.push(T(svg, PX, 64 + i * 36, '', i === 4 ? 'tx-l' : 'tx-s'));
+    E('path', {d: 'M' + (PX - 20) + ' 40 V360', 'class': 'ln s'}, svg);
+    function fmt(x, d){ return (x < 0 ? '−' : '') + Math.abs(x).toFixed(d); }
+    function rng(lim, pj){ return Math.pow(10, (pj - (S + lim) - 32.44 - 20 * Math.log10(1575.42)) / 20); }
+    function up(){
+      var lw = +pw.value, ld = +dd.value, W = Math.pow(10, lw), dkm = Math.pow(10, ld);
+      var pj = 30 + 10 * lw, L = 20 * ld + 20 * Math.log10(1575.42) + 32.44, J = pj - L, js = J - S, Jn = J - 35;
+      pwo.textContent = (W < 1 ? W.toFixed(1) : W < 10 ? W.toFixed(1) : W.toFixed(0)) + ' W';
+      ddo.textContent = (dkm < 10 ? dkm.toFixed(1) : dkm.toFixed(0)) + ' km';
+      var yj = Y(Math.max(BOT, Math.min(TOP, J)));
+      jl.setAttribute('d', 'M' + BX0 + ' ' + yj + ' H' + BX1);
+      var busy = [Y(S), Y(N), Y(S + LIM)].some(function(y){ return y < yj && y > yj - 30; });
+      jt.setAttribute('y', busy ? yj + 24 : yj - 8); jt.textContent = '재머 J = ' + fmt(J, 1) + ' dBm';
+      var on = nul.checked, yn = Y(Math.max(BOT, Math.min(TOP, Jn)));
+      jn.setAttribute('d', on ? 'M' + BX0 + ' ' + yn + ' H' + (BX0 + 200) : '');
+      jnt.setAttribute('y', yn + 20); jnt.textContent = on ? '널 35 dB 후 ' + fmt(Jn, 1) + ' dBm' : '';
+      var xb = 430;
+      br.setAttribute('d', 'M' + xb + ' ' + Y(S) + ' V' + (yj + (J > S ? 4 : -4)));
+      brT.setAttribute('x', xb - 8); brT.setAttribute('y', (Y(S) + yj) / 2 + 6); brT.setAttribute('class', 'tx-b tx-o end');
+      brT.textContent = 'J/S';
+      var r0 = rng(LIM, pj), r1 = rng(LIM + 35, pj);
+      var eff = on ? js - 35 : js;
+      var txt = [
+        '재머 출력 P_J = ' + fmt(pj, 1) + ' dBm',
+        '거리 d = ' + (dkm < 10 ? dkm.toFixed(1) : dkm.toFixed(0)) + ' km',
+        '경로손실 L = ' + L.toFixed(1) + ' dB',
+        '수신 J = ' + fmt(J, 1) + ' dBm',
+        'J/S = ' + fmt(js, 1) + ' dB' + (on ? ' → 널 후 ' + fmt(eff, 1) : ''),
+        'J/N (잡음 대비) = ' + fmt(J - N, 1) + ' dB',
+        eff > LIM ? '판정: 한계 넘음 — 추적 상실 위험' : '판정: 한계 이하 — 추적 유지',
+        '한계에 닿는 거리 ≈ ' + (r0 < 10 ? r0.toFixed(1) : r0.toFixed(0)) + ' km',
+        '널 35 dB 적용 시 ≈ ' + (r1 < 10 ? r1.toFixed(2) : r1.toFixed(0)) + ' km'
+      ];
+      txt.forEach(function(s, k){ lines[k].textContent = s; });
+      lines[4].setAttribute('class', 'tx-l tx-o');
+      lines[6].setAttribute('class', eff > LIM ? 'tx-b tx-o' : 'tx-b tx-t');
+    }
+    [pw, dd].forEach(function(e){ e.addEventListener('input', up); }); nul.addEventListener('change', up); up();
+  })();
+
+  /* ---- 그림 2 : CRPA 구조 ---- */
+  (function(){
+    var svg = document.getElementById('aj-crpa');
+    /* 7소자 */
+    var c7 = [130, 150], r7 = 72;
+    E('circle', {cx: c7[0], cy: c7[1], r: 112, 'class': 'bx soft'}, svg);
+    var p7 = [[0, 0]]; for(var k = 0; k < 6; k++) p7.push([Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
+    p7.forEach(function(p, i){
+      E('rect', {x: c7[0] + p[0] * r7 - 15, y: c7[1] + p[1] * r7 - 15, width: 30, height: 30, rx: 3, 'class': i ? 'bx' : 'bx o'}, svg);
+    });
+    E('path', {d: 'M' + c7[0] + ' ' + (c7[1] + 26) + ' L' + (c7[0] + r7 * 0.5) + ' ' + (c7[1] + r7 * 0.866 - 18), 'class': 'ln o th'}, svg);
+    T(svg, c7[0] + 30, c7[1] + 24, 'λ/2', 'tx-s tx-o');
+    T(svg, c7[0], 292, '7소자 (가운데 = 기준)', 'tx-b mid');
+    /* 4소자 */
+    var c4 = [355, 150], h = 38;
+    E('circle', {cx: c4[0], cy: c4[1], r: 80, 'class': 'bx soft'}, svg);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function(p, i){
+      E('rect', {x: c4[0] + p[0] * h - 15, y: c4[1] + p[1] * h - 15, width: 30, height: 30, rx: 3, 'class': i ? 'bx' : 'bx o'}, svg);
+    });
+    E('path', {d: 'M' + (c4[0] - h + 17) + ' ' + (c4[1] - h - 26) + ' H' + (c4[0] + h - 17), 'class': 'ln o th'}, svg);
+    T(svg, c4[0], c4[1] - h - 32, 'λ/2', 'tx-s tx-o mid');
+    T(svg, c4[0], 292, '4소자 (주황 = 기준)', 'tx-b mid');
+    /* 가중합 구조 */
+    var X0 = 520, ys = [60, 115, 170, 245];
+    ys.forEach(function(y, i){
+      var lab = i < 3 ? 'x' + '₁₂₃'.charAt(i) : 'x_N';
+      T(svg, X0, y + 6, i < 3 ? lab : 'x', 'tx-m');
+      if(i === 3) T(svg, X0 + 11, y + 12, 'N', 'tx-s');
+      E('path', {d: 'M' + (X0 + 30) + ' ' + y + ' H' + (X0 + 120), 'class': 'ln ar'}, svg);
+      E('circle', {cx: X0 + 140, cy: y, r: 18, 'class': 'bx'}, svg);
+      T(svg, X0 + 140, y + 6, '×', 'tx-b mid');
+      var wt = T(svg, X0 + 66, y - 10, i < 3 ? 'w' + '₁₂₃'.charAt(i) + '*' : 'w', 'tx-b tx-o');
+      if(i === 3){ var ts = E('tspan', {'font-size': '11', dy: 4}, wt); ts.textContent = 'N'; var t2 = E('tspan', {dy: -4}, wt); t2.textContent = '*'; }
+      E('path', {d: 'M' + (X0 + 158) + ' ' + y + ' L' + (X0 + 262) + ' 150', 'class': 'ln'}, svg);
+    });
+    T(svg, X0 + 10, 212, '⋮', 'tx-b');
+    E('circle', {cx: X0 + 290, cy: 150, r: 28, 'class': 'bx o'}, svg);
+    T(svg, X0 + 290, 158, 'Σ', 'tx-l mid');
+    E('path', {d: 'M' + (X0 + 318) + ' 150 H' + (X0 + 400), 'class': 'ln o ar w'}, svg);
+    T(svg, X0 + 360, 136, 'y = wᴴx', 'tx-m mid');
+    T(svg, X0 + 360, 186, '수신기로', 'tx-s mid');
+    T(svg, X0 + 140, 292, '가중치 w 를 바꾸면 패턴이 바뀐다', 'tx-s mid');
+    /* 처리 체인 */
+    var blocks = [['안테나 소자', 'N개'], ['RF 전단', 'LNA · 필터'], ['다운컨버전'], ['ADC', '(채널마다)'], ['가중치', '계산 · 곱'], ['합 Σ'], ['GNSS 수신기']];
+    var bw = 122, gap = 16, y = 350, x = 12;
+    blocks.forEach(function(b, i){
+      var bx = x + i * (bw + gap);
+      var cls = i === 4 ? 'bx o' : i === 6 ? 'bx t' : 'bx';
+      E('rect', {x: bx, y: y, width: bw, height: 64, rx: 4, 'class': cls}, svg);
+      if(b.length > 1){
+        T(svg, bx + bw / 2, y + 28, b[0], 'tx-b mid', {style: 'font-size:15px'});
+        T(svg, bx + bw / 2, y + 50, b[1], 'tx-b mid', {style: 'font-size:15px'});
+      } else T(svg, bx + bw / 2, y + 38, b[0], 'tx-b mid', {style: 'font-size:15px'});
+      if(i < blocks.length - 1) E('path', {d: 'M' + (bx + bw + 1) + ' ' + (y + 32) + ' H' + (bx + bw + gap - 1), 'class': 'ln ar'}, svg);
+    });
+    E('path', {d: 'M' + (x + 1 * (bw + gap)) + ' 434 H' + (x + 4 * (bw + gap) + bw), 'class': 'ln g'}, svg);
+    T(svg, x + 1 * (bw + gap), 456, '소자마다 따로 (N 채널)', 'tx-s');
+    T(svg, x + 4 * (bw + gap), 456, '디지털 신호처리', 'tx-s tx-o');
+  })();
+
+  /* ---- 그림 3 : 비스듬히 도착하는 평면파 ---- */
+  (function(){
+    var svg = document.getElementById('aj-wave'), th = document.getElementById('aj-wth');
+    var LAM = 200, xs = [180, 280, 380, 480], YB = 370, O = [330, YB];
+    var clip = E('clipPath', {id: 'aj-wclip'}, svg); E('rect', {x: 30, y: 20, width: 620, height: YB - 20}, clip);
+    var waves = E('g', {'clip-path': 'url(#aj-wclip)'}, svg);
+    var wl = []; for(var i = 0; i < 8; i++) wl.push(E('path', {'class': 'ln g'}, waves));
+    var ref = E('path', {'class': 'ln d', 'clip-path': 'url(#aj-wclip)'}, svg);
+    E('path', {d: 'M30 ' + YB + ' H650', 'class': 'ln s'}, svg);
+    var segs = xs.map(function(){ return E('path', {'class': 'ln o w'}, svg); });
+    var dots = xs.map(function(x, k){
+      E('rect', {x: x - 16, y: YB, width: 32, height: 12, 'class': 'bx f'}, svg);
+      T(svg, x, YB + 34, '소자 ' + (k + 1), 'tx-s mid');
+      return E('circle', {cx: x, cy: YB - 8, r: 7, 'class': 'dot k'}, svg);
+    });
+    var dl = T(svg, 0, 0, 'd·sinθ', 'tx-b tx-o');
+    var src = E('path', {'class': 'ln t ar w'}, svg), srcT = T(svg, 0, 0, '전파 진행', 'tx-s tx-t');
+    E('path', {d: 'M' + O[0] + ' 30 V' + (YB - 20), 'class': 'ln s d'}, svg);
+    T(svg, O[0] + 6, 40, '천정', 'tx-s');
+    /* 오른쪽 : 소자별 반송파 */
+    var GX = 720, GW = 250;
+    T(svg, GX - 20, 74, '각 소자가 받는 반송파', 'tx-b');
+    var tr = xs.map(function(x, k){
+      var y = 118 + k * 56;
+      E('path', {d: 'M' + GX + ' ' + y + ' H' + (GX + GW), 'class': 'grid'}, svg);
+      T(svg, GX - 12, y + 5, String(k + 1), 'tx-s end');
+      return E('path', {'class': k === 0 ? 'pl' : 'pl t'}, svg);
+    });
+    var info = [T(svg, GX - 20, 350, '', 'tx-s'), T(svg, GX - 20, 378, '', 'tx-b tx-o'), T(svg, GX - 20, 406, '', 'tx-s')];
+    var V = 100;
+    DP.anim(svg, function(t){
+      var a = +th.value * D2R, s = Math.sin(a), c = Math.cos(a);
+      var p = [-s, c], q = [c, s];                 /* 진행 방향 p, 파면 방향 q */
+      function pr(x, y){ return p[0] * (x - O[0]) + p[1] * (y - O[1]); }
+      var ph = (V * t) % LAM;
+      for(var i = 0; i < wl.length; i++){
+        var cc = ph + (i - 6) * LAM;
+        var cx = O[0] + p[0] * cc, cy = O[1] + p[1] * cc;
+        wl[i].setAttribute('d', 'M' + (cx - q[0] * 900) + ' ' + (cy - q[1] * 900) + ' L' + (cx + q[0] * 900) + ' ' + (cy + q[1] * 900));
+      }
+      /* 먼저 닿는 소자 = 진행 방향 투영이 가장 작은 소자 */
+      var prs = xs.map(function(x){ return pr(x, YB); }), mn = Math.min.apply(null, prs), k0 = prs.indexOf(mn);
+      var rx = xs[k0];
+      ref.setAttribute('d', 'M' + (rx - q[0] * 900) + ' ' + (YB - q[1] * 900) + ' L' + (rx + q[0] * 900) + ' ' + (YB + q[1] * 900));
+      xs.forEach(function(x, k){
+        var L = prs[k] - mn;
+        segs[k].setAttribute('d', L > 0.5 ? 'M' + x + ' ' + YB + ' L' + (x - p[0] * L) + ' ' + (YB - p[1] * L) : '');
+        var val = Math.cos(2 * Math.PI * (prs[k] - V * t) / LAM);
+        dots[k].setAttribute('r', 5 + 5 * Math.max(0, val));
+        var d = '';
+        for(var j = 0; j <= 120; j++){
+          var tau = t - 4 * (1 - j / 120);
+          var v = Math.cos(2 * Math.PI * (prs[k] - V * tau) / LAM);
+          d += (j ? 'L' : 'M') + (GX + GW * j / 120).toFixed(1) + ' ' + (118 + k * 56 - 18 * v).toFixed(1);
+        }
+        tr[k].setAttribute('d', d);
+      });
+      /* 경로차 이름표: 기준 소자 옆 소자 */
+      var kn = k0 === 0 ? 1 : k0 - 1, Ln = prs[kn] - mn;
+      if(Ln > 8){
+        var ex = xs[kn] - p[0] * Ln / 2, ey = YB - p[1] * Ln / 2;
+        dl.setAttribute('x', ex + (s > 0 ? -88 : 14)); dl.setAttribute('y', ey - 4); dl.style.opacity = 1;
+      } else dl.style.opacity = 0;
+      var sx = 560, sy = 130;
+      if(s < 0) sx = 110;
+      src.setAttribute('d', 'M' + sx + ' ' + sy + ' l' + (p[0] * 70) + ' ' + (p[1] * 70));
+      srcT.setAttribute('x', sx + (s >= 0 ? 10 : -10)); srcT.setAttribute('y', sy - 10); srcT.setAttribute('class', 'tx-s tx-t ' + (s >= 0 ? '' : 'end'));
+      var cm = 9.51 * Math.abs(s);
+      info[0].textContent = '경로차 d·sinθ = ' + cm.toFixed(1) + ' cm (d = 9.5 cm)';
+      info[1].textContent = '이웃 소자 위상차 = 180° × sinθ = ' + (180 * s).toFixed(0).replace('-', '−') + '°';
+      info[2].textContent = '같은 파형이 위상만큼 일정하게 밀린다';
+    }, {speed: 1});
+  })();
+
+  /* ---- 그림 4 : 2소자 널 ---- */
+  (function(){
+    var svg = document.getElementById('aj-two'), tj = document.getElementById('aj-tj'), auto = document.getElementById('aj-tauto');
+    var cx = 250, cy = 360, U = 92;
+    [1, 2].forEach(function(a){ E('path', {d: 'M' + (cx - a * U) + ' ' + cy + ' A ' + a * U + ' ' + a * U + ' 0 0 1 ' + (cx + a * U) + ' ' + cy, 'class': a === 1 ? 'ln g d' : 'ln s'}, svg); });
+    for(var d = -90; d <= 90; d += 30){
+      var r = d * D2R;
+      E('path', {d: 'M' + cx + ' ' + cy + ' L' + (cx + 2 * U * Math.sin(r)) + ' ' + (cy - 2 * U * Math.cos(r)), 'class': 'grid'}, svg);
+      if(Math.abs(d) < 90) T(svg, cx + 2.12 * U * Math.sin(r), cy - 2.12 * U * Math.cos(r) + 4, (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + '°', 'tx-s mid');
+    }
+    T(svg, cx - 2 * U - 4, cy + 22, '수평선', 'tx-s mid'); T(svg, cx + 2 * U + 4, cy + 22, '수평선', 'tx-s mid');
+    T(svg, cx + U * 0.7 + 4, cy - U * 0.72, '소자 하나', 'tx-s');
+    var pat = E('path', {'class': 'pl o'}, svg);
+    var area = E('path', {'class': 'area-o'}, svg);
+    svg.insertBefore(area, pat);
+    E('circle', {cx: cx - 22, cy: cy, r: 7, 'class': 'dot k'}, svg); E('circle', {cx: cx + 22, cy: cy, r: 7, 'class': 'dot k'}, svg);
+    T(svg, cx, cy + 46, '소자 1 · 소자 2 (간격 λ/2)', 'tx-s mid');
+    var jm = E('rect', {width: 18, height: 18, 'class': 'bx fo'}, svg), jT = T(svg, 0, 0, '재머', 'tx-b tx-o');
+    var TS = -40, sr = 2.55 * U;
+    var sxp = cx + sr * Math.sin(TS * D2R), syp = cy - sr * Math.cos(TS * D2R);
+    E('circle', {cx: sxp, cy: syp, r: 9, 'class': 'dot t'}, svg); T(svg, sxp - 14, syp - 8, '위성 −40°', 'tx-b tx-t end');
+    /* 오른쪽 : 위상 벡터 */
+    var PL = 52, o1 = [640, 225], o2 = [875, 225];
+    T(svg, 540, 80, '재머 방향의 합', 'tx-b'); T(svg, 775, 80, '위성 방향의 합', 'tx-b');
+    E('path', {d: 'M757 100 V330', 'class': 'ln s'}, svg);
+    function vecs(){ return [E('path', {'class': 'ln ar w'}, svg), E('path', {'class': 'ln t ar w'}, svg), E('path', {'class': 'ln o ar w'}, svg), E('circle', {r: 7, 'class': 'dot'}, svg)]; }
+    var V1 = vecs(), V2 = vecs();
+    var t1 = T(svg, 540, 368, '', 'tx-b tx-o'), t2 = T(svg, 775, 368, '', 'tx-b tx-o');
+    var i1 = T(svg, 540, 394, '', 'tx-s'), i2 = T(svg, 540, 418, '', 'tx-s'), i3 = T(svg, 775, 394, '', 'tx-s'), i4 = T(svg, 775, 418, '', 'tx-s');
+    function draw(V, o, a1, a2){
+      var p1 = [o[0] + PL * Math.cos(a1), o[1] - PL * Math.sin(a1)];
+      var p2 = [p1[0] + PL * Math.cos(a2), p1[1] - PL * Math.sin(a2)];
+      V[0].setAttribute('d', 'M' + o[0] + ' ' + o[1] + ' L' + p1[0] + ' ' + p1[1]);
+      V[1].setAttribute('d', 'M' + p1[0] + ' ' + p1[1] + ' L' + p2[0] + ' ' + p2[1]);
+      var m = Math.hypot(p2[0] - o[0], p2[1] - o[1]);
+      V[2].setAttribute('d', m > 6 ? 'M' + o[0] + ' ' + o[1] + ' L' + p2[0] + ' ' + p2[1] : '');
+      V[3].setAttribute('cx', o[0]); V[3].setAttribute('cy', o[1]); V[3].style.opacity = m > 6 ? 0 : 1;
+      return m / PL;
+    }
+    function dB(a){ return a < 1e-3 ? '−∞' : (20 * Math.log10(a) >= 0 ? '+' : '−') + Math.abs(20 * Math.log10(a)).toFixed(1); }
+    DP.anim(svg, function(t){
+      if(auto.checked){ tj.value = Math.round(70 * Math.sin(0.35 * t)); tj.dispatchEvent(new Event('input')); }
+      var J = +tj.value * D2R, phJ = Math.PI * Math.sin(J), phS = Math.PI * Math.sin(TS * D2R);
+      var d = '', da = 'M' + cx + ' ' + cy;
+      for(var k = -90; k <= 90; k++){
+        var th = k * D2R, amp = 2 * Math.abs(Math.sin(Math.PI * (Math.sin(th) - Math.sin(J)) / 2));
+        var x = cx + U * amp * Math.sin(th), y = cy - U * amp * Math.cos(th);
+        d += (k > -90 ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); da += 'L' + x.toFixed(1) + ' ' + y.toFixed(1);
+      }
+      pat.setAttribute('d', d); area.setAttribute('d', da + 'Z');
+      var jr = 2.55 * U, jx = cx + jr * Math.sin(J), jy = cy - jr * Math.cos(J);
+      jm.setAttribute('x', jx - 9); jm.setAttribute('y', jy - 9);
+      if(Math.abs(J) > 55 * D2R){ jT.setAttribute('x', Math.max(24, Math.min(476, jx))); jT.setAttribute('y', jy - 16); jT.setAttribute('class', 'tx-b tx-o mid'); }
+      else { jT.setAttribute('x', jx + (J >= 0 ? 14 : -14)); jT.setAttribute('y', jy - 8); jT.setAttribute('class', 'tx-b tx-o ' + (J >= 0 ? '' : 'end')); }
+      var al = 2 * Math.PI * 0.18 * t, wph = Math.PI - phJ;       /* 반송파 회전 · 가중치 위상 */
+      var a1 = draw(V1, o1, al, al + phJ + wph);
+      var a2 = draw(V2, o2, al, al + phS + wph);
+      t1.textContent = '합 = ' + a1.toFixed(2) + ' → 널';
+      i1.textContent = ('φ_J = 180°·sin θ_J = ' + (phJ / D2R).toFixed(0) + '°').replace(/-(\d)/g, '−$1');
+      i2.textContent = ('소자 2 에 곱한 위상 ' + (((wph / D2R + 540) % 360) - 180).toFixed(0) + '°').replace(/-(\d)/g, '−$1');
+      var aS = 2 * Math.abs(Math.sin((phS - phJ) / 2));
+      t2.textContent = '합 = ' + aS.toFixed(2) + ' (' + dB(aS) + ' dB)';
+      i3.textContent = 'φ_S = 180°·sin(−40°) = ' + (phS / D2R).toFixed(0).replace('-', '−') + '°';
+      i4.textContent = '0 dB = 소자 하나 세기';
+    });
+  })();
+
+  /* ---- 그림 5 : N소자 적응 배열 패턴 ---- */
+  (function(){
+    var svg = document.getElementById('aj-pat');
+    var selN = document.getElementById('aj-n'), selK = document.getElementById('aj-k'), selM = document.getElementById('aj-mode');
+    var rot = document.getElementById('aj-rot'), upd = document.getElementById('aj-upd');
+    var cx = 260, cy = 250, RS = 4;                 /* 1 dB = 4 px, 중심 = −40 dB */
+    function rr(db){ return Math.max(0, (Math.max(-40, db) + 40) * RS); }
+    [-30, -20, -10, 0, 10].forEach(function(db){
+      E('circle', {cx: cx, cy: cy, r: rr(db), 'class': db === 0 ? 'ln d' : 'ln s', style: db === 0 ? 'stroke-width:1.6' : ''}, svg);
+    });
+    [['북 0°', 0], ['90°', 90], ['180°', 180], ['270°', 270]].forEach(function(l){
+      var a = l[1] * D2R; T(svg, cx + 226 * Math.sin(a), cy - 226 * Math.cos(a) + 5, l[0], 'tx-s mid');
+    });
+    var area = E('path', {'class': 'area-o'}, svg), pat = E('path', {'class': 'pl o'}, svg);
+    [-30, -20, -10, 0, 10].forEach(function(db){   /* 눈금 글자는 패턴 위에, 종이색 테두리로 */
+      T(svg, cx + 5, cy - rr(db) + 15, (db > 0 ? '+' : '') + String(db).replace('-', '−') + ' dB', 'tx-s', {style: 'paint-order:stroke;stroke:#F4F1E8;stroke-width:4px;stroke-linejoin:round'});
+    });
+    var JAZ = [60, 200, 300, 130], SAZ = 20, EL = 10 * D2R, JNR = 1e4;
+    var jm = JAZ.map(function(az, k){
+      var a = az * D2R, g = E('g', {}, svg);
+      E('rect', {x: cx + 212 * Math.sin(a) - 9, y: cy - 212 * Math.cos(a) - 9, width: 18, height: 18, 'class': 'bx fo'}, g);
+      T(g, cx + 238 * Math.sin(a), cy - 238 * Math.cos(a) + 5, 'J' + (k + 1), 'tx-b tx-o mid');
+      return g;
+    });
+    var sg = E('g', {}, svg), sa = SAZ * D2R;
+    E('circle', {cx: cx + 212 * Math.sin(sa), cy: cy - 212 * Math.cos(sa), r: 9, 'class': 'dot t'}, sg);
+    T(sg, cx + 212 * Math.sin(sa) + 14, cy - 212 * Math.cos(sa) - 8, '위성', 'tx-b tx-t');
+    /* 오른쪽 : 배열 배치 (회전) */
+    var IX = 640, IY = 120;
+    T(svg, 560, 36, '배열 배치 (기체와 함께 회전)', 'tx-b');
+    E('circle', {cx: IX, cy: IY, r: 74, 'class': 'bx soft'}, svg);
+    var inset = E('g', {}, svg);
+    var info = []; for(var i = 0; i < 4; i++) info.push(T(svg, 760, 84 + i * 28, '', 'tx-s'));
+    var gl = []; for(i = 0; i < 6; i++) gl.push(T(svg, 560, 268 + i * 30, '', 'tx-s'));
+    var warn = T(svg, 560, 470, '', 'tx-b tx-o');
+
+    /* 복소 도우미 */
+    function cmul(a, b){ return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }
+    function cdiv(a, b){ var m = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / m, (a[1] * b[0] - a[0] * b[1]) / m]; }
+    function solve(M, b){                            /* 복소 가우스 소거 (부분 피벗) */
+      var n = b.length, A = M.map(function(r, i){ return r.map(function(z){ return z.slice(); }).concat([b[i].slice()]); });
+      for(var c = 0; c < n; c++){
+        var pv = c, best = 0;
+        for(var r = c; r < n; r++){ var m = Math.hypot(A[r][c][0], A[r][c][1]); if(m > best){ best = m; pv = r; } }
+        var tmp = A[c]; A[c] = A[pv]; A[pv] = tmp;
+        for(r = 0; r < n; r++){
+          if(r === c) continue;
+          var f = cdiv(A[r][c], A[c][c]);
+          for(var k = c; k <= n; k++){ var p = cmul(f, A[c][k]); A[r][k] = [A[r][k][0] - p[0], A[r][k][1] - p[1]]; }
+        }
+      }
+      return A.map(function(r, i){ return cdiv(r[n], r[i]); });
+    }
+    function layout(N){
+      if(N === 4) return [[-0.25, 0.25], [0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]];
+      var p = [[0, 0]]; for(var k = 0; k < 6; k++) p.push([0.5 * Math.sin(k * Math.PI / 3), 0.5 * Math.cos(k * Math.PI / 3)]);
+      return p;
+    }
+    function steer(P, az){                          /* az: 기체 기준 방위(rad), 위치는 파장 단위 (x 오른쪽, y 기수) */
+      return P.map(function(q){ var ph = 2 * Math.PI * (q[0] * Math.sin(az) + q[1] * Math.cos(az)) * Math.cos(EL); return [Math.cos(ph), Math.sin(ph)]; });
+    }
+    function weights(P, jaz, mode){
+      var N = P.length, R = [];
+      for(var i = 0; i < N; i++){ R.push([]); for(var j = 0; j < N; j++) R[i].push([i === j ? 1 : 0, 0]); }
+      jaz.forEach(function(az){
+        var a = steer(P, az);
+        for(var i = 0; i < N; i++) for(var j = 0; j < N; j++){ var p = cmul(a[i], [a[j][0], -a[j][1]]); R[i][j][0] += JNR * p[0]; R[i][j][1] += JNR * p[1]; }
+      });
+      var b = mode === 'mv' ? steer(P, curSat) : P.map(function(_, i){ return [i === 0 ? 1 : 0, 0]; });
+      var w = solve(R, b);
+      return w;                                      /* 이득 정규화에는 크기 비율만 필요 */
+    }
+    function gain(w, P, az){                         /* |wᴴa|² / ‖w‖² */
+      var a = steer(P, az), s = [0, 0], nw = 0;
+      for(var i = 0; i < w.length; i++){ var p = cmul([w[i][0], -w[i][1]], a[i]); s[0] += p[0]; s[1] += p[1]; nw += w[i][0] * w[i][0] + w[i][1] * w[i][1]; }
+      return 10 * Math.log10((s[0] * s[0] + s[1] * s[1]) / nw + 1e-12);
+    }
+    function fdb(v){ return v <= -40 ? '−40 dB 이하' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' dB'; }
+    var psi = 0, W = null, wKey = '', lastUpd = -1, curSat = 0;
+    var anim = DP.anim(svg, function(t, dt){
+      if(rot.checked) psi += 20 * D2R * dt;
+      var N = +selN.value, K = +selK.value, mode = selM.value, P = layout(N);
+      var jw = JAZ.slice(0, K).map(function(a){ return a * D2R; });
+      var key = N + '|' + K + '|' + mode + '|' + upd.value;
+      var slot = upd.value === '1' ? Math.floor(t) : t;
+      if(!W || key !== wKey || slot !== lastUpd || t === 0){
+        curSat = SAZ * D2R - psi;
+        W = weights(P, jw.map(function(a){ return a - psi; }), mode);
+        wKey = key; lastUpd = slot;
+      }
+      var d = '';
+      for(var k = 0; k <= 360; k += 2){
+        var az = k * D2R, g = gain(W, P, az - psi), r = rr(g);
+        d += (k ? 'L' : 'M') + (cx + r * Math.sin(az)).toFixed(1) + ' ' + (cy - r * Math.cos(az)).toFixed(1);
+      }
+      pat.setAttribute('d', d + 'Z'); area.setAttribute('d', d + 'Z');
+      jm.forEach(function(g, k){ g.style.display = k < K ? '' : 'none'; });
+      sg.style.display = mode === 'mv' ? '' : 'none';
+      /* 배치 그림 */
+      while(inset.firstChild) inset.removeChild(inset.firstChild);
+      var sc = 110, cs = Math.cos(psi), sn = Math.sin(psi);
+      function rotp(x, y){ return [IX + (x * cs + y * sn) * sc, IY - (-x * sn + y * cs) * sc]; }
+      P.forEach(function(q, i){ var p = rotp(q[0], q[1]); E('rect', {x: p[0] - 9, y: p[1] - 9, width: 18, height: 18, rx: 2, 'class': i ? 'bx' : 'bx o'}, inset); });
+      var n0 = rotp(0, 0.5), n1 = rotp(0, 0.78);
+      E('path', {d: 'M' + n0[0] + ' ' + n0[1] + ' L' + n1[0] + ' ' + n1[1], 'class': 'ln ar'}, inset);
+      var hdg = ((psi / D2R) % 360 + 360) % 360;
+      info[0].textContent = '기수 방위 ' + hdg.toFixed(0) + '° (선회 20 °/s)';
+      info[1].textContent = N + '소자 · 자유도 N−1 = ' + (N - 1);
+      info[2].textContent = '재머 ' + K + '개 · 갱신 ' + (upd.value === '1' ? '1초마다' : '매 순간');
+      info[3].textContent = mode === 'mv' ? 'MVDR: 위성 방향 이득 유지' : '기준 소자 가중치 = 1';
+      gl[0].textContent = '방향별 이득 (소자 하나 대비)';
+      gl[0].setAttribute('class', 'tx-b');
+      for(var j = 0; j < 4; j++){
+        if(j < K){ var gj = gain(W, P, JAZ[j] * D2R - psi); gl[j + 1].textContent = 'J' + (j + 1) + ' (' + JAZ[j] + '°) 방향: ' + fdb(gj); gl[j + 1].setAttribute('class', gj < -25 ? 'tx-s' : 'tx-b tx-o'); }
+        else gl[j + 1].textContent = '';
+      }
+      gl[5].textContent = mode === 'mv' ? '위성 (' + SAZ + '°) 방향: ' + fdb(gain(W, P, SAZ * D2R - psi)) + ' (최대 ' + (10 * Math.log10(N)).toFixed(1) + ')' : '';
+      gl[5].setAttribute('class', 'tx-b tx-t');
+      warn.textContent = K > N - 1 ? '재머 수 ' + K + ' > 자유도 ' + (N - 1) + ' — 모두 지울 수 없다' : '';
+    });
+  })();
+})();
+</script>
+</body>
+</html>

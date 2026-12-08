@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>고장주입과 검증 시나리오 — 비행제어 개론 심화</title>
+<meta name="description" content="고장 종류 · 주입 위치 · 시나리오 설계 · 판정 기준, 감시 임계와 지속 시간의 균형">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="fault-injection" data-rel="redundancy,xils,safety">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>고장주입과 검증 시나리오</h1>
+  <p class="lead">비행제어 소프트웨어의 상당 부분은 <b>고장이 났을 때만 실행되는 코드</b>입니다. 정상 비행만 시험하면 그 코드는 한 번도 돌지 않습니다. 고장주입은 센서 고착, 통신 누락, 전원 강하 같은 상황을 <b>통제된 환경에서 일부러 만들어</b> 유효성 감시와 기능 전환이 요구사항대로 동작하는지 데이터로 확인하는 시험입니다. 이 페이지는 고장의 종류, 주입 위치, 시나리오 설계, 판정 기준을 차례로 보고, 감시 임계와 지속 시간을 직접 바꿔 보며 그 균형을 확인합니다.</p>
+</header>
+
+<section id="fi-why">
+  <h2 data-short="왜 고장을 넣는가">왜 일부러 고장을 넣는가</h2>
+  <p>장표 P41 은 시험을 세 가지로 나눴습니다. 같은 고도 유지 기능을 놓고도 무엇을 확인하느냐에 따라 시험이 달라집니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>시험 구분</th><th>확인 대상</th><th>판정 근거</th></tr></thead>
+    <tbody>
+      <tr><th>정상</th><td>고도 유지 · 명령 응답</td><td>추종 성능 요구사항</td></tr>
+      <tr><th>외란</th><td>돌풍 같은 외란 후 응답 회복</td><td>안정성 · 회복 성능 요구사항</td></tr>
+      <tr class="hot"><th>비정상</th><td>유효성 감시 · 기능 전환</td><td>해당 고장관리 요구사항</td></tr>
+    </tbody>
+  </table></div>
+  <figure class="fig" data-stepper id="fi-f1">
+    <svg viewBox="0 0 1000 400" id="fi-s1" role="img" aria-label="정상 · 외란 · 비정상 시험의 고도 응답">
+      <text class="tx-s" x="90" y="30">고도 [m]</text>
+      <g data-s-only="3">
+        <rect x="90" y="340" width="0" height="30" class="bx t" id="fi-band1"/>
+        <rect x="90" y="340" width="0" height="30" class="bx o" id="fi-band2"/>
+        <text class="tx-s tx-t" x="100" y="361" id="fi-bt1">고도 유지</text>
+        <text class="tx-s tx-o" x="100" y="361" id="fi-bt2">자세 유지 (기능 전환)</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="정상">목표 고도를 1000 m 에서 1100 m 로 바꾸는 명령. 얼마나 빨리, 얼마나 넘치지 않고 따라가 유지하는지 <b>추종 성능 요구사항</b>으로 판정합니다.</li>
+      <li data-label="외란">유지 중 18 초에 하강 돌풍을 넣었습니다. 잠시 내려갔다가 목표로 돌아오는지, 돌아오는 시간과 최대 이탈이 <b>안정성 · 회복 성능 요구사항</b> 안인지 봅니다.</li>
+      <li data-label="비정상">상승 도중 8 초에 고도값이 멈춥니다(고착). 감시가 없으면 제어기는 아직 낮다고 믿고 계속 올라갑니다(회색). 감시가 "움직여야 할 값이 그대로"임을 잡아 유효성 상실로 판정하면 고도 유지에서 <b>자세 유지로 기능을 전환</b>하고 수평을 유지합니다(주황). 이 판정과 전환이 <b>고장관리 요구사항</b>대로인지 보는 것이 고장주입 시험입니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 같은 고도 유지 기능의 세 가지 시험(교육용 단순 모델 계산). 장표 P41 의 오른쪽 그래프와 같은 구성입니다.</figcaption>
+  </figure>
+
+  <h3>정상 시험만으로는 고장관리 코드가 실행되지 않는다</h3>
+  <p>FLCC 소프트웨어를 들여다보면 제어법칙 계산은 일부이고, 나머지 상당 부분이 <b>입력 유효성 감시, 채널 비교, 고장 판정, 채널 전환, 기능 전환, 경고 · 기록</b> 같은 고장관리 로직입니다. 이 코드들은 조건문 안에 있어서, 입력이 정상이면 조건이 한 번도 참이 되지 않습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 330" id="fi-s2" role="img" aria-label="정상 경로와 고장관리 경로">
+      <rect class="bx" x="30" y="60" width="150" height="64"/><text class="tx-b mid" x="105" y="90">센서 입력</text><text class="tx-s mid" x="105" y="112">채널 A · B · C</text>
+      <rect class="bx" x="240" y="60" width="170" height="64"/><text class="tx-b mid" x="325" y="90">유효성 감시</text><text class="tx-s mid" x="325" y="112">범위 · 변화율 · 비교</text>
+      <rect class="bx" x="470" y="60" width="170" height="64"/><text class="tx-b mid" x="555" y="90">제어법칙</text><text class="tx-s mid" x="555" y="112">고도 유지</text>
+      <rect class="bx" x="700" y="60" width="150" height="64"/><text class="tx-b mid" x="775" y="90">명령 출력</text><text class="tx-s mid" x="775" y="112">작동기</text>
+      <path class="ln ar w" d="M180 92 H240"/><path class="ln ar w" d="M410 92 H470"/><path class="ln ar w" d="M640 92 H700"/>
+      <text class="tx-s" x="470" y="40">정상 시험이 지나가는 경로 (항상 실행)</text>
+      <path class="ln o d ar" d="M325 124 V190"/>
+      <rect class="bx o" x="200" y="190" width="250" height="56"/><text class="tx-b tx-o mid" x="325" y="224">고장 판정 (지속 카운터)</text>
+      <path class="ln o d ar" d="M450 218 H500"/>
+      <rect class="bx o" x="500" y="164" width="200" height="44"/><text class="tx-s mid" x="600" y="192">채널 격리 · 전환</text>
+      <rect class="bx o" x="500" y="216" width="200" height="44"/><text class="tx-s mid" x="600" y="244">기능 전환 (법칙 · 모드)</text>
+      <rect class="bx o" x="500" y="268" width="200" height="44"/><text class="tx-s mid" x="600" y="296">경고 · 고장 기록</text>
+      <path class="ln o d" d="M470 218 V290 H500"/><path class="ln o d" d="M470 218 V186 H500"/>
+      <text class="tx-b tx-o" x="730" y="220">고장이 있어야만</text>
+      <text class="tx-b tx-o" x="730" y="246">실행되는 경로</text>
+      <text class="tx-s" x="730" y="276">→ 고장주입 없이는</text>
+      <text class="tx-s" x="730" y="298">시험되지 않는다</text>
+    </svg>
+    <figcaption><b>그림 2.</b> 정상 경로(검정)와 고장관리 경로(주황 점선). 정상 · 외란 시험은 위쪽만 지나간다. 구조적 커버리지(어느 문장 · 분기가 실행되었는가)를 채우려 해도 고장주입이 필요하다(→ <a href="dev-standards.html">개발 표준과 V-모델</a>).</figcaption>
+  </figure>
+  <p>그래서 고장주입의 목적은 세 가지로 정리됩니다.</p>
+  <ol>
+    <li><b>요구사항 검증</b> — "고도 센서 한 채널이 고착되면 ○ 초 안에 검출하고 다른 채널로 전환한다" 같은 고장관리 요구사항을 데이터로 입증합니다.</li>
+    <li><b>설계 가정 확인</b> — 안전성 분석(FHA · FMEA)에서 "이 고장은 비교 감시가 잡는다"고 가정한 것이 실제로 맞는지 확인합니다(→ <a href="safety.html">안전성 분석</a>).</li>
+    <li><b>부작용 확인</b> — 전환 순간의 과도 응답, 오경보로 멀쩡한 채널을 버리는 일, 경고가 너무 많거나 늦는 일을 찾습니다.</li>
+  </ol>
+  <div class="key">정상 시험은 <em>"잘 되는가"</em>를, 고장주입은 <em>"잘못되었을 때 약속한 대로 대처하는가"</em>를 봅니다. 고장관리 요구사항은 고장주입으로만 검증할 수 있습니다.</div>
+</section>
+
+<section id="fi-kinds">
+  <h2 data-short="고장 종류와 파형">고장의 종류 — 무엇이 어떻게 고장 나는가</h2>
+  <p>고장을 주입하려면 먼저 "어떤 고장인가"를 정의해야 합니다. 장비마다 고장 모드가 다르고, 같은 센서라도 고장 모양에 따라 잡아내는 감시가 다릅니다. 아래 표는 비행제어에서 자주 다루는 고장 모드를 묶은 것입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>구분</th><th>고장 모드</th><th>나타나는 모습</th><th>주로 잡는 감시</th></tr></thead>
+    <tbody>
+      <tr><th rowspan="7">센서</th><td>고착(stuck)</td><td>값이 한 값에 멈춤, 잡음도 사라짐</td><td>채널 비교, 변화율 · 움직임 검사</td></tr>
+      <tr><td>바이어스</td><td>일정한 값만큼 치우침</td><td>채널 비교 (임계보다 작으면 못 잡음)</td></tr>
+      <tr><td>드리프트</td><td>시간에 따라 천천히 벌어짐</td><td>채널 비교 — 임계에 닿을 때까지 시간 걸림</td></tr>
+      <tr><td>잡음 증가</td><td>평균은 맞는데 흔들림이 커짐</td><td>분산 · 변화율 감시, 비교 감시의 지속 카운터</td></tr>
+      <tr><td>스케일 오차</td><td>값이 비례해서 커지거나 작아짐</td><td>큰 값에서만 비교 감시에 걸림</td></tr>
+      <tr><td>간헐 · 튐(spike)</td><td>순간적으로 크게 튀었다 돌아옴</td><td>변화율 제한, 지속 카운터 · 누적 계수</td></tr>
+      <tr><td>단선 · 0</td><td>0 이나 최대값(레일)으로 감</td><td>범위 검사(가장 빠름), 전기적 BIT</td></tr>
+      <tr><th rowspan="4">작동기</th><td>고착(jam)</td><td>명령과 무관하게 한 위치에 멈춤</td><td>명령 대 위치 비교(모델 감시)</td></tr>
+      <tr><td>탈출 · 자유 흔들림</td><td>구동력을 잃고 공력에 따라 흔들림</td><td>위치 오차 · 압력 · 전류 감시</td></tr>
+      <tr><td>속도 저하</td><td>유압 저하 · 모터 약화로 느려짐</td><td>응답 지연 감시, 추종 오차</td></tr>
+      <tr><td>진동(발진)</td><td>내부 루프 불안정 · 기계 결함</td><td>진동 감시(주파수 · 진폭)</td></tr>
+      <tr><th rowspan="4">통신</th><td>지연</td><td>값은 맞지만 늦게 도착</td><td>측정 후 경과시간(데이터 최신성) 검사</td></tr>
+      <tr><td>누락</td><td>메시지가 빠짐</td><td>수신 타임아웃, 연속 누락 계수</td></tr>
+      <tr><td>잘못된 값</td><td>비트 오류 · 형식 오류</td><td>CRC · 패리티 · 상태비트 · 범위 검사</td></tr>
+      <tr><td>갱신 카운터 정지</td><td>메시지는 오지만 내용이 그대로</td><td>카운터 증가 확인(데이터 최신성)</td></tr>
+      <tr><th rowspan="2">전원</th><td>전압 강하</td><td>저전압 구간 동작</td><td>전원 감시, 저전압 시 동작 보장 확인</td></tr>
+      <tr><td>순간 정전</td><td>수 ms – 수백 ms 끊김</td><td>재시동 · 상태 복원(warm start) 확인</td></tr>
+      <tr><th rowspan="2">컴퓨터</th><td>채널 리셋</td><td>한 채널이 재시작</td><td>채널 간 교차 감시, 재합류 로직</td></tr>
+      <tr><td>오버런</td><td>프레임 안에 계산이 끝나지 않음</td><td>워치독, 프레임 감시</td></tr>
+    </tbody>
+  </table></div>
+  <p>센서 고장의 모양을 파형으로 보면 감시가 왜 그렇게 설계되는지 이해가 쉽습니다. 단계 버튼으로 고장 모양을 바꿔 보세요. 검은 선이 실제 값, 주황 선이 고장 난 센서의 출력입니다.</p>
+  <figure class="fig" data-stepper id="fi-f3">
+    <svg viewBox="0 0 1000 380" id="fi-s3" role="img" aria-label="센서 고장 유형별 파형"></svg>
+    <ol class="st-src">
+      <li data-label="고착"><b>고착</b>: 주입 시점의 값에서 멈춥니다. 겉으로는 그럴듯한 값이라 범위 검사로는 안 잡힙니다. 실제 값이 움직여야 비로소 다른 채널과 벌어지므로, <b>기체가 가만히 있으면 고착은 드러나지 않습니다</b> — 시험 시나리오에 기동을 넣어야 하는 이유입니다. 잡음까지 사라지는 것도 단서가 됩니다.</li>
+      <li data-label="바이어스"><b>바이어스</b>: 일정한 값만큼 치우칩니다. 비교 감시 임계보다 작은 바이어스는 <b>검출되지 않는 것이 정상 동작</b>입니다. 그 대신 "검출 못 하는 크기의 바이어스가 제어에 주는 영향이 허용 범위 안인가"를 따로 확인해야 합니다.</li>
+      <li data-label="드리프트"><b>드리프트</b>: 천천히 벌어집니다. 임계에 닿기까지 시간이 걸리고, 그동안 오차가 제어에 섞여 들어갑니다. 중간값 선택(→ <a href="redundancy.html">이중화 · 고장관리</a>)을 쓰면 드리프트하는 채널은 바깥쪽으로 밀려나 출력에 영향을 거의 주지 않습니다.</li>
+      <li data-label="잡음 증가"><b>잡음 증가</b>: 평균은 맞지만 흔들림이 커집니다. 순간값 비교는 임계를 넘었다 말았다 하므로 지속 카운터가 "연속"만 세면 못 잡을 수 있습니다. 넘은 횟수를 누적하는 방식이나 분산 감시를 함께 씁니다.</li>
+      <li data-label="튐"><b>튐(간헐)</b>: 순간적으로 크게 튀었다 돌아옵니다. 한두 번의 튐에 채널을 버리면 오경보가 됩니다. 그래서 <b>지속 시간</b>(몇 프레임 연속인가)으로 거르고, 자주 반복되면 누적 계수로 고장 처리합니다. 변화율 제한으로 튐이 제어로 들어가지 않게 막기도 합니다.</li>
+      <li data-label="단선 · 0"><b>단선 · 0</b>: 값이 0 이나 측정 범위 끝(레일)으로 갑니다. 물리적으로 불가능한 값이면 <b>범위 검사</b>가 한 프레임 만에 잡습니다. 다만 0 이 정상 범위 안인 신호(예: 각속도)는 범위 검사로 안 잡히므로 전기적 BIT(단선 검출 회로)나 비교 감시가 필요합니다.</li>
+    </ol>
+    <figcaption><b>그림 3.</b> 센서 고장 유형별 파형 갤러리. 회색 띠는 범위 검사의 정상 범위, 주황 점선은 고장 주입 시점. 같은 "센서 고장"이라도 감시가 잡는 방식과 걸리는 시간이 다르다.</figcaption>
+  </figure>
+</section>
+
+<section id="fi-where">
+  <h2 data-short="주입 위치">어디에 주입하는가 — 모델 · I/O · 하드웨어</h2>
+  <p>HILS(→ <a href="xils.html">XILS 상세</a>)에서 고장은 세 층위에 넣을 수 있습니다. 실제 장비에 가까운 층위일수록 현실적이지만 준비가 어렵고, 제어할 수 있는 고장의 종류가 달라집니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" data-smil id="fi-s4" role="img" aria-label="HILS 의 세 가지 고장 주입 위치">
+      <rect class="bx" x="30" y="50" width="250" height="320"/>
+      <text class="tx-b" x="46" y="78">실시간 시뮬레이터</text>
+      <rect class="bx" x="50" y="98" width="210" height="58"/><text class="tx-b mid" x="155" y="124">6-DOF · 환경</text><text class="tx-s mid" x="155" y="145">참값</text>
+      <rect class="bx o" x="50" y="176" width="210" height="58"/><text class="tx-b mid" x="155" y="202">센서 모델</text><text class="tx-s mid" x="155" y="223">참값 + 고장</text>
+      <rect class="bx" x="50" y="270" width="210" height="58"/><text class="tx-b mid" x="155" y="296">작동기 모델</text><text class="tx-s mid" x="155" y="317">고착 · 속도 저하</text>
+      <path class="ln ar" d="M155 156 V176"/>
+      <rect class="bx" x="340" y="50" width="150" height="320"/>
+      <text class="tx-b mid" x="415" y="78">I/O 장치</text>
+      <text class="tx-s mid" x="415" y="150">아날로그 출력</text>
+      <text class="tx-s mid" x="415" y="172">이산 · 버스</text>
+      <text class="tx-s mid" x="415" y="194">LVDT 모의</text>
+      <rect class="bx" x="560" y="50" width="170" height="320"/>
+      <text class="tx-b mid" x="645" y="78">고장주입 박스</text>
+      <text class="tx-s mid" x="645" y="100">(브레이크아웃)</text>
+      <rect class="bx" x="820" y="120" width="150" height="180"/>
+      <text class="tx-b mid" x="895" y="200">FLCC</text><text class="tx-s mid" x="895" y="224">시험 대상</text>
+      <!-- 센서 경로 -->
+      <path id="fi-p-sen" class="ln" d="M260 205 H340 M490 205 H600 M650 205 H820"/>
+      <path class="ln ar" d="M780 205 H820"/>
+      <path id="fi-mp-sen" d="M260 205 H820" fill="none" stroke="none"/>
+      <!-- 스위치 (단선) -->
+      <circle class="dot k" cx="600" cy="205" r="5"/><circle class="dot k" cx="650" cy="205" r="5"/>
+      <path class="ln w o" d="M600 205 L648 205">
+        <animateTransform attributeName="transform" type="rotate" values="0 600 205;0 600 205;-28 600 205;-28 600 205;0 600 205" keyTimes="0;0.45;0.5;0.95;1" dur="6s" repeatCount="indefinite"/>
+      </path>
+      <!-- 명령 경로 -->
+      <path class="ln" d="M820 300 H730 M560 300 H490 M340 300 H260"/>
+      <path class="ln" d="M730 300 H560"/>
+      <path class="ln ar" d="M300 300 H260"/>
+      <path id="fi-mp-cmd" d="M820 300 H260" fill="none" stroke="none"/>
+      <circle r="7" class="dot"><animateMotion dur="3s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#fi-mp-sen"/></animateMotion><animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;0.6;0.62;0.99;1" dur="6s" repeatCount="indefinite"/></circle>
+      <circle r="7" class="dot t"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#fi-mp-cmd"/></animateMotion></circle>
+      <text class="tx-s tx-t" x="700" y="290">제어 명령</text>
+      <text class="tx-s tx-o" x="700" y="194">센서 신호</text>
+      <!-- 번호 -->
+      <circle class="bx fo" cx="40" cy="205" r="16"/><text class="tx-b tx-w mid" x="40" y="211">1</text>
+      <circle class="bx fo" cx="415" cy="250" r="16"/><text class="tx-b tx-w mid" x="415" y="256">2</text>
+      <circle class="bx fo" cx="625" cy="250" r="16"/><text class="tx-b tx-w mid" x="625" y="256">3</text>
+      <text class="tx-s mid" x="625" y="150">단선 · 단락</text>
+      <text class="tx-s mid" x="625" y="172">접지 단락 · 저항</text>
+      <text class="tx-s tx-o mid" x="155" y="400">① 모델 내부 — 값 · 모양을 자유롭게</text>
+      <text class="tx-s tx-o mid" x="440" y="400">② I/O 레벨 — 신호 조작</text>
+      <text class="tx-s tx-o mid" x="700" y="400">③ 하드웨어 — 핀 · 배선 고장</text>
+    </svg>
+    <figcaption><b>그림 4.</b> HILS 의 세 가지 주입 위치. ③ 고장주입 박스의 스위치가 열리면(주황) 센서 신호(주황 점)가 FLCC 에 닿지 못한다 — 실제 단선과 같은 전기적 상태라 FLCC 의 하드웨어 감시(BIT)까지 시험된다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>주입 위치</th><th>방법</th><th>장점</th><th>한계</th></tr></thead>
+    <tbody>
+      <tr><th>① 모델 내부</th><td>센서 · 작동기 모델 출력에 고착 · 바이어스 · 드리프트 등을 계산으로 얹음</td><td>종류 · 크기 · 시점을 자유롭게, 반복이 쉬움, 자동화 용이</td><td>전기적 특성(단선 시 회로 반응)은 재현 못 함</td></tr>
+      <tr><th>② I/O 레벨</th><td>I/O 장치에서 버스 메시지를 지연 · 누락 · 변조, 카운터 정지, 상태비트 조작</td><td>통신 고장을 실제 형식 그대로 재현, ICD 기반</td><td>물리 계층(전압 · 임피던스) 고장은 못 만듦</td></tr>
+      <tr><th>③ 하드웨어</th><td>브레이크아웃 박스에서 핀 단선 · 단락 · 접지 단락, 전원 강하 장치</td><td>FLCC 의 전기적 BIT · 보호회로까지 실제로 시험</td><td>종류가 제한적, 장비 손상 위험 — 허용 조건을 미리 확인</td></tr>
+    </tbody>
+  </table></div>
+  <div class="warn"><span class="h">주의 — 시험 대상 안에 주입하지 않는다</span><p>FLCC 탑재 소프트웨어를 고쳐서 고장을 만들면 시험 대상이 바뀝니다. 원칙적으로 고장은 <b>시험 대상 바깥</b>(모델 · I/O · 배선)에서 넣습니다. 소프트웨어 안의 주입 기능이 꼭 필요하면 비행용 구성에서는 비활성임을 설계와 검증으로 보여야 합니다.</p></div>
+</section>
+
+<section id="fi-scenario">
+  <h2 data-short="시나리오 설계">시나리오 설계 — 고장 × 비행 조건 × 시점</h2>
+  <p>고장주입 시나리오 하나는 세 가지 축의 조합입니다.</p>
+  <div class="grid3">
+    <div class="card hl"><span class="no">축 1</span><h4>어떤 고장</h4><p>장비 · 채널 · 고장 모드 · 크기. 예: 고도 센서 채널 A 고착.</p></div>
+    <div class="card t"><span class="no">축 2</span><h4>어떤 비행 조건</h4><p>비행영역(속도 · 고도), 모드(고도 유지 · 상승), 무게 · 무게중심, 외란 유무.</p></div>
+    <div class="card"><span class="no">축 3</span><h4>어느 시점</h4><p>정상 유지 중, 기동 중, 모드 전환 직후, 다른 고장 직후, 전원 인가 직후.</p></div>
+  </div>
+  <p>시점이 중요한 이유는 그림 3 의 고착에서 봤듯, <b>기체가 움직이지 않으면 드러나지 않는 고장</b>이 있기 때문입니다. 또 모드 전환 순간처럼 로직이 바쁜 때에 고장이 겹치면 평소에 없던 문제가 드러납니다.</p>
+
+  <h3>조합 폭발</h3>
+  <p>축을 곱하면 금방 감당할 수 없는 수가 됩니다. 교육용으로 세어 보겠습니다.</p>
+  <div class="eq c">6 <span class="lb">센서 종류</span> × 3 <span class="lb">채널</span> × 7 <span class="lb">고장 모드</span> × 10 <span class="lb">비행 조건</span> × 5 <span class="lb">시점</span> = 6,300</div>
+  <p>단일 고장만 6,300 가지이고, 크기(작은 · 큰 바이어스)까지 나누면 몇 배가 됩니다. 두 고장의 조합을 보려면 이 수의 제곱 규모가 됩니다. HILS 는 실시간이라 시험 하나에 수 분이 걸리므로 전부 돌리는 것은 불가능합니다. 그래서 다음 방법을 씁니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">우선순위</span><h4>안전성 분석에서 고른다</h4><p>FHA 에서 심각도가 높은 고장 조건, FMEA 에서 "감시로 검출"이라고 적은 고장 모드는 반드시 시험합니다. 분석의 가정을 확인하는 것이 목적이기 때문입니다(→ <a href="safety.html">안전성 분석</a>).</p></div>
+    <div class="card"><span class="no">등가 분할</span><h4>같은 로직은 대표 하나</h4><p>같은 감시 로직을 타는 고장은 대표만 시험합니다. 예: 세 채널이 같은 코드를 쓰면 채널 A 를 꼼꼼히, B · C 는 대표 조건만.</p></div>
+    <div class="card"><span class="no">경계 조건</span><h4>임계 바로 아래 · 위</h4><p>임계의 0.9 배 바이어스는 <b>검출되지 않아야</b> 하고, 1.1 배는 <b>검출되어야</b> 합니다. 지속 시간도 바로 전 · 후로 넣어 봅니다. 버그는 경계에 몰려 있습니다.</p></div>
+    <div class="card"><span class="no">몬테카를로</span><h4>넓게는 무작위로</h4><p>고장 종류 · 크기 · 시점 · 비행 조건을 무작위로 뽑아 수천 번 돌립니다. 실시간이 필요 없는 MILS · SILS 에서 대량으로, HILS 에서는 대표 사례를 확인합니다.</p></div>
+  </div>
+  <div class="tip"><span class="h">요구 기반이 출발점</span><p>시나리오는 "넣어 볼 수 있는 고장"이 아니라 <b>고장관리 요구사항</b>에서 출발합니다. 요구사항 하나마다 그것을 검증하는 고장주입 시험이 최소 하나 있고, 추적표로 이어져 있어야 합니다. 그 위에 안전성 분석 기반 시험과 경계 · 무작위 시험을 더합니다.</p></div>
+</section>
+
+<section id="fi-criteria">
+  <h2 data-short="판정 기준과 균형">판정 기준 — 검출 시간과 과도 응답의 균형</h2>
+  <p>고장주입 시험의 합격 여부는 "고장을 잡았는가" 하나가 아니라 여러 기준으로 판정합니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>판정 항목</th><th>보는 것</th><th>예시 기준(교육용)</th></tr></thead>
+    <tbody>
+      <tr><th>검출 시간</th><td>주입부터 고장 확정까지</td><td class="num">≤ 3 s</td></tr>
+      <tr><th>과도 응답 크기</th><td>그동안과 전환 순간 기체가 벗어난 정도 — 고도 · 자세 이탈</td><td class="num">고도 이탈 ≤ 15 m</td></tr>
+      <tr><th>재구성 후 성능</th><td>전환된 채널 · 모드로 요구 성능을 유지하는가</td><td>남은 채널로 고도 유지 정상</td></tr>
+      <tr><th>경고 표시</th><td>올바른 경고가, 올바른 등급으로, 제때 나오는가</td><td>해당 경고 1건, 엉뚱한 경고 0건</td></tr>
+      <tr class="hot"><th>오경보 없음</th><td>정상 상태의 잡음 · 순간 튐에 반응하지 않는가</td><td>주입 전 고장 판정 0건</td></tr>
+      <tr><th>기록</th><td>고장 기록에 시각 · 채널 · 종류가 남는가</td><td>기록 내용 일치</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>임계와 지속 시간 — 줄다리기</h3>
+  <p>비교 감시는 두 채널 값의 차이가 <b>임계 T</b> 를 넘는 상태가 <b>지속 시간 P</b> 동안 계속되면 고장으로 확정합니다. 넘은 동안 카운터가 올라가고, 내려가면 0 으로 돌아갑니다(→ <a href="redundancy.html">이중화 · 고장관리</a>). T 와 P 를 작게 하면 빨리 잡지만 정상의 순간 튐에도 반응하고, 크게 하면 오경보는 없지만 그동안 고장 난 값이 제어에 들어갑니다.</p>
+  <p>아래 그림은 고도 유지 상승 중 11.5 초에 사용 중인 센서 A 가 고착되는 상황입니다. 2.4 초 근처에는 정상 범위의 일시 현상으로 A 가 0.4 초 동안 9 m 튑니다. 고장이 확정되면 다른 채널 B 로 전환합니다(A 와 B 중 어느 쪽이 고장인지는 수직속도와의 일관성 같은 해석적 중복으로 가린다고 가정).</p>
+  <figure class="fig" id="fi-f5">
+    <svg viewBox="0 0 1000 590" id="fi-s5" role="img" aria-label="고도 유지 중 센서 고착 주입과 검출, 채널 전환 움직임"></svg>
+    <div class="ctl">
+      <label>임계 T <input type="range" id="fi-th" min="3" max="40" step="1" value="15" data-out="#fi-tho" data-fmt="0" data-unit=" m"><output id="fi-tho"></output></label>
+      <label>지속 시간 P <input type="range" id="fi-pe" min="0.1" max="3" step="0.1" value="0.5" data-out="#fi-peo" data-fmt="1" data-unit=" s"><output id="fi-peo"></output></label>
+    </div>
+    <div class="ctl" id="fi-res">결과 계산 중</div>
+    <figcaption><b>그림 5.</b> 위: 실제 고도(검정), 센서 A(주황), 센서 B(청록), 고장이 없을 때의 응답(회색 점선). 가운데: 두 채널 차이 |A − B| 와 임계 T. 아래: 지속 카운터 — P 에 닿으면 고장 확정. 임계를 8 m 아래, 지속 시간을 0.3 s 아래로 줄이면 2.4 초의 순간 튐에 오경보가 난다. 반대로 크게 하면 검출이 늦어지는 만큼 고도가 더 넘친다. 교육용 단순 모델.</figcaption>
+  </figure>
+  <p>그림에서 읽을 수 있는 관계는 단순합니다. 고착된 A 와 실제 고도의 차이는 기체가 움직이는 속도로 벌어지므로, 차이가 T 에 닿는 데 약 T / (상승률) 초, 거기에 P 초를 더한 것이 검출 시간입니다. 그동안 제어기는 멈춘 값을 믿고 계속 올라가므로 <b>고도 이탈은 대략 T + 상승률 × P 만큼</b> 커집니다.</p>
+  <div class="eq c"><i>t</i><sub>검출</sub> ≈ <span class="fr"><span><i>T</i></span><span><i>ḣ</i></span></span> + <i>P</i><span class="lb">ḣ : 고착 후 기체가 움직이는 속도</span></div>
+  <p>숫자로 한 번: T = 15 m, P = 0.5 s, 고착 뒤 상승률이 약 6 m/s 이면 차이가 15 m 가 되는 데 2.5 s, 지속 0.5 s 를 더해 약 3 s 에 검출합니다. 그림에서 직접 확인해 보세요. 아래쪽 한계(오경보)는 <b>정상 오차 예산</b> — 센서 공차, 잡음, 채널 사이 샘플링 시차, 일시 현상 — 이 정하고, 위쪽 한계는 <b>허용 과도</b>가 정합니다. 둘 사이에 여유가 있어야 좋은 설계이고, 고장주입은 그 여유가 실제로 있는지 확인하는 시험입니다.</p>
+  <div class="key">임계와 지속 시간은 <em>오경보</em>와 <em>늦은 검출</em>의 줄다리기입니다. 경계 조건 고장주입으로 양쪽 끝을 모두 확인해야 합니다.</div>
+</section>
+
+<section id="fi-proc">
+  <h2 data-short="절차서 · 자동 판정">시험 절차서와 자동 판정</h2>
+  <p>고장주입 시험은 수백 – 수천 건이 되므로 사람이 그래프를 하나씩 보며 판정할 수 없습니다. 시험 절차서를 <b>기계가 읽을 수 있는 형태</b>(스크립트)로 쓰고, 결과를 자동으로 판정합니다. 아래는 교육용 예시이며 실제 양식은 조직 절차를 따릅니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>단계</th><th>내용 — 시험 ID 예: FI-ALT-고착-012</th></tr></thead>
+    <tbody>
+      <tr><th>추적</th><td>검증 대상 요구사항: "고도 센서 한 채널 고착 시 3 s 이내 검출, 다른 채널로 전환, 고도 이탈 15 m 이내"</td></tr>
+      <tr><th>구성 확인</th><td>FLCC 소프트웨어 판, 시뮬레이터 모델 판, ICD 판, 고장주입 설정 파일 판을 기록</td></tr>
+      <tr><th>초기조건</th><td>고도 1000 m, 속도 · 자세 · 무게 지정, 고도 유지 모드</td></tr>
+      <tr><th>자극</th><td>t = 1 s 목표 고도 1100 m 명령 → t = 11.5 s 센서 A 를 주입 시점 값에 고착</td></tr>
+      <tr><th>기록</th><td>세 채널 고도, 선택값, 실제 고도, 감시 카운터, 고장 상태 비트, 경고, 고장 기록</td></tr>
+      <tr class="hot"><th>자동 판정</th><td>① 주입 전 고장 비트 = 0 ② 고장 확정 시각 − 주입 시각 ≤ 3.0 s ③ 최대 |h − 1100| ≤ 15 m ④ 확정 후 선택 채널 = B ⑤ 경고 "고도 센서 A" 1건 ⑥ 30 s 이후 |h − 1100| ≤ 2 m</td></tr>
+      <tr><th>결과</th><td>항목별 합격 · 불합격, 측정값, 그래프를 보고서로 자동 생성 — 불합격이면 사람이 원인 분석</td></tr>
+    </tbody>
+  </table></div>
+  <p>자동 판정이 있으면 소프트웨어가 바뀔 때마다 전체 고장주입 시험을 <b>회귀시험</b>으로 다시 돌릴 수 있습니다. 감시 임계 하나를 바꿨는데 다른 고장의 검출 시간이 달라졌는지 밤사이에 확인하는 식입니다. 이때 <b>판정 기준 자체도 요구사항에서 온 것</b>이어야 합니다. 결과를 보고 기준을 맞추면 시험의 의미가 없어집니다.</p>
+  <div class="tip"><span class="h">재현성</span><p>잡음이 들어간 시험은 난수 씨앗(seed)까지 기록해야 같은 결과를 다시 만들 수 있습니다. 모델 · 소프트웨어 · 설정 판과 함께 남겨 두면 몇 달 뒤 같은 시험을 그대로 다시 할 수 있습니다(장표 P40 기록 · 재현성).</p></div>
+</section>
+
+<section id="fi-hils">
+  <h2 data-short="HILS 에서 끝내는 이유">비행시험 전에 HILS 에서 끝내야 하는 이유</h2>
+  <div class="grid2">
+    <div class="card hl"><span class="no">안전</span><h4>실제 비행에서 위험한 고장</h4><p>센서 고착, 작동기 고착, 채널 리셋을 비행 중 일부러 만드는 것은 위험합니다. 고장관리가 의도대로 동작하지 않으면 바로 사고로 이어집니다.</p></div>
+    <div class="card"><span class="no">수량</span><h4>수천 건을 반복</h4><p>비행시험 한 번은 비싸고, 할 수 있는 고장 시험은 몇 건뿐입니다. HILS 는 같은 시험을 밤새 수천 번 돌립니다.</p></div>
+    <div class="card"><span class="no">통제</span><h4>정확한 시점 · 크기</h4><p>"모드 전환 0.1 초 뒤", "임계의 1.1 배" 같은 경계 조건은 통제된 환경에서만 정확히 만들 수 있습니다.</p></div>
+    <div class="card t"><span class="no">관측</span><h4>모든 내부 신호를 본다</h4><p>HILS 에서는 실제 고도(참값)를 알고 있어 이탈을 정확히 잴 수 있습니다. 비행시험에서는 참값을 따로 재야 합니다.</p></div>
+  </div>
+  <p>그래서 비행시험에서 하는 고장 관련 시험은 <b>HILS 에서 이미 확인한 것 중 일부</b>를, 승인된 시험계획과 안전 절차에 따라 안전한 고도 · 조건에서 확인하는 정도입니다. 예를 들면 한 채널을 의도적으로 끄고 전환 과도가 HILS 결과와 같은지 보는 것입니다. 비행시험에서 처음 보는 고장관리 동작이 있어서는 안 됩니다(→ <a href="flight-test.html">지상시험과 비행시험</a>).</p>
+  <div class="warn"><span class="h">한계 — HILS 결과도 모델만큼만 믿을 수 있다</span><p>과도 응답의 크기는 항공기 · 작동기 · 센서 모델의 충실도에 달려 있습니다. 모델에 없는 현상(구조 진동, 실제 배선의 잡음 결합)은 HILS 에서 나타나지 않습니다. 그래서 중요한 결과는 지상시험 · 비행시험 데이터로 모델을 확인하고, 모델의 적용 범위를 기록해 둡니다.</p></div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>고장을 넣었는데 감시가 검출하지 못했습니다. 무조건 불합격인가요?</summary><div><p>아닙니다. 요구사항이 무엇이냐에 달려 있습니다. 비교 감시 임계보다 작은 바이어스는 <b>검출되지 않는 것이 설계 의도</b>입니다. 이 경우 판정은 "검출되지 않아야 하고, 그 영향이 허용 범위 안이어야 한다"입니다. 다만 검출 못 하는 고장은 잠재 고장으로 남아 다음 고장과 겹칠 수 있으므로, 안전성 분석에 그 가정이 반영되어 있는지 함께 확인합니다.</p></div></details>
+  <details open><summary>임계값과 지속 시간은 어떻게 정하나요?</summary><div><p>아래 한계는 정상 상태에서 두 채널이 벌어질 수 있는 최대값 — 센서 공차, 잡음, 설치 위치 차이, 채널 간 샘플링 시차, 순간 튐 — 을 합친 <b>정상 오차 예산</b>에 여유를 더해 정합니다. 위 한계는 검출 전까지 들어가는 오차가 만드는 과도가 허용치를 넘지 않도록 정합니다. 처음에는 분석과 MILS 시뮬레이션으로 정하고, HILS 고장주입과 비행시험 데이터로 확인 · 조정합니다.</p></div></details>
+  <details><summary>두 개의 고장이 동시에 나는 경우도 시험하나요?</summary><div><p>합니다. 다만 모든 조합이 아니라 안전성 분석에서 의미가 있는 조합을 고릅니다. 대표적으로 "한 채널이 이미 고장 난 상태에서 두 번째 고장"(이중화 단계가 내려간 뒤의 동작), "검출 못 하는 잠재 고장 + 다른 고장", 공통원인 분석에서 나온 조합(같은 전원 · 같은 커넥터)입니다. 사중 → 삼중 → 이중으로 내려가는 순서 시험이 여기에 속합니다(→ <a href="redundancy.html">이중화 · 고장관리</a>).</p></div></details>
+  <details><summary>비행시험에서도 고장주입을 하나요?</summary><div><p>제한적으로 합니다. 시험용 장치로 한 채널을 끄거나, 시험 구성에서만 동작하는 고장 모의 기능을 쓰는 방식이 있습니다. 반드시 HILS 에서 같은 시험을 먼저 하고, 승인된 시험계획과 안전 절차에 따라 안전한 고도와 조건에서 합니다. 목적은 새 동작을 찾는 것이 아니라 HILS 결과가 실제와 같은지 확인하는 것입니다.</p></div></details>
+  <details><summary>고장주입 기능을 FLCC 소프트웨어 안에 넣어 두면 편하지 않나요?</summary><div><p>편하지만 신중해야 합니다. 비행용 소프트웨어 안에 시험용 기능이 있으면 그 기능이 비행 중에 잘못 켜질 가능성을 따져야 하고, 비활성 상태가 보장됨을 설계와 검증으로 보여야 합니다. 그래서 가능한 한 고장은 시험 대상 바깥 — 시뮬레이터 모델, I/O, 배선 — 에서 넣는 것을 기본으로 합니다.</p></div></details>
+  <details><summary>고장주입 시험이 실패하면 보통 무엇이 원인인가요?</summary><div><p>교육용으로 흔한 유형을 들면 ① 임계 · 지속 시간이 정상 오차 예산과 맞지 않아 오경보가 나는 경우, ② 전환 순간 값이 계단처럼 바뀌어 과도가 큰 경우(전환 시 값을 부드럽게 잇는 처리가 필요), ③ 모드 전환과 고장이 겹칠 때 로직 순서 문제, ④ HILS 쪽 신호 정의(단위 · 부호 · 유효 비트)가 틀린 시험환경 문제입니다. 마지막 경우는 장비가 멀쩡한데 시험이 실패하므로, 원인을 장비 · 소프트웨어 · 모델 · 시험환경 중 어디인지 먼저 가려야 합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function clamp(x, a, b){ return Math.max(a, Math.min(b, x)); }
+
+  /* 공통 단순 모델 : 수직 가속 a = Kp(목표 − 측정) − Kd·수직속도 (교육용) */
+  var DT = 0.02, KP = 0.5, KD = 1.1;
+  function rng(seed){ return function(){ seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - 0.5) * 2; }; }
+
+  /* ---- 그림 1 : 정상 · 외란 · 비정상 ---- */
+  (function(){
+    var svg = document.getElementById('fi-s1'), fig = document.getElementById('fi-f1');
+    var X0 = 90, X1 = 960, TM = 30, Y0 = 310, Y1 = 50, H0 = 980, H1 = 1180;
+    function X(t){ return X0 + t / TM * (X1 - X0); }
+    function Y(h){ return Y0 - (h - H0) / (H1 - H0) * (Y0 - Y1); }
+    var cp = E('clipPath', {id: 'fi-c1'}, svg); E('rect', {x: X0, y: Y1, width: X1 - X0, height: Y0 - Y1}, cp);
+    [1000, 1050, 1100, 1150].forEach(function(h){ E('path', {d: 'M' + X0 + ' ' + Y(h) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(h) + 5, String(h), 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    for(var s = 0; s <= 30; s += 5) T(svg, X(s), Y0 + 22, s + ' s', 'tx-s mid');
+    var cmd = E('path', {d: 'M' + X(0) + ' ' + Y(1000) + ' H' + X(2) + ' V' + Y(1100) + ' H' + X1, 'class': 'ln g d'}, svg);
+    T(svg, X(3), Y(1100) - 10, '목표 고도', 'tx-s');
+    var pGrey = E('path', {'class': 'pl g', 'clip-path': 'url(#fi-c1)'}, svg);
+    var pMain = E('path', {'class': 'pl', 'clip-path': 'url(#fi-c1)'}, svg);
+    var mk = E('path', {'class': 'ln o d'}, svg), mkT = T(svg, 0, 0, '', 'tx-s tx-o');
+    var mk2 = E('path', {'class': 'ln t d'}, svg), mk2T = T(svg, 0, 0, '', 'tx-s tx-t');
+    var lg = T(svg, 700, Y(1000) + 4, '', 'tx-s tx-g');
+    function run(c){
+      var h = 1000, v = 0, out = [], stuck = null, mode = 'alt', tdet = null;
+      for(var i = 0; i <= TM / DT; i++){
+        var t = i * DT, hc = t < 2 ? 1000 : 1100, hm = h, d = 0;
+        if(c.gust && t >= 18 && t < 19.5) d = -8;
+        if(c.stuck && t >= 8){ if(stuck === null) stuck = h; hm = stuck; }
+        if(c.mon && mode === 'alt' && t >= 9.5){ mode = 'att'; tdet = t; }
+        var a = mode === 'alt' ? clamp(KP * (hc - hm) - KD * v, -3, 3) : clamp(-KD * v, -3, 3);
+        v = clamp(v + (a + d) * DT, -10, 10); h += v * DT;
+        out.push([t, h]);
+      }
+      return {out: out, tdet: tdet};
+    }
+    function path(o){ var d = ''; o.forEach(function(p, i){ if(i % 2 === 0 || i === o.length - 1) d += (d ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }); return d; }
+    var cases = [run({}), run({gust: true}), run({stuck: true}), run({stuck: true, mon: true})];
+    var b1 = document.getElementById('fi-band1'), b2 = document.getElementById('fi-band2');
+    var bt2 = document.getElementById('fi-bt2');
+    b1.setAttribute('width', X(9.5) - X0); b2.setAttribute('x', X(9.5)); b2.setAttribute('width', X1 - X(9.5)); bt2.setAttribute('x', X(9.5) + 12);
+    fig.addEventListener('dp:step', function(e){
+      var k = e.detail;
+      pGrey.setAttribute('d', k === 3 ? path(cases[2].out) : k === 2 ? path(cases[0].out) : '');
+      pMain.setAttribute('d', path(k === 1 ? cases[0].out : k === 2 ? cases[1].out : cases[3].out));
+      pMain.setAttribute('class', k === 3 ? 'pl o' : 'pl');
+      mk.setAttribute('d', ''); mkT.textContent = ''; mk2.setAttribute('d', ''); mk2T.textContent = ''; lg.textContent = '';
+      if(k === 2){ mk.setAttribute('d', 'M' + X(18) + ' ' + Y1 + ' V' + Y0); mkT.setAttribute('x', X(18) + 8); mkT.setAttribute('y', Y1 + 16); mkT.textContent = '하강 돌풍'; lg.textContent = '회색 점선: 외란 없을 때'; }
+      if(k === 3){
+        mk.setAttribute('d', 'M' + X(8) + ' ' + Y1 + ' V' + Y0); mkT.setAttribute('x', X(8) - 8); mkT.setAttribute('y', Y1 + 16); mkT.setAttribute('class', 'tx-s tx-o end'); mkT.textContent = '고도값 멈춤';
+        mk2.setAttribute('d', 'M' + X(9.5) + ' ' + Y1 + ' V' + Y0); mk2T.setAttribute('x', X(9.5) + 8); mk2T.setAttribute('y', Y1 + 16); mk2T.textContent = '유효성 상실 판정';
+        lg.textContent = '회색: 감시 없음 — 계속 상승';
+        lg.setAttribute('x', X(17.5)); lg.setAttribute('y', Y(1122));
+      } else { lg.setAttribute('x', 700); lg.setAttribute('y', Y(1000) + 4); mkT.setAttribute('class', 'tx-s tx-o'); }
+    });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 3 : 고장 파형 갤러리 ---- */
+  (function(){
+    var svg = document.getElementById('fi-s3'), fig = document.getElementById('fi-f3');
+    var X0 = 90, X1 = 960, Y0 = 330, Y1 = 50, TM = 10, T0 = 4;
+    function X(t){ return X0 + t / TM * (X1 - X0); }
+    function Y(v){ return (Y0 + Y1) / 2 - v * 95; }
+    E('rect', {x: X0, y: Y(1.3), width: X1 - X0, height: Y(-1.3) - Y(1.3), 'class': 'bx soft'}, svg);
+    T(svg, X0 + 8, Y(1.3) + 18, '정상 범위 (범위 검사)', 'tx-s');
+    E('path', {d: 'M' + X0 + ' ' + Y(0) + ' H' + X1, 'class': 'grid'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    T(svg, X0 - 10, Y(0) + 5, '0', 'tx-s end');
+    T(svg, X1, Y0 + 24, '시간 →', 'tx-s end');
+    E('path', {d: 'M' + X(T0) + ' ' + Y1 + ' V' + Y0, 'class': 'ln o d'}, svg);
+    T(svg, X(T0) + 8, Y1 + 10, '고장 주입', 'tx-s tx-o');
+    function tv(t){ return 0.75 * Math.sin(0.9 * t) + 0.25 * Math.sin(2.3 * t + 1); }
+    var r = rng(11), nz = []; for(var i = 0; i <= 500; i++) nz.push(r());
+    var dTrue = '', N = 500;
+    for(i = 0; i <= N; i++){ var t = i / N * TM; dTrue += (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(tv(t)).toFixed(1); }
+    var pF = E('path', {'class': 'pl o'}, svg);
+    E('path', {d: dTrue, 'class': 'pl', style: 'stroke-width:2'}, svg);
+    var name = T(svg, 560, 34, '', 'tx-l'), hint = T(svg, X0, 364, '', 'tx-s');
+    T(svg, X0, 34, '검정: 실제 값   주황: 고장 난 센서 출력', 'tx-s');
+    var kinds = [
+      ['고착', '잡는 감시: 채널 비교 · 움직임 검사', function(t){ return tv(T0); }],
+      ['바이어스', '잡는 감시: 채널 비교 (크기 ≥ 임계일 때)', function(t){ return tv(t) + 0.45; }],
+      ['드리프트', '잡는 감시: 채널 비교 — 임계까지 시간이 걸림', function(t){ return tv(t) + 0.22 * (t - T0); }],
+      ['잡음 증가', '잡는 감시: 분산 · 누적 계수', function(t, k){ return tv(t) + 0.32 * nz[k]; }],
+      ['튐 (간헐)', '잡는 감시: 변화율 제한 · 지속 시간 · 누적 계수', function(t){ var ph = (t - T0) % 1.6; return tv(t) + (ph < 0.08 ? 1.6 : 0); }],
+      ['단선 · 0', '잡는 감시: 범위 검사(레일) · 전기적 BIT', function(t){ return t < T0 + 0.15 ? tv(T0) : -1.45; }]
+    ];
+    fig.addEventListener('dp:step', function(e){
+      var k = kinds[e.detail - 1], d = '';
+      for(var i = 0; i <= N; i++){ var t = i / N * TM; if(t < T0) continue; d += (d ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(k[2](t, i)).toFixed(1); }
+      pF.setAttribute('d', d);
+      name.textContent = k[0]; hint.textContent = k[1];
+      name.setAttribute('class', 'tx-l tx-o');
+    });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 5 : 고착 주입 → 지속 카운터 → 채널 전환 ---- */
+  (function(){
+    var svg = document.getElementById('fi-s5'), th = document.getElementById('fi-th'), pe = document.getElementById('fi-pe');
+    var res = document.getElementById('fi-res');
+    var TM = 30, TI = 11.5, X0 = 90, X1 = 960;
+    function X(t){ return X0 + t / TM * (X1 - X0); }
+    var A0 = 84, A1 = 290, H0 = 990, H1 = 1165;
+    function YA(h){ return A1 - (clamp(h, H0, H1) - H0) / (H1 - H0) * (A1 - A0); }
+    var R0 = 340, R1 = 450, RM = 50;
+    function YR(r){ return R1 - clamp(r, 0, RM) / RM * (R1 - R0); }
+    var C0 = 488, C1 = 538;
+    function YC(c){ return C1 - clamp(c, 0, 1) * (C1 - C0); }
+    /* 축 */
+    [1000, 1050, 1100, 1150].forEach(function(h){ E('path', {d: 'M' + X0 + ' ' + YA(h) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, YA(h) + 5, String(h), 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + A0 + ' V' + A1 + ' H' + X1, 'class': 'axis'}, svg);
+    T(svg, X0, 40, '고도 [m]', 'tx-s');
+    T(svg, 190, 40, '실제', 'tx-s'); E('path', {d: 'M232 35 h28', 'class': 'pl'}, svg);
+    T(svg, 276, 40, '센서 A', 'tx-s tx-o'); E('path', {d: 'M330 35 h28', 'class': 'pl o', style: 'stroke-width:2'}, svg);
+    T(svg, 374, 40, '센서 B', 'tx-s tx-t'); E('path', {d: 'M428 35 h28', 'class': 'pl t', style: 'stroke-width:2'}, svg);
+    T(svg, 472, 40, '고장 없을 때', 'tx-s'); E('path', {d: 'M552 35 h28', 'class': 'pl g'}, svg);
+    E('path', {d: 'M' + X(1) + ' ' + YA(1100) + ' H' + X1, 'class': 'ln g d th'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + R0 + ' V' + R1 + ' H' + X1, 'class': 'axis'}, svg);
+    T(svg, X0, R0 - 12, '채널 차이 |A − B| [m]', 'tx-s');
+    [0, 25, 50].forEach(function(r){ T(svg, X0 - 10, YR(r) + 5, String(r), 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + C0 + ' V' + C1 + ' H' + X1, 'class': 'axis'}, svg);
+    T(svg, X0, C0 - 10, '지속 카운터 (위 끝 = P → 고장 확정)', 'tx-s');
+    E('path', {d: 'M' + X0 + ' ' + C0 + ' H' + X1, 'class': 'ln g d th'}, svg);
+    for(var s = 0; s <= TM; s += 5) T(svg, X(s), 566, s + ' s', 'tx-s mid');
+    var thL = E('path', {'class': 'ln o d'}, svg), thT = T(svg, X(6), 0, '', 'tx-s tx-o');
+    var pRef = E('path', {'class': 'pl g'}, svg);
+    var pB = E('path', {'class': 'pl t', style: 'stroke-width:1.8'}, svg);
+    var pA = E('path', {'class': 'pl o', style: 'stroke-width:2'}, svg);
+    var pH = E('path', {'class': 'pl'}, svg);
+    var pR = E('path', {'class': 'pl', style: 'stroke-width:2'}, svg);
+    var pC = E('path', {'class': 'area-t'}, svg);
+    var pCl = E('path', {'class': 'pl t', style: 'stroke-width:2'}, svg);
+    var mI = E('path', {'class': 'ln o d', d: 'M' + X(TI) + ' 52 V' + C1}, svg);
+    var mIT = T(svg, X(TI) - 8, 66, 'A 고착 주입', 'tx-s tx-o end');
+    var mD = E('path', {'class': 'ln t'}, svg), mDT = T(svg, 0, 66, '', 'tx-s tx-t');
+    var gl = T(svg, X(2.9) + 6, YR(4), '', 'tx-s');
+    var cur = E('path', {'class': 'ln g th'}, svg);
+    var mx = E('circle', {r: 6, 'class': 'dot k'}, svg), mxT = T(svg, 0, 0, '', 'tx-s');
+
+    function sim(Tth, P, inj, mon){
+      var h = 1000, v = 0, use = 'A', cnt = 0, td = null, fa = false, st = null, r = rng(7), out = [];
+      for(var i = 0; i <= TM / DT; i++){
+        var t = i * DT, hc = t < 1 ? 1000 : 1100;
+        var A = h + 0.5 * r(), B = h + 0.5 * r();
+        if(t >= 2.4 && t < 2.8) A += 9;
+        if(inj && t >= TI){ if(st === null) st = A; A = st; }
+        var d = Math.abs(A - B);
+        if(mon && use === 'A'){ cnt = d > Tth ? cnt + DT : 0; if(cnt >= P - 1e-9){ use = 'B'; td = t; if(t < TI) fa = true; } }
+        var hm = use === 'A' ? A : B;
+        var a = clamp(KP * (hc - hm) - KD * v, -3, 3);
+        v = clamp(v + a * DT, -10, 10); h += v * DT;
+        out.push([t, h, A, B, d, use === 'A' ? cnt / P : (td !== null && t - td < 0.6 ? 1 : 0)]);
+      }
+      return {out: out, td: td, fa: fa};
+    }
+    var ref = sim(1e9, 1e9, false, false), cur5 = null;
+    var dRef = ''; ref.out.forEach(function(o, i){ if(i % 2 === 0) dRef += (dRef ? 'L' : 'M') + X(o[0]).toFixed(1) + ' ' + YA(o[1]).toFixed(1); });
+    pRef.setAttribute('d', dRef);
+    function recompute(){
+      var Tth = +th.value, P = +pe.value;
+      cur5 = sim(Tth, P, true, true);
+      thL.setAttribute('d', 'M' + X0 + ' ' + YR(Tth) + ' H' + X1); thT.setAttribute('y', YR(Tth) - 6); thT.textContent = '임계 T = ' + Tth + ' m';
+      var mxh = -1e9, mxt = 0;
+      cur5.out.forEach(function(o){ if(o[1] - 1100 > mxh){ mxh = o[1] - 1100; mxt = o[0]; } });
+      cur5.mx = [mxt, mxh];
+      var det = cur5.td === null ? null : cur5.td - TI;
+      var parts = [];
+      if(cur5.fa){
+        parts.push('<em>오경보</em> 주입 전 ' + cur5.td.toFixed(1) + ' s 에 정상인 A 를 고장으로 판정 · 격리 — 이후 고착은 이미 버린 채널이라 영향 없음, 대신 이중화 한 단계를 잃음');
+        parts.push('<b>판정: 불합격</b>');
+      } else if(det === null){
+        parts.push('<em>미검출</em> 30 s 안에 고장을 확정하지 못함 · 최대 고도 이탈 ' + mxh.toFixed(0) + ' m');
+        parts.push('<b>판정: 불합격</b>');
+      } else {
+        var ok = det <= 3 && mxh <= 15;
+        parts.push('검출 시간 <em>' + det.toFixed(1) + ' s</em>');
+        parts.push('최대 고도 이탈 <em>' + mxh.toFixed(1) + ' m</em>');
+        parts.push('오경보 없음');
+        parts.push('<b>판정: ' + (ok ? '합격' : '불합격') + '</b> <span class="g">(교육용 기준 검출 ≤ 3 s · 이탈 ≤ 15 m · 오경보 0)</span>');
+      }
+      res.innerHTML = parts.join(' &nbsp;·&nbsp; ');
+    }
+    th.addEventListener('input', recompute); pe.addEventListener('input', recompute);
+    recompute();
+    var LOOP = TM + 8;
+    DP.anim(svg, function(t){
+      var tau = Math.min(TM, (t * 2.2) % (LOOP)), o = cur5.out, n = Math.min(o.length - 1, Math.round(tau / DT));
+      var dH = '', dA = '', dB = '', dR = '', dC = '', dCl = '';
+      for(var i = 0; i <= n; i += 2){
+        var p = o[i], x = X(p[0]).toFixed(1), c = i ? 'L' : 'M';
+        dH += c + x + ' ' + YA(p[1]).toFixed(1);
+        dA += c + x + ' ' + YA(p[2]).toFixed(1);
+        dB += c + x + ' ' + YA(p[3]).toFixed(1);
+        dR += c + x + ' ' + YR(p[4]).toFixed(1);
+        dCl += c + x + ' ' + YC(p[5]).toFixed(1);
+      }
+      if(n > 0){ dC = 'M' + X0 + ' ' + C1 + dCl.replace(/^M/, 'L') + 'L' + X(o[n][0]).toFixed(1) + ' ' + C1 + 'Z'; }
+      pH.setAttribute('d', dH); pA.setAttribute('d', dA); pB.setAttribute('d', dB); pR.setAttribute('d', dR); pC.setAttribute('d', dC); pCl.setAttribute('d', dCl);
+      var xc = X(o[n][0]);
+      cur.setAttribute('d', 'M' + xc + ' ' + A0 + ' V' + C1);
+      var showI = tau >= TI; mI.style.opacity = showI ? 1 : 0; mIT.style.opacity = showI ? 1 : 0;
+      gl.textContent = tau >= 2.8 && !cur5.fa ? '← 순간 튐' : '';
+      var td = cur5.td;
+      if(td !== null && tau >= td){
+        mD.setAttribute('d', 'M' + X(td) + ' 52 V' + C1);
+        if(cur5.fa){ mDT.setAttribute('x', X(td) + 8); mDT.setAttribute('y', 110); mDT.setAttribute('class', 'tx-s tx-t'); mDT.textContent = '오경보: 정상인 A 격리 → B 사용'; }
+        else { var right = X(td) < 720; mDT.setAttribute('x', X(td) + (right ? 8 : -8)); mDT.setAttribute('y', 66); mDT.setAttribute('class', 'tx-s tx-t' + (right ? '' : ' end')); mDT.textContent = '고장 확정 → 채널 B 로 전환'; }
+      } else { mD.setAttribute('d', ''); mDT.textContent = ''; }
+      var m = cur5.mx;
+      if(!cur5.fa && tau >= m[0] + 0.3 && m[1] > 2){
+        mx.style.opacity = 1; mx.setAttribute('cx', X(m[0])); mx.setAttribute('cy', YA(1100 + m[1]));
+        mxT.setAttribute('x', X(m[0])); mxT.setAttribute('y', YA(1100 + m[1]) - 14); mxT.textContent = '최대 이탈 +' + m[1].toFixed(0) + ' m';
+        mxT.setAttribute('class', 'tx-s tx-b mid');
+      } else { mx.style.opacity = 0; mxT.textContent = ''; }
+    });
+  })();
+})();
+</script>
+</body>
+</html>

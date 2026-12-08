@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>대기자료컴퓨터의 계산 흐름 — 비행제어 개론 심화</title>
+<meta name="description" content="압력 · 온도 → 고도 · 속도 · 마하 · 승강률, 위치오차 보정, 오차 버짓, 승강률 필터, 출력 버스와 감시">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="adc" data-rel="aoa-sideslip,databus,redundancy,kalman">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>대기자료컴퓨터의 계산 흐름</h1>
+  <p class="lead">ADC(대기자료컴퓨터)는 <b>압력 두 개와 온도 하나</b>를 받아 고도 · 속도 · 마하수 · 승강률을 만들어 FLCC 로 보냅니다. 공식 자체는 <a href="pitot-static.html">피토 · 정압관</a> 페이지에 있고, 이 페이지는 그 공식들이 ADC 안에서 <b>어떤 순서로 이어지고</b>, 어디서 오차가 들어오며, 출력이 어떻게 감시 · 전송되는지를 따라갑니다.</p>
+</header>
+
+<section id="role">
+  <h2 data-short="입력과 출력">ADC 의 입력과 출력</h2>
+  <p>장표 P12 의 그림처럼, ADC 는 센서 값을 그대로 넘기지 않고 <b>보정하고 계산한</b> 대기자료를 냅니다. 출력마다 필요한 입력이 다르다는 점이 중요합니다 — 어느 센서가 고장 나면 어느 출력이 무효가 되는지가 여기서 정해집니다.</p>
+  <div class="grid2">
+    <div class="card t"><span class="no">입력</span><h4>센서 · 설정값</h4><ul><li>정압 p<sub>s</sub> (정압공, 보통 좌 · 우 한 쌍)</li><li>전압 p<sub>t</sub> (피토관)</li><li>전온도 TAT (온도 프로브)</li><li>국부 받음각 · 옆미끄럼각 (베인 · 프로브)</li><li>형상 정보 (플랩 · 착륙장치), 기압 설정(QNH), 공지(지상/공중) 신호</li></ul></div>
+    <div class="card hl"><span class="no">출력</span><h4>대기자료 + 유효성</h4><ul><li>기압고도 H<sub>p</sub>, 기압 보정 고도, 승강률</li><li>CAS · TAS · 마하수 · 충격압 · 동압</li><li>정온도 SAT · 전온도 TAT · 공기 밀도</li><li>보정된 α · β</li><li>각 출력의 상태(정상 · 계산 불가 · 고장)</li></ul></div>
+  </div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>출력</th><th>쓰는 입력</th><th>그 입력이 고장 나면</th></tr></thead>
+    <tbody>
+      <tr><th>기압고도 · 승강률</th><td>p<sub>s</sub> 만</td><td>정압 고장 → 고도 · 승강률 · 속도 · 마하 모두 영향</td></tr>
+      <tr><th>CAS</th><td>q<sub>c</sub> = p<sub>t</sub> − p<sub>s</sub></td><td>피토 고장 → CAS · 마하 · TAS 무효, 고도는 유효</td></tr>
+      <tr><th>마하수</th><td>p<sub>t</sub>, p<sub>s</sub> (비)</td><td>둘 중 하나라도 고장이면 무효</td></tr>
+      <tr class="hot"><th>TAS · SAT · 밀도</th><td>마하수 + TAT</td><td>온도 고장 → TAS · SAT 무효, CAS · 마하는 유효</td></tr>
+      <tr><th>진 α</th><td>국부 α + 마하수 + 형상</td><td>베인 · 마하 · 플랩 정보 중 하나라도 무효면 영향</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="flow">
+  <h2 data-short="계산 흐름">계산 흐름 — 블록을 따라가기</h2>
+  <p>아래 그림의 점은 값이 흐르는 방향입니다. 숫자는 5절의 계산 예(고도 5 km, CAS 150 m/s)와 같습니다. 정압 위치오차 보정이 맨 앞에 있고, 그 결과가 거의 모든 출력에 들어간다는 것을 눈여겨보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 530" id="adc-flow" role="img" aria-label="ADC 내부 계산 흐름 블록도와 흐르는 값"></svg>
+    <figcaption><b>그림 1.</b> ADC 계산 흐름(개념도). 청록 = 정압 계열, 주황 = 전압 · 충격압 계열, 검정 = 온도, 회색 = 받음각. 위치오차 보정은 마하수와 받음각이 필요하므로, 실제로는 대략 계산 → 보정 → 재계산을 한두 번 반복합니다(점선).</figcaption>
+  </figure>
+  <ol>
+    <li><b>원시 압력 → 공학값</b>: 센서 출력(주파수 · 전압)을 교정 다항식과 온도 보상으로 Pa 단위로 바꿉니다.</li>
+    <li><b>정압 위치오차 보정</b>: 마하수 · 받음각 · 형상의 함수인 보정표로 p<sub>s</sub> 를 고칩니다. 마하수를 알아야 보정할 수 있고, 보정해야 마하수가 정확하므로 반복합니다.</li>
+    <li><b>기압고도</b>: 보정된 p<sub>s</sub> 를 표준대기 식으로 고도로 바꿉니다. 기압 설정(QNH)을 넣은 기압 보정 고도도 함께 냅니다.</li>
+    <li><b>승강률</b>: 고도를 미분하고 필터링합니다(6절).</li>
+    <li><b>충격압 → CAS · 마하수</b>: q<sub>c</sub> 로 CAS, q<sub>c</sub>/p<sub>s</sub> 로 마하수(마하 1 이상이면 레일리 식).</li>
+    <li><b>온도 → SAT → TAS</b>: SAT = TAT/(1 + 0.2 r M²), TAS = M·√(γ R SAT), 밀도 ρ = p<sub>s</sub>/(R·SAT).</li>
+    <li><b>받음각</b>: 국부 α 를 마하수 · 형상 보정표로 진 α 로(→ <a href="aoa-sideslip.html">받음각 · 미끄럼각</a>).</li>
+    <li><b>감시 · 출력</b>: 범위 · 변화율 · 상호 일관성을 검사하고 상태 비트를 붙여 버스로 보냅니다.</li>
+  </ol>
+</section>
+
+<section id="sensor">
+  <h2 data-short="압력 센서">압력 센서 — 압력을 숫자로</h2>
+  <p>ADC 의 정확도는 결국 압력 센서가 정합니다. 항공용 대기자료 센서에는 크게 두 계열이 쓰입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" role="img" aria-label="진동 실린더 압력센서와 실리콘 압저항 센서 구조">
+      <text class="tx-b" x="30" y="36">① 진동 실린더 (공진형)</text>
+      <rect class="bx" x="60" y="70" width="360" height="220" rx="8"/>
+      <rect class="bx t" x="140" y="120" width="200" height="120" rx="10"/>
+      <path class="ln t" d="M140 130 Q240 110 340 130 M140 230 Q240 250 340 230"/>
+      <text class="tx-s tx-t mid" x="240" y="186">얇은 금속 원통</text>
+      <text class="tx-s tx-t mid" x="240" y="206">안: 측정 압력</text>
+      <rect class="bx f" x="215" y="250" width="50" height="22"/><text class="tx-s" x="275" y="268">구동 코일</text>
+      <rect class="bx f" x="215" y="88" width="50" height="22"/><text class="tx-s" x="275" y="104">검출 코일</text>
+      <path class="ln o ar" d="M20 180 H138"/><text class="tx-s tx-o" x="20" y="168">압력 입력</text>
+      <text class="tx-s" x="72" y="312">바깥: 진공(기준) · 원통이 고유진동수로 울림</text>
+      <text class="tx-b tx-o" x="72" y="346">압력 ↑ → 원통 팽팽 → 진동수 ↑</text>
+      <text class="tx-s" x="72" y="370">출력이 주파수 — 잡음에 강하고 장기 안정성 좋음</text>
+      <text class="tx-b" x="540" y="36">② 실리콘 압저항 (다이어프램)</text>
+      <rect class="bx" x="560" y="70" width="400" height="220" rx="8"/>
+      <path class="bx soft" d="M600 210 H700 L730 160 H790 L820 210 H920 V250 H600 Z"/>
+      <path class="ln w" d="M730 160 Q760 176 790 160"/>
+      <rect class="bx fo" x="735" y="150" width="12" height="8"/><rect class="bx fo" x="773" y="150" width="12" height="8"/>
+      <rect class="bx ft" x="706" y="196" width="12" height="8"/><rect class="bx ft" x="802" y="196" width="12" height="8"/>
+      <text class="tx-s mid" x="760" y="140">다이어프램 (수십 µm)</text>
+      <path class="ln o ar" d="M760 290 V256"/><text class="tx-s tx-o" x="772" y="284">압력</text>
+      <text class="tx-s" x="600" y="110">저항 4 개 = 휘트스톤 브리지</text>
+      <text class="tx-s" x="572" y="312">다이어프램이 휘면 압저항이 늘고(주황) 줄어(청록)</text>
+      <text class="tx-b tx-o" x="572" y="346">압력 ↑ → 브리지 전압 ↑ (mV 수준)</text>
+      <text class="tx-s" x="572" y="370">작고 싸고 빠름 — 온도 보상이 핵심</text>
+    </svg>
+    <figcaption><b>그림 2.</b> 항공용 대기자료 압력센서 두 계열(개념도). 공진형은 원통(또는 석영 결정)의 공진 주파수가 압력에 따라 변하는 것을, 압저항형은 실리콘 다이어프램의 변형으로 저항이 바뀌는 것을 이용합니다. 둘 다 온도 센서를 함께 넣고 개별 교정표로 보상합니다.</figcaption>
+  </figure>
+  <p>정밀 대기자료용 센서의 정확도는 교육용 대표값으로 <b>수 Pa – 수십 Pa</b>(전 범위의 0.01 – 0.05 % 수준)입니다. 공진형은 장기 안정성이 좋아 오래 정밀 ADC 에 쓰였고, 실리콘 공진형 · 압저항형은 작고 가벼워 센서 옆 모듈(9절)에 적합합니다. 어느 쪽이든 <b>온도 · 노화 · 진동</b>에 의한 영점 이동을 관리하는 것이 설계의 대부분입니다.</p>
+</section>
+
+<section id="example">
+  <h2 data-short="계산 예 한 세트">계산 예 한 세트 — 압력에서 출력까지</h2>
+  <p>입력 숫자 세 개에서 출력 전부를 구해 봅니다. (표준대기, 교육용 값)</p>
+  <div class="grid4">
+    <div class="card t"><span class="no">입력</span><h4>p<sub>s</sub> 측정</h4><p>53,716 Pa</p></div>
+    <div class="card hl"><span class="no">입력</span><h4>p<sub>t</sub> 측정</h4><p>68,484 Pa</p></div>
+    <div class="card"><span class="no">입력</span><h4>TAT</h4><p>273.2 K (0.1 °C)</p></div>
+    <div class="card"><span class="no">입력</span><h4>국부 α</h4><p>5.5°, 플랩 0</p></div>
+  </div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>단계</th><th>계산</th><th class="num">결과</th></tr></thead>
+    <tbody>
+      <tr><th>1. 1차 마하</th><td>q<sub>c</sub> = 68,484 − 53,716 = 14,768 Pa, q<sub>c</sub>/p<sub>s</sub> = 0.2749 → 아음속 식</td><td class="num">M ≈ 0.599</td></tr>
+      <tr><th>2. 위치오차</th><td>보정표(M 0.6, α ≈ 4°) ΔP/q<sub>c</sub> = −0.021 → ΔP = −304 Pa → p<sub>s</sub> = 53,716 + 304</td><td class="num">54,020 Pa</td></tr>
+      <tr class="hot"><th>3. 기압고도</th><td>44,331 × [1 − (54,020/101,325)<sup>0.1903</sup>]</td><td class="num">5,000 m (16,404 ft)</td></tr>
+      <tr><th>4. 충격압 재계산</th><td>68,484 − 54,020</td><td class="num">14,464 Pa</td></tr>
+      <tr><th>5. CAS</th><td>340.29 × √(5[(14,464/101,325 + 1)<sup>2/7</sup> − 1])</td><td class="num">150.0 m/s (291.6 kt)</td></tr>
+      <tr><th>6. 마하수</th><td>√(5[(14,464/54,020 + 1)<sup>2/7</sup> − 1])</td><td class="num">0.592</td></tr>
+      <tr><th>7. SAT</th><td>273.2 / (1 + 0.2 × 0.98 × 0.592²)</td><td class="num">255.6 K (−17.5 °C)</td></tr>
+      <tr><th>8. 음속 · TAS</th><td>a = √(1.4 × 287.05 × 255.6) = 320.5 m/s, TAS = 0.592 × 320.5</td><td class="num">189.8 m/s (369 kt)</td></tr>
+      <tr><th>9. 밀도 · EAS</th><td>ρ = 54,020 / (287.05 × 255.6), EAS = TAS √(ρ/1.225)</td><td class="num">0.736 kg/m³ · 147.1 m/s</td></tr>
+      <tr><th>10. 진 α</th><td>0.76 × 5.5 + (−0.6)</td><td class="num">3.6°</td></tr>
+      <tr><th>11. 기압 보정 고도</th><td>QNH 1020 hPa 로 같은 식(p<sub>0</sub> 대신 102,000 Pa)</td><td class="num">5,050 m</td></tr>
+    </tbody>
+  </table></div>
+  <div class="warn"><span class="h">위치오차 보정을 빼먹으면</span><p>측정 정압 53,716 Pa 를 그대로 쓰면 기압고도는 <b>5,042 m</b> — 42 m 높게 나오고, 마하수는 0.599, CAS 도 커집니다. 보정량 300 Pa 는 센서 정확도(수 Pa)보다 백 배 큽니다. ADC 정확도의 대부분은 센서가 아니라 <b>보정표가 얼마나 맞느냐</b>에 달려 있습니다.</p></div>
+</section>
+
+<section id="budget">
+  <h2 data-short="오차 버짓">오차 버짓 — Pa 오차는 몇 m 오차인가</h2>
+  <p>정역학 식 dp = −ρ g dh 를 뒤집으면 <b>압력 1 Pa 당 고도 변화</b>가 나옵니다.</p>
+  <div class="eq c"><span class="fr"><span>d<i>h</i></span><span>d<i>p</i></span></span> = − <span class="fr"><span>1</span><span>ρ <i>g</i></span></span> = − <span class="fr"><span><i>R T</i></span><span><i>g p</i></span></span><span class="lb">공기가 희박할수록(ρ 작을수록) 1 Pa 가 더 큰 고도</span></div>
+  <p>해면에서는 1 Pa ≈ 0.083 m 이지만, 11 km 에서는 0.28 m, 20 km 에서는 1.16 m 입니다. 높이 올라가면 같은 고도 차이에 해당하는 압력 차이가 작아지므로, <b>같은 센서 오차가 더 큰 고도 오차</b>가 됩니다. 고고도 항공기의 고도 분리(RVSM 등)가 엄격한 정확도를 요구하는 이유입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="adc-dhdp" role="img" aria-label="고도에 따른 압력 오차의 고도 오차 환산 그래프"></svg>
+    <div class="ctl">
+      <label>정압 오차 <input type="range" id="adc-pe" min="1" max="50" step="1" value="10" data-out="#adc-peo" data-unit=" Pa"><output id="adc-peo"></output></label>
+      <label>고도 <input type="range" id="adc-ph" min="0" max="20000" step="500" value="11000" data-out="#adc-pho" data-unit=" m"><output id="adc-pho"></output></label>
+    </div>
+    <figcaption><b>그림 3.</b> 고도에 따른 |dh/dp|(검정, 왼쪽 눈금 m/Pa)와, 선택한 정압 오차가 만드는 고도 오차(주황, 오른쪽 눈금 m). 11 km 위에서는 온도가 일정해 지수적으로 커집니다.</figcaption>
+  </figure>
+  <p>속도도 같은 방식으로 봅니다. 저속에서 dV/dq<sub>c</sub> ≈ 1/(ρ<sub>0</sub> V) 이므로 10 Pa 오차는 50 m/s 에서 0.16 m/s, 150 m/s 에서 0.05 m/s 입니다. <b>저속일수록 같은 압력 오차가 큰 속도 오차</b>가 됩니다 — 이착륙 속도에서 대기자료가 가장 까다롭습니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>오차 요인 (교육용 예, 5 km 순항)</th><th class="num">정압 오차</th><th class="num">고도 환산</th><th>줄이는 방법</th></tr></thead>
+    <tbody>
+      <tr><th>센서 정확도 (온도 · 노화 포함)</th><td class="num">±10 Pa</td><td class="num">±1.4 m</td><td>센서별 교정, 온도 보상, 주기 점검</td></tr>
+      <tr class="hot"><th>위치오차 보정 잔여분</th><td class="num">±40 Pa</td><td class="num">±5.5 m</td><td>비행시험으로 보정표 정밀화</td></tr>
+      <tr><th>공압 관로 지연 (상승 중)</th><td class="num">λ·ḣ 에 해당</td><td class="num">0.2 s × 10 m/s = 2 m</td><td>관로 짧게, ADM 사용, 지연 보상</td></tr>
+      <tr><th>양자화 · 계산 반올림</th><td class="num">±1 Pa</td><td class="num">±0.1 m</td><td>충분한 비트 수</td></tr>
+      <tr><th>합 (제곱합 제곱근)</th><td class="num">≈ ±41 Pa</td><td class="num">≈ ±6 m</td><td>가장 큰 항부터</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="vs">
+  <h2 data-short="승강률 필터">승강률 — 미분, 필터, 그리고 관성 보완</h2>
+  <p>승강률은 기압고도를 시간으로 미분한 값입니다. 문제는 <b>미분이 잡음을 키운다</b>는 것입니다. 압력 센서의 잡음 ±1 m 가 0.05 초 간격으로 오가면 미분값은 ±40 m/s 로 출렁입니다. 그래서 저역 필터를 거는데, 필터는 반드시 <b>지연</b>을 만듭니다. 기존 승강계(VSI)가 몇 초 늦게 반응하던 이유입니다.</p>
+  <p>해결책은 다른 원리의 센서를 섞는 것입니다. 수직 가속도(INS 의 가속도계에서 중력을 뺀 값)를 적분하면 빠른 변화를 즉시 보지만 바이어스로 떠내려갑니다. 기압 승강률은 느리지만 장기적으로 맞습니다. 둘을 <b>상보 필터</b>로 섞으면 빠르고 매끄러운 승강률이 됩니다. 이것을 <b>기압-관성 혼합</b>(baro-inertial) 승강률이라 합니다. 반대로 관성항법의 수직 채널은 혼자서는 발산하므로, 기압고도가 관성 고도를 잡아 줍니다(→ <a href="ins-mech.html">관성항법 계산</a>).</p>
+  <div class="eq c"><span class="fr"><span>d<i>v̂</i></span><span>d<i>t</i></span></span> = <i>a</i><sub>z,관성</sub> + ( <i>ḣ</i><sub>기압</sub> − <i>v̂</i> ) / τ<span class="lb">느린 성분은 기압에서, 빠른 성분은 가속도에서</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="adc-vs" role="img" aria-label="기압 미분 승강률, 저역 필터, 기압-관성 혼합 비교"></svg>
+    <div class="ctl">
+      <label>필터 시정수 τ <input type="range" id="adc-tau" min="0.3" max="4" step="0.1" value="1.5" data-out="#adc-tauo" data-fmt="1" data-unit=" s"><output id="adc-tauo"></output></label>
+      <span class="g">τ 를 키우면 저역 필터는 매끄럽지만 더 늦어짐</span>
+    </div>
+    <figcaption><b>그림 4.</b> 3 초에 상승을 시작해 10 m/s 로 오른 뒤 9 초에 수평 비행으로 돌아오는 경우. 회색 점선은 실제 승강률, 회색 실선은 기압고도를 그대로 미분한 값, 검정은 저역 필터(지연), 주황은 기압-관성 혼합(가속도계 바이어스 0.05 m/s² 포함). 14 초마다 다시 그립니다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">비행제어에서의 의미</span><p>고도 유지 루프에 지연된 승강률을 쓰면 위상 지연이 커져 고도가 출렁입니다(→ <a href="frequency.html">주파수영역 해석</a>). 그래서 FLCC 는 ADC 의 승강률 대신 INS 의 수직속도나 기압-관성 혼합 값을 쓰는 경우가 많고, 어떤 값을 쓰는지가 인터페이스 문서에 명시되어야 합니다.</p></div>
+</section>
+
+<section id="bus">
+  <h2 data-short="출력 버스·유효성">출력 버스와 유효성 비트</h2>
+  <p>ADC 출력은 보통 ARINC 429 같은 디지털 버스로 나갑니다(→ <a href="databus.html">데이터버스</a>). ARINC 429 는 32 비트 단어 하나에 값 하나를 담고, 단어 맨 앞 8 비트의 <b>레이블</b>(8진수)로 그 값이 무엇인지 표시합니다. 그리고 단어마다 <b>SSM</b>(Sign/Status Matrix) 2 비트로 값의 상태를 함께 보냅니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 300" id="adc-word" role="img" aria-label="ARINC 429 32비트 단어 구성"></svg>
+    <figcaption><b>그림 5.</b> ARINC 429 BNR(2진수) 단어의 구성 예. 기압고도라면 레이블 203(8진), 데이터 영역에 2의 보수 고도값, SSM 에 상태가 들어갑니다. 비트 번호 · 분해능은 레이블마다 장비 문서(ICD)가 정합니다.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card"><span class="no">레이블 예 (8진)</span><h4>대기자료 단어</h4><ul><li>203 — 기압고도</li><li>204 — 기압 보정 고도</li><li>205 — 마하수</li><li>206 — CAS</li><li>210 — TAS</li><li>211 — TAT · 212 — 승강률 · 213 — SAT</li></ul><p class="g">일반적으로 알려진 배정의 예. 실제 사용 레이블은 장비 ICD 를 따름.</p></div>
+    <div class="card hl"><span class="no">SSM (BNR)</span><h4>상태 2 비트</h4><ul><li>11 — 정상 동작 (Normal Operation)</li><li>01 — 계산 불가 (No Computed Data)</li><li>10 — 기능 시험 (Functional Test)</li><li>00 — 고장 경고 (Failure Warning)</li></ul><p class="g">"계산 불가"는 장비는 정상인데 지금 값이 없음(예: 지상에서 속도 하한 이하).</p></div>
+  </div>
+  <p>수신 쪽(FLCC)은 값만 읽으면 안 되고, <b>SSM · 패리티 · 갱신 주기(신선도)</b>를 함께 확인해야 합니다. 정해진 시간 안에 새 단어가 오지 않으면 값이 정상이어도 오래된 데이터이므로 무효로 봐야 합니다(장표 P17 의 측정 후 경과시간). 출력 주기는 교육용 대표값으로 고도 · 속도 16 – 32 Hz, 온도 2 – 8 Hz 수준입니다.</p>
+</section>
+
+<section id="mon">
+  <h2 data-short="감시">감시 — 다중 ADC 비교와 합리성 검사</h2>
+  <p>대기자료는 막힘 · 결빙처럼 <b>그럴듯하게 틀리는</b> 고장이 많아, 여러 겹의 감시를 둡니다(→ <a href="redundancy.html">이중화 · 고장관리</a>).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>검사</th><th>무엇을 보나 (교육용 예)</th><th>잡는 고장</th></tr></thead>
+    <tbody>
+      <tr><th>범위</th><td>압력 · 온도 · 계산값이 물리적으로 가능한 범위 안인가 (예: CAS 0 – 450 kt, TAT −80 – +90 °C)</td><td>센서 단선 · 단락, 계산 오류</td></tr>
+      <tr><th>변화율</th><td>한 주기 사이 변화가 기체가 낼 수 있는 값 이하인가 (예: |ḣ| 가 수백 m/s 면 이상)</td><td>잡음 스파이크, 순간 끊김</td></tr>
+      <tr class="hot"><th>다중 비교</th><td>ADC 2 – 3 대의 같은 출력 차이가 문턱 이하인가. 3 대면 중간값 선택</td><td>한 계통의 독립 고장</td></tr>
+      <tr><th>상호 일관성</th><td>TAT ≥ SAT, 기압고도 변화 ≈ GNSS · 관성 수직 변화, CAS ≈ 지상속도 ± 최대 바람, 진 α ≈ θ − γ, 피토 히터 전류 정상</td><td>막힘 · 결빙 같은 공통원인 고장</td></tr>
+      <tr><th>공지 논리</th><td>지상에서는 속도 하한 아래 값을 계산 불가로 처리</td><td>저속 · 정지 시 무의미한 값</td></tr>
+    </tbody>
+  </table></div>
+  <div class="key">다중 비교는 <em>서로 다르게 틀릴 때</em>만 고장을 찾습니다. 같은 결빙에 같이 막히면 모두 같은 값을 내므로, <em>다른 원리</em>(관성 · GNSS)와의 비교가 마지막 방어선입니다.</div>
+</section>
+
+<section id="ads">
+  <h2 data-short="대기자료계통 구성">대기자료계통(ADS) 구성 — ADC 와 ADM</h2>
+  <p>센서와 계산기를 어디에 둘지에 따라 계통 구성이 달라집니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" role="img" aria-label="중앙 ADC 방식과 ADM 분산 방식 비교">
+      <text class="tx-b" x="30" y="36">A. 중앙 ADC — 공압 관로를 길게</text>
+      <path class="bx soft" d="M40 150 C40 100 80 80 140 78 H460 V222 H140 C80 220 40 200 40 150 Z"/>
+      <circle class="dot" cx="70" cy="120" r="8"/><text class="tx-s" x="84" y="112">피토</text>
+      <circle class="dot t" cx="110" cy="190" r="7"/><text class="tx-s" x="122" y="206">정압공</text>
+      <path class="ln o" d="M70 128 V250 H330 V280"/>
+      <path class="ln t" d="M110 197 V240 H344 V280"/>
+      <rect class="bx" x="290" y="280" width="140" height="60"/><text class="tx-b mid" x="360" y="308">ADC</text><text class="tx-s mid" x="360" y="328">센서 + 계산</text>
+      <text class="tx-s" x="150" y="270">관로 수 m</text>
+      <path class="ln ar" d="M430 310 H470"/><text class="tx-s" x="440" y="296">버스</text>
+      <text class="tx-s" x="40" y="372">관로: 지연 · 누설 · 수분 응결 · 무게</text>
+      <text class="tx-b" x="530" y="36">B. ADM — 센서 옆 소형 모듈</text>
+      <path class="bx soft" d="M540 150 C540 100 580 80 640 78 H960 V222 H640 C580 220 540 200 540 150 Z"/>
+      <circle class="dot" cx="570" cy="120" r="8"/><text class="tx-s" x="584" y="112">피토</text>
+      <circle class="dot t" cx="610" cy="190" r="7"/><text class="tx-s" x="622" y="206">정압공</text>
+      <rect class="bx o" x="640" y="100" width="70" height="36"/><text class="tx-s mid" x="675" y="124">ADM</text>
+      <rect class="bx t" x="680" y="166" width="70" height="36"/><text class="tx-s mid" x="715" y="190">ADM</text>
+      <path class="ln o" d="M578 120 H640"/><path class="ln t" d="M617 190 H680"/>
+      <path class="ln d" d="M710 118 H800 V280 M750 184 H800"/>
+      <rect class="bx" x="760" y="280" width="190" height="60"/><text class="tx-b mid" x="855" y="306">ADIRU / FLCC</text><text class="tx-s mid" x="855" y="326">계산 (관성과 한 상자)</text>
+      <text class="tx-s" x="812" y="250">디지털 버스</text>
+      <text class="tx-s" x="540" y="372">관로 수십 cm — 압력을 바로 디지털로</text>
+    </svg>
+    <figcaption><b>그림 6.</b> 대기자료계통 구성 두 가지(개념도). A 는 압력을 관으로 끌어와 한 상자에서 재고 계산합니다. B 는 프로브 바로 옆의 ADM(Air Data Module)이 압력을 디지털 값으로 바꿔 버스로 보내고, 계산은 관성장치와 합친 ADIRU 나 FLCC 가 합니다.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card"><span class="no">A. 중앙 ADC</span><h4>장점 · 단점</h4><ul><li>센서 · 계산이 한 상자 — 교체 · 시험 쉬움</li><li>긴 관로: 압력 지연(상승 · 강하 중 고도 지연), 누설 점검, 수분 응결 · 결빙, 무게</li></ul></div>
+    <div class="card t"><span class="no">B. ADM 분산</span><h4>장점 · 단점</h4><ul><li>관로가 짧아 지연 · 누설 작음, 배선만 길어짐</li><li>센서 모듈이 많아져 관리 대상 증가, 모듈은 혹독한 환경(온도 · 진동)에 놓임</li><li>관성 계산과 묶은 ADIRU 로 기압-관성 혼합이 자연스러움</li></ul></div>
+  </div>
+  <p>더 나아가 프로브 · 압력센서 · 계산기를 프로브 하나에 넣은 <b>스마트 프로브</b>(다기능 프로브)도 있습니다. 어느 구성이든 비행제어 입장에서는 대기자료가 <b>몇 개의 독립된 경로</b>로 들어오는지, 경로들이 공통 요소(같은 정압공, 같은 전원)를 공유하지 않는지가 핵심입니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>ADC 가 모두 고장 나면 비행제어는 어떻게 되나요?</summary><div><p>대기자료가 무효가 되면 게인 스케줄은 미리 정한 고정 게인(대개 넓은 영역에서 안정하도록 보수적으로 잡은 값)으로 바뀌고, 받음각 보호 같은 대기자료 의존 기능은 꺼지거나 단순 모드로 전환됩니다. 이 전환이 어떤 조건에서 어떻게 일어나는지가 고장관리 요구사항의 핵심이며, 고장주입 시험으로 확인합니다(→ <a href="fault-injection.html">고장주입</a>).</p></div></details>
+  <details><summary>승강률은 왜 실제보다 늦게 나오나요?</summary><div><p>기압고도를 미분하면 잡음이 커지므로 저역 필터를 거는데, 필터가 지연을 만듭니다. 여기에 긴 공압 관로의 지연이 더해집니다. 가속도계를 섞는 기압-관성 혼합을 쓰면 지연을 크게 줄일 수 있습니다(그림 4).</p></div></details>
+  <details><summary>ADC 계산을 FLCC 안에서 직접 하면 안 되나요?</summary><div><p>할 수 있고, 실제로 ADM 구성에서는 압력값만 받아 FLCC 나 ADIRU 가 계산하기도 합니다. 다만 위치오차 보정표처럼 기체 형상에 묶인 정보와 센서 교정 정보를 어디서 관리할지, 계산 소프트웨어의 설계보증수준(DAL)을 어떻게 맞출지가 함께 결정되어야 합니다(→ <a href="dev-standards.html">개발 표준</a>).</p></div></details>
+  <details><summary>기압고도와 GNSS 고도의 차이로 고장을 찾을 수 있나요?</summary><div><p>절대값 비교는 어렵습니다. 그날 대기가 표준과 다르면 수백 m 차이가 정상이기 때문입니다. 대신 <b>변화량</b>을 비교합니다 — 짧은 시간 동안의 고도 변화는 둘이 거의 같아야 하므로, 정압공이 막혀 기압고도가 멈췄는데 GNSS 고도는 변하면 이상으로 판단할 수 있습니다.</p></div></details>
+  <details><summary>SSM 이 "계산 불가"인데 값은 들어와 있으면 어떻게 하나요?</summary><div><p>값을 쓰지 않습니다. SSM 이 정상이 아닌 단어의 데이터 영역은 의미가 정의되지 않으므로, 수신 측은 마지막 유효값 유지 · 대체 소스 전환 · 기능 비활성 중 요구사항이 정한 처리를 합니다. 이 처리를 하지 않아 0 이나 쓰레기 값을 그대로 쓴 사례가 시험에서 자주 발견됩니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+
+  /* ---- 그림 1 : 계산 흐름 ---- */
+  (function(){
+    var svg = document.getElementById('adc-flow');
+    var cols = {A: [20, 140], B: [210, 180], C: [440, 170], D: [660, 150]};
+    var rows = [30, 130, 230, 330, 430], H = 62;
+    var OX = 860, OW = 125;
+    function box(c, r, title, val, cls){
+      var x = cols[c][0], w = cols[c][1], y = rows[r];
+      E('rect', {x: x, y: y, width: w, height: H, 'class': 'bx' + (cls ? ' ' + cls : '')}, svg);
+      T(svg, x + w / 2, y + 26, title, 'tx-b mid'); T(svg, x + w / 2, y + 48, val, 'tx-s mid');
+    }
+    function R(c){ return cols[c][0] + cols[c][1]; }
+    function L(c){ return cols[c][0]; }
+    function M(c){ return cols[c][0] + cols[c][1] / 2; }
+    function Y(r){ return rows[r] + H / 2; }
+    var paths = [
+      ['t', [[R('A'), Y(0)], [L('B'), Y(0)]]],
+      ['t', [[R('B'), Y(0)], [L('C'), Y(0)]]],
+      ['t', [[R('C'), Y(0)], [L('D'), Y(0)]]],
+      ['t', [[R('D'), Y(0)], [OX, Y(0)]]],
+      ['t', [[M('B') - 40, rows[0] + H], [M('B') - 40, rows[1]]]],
+      ['o', [[R('A'), Y(1)], [L('B'), Y(1)]]],
+      ['o', [[R('B'), Y(1)], [L('C'), Y(1)]]],
+      ['o', [[R('C'), Y(1)], [OX, Y(1)]]],
+      ['o', [[M('B'), rows[1] + H], [M('B'), rows[2]]]],
+      ['o', [[R('B'), Y(2)], [L('C'), Y(2)]]],
+      ['o', [[R('C'), Y(2)], [L('D'), Y(2)]]],
+      ['o', [[R('D'), Y(2)], [OX, Y(2)]]],
+      ['k', [[R('A'), Y(3)], [M('C'), Y(3)], [M('C'), rows[2] + H]]],
+      ['g', [[R('A'), Y(4)], [L('B'), Y(4)]]],
+      ['g', [[R('B'), Y(4)], [OX, Y(4)]]],
+      ['o', [[M('B') + 50, rows[2] + H], [M('B') + 50, rows[4]]]]
+    ];
+    var cls = {t: 'ln t', o: 'ln o', k: 'ln', g: 'ln g'}, dcls = {t: 'dot t', o: 'dot', k: 'dot k', g: 'dot k'};
+    var movers = [];
+    paths.forEach(function(p){
+      var d = p[1].map(function(q, i){ return (i ? 'L' : 'M') + q[0] + ' ' + q[1]; }).join(' ');
+      E('path', {d: d, 'class': cls[p[0]] + ' ar'}, svg);
+      var len = 0, seg = [];
+      for(var i = 1; i < p[1].length; i++){ var l = Math.hypot(p[1][i][0] - p[1][i - 1][0], p[1][i][1] - p[1][i - 1][1]); seg.push(l); len += l; }
+      for(var k = 0; k < 2; k++) movers.push({pts: p[1], seg: seg, len: len, off: k / 2, el: E('circle', {r: 6, 'class': dcls[p[0]], style: p[0] === 'g' ? 'fill:var(--grey)' : ''}, svg)});
+    });
+    /* 반복 점선 : 마하 → 위치오차 */
+    E('path', {d: 'M' + (L('C') + 20) + ' ' + rows[2] + ' C' + (L('C') + 10) + ' 110 ' + (R('B') - 10) + ' 110 ' + (R('B') - 30) + ' ' + (rows[0] + H), 'class': 'ln g d ar'}, svg);
+    T(svg, L('C') - 6, 116, '반복', 'tx-s end');
+    box('A', 0, 'pₛ 센서', '53,716 Pa', 't');
+    box('B', 0, '위치오차 보정', 'ΔP(M, α, 형상)');
+    box('C', 0, '기압고도 Hp', '5,000 m');
+    box('D', 0, '승강률', '미분 + 필터');
+    box('A', 1, 'pₜ 센서', '68,484 Pa', 'o');
+    box('B', 1, 'qc = pₜ − pₛ', '14,464 Pa');
+    box('C', 1, 'CAS', '150.0 m/s');
+    box('B', 2, '마하 ← qc / pₛ', '0.592');
+    box('C', 2, 'SAT', '255.6 K');
+    box('D', 2, 'TAS = M·a', '189.8 m/s');
+    box('A', 3, 'TAT 프로브', '273.2 K');
+    box('A', 4, 'α 베인', '국부 5.5°');
+    box('B', 4, '국부 α → 진 α', 'k·α + α₀ = 3.6°');
+    T(svg, M('C') + 10, Y(3) - 8, 'SAT = TAT / (1 + 0.2 r M²)', 'tx-s');
+    /* 출력 버스 */
+    E('rect', {x: OX, y: 20, width: OW, height: 480, 'class': 'bx o'}, svg);
+    T(svg, OX + OW / 2, Y(3) - 4, '출력 버스', 'tx-b mid');
+    T(svg, OX + OW / 2, Y(3) + 18, '+ 상태 비트', 'tx-s mid');
+    T(svg, OX + 10, Y(0) + 26, '고도 · 승강률', 'tx-s');
+    T(svg, OX + 10, Y(1) + 26, 'CAS', 'tx-s');
+    T(svg, OX + 10, Y(2) + 26, 'M · SAT · TAS', 'tx-s');
+    T(svg, OX + 10, Y(4) + 26, '진 α', 'tx-s');
+    T(svg, 20, 522, '형상 · QNH · 공지 신호 → 보정 블록들 (생략)', 'tx-s');
+    function at(m, f){
+      var d = f * m.len;
+      for(var i = 0; i < m.seg.length; i++){ if(d <= m.seg[i] || i === m.seg.length - 1){ var u = Math.min(1, d / m.seg[i]), a = m.pts[i], b = m.pts[i + 1]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; } d -= m.seg[i]; }
+    }
+    DP.anim(svg, function(t){
+      movers.forEach(function(m){ var f = ((t * 70 / Math.max(m.len, 60)) * 0.5 + m.off) % 1, p = at(m, f); m.el.setAttribute('cx', p[0].toFixed(1)); m.el.setAttribute('cy', p[1].toFixed(1)); });
+    });
+  })();
+
+  /* ---- 그림 3 : dh/dp ---- */
+  (function(){
+    var svg = document.getElementById('adc-dhdp'), pe = document.getElementById('adc-pe'), ph = document.getElementById('adc-ph');
+    var P0 = 101325, T0 = 288.15, LR = 0.0065, G = 9.80665, RA = 287.053, NX = G / (RA * LR);
+    function isa(h){ var Tk, p; if(h <= 11000){ Tk = T0 - LR * h; p = P0 * Math.pow(Tk / T0, NX); } else { Tk = 216.65; p = 22632.06 * Math.exp(-G * (h - 11000) / (RA * Tk)); } return {T: Tk, p: p, rho: p / (RA * Tk)}; }
+    function k(h){ return 1 / (isa(h).rho * G); }
+    var X0 = 100, X1 = 860, Y0 = 320, Y1 = 40, HM = 20000, KM = 1.2, EM = 60;
+    function X(h){ return X0 + h / HM * (X1 - X0); }
+    function YK(v){ return Y0 - v / KM * (Y0 - Y1); }
+    function YE(v){ return Y0 - Math.min(v, EM) / EM * (Y0 - Y1); }
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0 + ' H' + X1 + ' V' + Y1, 'class': 'axis'}, svg);
+    [0, 0.4, 0.8, 1.2].forEach(function(v){ E('path', {d: 'M' + X0 + ' ' + YK(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, YK(v) + 5, v.toFixed(1), 'tx-s end'); });
+    var eT = [0, 20, 40, 60].map(function(v){ return T(svg, X1 + 10, YE(v) + 5, '', 'tx-s tx-o'); });
+    for(var h = 0; h <= HM; h += 5000){ E('path', {d: 'M' + X(h) + ' ' + Y0 + ' v8', 'class': 'axis'}, svg); T(svg, X(h), Y0 + 28, (h / 1000) + ' km', 'tx-s mid'); }
+    T(svg, X0 - 10, 26, 'm/Pa', 'tx-s end'); T(svg, X1 + 10, 26, '고도 오차 m', 'tx-s tx-o');
+    var d = '';
+    for(var i = 0; i <= 200; i++){ var hh = HM * i / 200; d += (i ? 'L' : 'M') + X(hh).toFixed(1) + ' ' + YK(k(hh)).toFixed(1); }
+    E('path', {d: d, 'class': 'pl'}, svg);
+    E('path', {d: 'M' + X(11000) + ' ' + Y1 + ' V' + Y0, 'class': 'ln g d'}, svg);
+    T(svg, X(11000) - 8, Y1 + 16, '대류권계면', 'tx-s end');
+    var pe_ = E('path', {'class': 'pl o'}, svg);
+    var cur = E('path', {'class': 'ln t d'}, svg), dot = E('circle', {r: 7, 'class': 'dot t'}, svg);
+    var r1 = T(svg, X0 + 20, 70, '', 'tx-b'), r2 = T(svg, X0 + 20, 96, '', 'tx-b tx-o');
+    function up(){
+      var e = +pe.value, h0 = +ph.value, s = '';
+      var need = e * k(HM), em = [3, 6, 9, 15, 30, 45, 60, 90].filter(function(c){ return c >= need; })[0] || 90; EM = em;
+      eT.forEach(function(t, i){ t.textContent = String(Math.round(em * i / 3)); t.setAttribute('y', YE(em * i / 3) + 5); });
+      for(var i = 0; i <= 200; i++){ var hh = HM * i / 200; s += (i ? 'L' : 'M') + X(hh).toFixed(1) + ' ' + YE(e * k(hh)).toFixed(1); }
+      pe_.setAttribute('d', s);
+      cur.setAttribute('d', 'M' + X(h0) + ' ' + Y1 + ' V' + Y0);
+      dot.setAttribute('cx', X(h0)); dot.setAttribute('cy', YE(e * k(h0)));
+      r1.textContent = (h0 / 1000).toFixed(1) + ' km 에서 1 Pa = ' + k(h0).toFixed(3) + ' m';
+      r2.textContent = '정압 오차 ' + e + ' Pa → 고도 오차 ' + (e * k(h0)).toFixed(1) + ' m';
+    }
+    pe.addEventListener('input', up); ph.addEventListener('input', up); up();
+  })();
+
+  /* ---- 그림 4 : 승강률 ---- */
+  (function(){
+    var svg = document.getElementById('adc-vs'), tin = document.getElementById('adc-tau');
+    var X0 = 80, X1 = 960, Y0 = 240, SC = 8, TW = 14;
+    function X(t){ return X0 + t / TW * (X1 - X0); }
+    function Y(v){ return Y0 - Math.max(-12, Math.min(22, v)) * SC; }
+    E('path', {d: 'M' + X0 + ' ' + Y(22) + ' V' + Y(-12) + ' M' + X0 + ' ' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    [-10, 0, 10, 20].forEach(function(v){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(v) + 5, v + '', 'tx-s end'); });
+    for(var s = 2; s <= TW; s += 2) T(svg, X(s), Y(-12) + 24, s + ' s', 'tx-s mid');
+    T(svg, X0 - 10, Y(22) - 10, 'm/s', 'tx-s end');
+    var pT = E('path', {'class': 'pl g'}, svg), pR = E('path', {'class': 'pl', style: 'stroke:var(--grey);stroke-width:1.2;opacity:.7'}, svg);
+    var pL = E('path', {'class': 'pl'}, svg), pC = E('path', {'class': 'pl o', style: 'stroke-width:3.2'}, svg);
+    var lg = [[X0 + 20, '실제', 'pl g', ''], [X0 + 130, '기압 미분(원시)', 'pl', 'stroke:var(--grey);stroke-width:1.2'], [X0 + 330, '저역 필터', 'pl', ''], [X0 + 480, '기압-관성 혼합', 'pl o', '']];
+    lg.forEach(function(l){ E('path', {d: 'M' + l[0] + ' 22 h34', 'class': l[2], style: l[3]}, svg); T(svg, l[0] + 42, 28, l[1], 'tx-s'); });
+    var lagT = T(svg, X1, 56, '', 'tx-b end');
+    function vTrue(t){ var a = 0; if(t > 3) a += 10 * (1 - Math.exp(-(t - 3) / 0.5)); if(t > 9) a -= 10 * (1 - Math.exp(-(t - 9) / 0.5)); return a; }
+    function rnd(){ return (Math.random() + Math.random() + Math.random() - 1.5) * 2; }
+    var pts = [], last = -1, hT = 0, hBprev = 0, vL = 0, vC = 0, acc = 0, lastSample = 0, raw = 0;
+    DP.anim(svg, function(t, dt){
+      var tc = t % TW;
+      if(tc < last || t === 0){ pts = []; hT = 0; hBprev = 0; vL = 0; vC = 0; lastSample = 0; raw = 0; }
+      last = tc;
+      var tau = +tin.value;
+      if(dt > 0){
+        var n = Math.ceil(dt / 0.005), h = dt / n;
+        for(var k = 0; k < n; k++){
+          var tt = tc - dt + (k + 1) * h, v = vTrue(tt);
+          hT += v * h;
+          var az = (vTrue(tt + 1e-3) - vTrue(tt - 1e-3)) / 2e-3 + 0.05;
+          if(tt - lastSample >= 0.05){ var hB = hT + 0.15 * rnd(); raw = (hB - hBprev) / (tt - lastSample); hBprev = hB; lastSample = tt; }
+          vL += h * (raw - vL) / tau;
+          vC += h * (az + (raw - vC) / tau);
+        }
+        pts.push([tc, vTrue(tc), raw, vL, vC]);
+      }
+      var d = ['', '', '', ''];
+      pts.forEach(function(p, i){ var x = X(p[0]).toFixed(1); for(var j = 0; j < 4; j++) d[j] += (i ? 'L' : 'M') + x + ' ' + Y(p[j + 1]).toFixed(1); });
+      pT.setAttribute('d', d[0]); pR.setAttribute('d', d[1]); pL.setAttribute('d', d[2]); pC.setAttribute('d', d[3]);
+      lagT.textContent = '저역 필터 63 % 도달 지연 ≈ τ = ' + tau.toFixed(1) + ' s';
+    });
+  })();
+
+  /* ---- 그림 5 : ARINC 429 단어 ---- */
+  (function(){
+    var svg = document.getElementById('adc-word');
+    var X0 = 40, W = 920 / 32, Y = 90, H = 56;
+    var fields = [[32, 32, 'P', '', 'bx'], [30, 31, 'SSM', '상태', 'bx fo'], [29, 29, '±', '', 'bx'], [11, 28, '데이터 (2진수, 2의 보수)', '예: 고도 값', 'bx'], [9, 10, 'SDI', '출처', 'bx'], [1, 8, '레이블', '8진 203', 'bx ft']];
+    function xb(b){ return X0 + (32 - b) * W; }
+    fields.forEach(function(f){
+      var x = xb(f[1]), w = (f[1] - f[0] + 1) * W;
+      E('rect', {x: x, y: Y, width: w, height: H, 'class': f[4]}, svg);
+      var dark = f[4] !== 'bx';
+      T(svg, x + w / 2, Y + 26, f[2], 'tx-b mid' + (dark ? ' tx-w' : ''));
+      if(f[3]) T(svg, x + w / 2, Y + 46, f[3], 'tx-s mid' + (dark ? ' tx-w' : ''));
+    });
+    for(var b = 1; b <= 32; b++){ E('path', {d: 'M' + xb(b) + ' ' + (Y + H) + ' v6', 'class': 'ln th'}, svg); if(b === 1 || b === 8 || b === 9 || b === 11 || b === 28 || b === 29 || b === 30 || b === 32) T(svg, xb(b) + W / 2, Y + H + 26, String(b), 'tx-s mid'); }
+    T(svg, X0, Y - 20, '비트 번호 (오른쪽이 1 — 레이블이 먼저 전송됨) · P = 홀수 패리티 · ± = 부호', 'tx-s');
+    T(svg, X0, 220, '레이블 = "무엇"  ·  데이터 = "얼마"  ·  SSM = "믿어도 되나"', 'tx-b');
+    T(svg, X0, 252, '수신 측은 레이블로 골라내고, SSM · 패리티 · 갱신 주기를 확인한 뒤에만 데이터를 쓴다.', 'tx-s');
+  })();
+})();
+</script>
+</body>
+</html>

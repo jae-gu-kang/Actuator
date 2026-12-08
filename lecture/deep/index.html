@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>심화 자료 목록 — 비행제어 개론</title>
+<meta name="description" content="비행제어 개론 강의의 심화 자료 — 질문이 나오면 눌러서 들어가는 원리 설명 페이지 모음">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="index">
+<div class="dp-list">
+  <h1>심화 자료</h1>
+  <p class="lead">발표 흐름에는 없는 부가 자료입니다. 강의 중 질문이 나오면 장표 아래쪽 <b>심화 ↗</b> 링크로 들어가고, 「강의로 돌아가기」(또는 Esc)로 같은 장 · 같은 단계로 돌아옵니다. 주황 테두리는 지금 보던 장과 연결된 주제입니다.</p>
+  <div id="groups"></div>
+</div>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var esc = DP.esc, here = decodeURIComponent((location.hash || '').slice(1));
+  var root = document.getElementById('groups');
+  [1, 2, 3].forEach(function(g){
+    var ts = DEEP_TOPICS.filter(function(t){ return t.g === g; });
+    if(!ts.length) return;
+    var h = document.createElement('h2'); h.textContent = DEEP_GROUPS[g]; root.appendChild(h);
+    var c = document.createElement('div'); c.className = 'cards'; root.appendChild(c);
+    ts.forEach(function(t){
+      var a = document.createElement('a');
+      a.className = 'dp-card' + (here && t.slides.indexOf(here) >= 0 ? ' here' : '');
+      a.href = t.id + '.html';
+      a.innerHTML = '<b>' + esc(t.title) + '</b><span>' + esc(t.sub) + '</span><div class="ps">' + t.slides.map(function(s){ return '<i>' + esc(s) + '</i>'; }).join('') + '</div>';
+      c.appendChild(a);
+    });
+  });
+  var first = document.querySelector('.dp-card.here');
+  if(first) first.scrollIntoView({block: 'center'});
+})();
+</script>
+</body>
+</html>

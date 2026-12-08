@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>항공 데이터버스와 시간동기 — 비행제어 개론 심화</title>
+<meta name="description" content="ARINC 429 · MIL-STD-1553B · RS-422 · CAN · AFDX, 데이터 무결성, PPS · IRIG-B · PTP 시간동기와 타임스탬프">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="databus" data-rel="realtime,redundancy,xils">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>항공 데이터버스와 시간동기</h1>
+  <p class="lead">FLCC 는 센서, 항법장비, 작동기와 <b>데이터버스</b>로 이야기합니다. 항공용 버스는 빠른 것보다 <b>정해진 시간에 틀림없이 도착하는 것</b>이 더 중요합니다. 이 페이지는 대표 버스 다섯 가지의 구조와 차이, 받은 데이터를 믿어도 되는지 확인하는 방법, 그리고 장비들의 시계를 맞추는 <b>시간동기</b>와 <b>타임스탬프</b>를 그림으로 설명합니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 표준 버스인가">왜 표준 버스인가</h2>
+  <p>장비가 두세 개일 때는 장비마다 전선을 따로 뽑아 연결해도 됩니다. 그런데 항공기 한 대에는 수십 – 수백 개의 장비가 있고, 신호는 수천 개입니다. 신호마다 전선을 깔면 무게와 커넥터 핀이 감당할 수 없이 늘어납니다. 그래서 <b>여러 신호를 한 쌍의 선에 차례로 실어 보내는</b> 직렬 데이터버스를 씁니다.</p>
+  <p>버스를 쓰기로 했다면, 왜 굳이 "항공 표준" 버스일까요? 일반 사무실 네트워크와 비행제어 버스는 요구가 다릅니다.</p>
+  <div class="grid4">
+    <div class="card hl"><span class="no">1</span><h4>결정성</h4><p>언제 보내고 언제 도착하는지 <b>최악의 경우까지</b> 미리 계산할 수 있어야 합니다. "대체로 빠르다"는 부족합니다.</p></div>
+    <div class="card"><span class="no">2</span><h4>무결성</h4><p>잡음 · 고장으로 비트가 바뀌거나, 장비가 멈춰 같은 값을 반복해도 <b>받는 쪽이 알아챌 수</b> 있어야 합니다.</p></div>
+    <div class="card"><span class="no">3</span><h4>이중화</h4><p>선 하나가 끊겨도 통신이 이어지도록 <b>버스 두 벌</b>(A/B) 같은 구조가 표준 안에 들어 있습니다.</p></div>
+    <div class="card t"><span class="no">4</span><h4>검증된 부품</h4><p>송수신 칩, 커넥터, 시험 장비, 인증 자료가 이미 쌓여 있어 <b>개발 · 인증 부담</b>이 줄어듭니다.</p></div>
+  </div>
+  <p>그리고 표준 버스가 정해 주는 것은 <b>전기 신호와 전송 규칙</b>까지입니다. 그 위에 "이 워드의 이 비트가 피치각이고, 단위는 deg, 기수 올림이 +, 주기는 몇 ms, 최대 지연은 몇 ms" 를 정하는 것은 장표 P17 의 <b>ICD(인터페이스 통제문서)</b>입니다. 버스는 도로, ICD 는 화물 목록이라고 생각하시면 됩니다. 버스가 멀쩡해도 ICD 가 어긋나면 시스템은 오동작합니다.</p>
+  <div class="key">항공 데이터버스의 핵심은 속도가 아니라 <em>결정성 · 무결성 · 이중화</em>입니다. 무엇을 실어 보내는지는 <em>ICD</em> 가 정합니다.</div>
+</section>
+
+<section id="a429">
+  <h2 data-short="ARINC 429">ARINC 429 — 한 방향, 한 송신기</h2>
+  <p>ARINC 429 는 민간 항공기에서 수십 년 동안 가장 널리 쓰인 버스입니다. 규칙이 아주 단순합니다.</p>
+  <ul>
+    <li><b>단방향</b>: 한 쌍의 꼬인 차폐선에 <b>송신기는 하나</b>, 수신기는 <b>최대 20개</b>까지 매달립니다. 거꾸로 보내려면 선을 한 쌍 더 깝니다.</li>
+    <li><b>속도 두 가지</b>: 고속 <b>100 kbps</b>, 저속 <b>12.5 kbps</b>(12 – 14.5 kbps 범위). 한 버스 안에서는 한 속도만 씁니다.</li>
+    <li><b>32비트 워드</b> 하나에 값 하나: 워드마다 "무슨 값인지"를 알려 주는 <b>레이블</b>이 붙어 있습니다.</li>
+    <li>송신기가 혼자 쓰므로 충돌이 없고, 중재나 주소 지정도 필요 없습니다. 대신 배선이 많아집니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 330" id="db-word" role="img" aria-label="ARINC 429 32비트 워드 구조"></svg>
+    <figcaption><b>그림 1.</b> ARINC 429 워드 구조(표준 문서처럼 32번 비트를 왼쪽에 그림). 예시 워드는 레이블 203(8진수), SSM 11(정상 동작). 패리티 비트는 32비트 전체의 1 의 개수가 <b>홀수</b>가 되도록 정한다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>필드</th><th>비트</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><th>레이블</th><td class="num">1 – 8</td><td>값의 종류. 8진수 3자리로 읽습니다(예: 203 = 기압고도). 레이블 비트는 최상위 비트부터 먼저 나갑니다.</td></tr>
+      <tr><th>SDI</th><td class="num">9 – 10</td><td>송신처 · 수신처 구분(좌 · 우 장비 등). 데이터로 쓰기도 합니다.</td></tr>
+      <tr><th>데이터</th><td class="num">11 – 29</td><td>BNR(2진 · 2의 보수, 29번이 부호), BCD(10진 자리), 이산 비트 등 레이블마다 형식이 다릅니다.</td></tr>
+      <tr class="hot"><th>SSM</th><td class="num">30 – 31</td><td>부호 · 상태 행렬. BNR 에서는 11 정상 동작, 01 계산값 없음(NCD), 10 기능 시험, 00 고장 경고.</td></tr>
+      <tr><th>패리티</th><td class="num">32</td><td>홀수 패리티. 비트 하나가 뒤집히면 검출됩니다.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>전기 신호 — 바이폴라 RZ</h3>
+  <p>ARINC 429 는 세 가지 전압을 씁니다. 두 선 사이 전압이 약 <b>+10 V 면 HI</b>, <b>0 V 면 NULL</b>, <b>−10 V 면 LO</b> 입니다. 비트 1 은 앞 반 주기 동안 HI, 비트 0 은 LO 를 보내고, <b>뒤 반 주기는 반드시 NULL 로 돌아옵니다</b>(Return to Zero). 그래서 매 비트마다 0 V 를 거치고, 수신기는 별도의 클럭선 없이도 비트 경계를 압니다(자기 클럭). 워드와 워드 사이에는 최소 4비트 시간 동안 NULL 을 두어 워드의 시작을 구분합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 300" id="db-rz" role="img" aria-label="바이폴라 RZ 파형 움직임"></svg>
+    <figcaption><b>그림 2.</b> 바이폴라 RZ 파형. 커서가 지나가며 수신기가 비트를 읽는다. 비트마다 0 V 로 돌아오므로 1 이 계속되어도 경계가 보인다. 고속(100 kbps)이면 비트 하나가 10 µs, 워드 하나(32비트 + 간격 4비트)는 약 0.36 ms.</figcaption>
+  </figure>
+  <p>속도를 계산해 봅시다. 고속 버스에서 워드 하나는 36비트 시간 = 0.36 ms 이므로, 한 송신기가 1초에 보낼 수 있는 워드는 최대 약 2,800개입니다. 값 100개를 50 Hz 로 보내면 초당 5,000 워드가 필요하므로 버스 한 쌍으로는 모자랍니다. 그래서 실제로는 장비마다 출력 버스를 여러 개 두고, 값마다 갱신주기를 다르게(자세는 빠르게, 온도는 느리게) 정합니다.</p>
+</section>
+
+<section id="m1553">
+  <h2 data-short="MIL-STD-1553B">MIL-STD-1553B — 명령하면 응답한다</h2>
+  <p>MIL-STD-1553B 는 군용기 항전 · 무장 · 비행제어 장비 연결에 가장 많이 쓰인 버스입니다. ARINC 429 와 달리 여러 장비가 <b>한 버스를 함께 씁니다</b>. 충돌을 막는 방법은 간단합니다 — <b>버스 제어기(BC) 한 대만 말을 걸 수 있고</b>, 나머지 <b>원격 터미널(RT, 최대 31대)</b>은 BC 가 부를 때만 대답합니다.</p>
+  <ul>
+    <li><b>1 Mbps</b>, 맨체스터 II 부호. 워드 하나 = 동기 3비트 + 데이터 16비트 + 패리티 1비트 = <b>20 µs</b>.</li>
+    <li>워드 종류 세 가지: <b>명령 워드</b>(BC → RT: RT 주소 5비트 · 송신/수신 · 서브주소 · 워드 수), <b>데이터 워드</b>(한 메시지에 최대 32개), <b>상태 워드</b>(RT 의 응답: 주소 · 오류 표시).</li>
+    <li>RT 는 명령을 받으면 정해진 짧은 시간(대략 4 – 12 µs) 안에 상태 워드로 응답해야 합니다. 응답이 없으면 BC 가 바로 압니다.</li>
+    <li><b>이중 버스 A/B</b>: 모든 장비가 두 버스에 함께 연결되고, 한쪽이 고장 나면 BC 가 다른 쪽으로 다시 보냅니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="db-1553" role="img" aria-label="MIL-STD-1553B 명령 응답 움직임"></svg>
+    <div class="ctl">
+      <label><input type="checkbox" id="db-1553-fail"> 버스 A 고장</label>
+      <span class="g">고장을 넣으면 BC 가 같은 메시지를 버스 B 로 보낸다</span>
+    </div>
+    <figcaption><b>그림 3.</b> BC 가 정해진 순서로 메시지를 보낸다. 주황 = BC 가 보낸 워드, 청록 = RT 가 보낸 워드. 모든 장비가 버스의 신호를 듣지만, 명령 워드의 주소가 자기 것인 RT 만 응답한다. 매 마이너 프레임마다 같은 순서가 반복되므로 언제 어떤 데이터가 오가는지 미리 안다(결정적 스케줄).</figcaption>
+  </figure>
+  <p>BC 는 보통 FLCC 나 임무컴퓨터가 맡고, 메시지 순서표를 <b>마이너 프레임</b>(예: 10 ms, 교육용)마다 반복합니다. 빠른 데이터는 매 마이너 프레임에, 느린 데이터는 몇 프레임에 한 번 넣고, 여러 마이너 프레임을 모은 것이 <b>메이저 프레임</b>입니다. 비행제어 소프트웨어의 레이트 그룹과 같은 구조라서, 버스 스케줄을 제어 주기에 맞춰 짜는 경우가 많습니다(→ <a href="realtime.html">실시간 처리와 지터</a>).</p>
+  <div class="tip"><span class="h">왜 "결정적"인가</span><p>모든 전송을 BC 가 순서표대로 시작하므로 충돌이 원리적으로 없습니다. 메시지마다 시간이 정확히 계산됩니다 — 예: 명령 1 + 데이터 2 + 응답 간격 + 상태 1 ≈ 20 × 4 + 10 = 90 µs. 순서표 전체를 더하면 프레임 안에 다 들어가는지 설계 단계에서 확인할 수 있습니다.</p></div>
+</section>
+
+<section id="serial">
+  <h2 data-short="RS-422 · CAN">RS-422/485 와 CAN — 차동 신호와 중재</h2>
+  <h3>RS-422/485: 두 선의 차이로 읽는다</h3>
+  <p>RS-422 와 RS-485 는 "전기 신호"만 정한 규격입니다(데이터 형식은 장비끼리 정함). 핵심은 <b>차동 신호</b>입니다. 한 선(A)에 +, 다른 선(B)에 − 를 동시에 보내고, 수신기는 <b>A − B</b> 만 봅니다. 두 선을 꼬아서 나란히 깔면 외부 잡음은 <b>두 선에 거의 똑같이</b> 들어오므로(공통 모드 잡음), 빼는 순간 상쇄됩니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="db-diff" role="img" aria-label="차동 신호 잡음 상쇄 움직임"></svg>
+    <div class="ctl">
+      <label>공통 모드 잡음 <input type="range" id="db-noise" min="0" max="1.5" step="0.05" value="0.9" data-out="#db-noiseo" data-fmt="2" data-unit=" × 신호"><output id="db-noiseo"></output></label>
+    </div>
+    <figcaption><b>그림 4.</b> 위 두 줄: 선 A · 선 B 의 전압(같은 잡음이 함께 실림). 아래: 수신기가 보는 A − B. 잡음을 신호보다 크게 해도 차이는 깨끗하다. 실제로는 두 선이 완전히 같지 않아 아주 조금 남는다(그림에서 3 %).</figcaption>
+  </figure>
+  <p>RS-422 는 송신기 1 : 수신기 최대 10, RS-485 는 여러 장비가 송신을 번갈아 하는 다점(최대 32 단위 부하) 반이중 구성입니다. 속도는 짧은 거리에서 약 10 Mbps, 약 1.2 km 에서 100 kbps 정도입니다. 센서나 작동기 제어기와 FLCC 를 1:1 로 잇는 직렬 링크로 많이 씁니다.</p>
+
+  <h3>CAN: 낮은 ID 가 이긴다</h3>
+  <p>CAN 은 자동차에서 시작한 다중 마스터 버스입니다. BC 같은 관리자가 없고, 누구나 버스가 비면 송신을 시작합니다. 둘 이상이 동시에 시작하면 <b>ID 를 한 비트씩 보내면서 중재</b>합니다.</p>
+  <ul>
+    <li>버스에서 <b>0 은 우성(dominant)</b>, <b>1 은 열성(recessive)</b>입니다. 한 노드라도 0 을 내면 버스는 0 이 됩니다(선택적 AND).</li>
+    <li>각 노드는 보내면서 버스를 다시 읽습니다. <b>1 을 보냈는데 버스가 0 이면</b> 자기보다 우선인 노드가 있다는 뜻이므로 즉시 송신을 멈추고 수신으로 바꿉니다.</li>
+    <li>결국 <b>ID 숫자가 가장 작은 메시지</b>가 아무 손실 없이 끝까지 보냅니다. ID 가 곧 우선순위입니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 356" id="db-can" role="img" aria-label="CAN 비트 중재 움직임"></svg>
+    <figcaption><b>그림 5.</b> 세 노드가 동시에 11비트 ID 를 보낸다. 커서가 지날 때마다 버스 값(맨 아래) = 살아 있는 노드들 비트의 AND. 1 을 냈는데 버스가 0 이면 탈락. ID 가 가장 작은 노드 B 가 이긴다.</figcaption>
+  </figure>
+  <p>항공용으로는 <b>ARINC 825</b> 가 CAN 위에 식별자 구성, 통신 방식, 시험 규칙을 정해 객실 · 보조 계통 등에 쓰입니다. 고전 CAN 은 최대 1 Mbps, 한 프레임에 데이터 8바이트, CRC-15 를 씁니다. 우선순위가 가장 높은 메시지는 지연이 짧게 보장되지만, 낮은 메시지는 버스가 바쁘면 계속 밀릴 수 있다는 점을 설계에서 계산해야 합니다.</p>
+</section>
+
+<section id="afdx">
+  <h2 data-short="AFDX">이더넷 계열 — AFDX(ARINC 664)</h2>
+  <p>장비가 많아지고 데이터가 커지면서 대형 항공기는 <b>이더넷</b>을 씁니다. 그런데 일반 이더넷은 스위치에 데이터가 몰리면 대기열이 길어지고, 넘치면 프레임을 버립니다. "언젠가 도착한다"는 비행제어에 쓸 수 없습니다. AFDX(Avionics Full-DupleX switched Ethernet, ARINC 664 Part 7)는 이더넷 하드웨어는 그대로 쓰면서 <b>지연 상한을 보장</b>하도록 규칙을 더한 것입니다.</p>
+  <ul>
+    <li><b>가상링크(VL)</b>: 송신 장비 하나 → 수신 장비 여러 개로 가는 <b>미리 정한 단방향 통로</b>입니다. 스위치는 VL 번호를 보고 정해진 포트로만 보냅니다(설정 표로 고정).</li>
+    <li><b>BAG(Bandwidth Allocation Gap)</b>: 한 VL 의 프레임 사이 <b>최소 간격</b>입니다. 1, 2, 4, … 128 ms 중에서 고릅니다. 최대 프레임 길이 L<sub>max</sub> 와 함께 VL 의 최대 대역폭이 정해집니다.</li>
+    <li>스위치는 각 VL 이 약속을 지키는지 감시하고(트래픽 정책), 어기는 프레임은 버립니다. 고장 난 장비 하나가 네트워크 전체를 막지 못합니다.</li>
+    <li><b>이중 네트워크 A/B</b>: 같은 프레임을 두 네트워크로 동시에 보내고, 수신 쪽은 순번을 보고 <b>먼저 온 정상 프레임 하나</b>만 받습니다.</li>
+  </ul>
+  <div class="eq c">대역폭<sub>VL</sub> = <span class="fr"><span><i>L</i><sub>max</sub></span><span>BAG</span></span><span class="lb">예: 1518 바이트 / 4 ms ≈ 3 Mbps — 100 Mbps 링크를 VL 들이 나눠 쓴다</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="db-afdx" role="img" aria-label="AFDX 가상링크와 BAG"></svg>
+    <figcaption><b>그림 6.</b> 위: 장비(ES)들이 스위치 A · B 두 네트워크에 모두 연결된다. 주황 = 가상링크 VL 1(ES 1 → ES 3, ES 4), 같은 프레임이 두 네트워크로 나간다. 아래: VL 1 의 프레임은 BAG 보다 촘촘히 나갈 수 없다. 이 약속 덕분에 스위치 대기열의 최대 길이, 곧 최대 지연을 계산할 수 있다.</figcaption>
+  </figure>
+  <p>더 엄격한 시간 보장이 필요하면 모든 장비가 같은 시계로 정해진 시각에만 보내는 시간 트리거 이더넷(TTEthernet, SAE AS6802) 같은 방식도 있습니다. 또 1553 을 광섬유로 옮긴 MIL-STD-1773 처럼 전자기 간섭에 강한 <b>광 버스</b>도 쓰입니다.</p>
+</section>
+
+<section id="compare">
+  <h2 data-short="한눈에 비교">한눈에 비교</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>버스</th><th>속도</th><th>토폴로지</th><th>접근 방식</th><th>결정성</th><th>이중화</th><th>대표 용도</th></tr></thead>
+    <tbody>
+      <tr><th>ARINC 429</th><td class="num">12.5 / 100 kbps</td><td>송신 1 : 수신 ≤ 20</td><td>단방향, 송신기 독점</td><td>높음</td><td>배선을 여러 벌</td><td>민항기 항전 전반</td></tr>
+      <tr class="hot"><th>MIL-STD-1553B</th><td class="num">1 Mbps</td><td>다중 분기 버스, RT ≤ 31</td><td>BC 명령 / RT 응답</td><td>매우 높음 (BC 순서표)</td><td>버스 A/B 내장</td><td>군용기 항전 · 무장 · 비행제어</td></tr>
+      <tr><th>RS-422 / 485</th><td class="num">≤ 10 Mbps</td><td>1 : 10 / 다점 32</td><td>전기 규격만 — 형식은 ICD</td><td>프로토콜에 따라</td><td>링크를 여러 벌</td><td>센서 · 작동기 직렬 링크</td></tr>
+      <tr><th>CAN / ARINC 825</th><td class="num">≤ 1 Mbps</td><td>다점 버스</td><td>다중 마스터, ID 중재</td><td>최상위 ID 만 보장</td><td>버스 여러 벌</td><td>객실 · 보조 계통, 소형 무인기</td></tr>
+      <tr><th>AFDX (ARINC 664)</th><td class="num">100 Mbps</td><td>스위치(별형), 전이중</td><td>가상링크 + BAG</td><td>지연 상한 보장</td><td>네트워크 A/B</td><td>대형기 통합 항전</td></tr>
+    </tbody>
+  </table></div>
+  <p>표의 숫자는 규격의 대표값이고, 실제 체계에서 어떤 버스를 어디에 쓰는지는 체계마다 다릅니다(장표 P17 의 "일반적 예시" 와 같은 뜻). 하나의 항공기 안에서도 여러 버스가 섞이고, 그 사이를 게이트웨이가 변환합니다. 게이트웨이를 하나 거칠 때마다 <b>지연이 늘고 시간 정보가 흐려진다</b>는 점이 뒤의 시간동기 문제로 이어집니다.</p>
+</section>
+
+<section id="integrity">
+  <h2 data-short="데이터 무결성">받은 데이터를 믿어도 되는가 — 무결성 검사</h2>
+  <p>수신 장비는 받은 값을 쓰기 전에 여러 층으로 확인합니다. 층마다 잡는 고장이 다릅니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">비트가 바뀌었나</span><h4>패리티 · CRC</h4><p><b>패리티</b>(ARINC 429 · 1553 워드마다 1비트)는 홀수 개 비트 오류를 잡습니다. <b>CRC</b>(CAN 15비트, 이더넷 32비트)는 프레임 전체를 다항식으로 나눈 나머지로, 연속된 여러 비트 오류(버스트)도 거의 다 잡습니다.</p></div>
+    <div class="card"><span class="no">값이 유효한가</span><h4>SSM · 유효 비트</h4><p>송신 장비가 "이 값은 계산 못 했음", "고장", "시험 중" 이라고 <b>스스로 알려 주는</b> 표시입니다. 비트는 멀쩡하게 왔어도 값을 쓰면 안 되는 경우를 걸러 냅니다.</p></div>
+    <div class="card hl"><span class="no">살아 있나</span><h4>신선도 카운터(롤링 카운터)</h4><p>송신할 때마다 1씩 늘리는 작은 카운터(예: 0 – 15). 수신 쪽은 카운터가 <b>바뀌는지</b> 봅니다. 송신 장비 소프트웨어가 멈춰 같은 메시지를 되풀이해도(고착) 잡아냅니다.</p></div>
+    <div class="card t"><span class="no">제때 왔나</span><h4>타임아웃 · 범위 검사</h4><p>정해진 주기 안에 새 메시지가 없으면 무효. 값이 물리적으로 불가능한 범위나 변화율이면 의심. 여러 채널을 비교하는 감시는 <a href="redundancy.html">이중화 · 고장관리</a>에서 다룹니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 330" id="db-roll" role="img" aria-label="롤링 카운터로 고착 데이터 검출"></svg>
+    <div class="ctl">
+      <label><input type="checkbox" id="db-stuck"> 송신 장비 고착 (계산이 멈추고 같은 메시지를 되풀이)</label>
+    </div>
+    <figcaption><b>그림 7.</b> 롤링 카운터. 정상이면 카운터가 매 프레임 바뀐다. 고착을 넣으면 패리티 · CRC 는 모두 정상인데 카운터가 그대로 — 수신 쪽은 연속 3번(교육용 기준) 같으면 고착으로 판정하고 그 값을 무효 처리한다.</figcaption>
+  </figure>
+  <div class="warn"><span class="h">CRC 가 맞다고 값이 맞는 것은 아니다</span><p>CRC 는 "보낸 그대로 왔다"만 보장합니다. 보낸 쪽이 처음부터 틀린 값, 오래된 값을 보냈다면 CRC 는 정상입니다. 그래서 SSM · 카운터 · 타임아웃 · 범위 검사를 함께 씁니다. 안전 등급이 높은 데이터는 버스의 CRC 와 별도로 <b>응용 계층의 CRC 와 카운터</b>를 한 번 더 넣기도 합니다.</p></div>
+</section>
+
+<section id="sync">
+  <h2 data-short="시간동기">시간동기 — 장비들의 시계를 맞춘다</h2>
+  <p>장표 P17 에서 본 것처럼, FLCC 는 한 제어주기에 여러 장비의 데이터를 받지만 그 값들은 <b>서로 다른 시각에 측정된</b> 것입니다. 측정 시각이 어긋난 값을 섞으면 어떻게 될까요?</p>
+  <div class="eq c">위치 오차 = 속도 × 시각 어긋남 = 100 m/s × 10 ms = <b>1 m</b><span class="lb">각도도 같다: 롤 각속도 60 °/s × 10 ms = 0.6°</span></div>
+  <p>GNSS 위치와 관성항법 위치를 융합하는 칼만필터는 두 값의 차이를 "오차"로 보고 보정합니다. 그런데 차이의 일부가 측정 시각이 달라서 생긴 것이라면, 필터는 있지도 않은 오차를 고치려 듭니다. 기동이 클수록 이 효과가 커집니다(→ <a href="ins-gnss.html">통합항법</a>, <a href="kalman.html">칼만필터</a>). 그래서 장비마다 측정 시각을 붙이고(<b>타임스탬프</b>), 그 시각들이 <b>같은 시계</b> 기준이 되도록 시계를 맞춥니다.</p>
+  <h3>PPS 와 IRIG-B</h3>
+  <div class="grid3">
+    <div class="card hl"><span class="no">언제</span><h4>PPS (1초 펄스)</h4><p>GNSS 수신기가 내는 1초에 한 번 펄스. <b>상승 에지가 정확히 초의 시작</b>입니다(수십 ns 수준). 몇 시 몇 초인지는 별도 직렬 메시지로 알려 줍니다.</p></div>
+    <div class="card"><span class="no">언제 + 몇 시</span><h4>IRIG-B (시간 코드)</h4><p>1초에 100비트를 보내는 시간 코드. 펄스 폭으로 0 · 1 · 표지(P)를 구분하고, 그 안에 일 · 시 · 분 · 초를 BCD 로 싣습니다. 시험장 · 기록장비의 표준.</p></div>
+    <div class="card t"><span class="no">네트워크로</span><h4>PTP (IEEE 1588)</h4><p>이더넷 메시지로 시계를 맞춥니다. 전용선 없이 µs 이하(하드웨어 타임스탬프 시) 정밀도. 아래에서 자세히 봅니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 340" id="db-pps" role="img" aria-label="PPS 펄스와 IRIG-B 시간 코드"></svg>
+    <figcaption><b>그림 8.</b> 위: PPS 의 상승 에지가 UTC 초 경계. 아래: IRIG-B 프레임의 앞부분(비트 하나 10 ms). 펄스 폭 2 ms = 0, 5 ms = 1, 8 ms = 표지 P. 표지 두 개가 연속(P0, Pr)되면 프레임 시작이고, 이어서 초(56) · 분(34)이 BCD 로 낮은 자리 비트부터 실린다.</figcaption>
+  </figure>
+  <p>장비 안에서는 PPS 에지가 들어온 순간 자기 타이머 값을 기록해 "내 타이머 몇 번째 = UTC 정각" 이라는 대응을 만들고, 그 사이 시간은 자기 발진기로 셉니다. GNSS 가 끊겨도(재밍 등) 한동안은 발진기로 시간을 유지합니다(<b>홀드오버</b>). 발진기 품질이 좋을수록 오래 버팁니다.</p>
+
+  <h3>PTP — 메시지 네 개로 오프셋과 지연을 함께 푼다</h3>
+  <p>네트워크로 시간을 보내면 전송 지연만큼 늦게 도착합니다. 지연을 모르면 시계를 맞출 수 없고, 시계가 안 맞으면 지연을 잴 수 없습니다. PTP 는 <b>양방향으로 한 번씩</b> 주고받아 두 미지수(오프셋 θ, 지연 d)를 동시에 풉니다.</p>
+  <ol>
+    <li><b>Sync</b>: 마스터가 보낸 시각 t1(마스터 시계), 슬레이브가 받은 시각 t2(슬레이브 시계).</li>
+    <li><b>Follow_Up</b>: 마스터가 "방금 Sync 를 정확히 t1 에 보냈다"고 알려 줌(하드웨어가 찍은 정확한 값).</li>
+    <li><b>Delay_Req</b>: 슬레이브가 보낸 시각 t3(슬레이브 시계), 마스터가 받은 시각 t4(마스터 시계).</li>
+    <li><b>Delay_Resp</b>: 마스터가 t4 를 슬레이브에게 알려 줌.</li>
+  </ol>
+  <div class="eq c"><span class="row">t2 − t1 = <i>d</i> + θ, &nbsp; t4 − t3 = <i>d</i> − θ</span><span class="row">θ = <span class="fr"><span>(t2 − t1) − (t4 − t3)</span><span>2</span></span>, &nbsp; <i>d</i> = <span class="fr"><span>(t2 − t1) + (t4 − t3)</span><span>2</span></span></span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 450" id="db-ptp" role="img" aria-label="PTP 메시지 교환 움직임"></svg>
+    <div class="ctl">
+      <label>전송 지연 d <input type="range" id="db-pd" min="0.5" max="2.5" step="0.1" value="1.5" data-out="#db-pdo" data-fmt="1" data-unit=" µs"><output id="db-pdo"></output></label>
+      <label>실제 오프셋 θ <input type="range" id="db-pt" min="-3" max="3" step="0.1" value="1.2" data-out="#db-pto" data-fmt="1" data-unit=" µs"><output id="db-pto"></output></label>
+      <label>경로 비대칭 <input type="range" id="db-pa" min="-1" max="1" step="0.1" value="0" data-out="#db-pao" data-fmt="1" data-unit=" µs"><output id="db-pao"></output></label>
+    </div>
+    <figcaption><b>그림 9.</b> 시간은 위에서 아래로 흐른다. 마스터 시계 기준 t1 · t4, 슬레이브 시계 기준 t2 · t3. 식으로 구한 오프셋이 실제 θ 와 같다. 단, 가는 길과 오는 길의 지연이 다르면(비대칭) 그 절반만큼 오차가 남는다 — PTP 가 스스로 알아낼 수 없는 오차다.</figcaption>
+  </figure>
+  <p>숫자 예: t1 = 1000.0, t2 = 1002.7, t3 = 1005.4, t4 = 1005.7 (µs) 이면 t2 − t1 = 2.7, t4 − t3 = 0.3 → θ = (2.7 − 0.3)/2 = <b>1.2 µs</b>, d = (2.7 + 0.3)/2 = <b>1.5 µs</b>. 슬레이브는 자기 시계를 1.2 µs 늦추면 됩니다. 실제로는 이 교환을 주기적으로 되풀이하고, 시계의 빠르기(주파수 오차)까지 서서히 맞춰 나갑니다. 정밀도는 <b>타임스탬프를 어디서 찍느냐</b>로 정해집니다 — 소프트웨어에서 찍으면 운영체제 지연 때문에 수십 µs, 네트워크 칩(하드웨어)에서 찍으면 µs 이하입니다. 중간 스위치가 대기 시간을 보정해 주는 투명 클럭(transparent clock)을 쓰기도 합니다.</p>
+  <p>참고로 1553 에는 BC 가 RT 들에게 시간 기준을 알리는 동기 모드 명령이 있고, 인터넷에서 쓰는 NTP 는 ms 수준이라 정밀 융합용으로는 보통 부족합니다.</p>
+</section>
+
+<section id="timetag">
+  <h2 data-short="타임스탬프와 보상">타임스탬프와 측정 후 경과시간 보상</h2>
+  <p>시계를 맞췄다면, 이제 데이터마다 <b>측정한 시각</b>을 붙여 보낼 수 있습니다. FLCC 는 값을 쓰는 순간 이렇게 계산합니다.</p>
+  <div class="eq c">측정 후 경과시간 = <i>t</i><sub>사용</sub> − <i>t</i><sub>측정</sub><span class="lb">데이터 최신성 — 센서 처리 + 버스 대기 + 전송 + FLCC 대기</span></div>
+  <p>이 값을 알면 세 가지를 할 수 있습니다.</p>
+  <ol>
+    <li><b>검사</b>: 경과시간이 ICD 의 최대 지연을 넘으면 무효로 처리합니다. 타임스탬프가 앞으로 가지 않으면(같거나 뒤로 가면) 고착이나 시계 이상입니다.</li>
+    <li><b>정렬</b>: 빠른 데이터를 버퍼에 잠시 쌓아 두었다가, 느린 데이터의 측정 시각에 맞는 값을 꺼내 짝을 맞춥니다. 칼만필터가 GNSS 위치를 "측정 시각의 관성항법 값"과 비교하는 방식이 이것입니다.</li>
+    <li><b>외삽(보상)</b>: 변화율을 알면 측정 시각의 값을 현재 시각으로 밀어 줍니다.</li>
+  </ol>
+  <div class="eq c"><i>x</i>(<i>t</i><sub>사용</sub>) ≈ <i>x</i>(<i>t</i><sub>측정</sub>) + <i>ẋ</i>(<i>t</i><sub>측정</sub>) · Δ<i>t</i><span class="lb">Δt = 측정 후 경과시간</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="db-ext" role="img" aria-label="측정 후 경과시간과 외삽 보상"></svg>
+    <div class="ctl">
+      <label>측정 후 경과시간 <input type="range" id="db-lat" min="0" max="100" step="5" value="50" data-out="#db-lato" data-fmt="0" data-unit=" ms"><output id="db-lato"></output></label>
+      <label><input type="checkbox" id="db-comp" checked> 외삽 보상</label>
+    </div>
+    <figcaption><b>그림 10.</b> 0.5 Hz 롤 기동(진폭 20°, 교육용). 검정 = 실제 롤각, 회색 점선 = FLCC 가 받은 값(경과시간만큼 늦음), 주황 = 각속도로 외삽한 값. 늦은 값의 오차는 경과시간에 비례하지만, 외삽 오차는 경과시간의 제곱에 비례해 훨씬 작다.</figcaption>
+  </figure>
+  <p>예: 경과시간 50 ms 에서 보상 전 최대 오차는 20° × 2π × 0.5 Hz × 0.05 s ≈ <b>3.1°</b>, 1차 외삽 후에는 약 ½ × 20° × (π)² × 0.05² ≈ <b>0.25°</b> 입니다.</p>
+  <div class="warn"><span class="h">외삽의 한계</span><p>외삽은 변화율의 잡음도 함께 증폭합니다. 경과시간이 길수록, 신호가 급하게 바뀔수록 틀립니다. 그래서 보상하는 경과시간에는 상한을 두고, 상한을 넘으면 보상이 아니라 <b>무효 처리</b>합니다. 가장 좋은 대책은 경과시간 자체를 줄이고 <b>일정하게</b> 만드는 것입니다(→ <a href="realtime.html">실시간 처리와 지터</a>). 일정한 지연은 제어 설계에서 위상 지연으로 미리 반영할 수 있지만, 흔들리는 지연은 그럴 수 없습니다(→ <a href="frequency.html">주파수영역 해석</a>).</p></div>
+  <div class="key">데이터에는 값뿐 아니라 <em>언제 잰 값인지</em>가 따라와야 하고, 그 시각은 <em>모든 장비가 같은 시계</em>로 재야 의미가 있습니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>100 kbps 짜리 ARINC 429 를 왜 아직도 쓰나요?</summary><div><p>단순하고, 검증 실적이 압도적으로 많고, 고장 격리가 쉽기 때문입니다. 송신기가 혼자 쓰므로 한 장비가 고장 나도 다른 장비의 버스를 망가뜨리지 않습니다. 값 하나에 워드 하나라 지연 계산도 쉽습니다. 데이터량이 많은 신형기는 AFDX 를 주력으로 쓰지만, 센서 · 주변 장비 연결에는 여전히 ARINC 429 가 많이 남아 있습니다.</p></div></details>
+  <details><summary>1553 에서 RT 가 응답을 안 하면 어떻게 되나요?</summary><div><p>BC 는 응답 시간 안에 상태 워드가 오지 않으면 바로 "응답 없음"으로 판정합니다. 보통 같은 메시지를 <b>다른 버스(B)로 재시도</b>하고, 그래도 실패하면 그 RT 의 데이터를 무효로 표시해 상위 소프트웨어에 알립니다. 상태 워드에도 RT 자신의 오류 비트가 있어, 응답은 했지만 문제가 있는 경우도 알 수 있습니다.</p></div></details>
+  <details><summary>일반 이더넷 스위치로 비행제어 데이터를 보내면 안 되나요?</summary><div><p>대역폭은 충분하지만 <b>최악의 지연을 보장하지 못하는 것</b>이 문제입니다. 여러 장비가 한꺼번에 보내면 스위치 대기열이 길어지고, 넘치면 프레임을 버립니다. AFDX 는 VL 과 BAG 으로 각 송신자가 보낼 수 있는 양을 미리 제한하고 스위치가 감시하므로, 최대 대기열 길이와 지연 상한을 계산할 수 있습니다. 이중 네트워크로 프레임 손실에도 대비합니다.</p></div></details>
+  <details><summary>GNSS 가 재밍되면 PPS 가 끊기는데, 시간동기는 어떻게 되나요?</summary><div><p>장비 안의 발진기로 시간을 이어 가는 <b>홀드오버</b> 상태가 됩니다. 발진기의 주파수 오차만큼 시간이 서서히 벌어집니다(예: 1 ppm 이면 1초에 1 µs, 1분이면 60 µs — 교육용). 장비 간 상대 시간만 맞으면 되는 경우가 많으므로, 한 장비(예: FLCC 나 항법장비)를 기준 시계로 삼아 PTP 등으로 나머지를 맞추면 GNSS 없이도 장비 간 동기는 유지됩니다. 절대 시각(UTC)의 정확도만 점점 나빠집니다.</p></div></details>
+  <details><summary>타임스탬프가 없는 센서는 측정 후 경과시간을 어떻게 아나요?</summary><div><p>수신 시각에서 <b>알려진 지연을 빼서 추정</b>합니다. 센서 처리 지연, 버스 전송 시간은 ICD 나 시험으로 구한 값을 씁니다. 다만 센서 내부 지연이 일정하지 않으면 오차가 남습니다. 지상 시험에서 기준 신호(예: 회전 시험대의 각도와 PPS)를 함께 기록해 지연을 실측하기도 합니다.</p></div></details>
+  <details><summary>롤링 카운터와 CRC 는 무엇이 다른가요?</summary><div><p>CRC 는 <b>전송 중에 비트가 바뀌었는지</b>를 잡고, 롤링 카운터는 <b>송신 장비가 새 값을 만들고 있는지</b>를 잡습니다. 송신 소프트웨어가 멈춰 같은 버퍼를 계속 내보내면 CRC 는 매번 정상이지만 카운터는 멈춥니다. 반대로 카운터는 비트 오류를 못 잡습니다. 그래서 둘을 함께 씁니다. 카운터가 하나 건너뛰면 메시지 손실도 알 수 있습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function $(id){ return document.getElementById(id); }
+
+  /* ---- 그림 1 : ARINC 429 워드 ---- */
+  (function(){
+    var svg = $('db-word'), X0 = 52, W = 28;
+    function L(b){ return X0 + (32 - b) * W; }
+    var bits = {};
+    [1, 0, 0, 0, 0, 0, 1, 1].forEach(function(v, i){ bits[i + 1] = v; });     /* 레이블 203(8진) */
+    bits[9] = 0; bits[10] = 0;
+    [0,1,1,0,1,0,0,1,0,1,1,0,0,0,1,1,0,1,0].forEach(function(v, i){ bits[11 + i] = v; });
+    bits[30] = 1; bits[31] = 1;
+    var ones = 0; for(var b = 1; b <= 31; b++) ones += bits[b];
+    bits[32] = ones % 2 === 0 ? 1 : 0;
+    var fields = [[32, 32, 'P', ''], [30, 31, 'SSM', 'o'], [11, 29, '데이터 (BNR · BCD · 이산)', 't'], [9, 10, 'SDI', ''], [1, 8, '레이블', 'o']];
+    fields.forEach(function(f){
+      var x1 = L(f[1]), x2 = L(f[0]) + W;
+      E('path', {d: 'M' + (x1 + 2) + ' 104 V92 H' + (x2 - 2) + ' V104', 'class': 'ln' + (f[3] ? ' ' + f[3] : '')}, svg);
+      T(svg, (x1 + x2) / 2, 80, f[2], 'tx-b mid' + (f[3] === 'o' ? ' tx-o' : f[3] === 't' ? ' tx-t' : ''));
+      for(var b = f[0]; b <= f[1]; b++){
+        var cls = f[3] === 'o' ? 'bx o' : f[3] === 't' ? 'bx t' : 'bx';
+        E('rect', {x: L(b), y: 116, width: W, height: 46, 'class': cls}, svg);
+        T(svg, L(b) + W / 2, 146, String(bits[b]), 'tx-b mid');
+        T(svg, L(b) + W / 2, 184, String(b), 'tx-s mid', {style: 'font-size:12px'});
+      }
+    });
+    E('path', {d: 'M' + (L(1) + W) + ' 214 H' + L(8), 'class': 'ln o ar'}, svg);
+    T(svg, L(8) - 10, 219, '전송은 1번 비트(레이블)부터', 'tx-s tx-o end');
+    T(svg, 52, 214, '32번 비트', 'tx-s');
+    T(svg, 52, 262, '레이블 203(8진) = 10 000 011 → 기압고도', 'tx-s');
+    T(svg, 52, 290, 'SSM 11 = 정상 동작 (BNR)', 'tx-s');
+    T(svg, 540, 262, '1 의 개수(1 – 31번) = ' + ones + ' → 패리티 = ' + bits[32], 'tx-s');
+    T(svg, 540, 290, '수신기: 전체 1 의 개수가 짝수면 오류', 'tx-s');
+  })();
+
+  /* ---- 그림 2 : 바이폴라 RZ ---- */
+  (function(){
+    var svg = $('db-rz'), X0 = 120, BW = 58, HI = 90, NU = 150, LO = 210;
+    var seq = [1, 0, 1, 1, 0, 0, 1, 0, 'g', 'g', 'g', 'g', 1, 1];
+    [[HI, 'HI +10 V'], [NU, 'NULL 0 V'], [LO, 'LO −10 V']].forEach(function(l){
+      E('path', {d: 'M' + X0 + ' ' + l[0] + ' H' + (X0 + seq.length * BW), 'class': 'grid'}, svg);
+      T(svg, X0 - 12, l[0] + 5, l[1], 'tx-s end');
+    });
+    var d = 'M' + X0 + ' ' + NU, labs = [];
+    seq.forEach(function(s, i){
+      var x = X0 + i * BW;
+      E('path', {d: 'M' + x + ' 64 V232', 'class': 'grid'}, svg);
+      if(s === 'g'){ d += ' H' + (x + BW); return; }
+      var y = s ? HI : LO;
+      d += ' H' + x + ' V' + y + ' H' + (x + BW / 2) + ' V' + NU + ' H' + (x + BW);
+      labs.push(T(svg, x + BW / 2, 52, String(s), 'tx-b mid'));
+    });
+    T(svg, X0 + 10 * BW, 52, '워드 간격 (NULL ≥ 4비트)', 'tx-s mid');
+    E('path', {d: d, 'class': 'pl'}, svg);
+    E('path', {d: 'M' + X0 + ' 244 H' + (X0 + BW), 'class': 'ln g'}, svg);
+    E('path', {d: 'M' + X0 + ' 238 V250 M' + (X0 + BW) + ' 238 V250', 'class': 'ln g'}, svg);
+    T(svg, X0 + BW / 2, 268, '1비트 = 10 µs', 'tx-s mid');
+    var cur = E('path', {'class': 'ln o w'}, svg);
+    var dec = T(svg, X0 + 2 * BW, 280, '', 'tx-b tx-o');
+    var tot = seq.length * BW;
+    DP.anim(svg, function(t){
+      var u = (t * 70) % (tot + 120), x = X0 + Math.min(u, tot);
+      cur.setAttribute('d', 'M' + x + ' 64 V232');
+      var k = Math.floor(Math.min(u, tot - 1) / BW), s = '수신: ', n = 0;
+      for(var i = 0; i < seq.length; i++){
+        if(seq[i] === 'g') continue;
+        var done = X0 + i * BW + BW / 2 <= x;
+        labs[n].setAttribute('class', 'tx-b mid' + (done ? ' tx-o' : ''));
+        if(done) s += seq[i] + ' ';
+        n++;
+      }
+      dec.textContent = s + (seq[k] === 'g' ? ' (간격 — 다음 워드 시작을 기다림)' : '');
+    });
+  })();
+
+  /* ---- 그림 3 : MIL-STD-1553B ---- */
+  (function(){
+    var svg = $('db-1553'), fail = $('db-1553-fail');
+    var YA = 160, YB = 188;
+    var units = [['BC', 140, '버스 제어기 (예: FLCC)'], ['RT 1', 380, '예: 관성항법장치'], ['RT 2', 600, '예: 대기자료컴퓨터'], ['RT 3', 820, '예: 작동기 제어기']];
+    var busA = E('path', {d: 'M40 ' + YA + ' H960', 'class': 'ln w'}, svg);
+    E('path', {d: 'M40 ' + YB + ' H960', 'class': 'ln w'}, svg);
+    T(svg, 960, YA - 8, '버스 A', 'tx-s end'); T(svg, 960, YB + 22, '버스 B', 'tx-s end');
+    var failT = T(svg, 500, YB + 30, '', 'tx-s tx-o mid');
+    var boxes = units.map(function(u){
+      E('path', {d: 'M' + (u[1] - 10) + ' 116 V' + YA + ' M' + (u[1] + 10) + ' 116 V' + YB, 'class': 'ln th'}, svg);
+      E('rect', {x: u[1] - 16, y: YA - 6, width: 12, height: 12, 'class': 'bx'}, svg);
+      E('rect', {x: u[1] + 4, y: YB - 6, width: 12, height: 12, 'class': 'bx'}, svg);
+      var r = E('rect', {x: u[1] - 80, y: 54, width: 160, height: 62, rx: 4, 'class': 'bx'}, svg);
+      T(svg, u[1], 80, u[0], 'tx-b mid'); T(svg, u[1], 103, u[2], 'tx-s mid');
+      return r;
+    });
+    var pk = E('rect', {width: 46, height: 14, rx: 3, 'class': 'bx fo'}, svg);
+    var desc = T(svg, 60, 246, '', 'tx-b');
+    var tl = E('g', {}, svg);
+    E('path', {d: 'M60 314 H940', 'class': 'axis'}, svg);
+    T(svg, 60, 364, '워드 하나 = 동기 3 + 데이터 16 + 패리티 1 = 20비트 = 20 µs (1 Mbps)', 'tx-s');
+    T(svg, 60, 406, '마이너 프레임 순서:', 'tx-s');
+    var msgs = [
+      {name: '① BC → RT 1', d: 'BC → RT 1 : "수신하라, 데이터 2개" → RT 1 이 상태 워드로 응답', rt: 1,
+       seq: [['명령', 0, 1], ['데이터', 0, 1], ['데이터', 0, 1], ['gap'], ['상태', 1, 0]]},
+      {name: '② RT 2 → BC', d: 'BC → RT 2 : "송신하라, 데이터 2개" → RT 2 가 상태 + 데이터로 응답', rt: 2,
+       seq: [['명령', 0, 2], ['gap'], ['상태', 2, 0], ['데이터', 2, 0], ['데이터', 2, 0]]},
+      {name: '③ BC → RT 3', d: 'BC → RT 3 : 조종면 명령 1개 → RT 3 응답', rt: 3,
+       seq: [['명령', 0, 3], ['데이터', 0, 3], ['gap'], ['상태', 3, 0]]}
+    ];
+    var sch = msgs.map(function(m, i){ return T(svg, 230 + i * 190, 406, m.name, 'tx-s'); });
+    var WD = 0.8, GP = 0.45, END = 1.3;
+    msgs.forEach(function(m){ m.dur = m.seq.reduce(function(a, s){ return a + (s[0] === 'gap' ? GP : WD); }, 0) + END; });
+    var cyc = msgs.reduce(function(a, m){ return a + m.dur; }, 0);
+    function draw(t){
+      var u = t % cyc, mi = 0;
+      while(u > msgs[mi].dur){ u -= msgs[mi].dur; mi++; }
+      var m = msgs[mi], useB = fail.checked, Y = useB ? YB : YA;
+      busA.setAttribute('class', useB ? 'ln g d w' : 'ln w');
+      failT.textContent = useB ? '버스 A 고장 — 모든 메시지를 버스 B 로' : '';
+      desc.textContent = m.d;
+      sch.forEach(function(s, i){ s.setAttribute('class', i === mi ? 'tx-b tx-o' : 'tx-s'); });
+      boxes.forEach(function(b, i){ b.setAttribute('class', i === 0 ? 'bx o' : i === m.rt ? 'bx t' : 'bx'); });
+      /* 타임라인 */
+      while(tl.firstChild) tl.removeChild(tl.firstChild);
+      var x = 60, s0 = 0, act = null;
+      m.seq.forEach(function(s){
+        var dur = s[0] === 'gap' ? GP : WD;
+        if(u >= s0){
+          if(s[0] === 'gap'){
+            T(tl, x + 25, 338, '4 – 12 µs', 'tx-s mid', {style: 'font-size:12px'});
+            E('path', {d: 'M' + (x + 4) + ' 294 H' + (x + 46), 'class': 'ln g d'}, tl);
+            x += 50;
+          } else {
+            var fromBC = s[1] === 0, filled = s[0] !== '데이터';
+            E('rect', {x: x, y: 274, width: 112, height: 40, rx: 3, 'class': filled ? (fromBC ? 'bx fo' : 'bx ft') : (fromBC ? 'bx o' : 'bx t')}, tl);
+            T(tl, x + 56, 300, s[0], 'tx-b mid' + (filled ? ' tx-w' : fromBC ? ' tx-o' : ' tx-t'));
+            x += 118;
+          }
+        } else x += s[0] === 'gap' ? 50 : 118;
+        if(s[0] !== 'gap' && u >= s0 && u < s0 + dur) act = [s, (u - s0) / dur];
+        s0 += dur;
+      });
+      if(act){
+        var xs = units[act[0][1]][1], xd = units[act[0][2]][1], f = act[1];
+        pk.style.opacity = 1;
+        pk.setAttribute('x', xs + (xd - xs) * f - 23); pk.setAttribute('y', Y - 7);
+        pk.setAttribute('class', act[0][1] === 0 ? 'bx fo' : 'bx ft');
+      } else pk.style.opacity = 0;
+    }
+    DP.anim(svg, function(t){ draw(t); });
+  })();
+
+  /* ---- 그림 4 : 차동 신호 ---- */
+  (function(){
+    var svg = $('db-diff'), nz = $('db-noise');
+    var X0 = 170, X1 = 960, S = 22, rows = [[80, '선 A', 'pl o'], [200, '선 B', 'pl t'], [340, '수신기: A − B', 'pl']];
+    var paths = rows.map(function(r){
+      E('path', {d: 'M' + X0 + ' ' + r[0] + ' H' + X1, 'class': 'grid'}, svg);
+      T(svg, 20, r[0] + 6, r[1], 'tx-b' + (r[2] === 'pl o' ? ' tx-o' : r[2] === 'pl t' ? ' tx-t' : ''));
+      return E('path', {'class': r[2]}, svg);
+    });
+    T(svg, 20, 290, '잡음이 상쇄됨', 'tx-s');
+    T(svg, 20, 30, '같은 잡음이 두 선에 함께 들어온다', 'tx-s');
+    function bit(k){ var h = Math.sin(k * 12.9898) * 43758.5453; return (h - Math.floor(h)) > 0.5 ? 1 : -1; }
+    function noise(tau){ return Math.sin(2 * Math.PI * 0.7 * tau) + 0.6 * Math.sin(2 * Math.PI * 2.9 * tau + 1) + 0.35 * Math.sin(2 * Math.PI * 7.3 * tau); }
+    DP.anim(svg, function(t){
+      var A = +nz.value / 1.6, d = ['', '', ''];
+      for(var i = 0; i <= 200; i++){
+        var x = X0 + (X1 - X0) * i / 200, tau = t - (X1 - x) / (X1 - X0) * 4;
+        var s = bit(Math.floor(tau / 0.4)), n = A * noise(tau);
+        var va = s * 0.5 + n, vb = -s * 0.5 + 0.97 * n, vd = va - vb;
+        var c = i ? 'L' : 'M';
+        d[0] += c + x.toFixed(1) + ' ' + (80 - va * S * 1.6).toFixed(1);
+        d[1] += c + x.toFixed(1) + ' ' + (200 - vb * S * 1.6).toFixed(1);
+        d[2] += c + x.toFixed(1) + ' ' + (340 - vd * S * 1.6).toFixed(1);
+      }
+      paths.forEach(function(p, k){ p.setAttribute('d', d[k]); });
+    });
+  })();
+
+  /* ---- 그림 5 : CAN 중재 ---- */
+  (function(){
+    var svg = $('db-can'), X0 = 230, CW = 60, Y = [104, 158, 212], YB = 278;
+    var nodes = [['노드 A', 0x0B4], ['노드 B', 0x0A9], ['노드 C', 0x1F0]];
+    function bitsOf(id){ var r = []; for(var k = 10; k >= 0; k--) r.push((id >> k) & 1); return r; }
+    var B = nodes.map(function(n){ return bitsOf(n[1]); });
+    /* 탈락 비트 계산 */
+    var lost = [99, 99, 99], bus = [];
+    for(var k = 0; k < 11; k++){
+      var v = 1; for(var n = 0; n < 3; n++) if(lost[n] >= k && B[n][k] === 0) v = 0;
+      bus.push(v);
+      for(n = 0; n < 3; n++) if(lost[n] === 99 && B[n][k] === 1 && v === 0) lost[n] = k;
+    }
+    for(k = 0; k < 11; k++) T(svg, X0 + k * CW + CW / 2, 66, 'ID' + (10 - k), 'tx-s mid', {style: 'font-size:12px'});
+    var cells = [], stat = [];
+    nodes.forEach(function(nd, i){
+      T(svg, 20, Y[i] + 2, nd[0] + ' · ID 0x' + nd[1].toString(16).toUpperCase().padStart(3, '0'), 'tx-b');
+      stat.push(T(svg, 20, Y[i] + 22, '', 'tx-s'));
+      cells.push(B[i].map(function(b, k){
+        var g = E('g', {}, svg);
+        E('rect', {x: X0 + k * CW + 4, y: Y[i] - 18, width: CW - 8, height: 36, rx: 3, 'class': 'bx'}, g);
+        T(g, X0 + k * CW + CW / 2, Y[i] + 6, String(b), 'tx-b mid');
+        return g;
+      }));
+    });
+    E('path', {d: 'M' + X0 + ' 246 H' + (X0 + 11 * CW), 'class': 'ln s'}, svg);
+    T(svg, 20, YB + 6, '버스 (AND)', 'tx-b');
+    var busC = bus.map(function(b, k){
+      var g = E('g', {}, svg);
+      E('rect', {x: X0 + k * CW + 4, y: YB - 18, width: CW - 8, height: 36, rx: 3, 'class': 'bx f'}, g);
+      T(g, X0 + k * CW + CW / 2, YB + 6, String(b), 'tx-b mid tx-w');
+      return g;
+    });
+    var cur = E('rect', {y: 78, width: CW, height: 222, 'class': 'area-o'}, svg);
+    T(svg, 20, 336, '0 = 우성(dominant): 하나라도 0 이면 버스는 0 · 1 = 열성(recessive)', 'tx-s');
+    var res = T(svg, 980, 336, '', 'tx-b tx-o end');
+    DP.anim(svg, function(t){
+      var st = Math.floor(t / 0.75) % 16, kk = Math.min(st, 10), shown = st;
+      cur.setAttribute('x', X0 + kk * CW); cur.style.opacity = st <= 10 ? 1 : 0;
+      for(var i = 0; i < 3; i++){
+        cells[i].forEach(function(g, k){
+          g.style.opacity = k > shown ? 0.12 : (k > lost[i] ? 0.2 : 1);
+        });
+        var out = lost[i] < 99 && shown >= lost[i];
+        stat[i].textContent = out ? (lost[i] + 1) + '번째 비트에서 탈락 → 수신으로' : (st > 10 ? '중재 승리 — 계속 송신' : '송신 중');
+        stat[i].setAttribute('class', out ? 'tx-s' : st > 10 ? 'tx-s tx-o' : 'tx-s tx-t');
+      }
+      busC.forEach(function(g, k){ g.style.opacity = k > shown ? 0.08 : 1; });
+      res.textContent = st > 10 ? '가장 작은 ID(0x0A9)가 이김' : '';
+    });
+  })();
+
+  /* ---- 그림 6 : AFDX ---- */
+  (function(){
+    var svg = $('db-afdx');
+    function box(x, y, w, h, t1, t2, cls){ E('rect', {x: x, y: y, width: w, height: h, rx: 4, 'class': cls || 'bx'}, svg); T(svg, x + w / 2, y + (t2 ? 26 : 34), t1, 'tx-b mid'); if(t2) T(svg, x + w / 2, y + 48, t2, 'tx-s mid'); }
+    /* 링크 (먼저 그려 상자 밑으로) */
+    var es = [[190, 82], [190, 202]], ed = [[810, 82], [810, 202]];
+    es.forEach(function(p, i){
+      E('path', {d: 'M' + p[0] + ' ' + p[1] + ' L420 ' + (68 + i * 20), 'class': 'ln th'}, svg);
+      E('path', {d: 'M' + p[0] + ' ' + (p[1] + 8) + ' L420 ' + (198 + i * 20), 'class': 'ln g th'}, svg);
+    });
+    ed.forEach(function(p, i){
+      E('path', {d: 'M580 ' + (68 + i * 20) + ' L' + p[0] + ' ' + p[1], 'class': 'ln th'}, svg);
+      E('path', {d: 'M580 ' + (198 + i * 20) + ' L' + p[0] + ' ' + (p[1] + 8), 'class': 'ln g th'}, svg);
+    });
+    /* VL 1 */
+    E('path', {d: 'M190 82 L420 68 M580 68 L810 82 M580 68 L810 202', 'class': 'ln o w'}, svg);
+    E('path', {d: 'M190 90 L420 198 M580 198 L810 90 M580 198 L810 210', 'class': 'ln o d'}, svg);
+    box(40, 54, 150, 60, 'ES 1', '예: 항법장비');
+    box(40, 174, 150, 60, 'ES 2', '예: 대기자료');
+    box(420, 40, 160, 60, '스위치 A', '네트워크 A', 'bx t');
+    box(420, 170, 160, 60, '스위치 B', '네트워크 B', 'bx t');
+    box(810, 54, 150, 60, 'ES 3', '예: FLCC 채널 1');
+    box(810, 174, 150, 60, 'ES 4', '예: FLCC 채널 2');
+    T(svg, 500, 20, 'VL 1 : ES 1 → ES 3, ES 4 (실선 = 네트워크 A, 점선 = 같은 프레임의 B 사본)', 'tx-s tx-o mid');
+    /* BAG 타임라인 */
+    var X0 = 80, P = 200, Y0 = 340;
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H940', 'class': 'axis'}, svg);
+    T(svg, 940, Y0 + 26, '시간 →', 'tx-s end');
+    for(var k = 0; k <= 4; k++){ E('path', {d: 'M' + (X0 + k * P) + ' ' + (Y0 - 52) + ' V' + (Y0 + 6), 'class': 'ln g d'}, svg); }
+    [0, 26, 8, 40].forEach(function(j, k){
+      E('rect', {x: X0 + k * P + j + 4, y: Y0 - 30, width: 46, height: 26, rx: 3, 'class': 'bx fo'}, svg);
+    });
+    E('path', {d: 'M' + (X0 + 4) + ' ' + (Y0 - 42) + ' H' + (X0 + P + 26), 'class': 'ln ar'}, svg);
+    T(svg, X0 + 110, Y0 - 50, '간격 ≥ BAG (예: 4 ms)', 'tx-s mid');
+    T(svg, X0, Y0 + 26, 'VL 1 의 프레임 — 늦게 나가는 것(지터)은 허용, 촘촘히 나가는 것은 금지', 'tx-s');
+  })();
+
+  /* ---- 그림 7 : 롤링 카운터 ---- */
+  (function(){
+    var svg = $('db-roll'), stuck = $('db-stuck'), P = 0.75;
+    E('rect', {x: 40, y: 80, width: 250, height: 120, rx: 4, 'class': 'bx'}, svg);
+    E('rect', {x: 700, y: 80, width: 260, height: 120, rx: 4, 'class': 'bx t'}, svg);
+    T(svg, 165, 70, '송신 장비 (예: 대기자료컴퓨터)', 'tx-s mid');
+    T(svg, 830, 70, '수신 장비 (FLCC)', 'tx-s mid');
+    var tv = T(svg, 60, 122, '', 'tx-b'), tc = T(svg, 60, 154, '', 'tx-b tx-o'), ts = T(svg, 60, 184, '', 'tx-s');
+    var rc = T(svg, 718, 116, '', 'tx-s'), rn = T(svg, 718, 144, '', 'tx-s'), rs = T(svg, 718, 178, '', 'tx-b');
+    E('path', {d: 'M290 140 H700', 'class': 'ln s w'}, svg);
+    var pk = E('g', {}, svg);
+    E('rect', {x: -60, y: -16, width: 120, height: 32, rx: 4, 'class': 'bx fo'}, pk);
+    var pkt = T(pk, 0, 6, '', 'tx-s tx-w mid');
+    T(svg, 40, 240, '수신 기록 — 받은 카운터 (주황 = 직전과 같음)', 'tx-s');
+    var hist = [];
+    for(var i = 0; i < 16; i++){
+      var g = E('g', {}, svg);
+      var r = E('rect', {x: 40 + i * 57, y: 254, width: 50, height: 40, rx: 3, 'class': 'bx'}, g);
+      var tx = T(g, 65 + i * 57, 280, '', 'tx-b mid');
+      hist.push([g, r, tx]);
+    }
+    var fr = -1, cnt = 0, val = 3250, last = null, same = 0, rec = [];
+    DP.anim(svg, function(t){
+      if(t === 0){ fr = -1; cnt = 0; val = 3250; last = null; same = 0; rec = []; }
+      var f = Math.floor(t / P), ph = (t / P) - f;
+      while(fr < f){
+        fr++;
+        if(!stuck.checked){ cnt = (cnt + 1) % 16; val += 2; }
+        if(fr > 0){
+          var dup = last !== null && cnt === last;
+          same = dup ? same + 1 : 0; last = cnt;
+          rec.push([cnt, dup]); if(rec.length > 16) rec.shift();
+        }
+      }
+      tv.textContent = '기압고도 ' + val + ' m';
+      tc.textContent = '카운터 ' + cnt;
+      ts.textContent = stuck.checked ? '소프트웨어 멈춤 — 같은 워드 반복' : '매 프레임 새 값 + 카운터 +1';
+      pk.setAttribute('transform', 'translate(' + (350 + ph * 290) + ' 140)');
+      pkt.textContent = '값 · 카운터 ' + cnt + ' · CRC';
+      rc.textContent = '받은 카운터 ' + (last === null ? '—' : last);
+      rn.textContent = '직전과 같음 연속 ' + same + '회';
+      rs.textContent = same >= 3 ? '고착 검출 → 무효 처리' : same > 0 ? '의심 — 지켜보는 중' : '정상 (CRC 도 정상)';
+      rs.setAttribute('class', same >= 3 ? 'tx-b tx-o' : same > 0 ? 'tx-b' : 'tx-b tx-t');
+      hist.forEach(function(h, i){
+        var e = rec[i];
+        h[0].style.opacity = e ? 1 : 0.25;
+        h[1].setAttribute('class', e && e[1] ? 'bx fo' : 'bx');
+        h[2].textContent = e ? String(e[0]) : '';
+        h[2].setAttribute('class', 'tx-b mid' + (e && e[1] ? ' tx-w' : ''));
+      });
+    });
+    stuck.addEventListener('change', function(){ if(!stuck.checked) same = 0; });
+  })();
+
+  /* ---- 그림 8 : PPS · IRIG-B ---- */
+  (function(){
+    var svg = $('db-pps');
+    T(svg, 30, 40, 'PPS', 'tx-b');
+    E('path', {d: 'M100 110 H960', 'class': 'axis'}, svg);
+    [140, 540, 940].forEach(function(x, i){
+      E('path', {d: 'M' + (x - 40) + ' 110 H' + x + ' V60 H' + (x + 14) + ' V110', 'class': 'pl'}, svg);
+      E('path', {d: 'M' + x + ' 52 V118', 'class': 'ln o'}, svg);
+      T(svg, x, 138, '12:34:' + (55 + i) + '.000', 'tx-s mid');
+    });
+    E('path', {d: 'M560 70 H920', 'class': 'ln g ar'}, svg);
+    E('path', {d: 'M920 70 H560', 'class': 'ln g ar'}, svg);
+    T(svg, 740, 60, '1 초', 'tx-s mid');
+    T(svg, 160, 70, '← 상승 에지 = 초의 시작', 'tx-s tx-o');
+    /* IRIG-B */
+    T(svg, 30, 186, 'IRIG-B', 'tx-b');
+    var seq = [['P', 'P0'], ['P', 'Pr'], [0], [1], [1], [0], [0], [1], [0], [1], ['P', 'P1'], [0], [0], [1], [0], [0], [1], [1], [0], [0], ['P', 'P2']];
+    var X0 = 100, BW = 40, YB = 280, H = 58;
+    E('path', {d: 'M' + X0 + ' ' + YB + ' H' + (X0 + seq.length * BW + 20), 'class': 'axis'}, svg);
+    var d = 'M' + X0 + ' ' + YB;
+    seq.forEach(function(s, i){
+      var x = X0 + i * BW, w = s[0] === 'P' ? 32 : s[0] === 1 ? 20 : 8;
+      d += ' H' + x + ' V' + (YB - H) + ' H' + (x + w) + ' V' + YB;
+      E('path', {d: 'M' + x + ' ' + (YB - H - 6) + ' V' + (YB + 4), 'class': 'grid'}, svg);
+      T(svg, x + BW / 2, YB - H - 12, s[0] === 'P' ? s[1] : String(s[0]), 'tx-s mid' + (s[0] === 'P' ? ' tx-o' : ''));
+    });
+    E('path', {d: d + ' H' + (X0 + seq.length * BW + 20), 'class': 'pl'}, svg);
+    function br(i0, i1, txt){ var x1 = X0 + i0 * BW + 4, x2 = X0 + (i1 + 1) * BW - 4; E('path', {d: 'M' + x1 + ' ' + (YB + 10) + ' V' + (YB + 18) + ' H' + x2 + ' V' + (YB + 10), 'class': 'ln t'}, svg); T(svg, (x1 + x2) / 2, YB + 40, txt, 'tx-s tx-t mid'); }
+    br(2, 5, '초 1의 자리 6');
+    br(7, 9, '초 10의 자리 5');
+    br(11, 14, '분 1의 자리 4');
+    br(16, 18, '분 10의 자리 3');
+    T(svg, X0 + 1.5 * BW, YB + 40, '프레임 시작', 'tx-s tx-o mid');
+  })();
+
+  /* ---- 그림 9 : PTP ---- */
+  (function(){
+    var svg = $('db-ptp'), sd = $('db-pd'), st = $('db-pt'), sa = $('db-pa');
+    var XM = 170, XS = 560, Y0 = 90, K = 29;
+    function Y(T_){ return Y0 + T_ * K; }
+    T(svg, XM, 50, '마스터 (기준 시계)', 'tx-b mid'); T(svg, XS, 50, '슬레이브', 'tx-b mid');
+    E('path', {d: 'M' + XM + ' 66 V435', 'class': 'ln w'}, svg); E('path', {d: 'M' + XS + ' 66 V435', 'class': 'ln w'}, svg);
+    T(svg, XM - 14, 440, '시간 ↓', 'tx-s end');
+    var names = ['Sync', 'Follow_Up (t1 값)', 'Delay_Req', 'Delay_Resp (t4 값)'];
+    var ar = names.map(function(n, i){ return E('path', {'class': i === 2 ? 'ln t ar' : (i % 2 ? 'ln g ar' : 'ln o ar')}, svg); });
+    var lb = names.map(function(n, i){ return T(svg, 0, 0, n, 'tx-s mid' + (i === 0 ? ' tx-o' : i === 2 ? ' tx-t' : '')); });
+    var dots = names.map(function(n, i){ return E('circle', {r: 7, 'class': i === 2 ? 'dot t' : i % 2 ? 'dot k' : 'dot'}, svg); });
+    var tt = [T(svg, XM - 14, 0, '', 'tx-s end'), T(svg, XS + 14, 0, '', 'tx-s'), T(svg, XS + 14, 0, '', 'tx-s'), T(svg, XM - 14, 0, '', 'tx-s end')];
+    var PX = 680;
+    E('rect', {x: PX - 16, y: 70, width: 326, height: 330, rx: 4, 'class': 'bx soft'}, svg);
+    var pl = []; for(var i = 0; i < 9; i++) pl.push(T(svg, PX, 100 + i * 34, '', i === 6 || i === 7 ? 'tx-b' : 'tx-s'));
+    DP.anim(svg, function(t){
+      var d = +sd.value, th = +st.value, a = +sa.value, dms = d + a / 2, dsm = d - a / 2;
+      var ev = [[0, dms, XM, XS], [1.4, 1.4 + dms, XM, XS], [4.2, 4.2 + dsm, XS, XM]];
+      ev.push([ev[2][1] + 1.2, ev[2][1] + 1.2 + dms, XM, XS]);
+      var Tn = (t * 1.3) % 13.5;
+      ev.forEach(function(e, i){
+        var f = Math.max(0, Math.min(1, (Tn - e[0]) / (e[1] - e[0])));
+        var xa = e[2], ya = Y(e[0]), xb = e[2] + (e[3] - e[2]) * f, yb = ya + (Y(e[1]) - ya) * f;
+        ar[i].setAttribute('d', Tn >= e[0] ? 'M' + xa + ' ' + ya + ' L' + xb.toFixed(1) + ' ' + yb.toFixed(1) : '');
+        ar[i].style.opacity = f > 0.08 ? 1 : 0;
+        var on = Tn >= e[0] && Tn < e[1];
+        dots[i].style.opacity = on ? 1 : 0; dots[i].setAttribute('cx', xb); dots[i].setAttribute('cy', yb);
+        lb[i].setAttribute('x', (XM + XS) / 2); lb[i].setAttribute('y', (Y(e[0]) + Y(e[1])) / 2 - 16);
+        lb[i].style.opacity = Tn >= e[0] ? 1 : 0;
+      });
+      var t1 = 1000, t2 = 1000 + dms + th, t3 = 1000 + 4.2 + th, t4 = 1000 + 4.2 + dsm;
+      var ys = [Y(0), Y(dms), Y(4.2), Y(4.2 + dsm)], vs = [t1, t2, t3, t4], when = [0, dms, 4.2, 4.2 + dsm];
+      tt.forEach(function(x, i){ x.setAttribute('y', ys[i] + 5); x.textContent = Tn >= when[i] ? 't' + (i + 1) + ' = ' + vs[i].toFixed(1) : ''; });
+      var off = ((t2 - t1) - (t4 - t3)) / 2, del = ((t2 - t1) + (t4 - t3)) / 2, done = Tn >= ev[3][1];
+      pl[0].textContent = '슬레이브 시계의 실제 오프셋 θ = ' + (th >= 0 ? '+' : '') + th.toFixed(1);
+      pl[1].textContent = '가는 지연 ' + dms.toFixed(2) + ' · 오는 지연 ' + dsm.toFixed(2);
+      pl[2].textContent = done ? 't2 − t1 = ' + (t2 - t1).toFixed(2) : 't2 − t1 = …';
+      pl[3].textContent = done ? 't4 − t3 = ' + (t4 - t3).toFixed(2) : 't4 − t3 = …';
+      pl[4].textContent = '오프셋 = ((t2−t1) − (t4−t3)) / 2';
+      pl[5].textContent = '지연 = ((t2−t1) + (t4−t3)) / 2';
+      pl[6].textContent = done ? '계산한 오프셋 = ' + (off >= 0 ? '+' : '') + off.toFixed(2) + ' µs' : '계산한 오프셋 = …';
+      pl[7].textContent = done ? '계산한 지연 = ' + del.toFixed(2) + ' µs' : '계산한 지연 = …';
+      pl[8].textContent = done ? (Math.abs(a) > 1e-9 ? '오차 = 비대칭 / 2 = ' + (off - th).toFixed(2) + ' µs' : '비대칭 0 → 오차 없음') : '';
+      pl[8].setAttribute('class', Math.abs(a) > 1e-9 ? 'tx-b tx-o' : 'tx-s tx-t');
+    });
+  })();
+
+  /* ---- 그림 10 : 외삽 보상 ---- */
+  (function(){
+    var svg = $('db-ext'), sl = $('db-lat'), cb = $('db-comp');
+    var X0 = 80, X1 = 960, YC = 216, S = 6.2, TW = 3, A = 20, F = 0.5, w = 2 * Math.PI * F;
+    function X(t){ return X0 + t / TW * (X1 - X0); }
+    function phi(t){ return A * Math.sin(w * t); }
+    function dphi(t){ return A * w * Math.cos(w * t); }
+    E('path', {d: 'M' + X0 + ' ' + YC + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' 80 V352', 'class': 'axis'}, svg);
+    [-20, -10, 10, 20].forEach(function(v){ E('path', {d: 'M' + X0 + ' ' + (YC - v * S) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, YC - v * S + 5, (v > 0 ? '+' : '') + v + '°', 'tx-s end'); });
+    for(var s = 1; s <= 3; s++){ E('path', {d: 'M' + X(s) + ' ' + (YC - 4) + ' V' + (YC + 4), 'class': 'axis'}, svg); T(svg, X(s), 372, s + ' s', 'tx-s mid'); }
+    T(svg, X0, 372, '0', 'tx-s mid');
+    T(svg, X0 + 8, 76, '롤각 φ', 'tx-s');
+    var pt = E('path', {'class': 'pl'}, svg), pr = E('path', {'class': 'pl g'}, svg), pc = E('path', {'class': 'pl o'}, svg);
+    var e1 = T(svg, 980, 30, '', 'tx-b end'), e2 = T(svg, 980, 56, '', 'tx-b tx-o end');
+    function up(){
+      var L = +sl.value / 1000, d0 = '', d1 = '', d2 = '', m1 = 0, m2 = 0;
+      for(var i = 0; i <= 300; i++){
+        var t = TW * i / 300, x = X(t).toFixed(1), c = i ? 'L' : 'M';
+        var v0 = phi(t), v1 = phi(t - L), v2 = phi(t - L) + dphi(t - L) * L;
+        d0 += c + x + ' ' + (YC - v0 * S).toFixed(1);
+        d1 += c + x + ' ' + (YC - v1 * S).toFixed(1);
+        d2 += c + x + ' ' + (YC - v2 * S).toFixed(1);
+        m1 = Math.max(m1, Math.abs(v1 - v0)); m2 = Math.max(m2, Math.abs(v2 - v0));
+      }
+      pt.setAttribute('d', d0); pr.setAttribute('d', d1); pc.setAttribute('d', d2);
+      pc.style.opacity = cb.checked ? 1 : 0;
+      e1.textContent = '받은 값 그대로 쓰면 최대 오차 ' + m1.toFixed(2) + '°';
+      e2.textContent = cb.checked ? '외삽 보상 후 최대 오차 ' + m2.toFixed(2) + '°' : '';
+    }
+    sl.addEventListener('input', up); cb.addEventListener('change', up); up();
+  })();
+})();
+</script>
+</body>
+</html>

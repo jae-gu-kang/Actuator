@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>좌표계와 좌표변환 — 비행제어 개론 심화</title>
+<meta name="description" content="ECI · ECEF · NED · 기체축 · 안정축 · 풍축, 회전행렬(DCM)과 3-2-1 변환">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="frames" data-rel="geodesy,ins-mech">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>좌표계와 좌표변환</h1>
+  <p class="lead">같은 가속도라도 "기체 앞쪽으로 3 m/s²" 와 "북쪽으로 1.5 m/s², 동쪽으로 2.6 m/s²" 는 다른 숫자입니다. 센서는 <b>기체축</b>으로 재고, 항법은 <b>북 · 동 · 아래</b>로 계산하고, GNSS 는 <b>지구 중심 좌표</b>로 답합니다. 이 페이지는 비행제어와 항법에서 쓰는 좌표계들과, 그 사이를 오가는 <b>회전행렬</b>을 설명합니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 여러 좌표계인가">왜 좌표계가 여러 개인가</h2>
+  <p>물리 법칙과 장비마다 "자연스러운" 기준이 다릅니다. 뉴턴의 법칙은 회전하지 않는 공간에서 성립하고, 지도 위치는 지구에 붙어 있어야 하고, 조종사는 북쪽과 수평을 기준으로 생각하며, 센서는 기체에 붙어 있습니다. 그래서 각자 편한 좌표계에서 값을 만들고, 필요할 때 <b>회전행렬로 옮깁니다</b>.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>좌표계</th><th>원점</th><th>축</th><th>주로 쓰는 곳</th></tr></thead>
+    <tbody>
+      <tr><th>ECI (관성)</th><td>지구 중심</td><td>z: 자전축(북극), x: 춘분점 방향 — 별에 대해 고정</td><td>관성센서가 재는 회전 · 가속의 기준, 위성 궤도</td></tr>
+      <tr><th>ECEF (지구 고정)</th><td>지구 중심</td><td>z: 자전축, x: 적도 ∩ 그리니치 자오선 — 지구와 함께 회전</td><td>GNSS 위치 · 속도, 지도 좌표 변환</td></tr>
+      <tr class="hot"><th>NED (지역 항법)</th><td>기체 위치(지면)</td><td>북 · 동 · 아래 (수평면 + 연직)</td><td>INS 항법 계산, 자세각 정의, 조종사 표시</td></tr>
+      <tr><th>ENU</th><td>기체 위치</td><td>동 · 북 · 위</td><td>측지 · GNSS · 민간 분야에서 흔함</td></tr>
+      <tr class="hot"><th>기체축 (body)</th><td>무게중심</td><td>x: 기수, y: 오른쪽 날개, z: 아래</td><td>IMU 측정, 운동방정식, 제어법칙</td></tr>
+      <tr><th>안정축 · 풍축</th><td>무게중심</td><td>x 를 받음각 · 미끄럼각만큼 돌린 축</td><td>공력 힘(양력 · 항력), 안정 미분계수</td></tr>
+    </tbody>
+  </table></div>
+  <p>장표 P19 의 "동체축 전방 X · 우측 Y · 하방 Z" 가 기체축이고, P09 에서 "자세를 알아야 가속도를 올바른 축으로 옮긴다" 고 한 것이 기체축 → NED 변환입니다.</p>
+</section>
+
+<section id="eci">
+  <h2 data-short="ECI · ECEF">ECI 와 ECEF — 회전하지 않는 축, 지구와 함께 도는 축</h2>
+  <p>두 좌표계 모두 원점이 지구 중심이고 z 축이 자전축입니다. 차이는 <b>지구와 함께 도느냐</b>입니다.</p>
+  <ul>
+    <li><b>ECI</b>(Earth-Centered Inertial): x 축이 춘분점(먼 별 기준) 방향으로 고정. 지구는 이 좌표계 안에서 15.04 °/h 로 돕니다. 자이로와 가속도계가 재는 값은 <b>이 관성 공간 기준</b>입니다 — 그래서 정지한 자이로도 지구 자전을 잽니다.</li>
+    <li><b>ECEF</b>(Earth-Centered Earth-Fixed): x 축이 그리니치 자오선과 적도가 만나는 점을 뚫고 지나갑니다. 지구에 붙어 있으므로 서울의 좌표는 늘 같습니다. GNSS 는 위치를 ECEF 로 계산합니다.</li>
+  </ul>
+  <div class="eq c"><span class="row"><b>r</b><sup><i>i</i></sup> = <span class="mat"><table><tr><td>cos Ω<i>t</i></td><td>−sin Ω<i>t</i></td><td>0</td></tr><tr><td>sin Ω<i>t</i></td><td>cos Ω<i>t</i></td><td>0</td></tr><tr><td>0</td><td>0</td><td>1</td></tr></table></span> <b>r</b><sup><i>e</i></sup></span><span class="lb">z 축 둘레로 Ωt 만큼</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 520" id="eci-svg" role="img" aria-label="자전하는 지구와 ECI · ECEF · NED 축"></svg>
+    <figcaption><b>그림 1.</b> 회색: ECI 축(고정). 주황: ECEF 축과 그리니치 자오선(지구와 함께 회전). 청록: 서울 부근(위도 37.5°, 경도 127°)에 붙은 NED 축 — 지구와 함께 돌면서 방향이 계속 바뀐다. 24 시간을 24 초로 줄여 보였다.</figcaption>
+  </figure>
+  <p>그림에서 NED 축이 관성 공간에서 계속 방향을 바꾸는 것을 볼 수 있습니다. 그래서 INS 계산식에는 "항법좌표계 자체가 돌고 있는 효과"를 빼 주는 항(지구 자전 각속도, 그리고 기체가 이동하면서 지역 수평면이 기울어지는 수송률)이 들어갑니다(→ <a href="ins-mech.html">관성항법 계산</a>).</p>
+</section>
+
+<section id="ned">
+  <h2 data-short="NED · ENU">지역 항법좌표 — NED 와 ENU</h2>
+  <p>NED 는 기체가 있는 곳의 <b>수평면</b>에 북(N) · 동(E)을 두고, 연직 아래(D)를 세 번째 축으로 둔 오른손 좌표계입니다. 기체축(x 앞, y 오른쪽, z 아래)과 짝이 잘 맞아서, 수평으로 북쪽을 향한 기체는 기체축과 NED 가 정확히 겹칩니다. 그래서 항공에서는 NED 를 주로 씁니다.</p>
+  <p>ENU(동 · 북 · 위)는 측지 · GNSS 분야에서 흔합니다. 둘 사이는 <b>x 와 y 를 바꾸고 z 의 부호를 뒤집으면</b> 됩니다: (E, N, U) = (N<sub>NED</sub> 의 E, N, −D). 단순하지만 섞어 쓰면 오류가 자주 나는 지점입니다 — 고도가 "위로 +" 인지 "아래로 +" 인지 늘 확인합니다.</p>
+  <h3>ECEF → NED 변환</h3>
+  <p>위도 <span class="m">L</span>, 경도 <span class="m">λ</span> 인 지점의 NED 축을 ECEF 로 표시하면 아래 행렬의 각 행이 됩니다. 경도만큼 z 축으로 돌리고, 위도만큼 다시 기울이는 두 번의 회전을 곱한 것입니다.</p>
+  <div class="eq c"><i>C</i><sub><i>e</i></sub><sup><i>n</i></sup> = <span class="mat"><table><tr><td>−sin<i>L</i> cos<i>λ</i></td><td>−sin<i>L</i> sin<i>λ</i></td><td>cos<i>L</i></td></tr><tr><td>−sin<i>λ</i></td><td>cos<i>λ</i></td><td>0</td></tr><tr><td>−cos<i>L</i> cos<i>λ</i></td><td>−cos<i>L</i> sin<i>λ</i></td><td>−sin<i>L</i></td></tr></table></span><span class="lb">v<sup>n</sup> = C<sub>e</sub><sup>n</sup> v<sup>e</sup></span></div>
+  <p><b>숫자 예시</b>: 위도 37.5°, 경도 127° 에서 GNSS 가 ECEF 속도 (73.3, −97.2, 158.7) m/s 를 냈다고 합시다. 이 숫자만 봐서는 어디로 가는지 알 수 없습니다. 위 행렬을 곱하면 NED 로 <b>(200, 0, 0) m/s</b> — 정북으로 수평 비행 중입니다. 세 번째 행(D)은 그 지점의 연직 아래, 즉 지구 중심 쪽(정확히는 타원체 법선) 방향입니다.</p>
+  <div class="tip"><span class="h">위경도고도 ↔ ECEF</span><p>위치 자체(위도 · 경도 · 고도 ↔ ECEF x, y, z)를 바꾸려면 지구가 공이 아니라 <b>타원체</b>라는 점을 고려해야 합니다. 이 식과 WGS84 기준은 <a href="geodesy.html">타원체 · 측지계 · 고도 기준</a>에서 다룹니다. 여기서 쓰는 위도도 타원체 법선 기준의 측지 위도입니다.</p></div>
+</section>
+
+<section id="body">
+  <h2 data-short="기체 · 안정 · 풍축">기체축 · 안정축 · 풍축</h2>
+  <p><b>기체축</b>은 기체에 붙은 좌표계입니다. 원점은 무게중심, x 는 기수 방향, y 는 오른쪽 날개, z 는 배 아래 방향입니다. IMU 가 기체에 고정되어 있으므로 측정값은 기체축 성분이고(장착오차 보정 후), 롤 · 피치 · 요 각속도 p, q, r 도 이 축 둘레의 회전입니다.</p>
+  <p>공기력은 기체가 <b>공기에 대해 움직이는 방향</b>을 기준으로 정의하는 것이 자연스럽습니다. 그래서 두 개의 축을 더 씁니다(상세는 <a href="eom.html">6자유도 운동방정식</a>).</p>
+  <ul>
+    <li><b>안정축</b>: 기체축을 y 축 둘레로 <b>받음각 α</b> 만큼 돌린 축. x<sub>s</sub> 가 상대풍 속도를 기체 대칭면에 투영한 방향입니다. 안정 미분계수를 정의할 때 씁니다.</li>
+    <li><b>풍축</b>: 안정축을 다시 z 축 둘레로 <b>미끄럼각 β</b> 만큼 돌린 축. x<sub>w</sub> 가 상대풍 속도 방향 그 자체입니다. 항력은 −x<sub>w</sub>, 양력은 −z<sub>w</sub> 방향입니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="ax-svg" role="img" aria-label="기체축, 안정축, 풍축과 받음각 · 미끄럼각"></svg>
+    <div class="ctl">
+      <label>받음각 α <input type="range" id="ax-a" min="-5" max="25" step="1" value="10" data-out="#ax-ao" data-unit="°"><output id="ax-ao"></output></label>
+      <label>미끄럼각 β <input type="range" id="ax-b" min="-15" max="15" step="1" value="6" data-out="#ax-bo" data-unit="°"><output id="ax-bo"></output></label>
+    </div>
+    <figcaption><b>그림 2.</b> 왼쪽: 옆에서 본 모습 — 기체축 x<sub>b</sub>(검정)와 안정축 x<sub>s</sub>(청록) 사이가 받음각 α. 오른쪽: 위에서 본 모습 — 안정축 x<sub>s</sub>와 풍축 x<sub>w</sub>(주황, 상대풍 속도 V 방향) 사이가 미끄럼각 β.</figcaption>
+  </figure>
+  <div class="eq c"><i>u</i> = <i>V</i> cos α cos β, &nbsp; <i>v</i> = <i>V</i> sin β, &nbsp; <i>w</i> = <i>V</i> sin α cos β<span class="lb">u, v, w: 기체축 속도 성분</span></div>
+</section>
+
+<section id="dcm">
+  <h2 data-short="회전행렬 DCM">회전행렬(DCM) — 축과 축 사이의 코사인</h2>
+  <p>두 좌표계가 원점은 같고 방향만 다르다면, 한 좌표계의 벡터를 다른 좌표계 성분으로 바꾸는 일은 3×3 행렬 곱 하나입니다.</p>
+  <div class="eq c"><b>v</b><sup><i>n</i></sup> = <i>C</i><sub><i>b</i></sub><sup><i>n</i></sup> <b>v</b><sup><i>b</i></sup><span class="lb">기체축(b) 성분 → NED(n) 성분</span></div>
+  <p>이 행렬을 <b>방향 코사인 행렬</b>(DCM, Direction Cosine Matrix)이라고 부릅니다. 이름 그대로 <span class="m">C</span><sub>ij</sub> 는 NED 의 i 번째 축과 기체축의 j 번째 축 사이 각도의 코사인입니다. 그래서</p>
+  <ul>
+    <li><b>열</b>(세로줄)은 기체축 x, y, z 를 NED 로 쓴 단위벡터입니다. 첫 번째 열 = "기수가 북 · 동 · 아래 중 어디를 얼마나 향하는가".</li>
+    <li>세 축이 서로 직각인 단위벡터이므로 <b>직교행렬</b>입니다: <span class="m">CᵀC = I</span>, det <span class="m">C</span> = +1.</li>
+    <li>따라서 <b>역행렬 = 전치행렬</b>: <span class="m">C<sub>n</sub><sup>b</sup> = (C<sub>b</sub><sup>n</sup>)<sup>−1</sup> = (C<sub>b</sub><sup>n</sup>)ᵀ</span>. 반대 방향 변환에 역행렬 계산이 필요 없습니다.</li>
+    <li>변환이 이어지면 곱하면 됩니다: <span class="m">C<sub>b</sub><sup>e</sup> = C<sub>n</sub><sup>e</sup> C<sub>b</sub><sup>n</sup></span> (아래 · 위 첨자가 사슬처럼 이어짐).</li>
+  </ul>
+  <h3>기본 회전 세 개</h3>
+  <p>한 축 둘레로만 돌린 회전은 간단합니다. 아래는 <b>좌표축을</b> 각도만큼 돌렸을 때 옛 성분 → 새 성분으로 바꾸는 행렬입니다(축이 도는 것이므로 벡터가 반대로 도는 것처럼 보여 sin 의 부호가 위치에 주의).</p>
+  <div class="eq c"><span class="row"><i>R<sub>z</sub></i>(ψ) = <span class="mat"><table><tr><td>cosψ</td><td>sinψ</td><td>0</td></tr><tr><td>−sinψ</td><td>cosψ</td><td>0</td></tr><tr><td>0</td><td>0</td><td>1</td></tr></table></span> &nbsp; <i>R<sub>y</sub></i>(θ) = <span class="mat"><table><tr><td>cosθ</td><td>0</td><td>−sinθ</td></tr><tr><td>0</td><td>1</td><td>0</td></tr><tr><td>sinθ</td><td>0</td><td>cosθ</td></tr></table></span> &nbsp; <i>R<sub>x</sub></i>(φ) = <span class="mat"><table><tr><td>1</td><td>0</td><td>0</td></tr><tr><td>0</td><td>cosφ</td><td>sinφ</td></tr><tr><td>0</td><td>−sinφ</td><td>cosφ</td></tr></table></span></span></div>
+  <h3>3-2-1 순서로 C<sub>b</sub><sup>n</sup> 만들기</h3>
+  <p>항공에서 자세각은 NED 에서 출발해 <b>① z 축(요) ψ → ② 새 y 축(피치) θ → ③ 새 x 축(롤) φ</b> 순서로 돌려 기체축에 도달하는 것으로 정의합니다(3-2-1 순서). 그러면 NED → 기체축 행렬은 세 기본 회전의 곱이고, 기체축 → NED 는 그 전치입니다.</p>
+  <div class="eq c"><span class="row"><i>C</i><sub><i>n</i></sub><sup><i>b</i></sup> = <i>R<sub>x</sub></i>(φ) <i>R<sub>y</sub></i>(θ) <i>R<sub>z</sub></i>(ψ), &nbsp;&nbsp; <i>C</i><sub><i>b</i></sub><sup><i>n</i></sup> = (<i>C</i><sub><i>n</i></sub><sup><i>b</i></sup>)ᵀ</span></div>
+  <div class="eq c" style="font-size:24px"><i>C</i><sub><i>b</i></sub><sup><i>n</i></sup> = <span class="mat"><table><tr><td>cθ cψ</td><td>sφ sθ cψ − cφ sψ</td><td>cφ sθ cψ + sφ sψ</td></tr><tr><td>cθ sψ</td><td>sφ sθ sψ + cφ cψ</td><td>cφ sθ sψ − sφ cψ</td></tr><tr><td>−sθ</td><td>sφ cθ</td><td>cφ cθ</td></tr></table></span><span class="lb">c = cos, s = sin</span></div>
+  <p>아래 그림에서 롤 · 피치 · 요를 바꾸며 행렬 숫자와 축이 함께 움직이는 것을 보세요. 예를 들어 첫 번째 열은 기수 방향(주황 x<sub>b</sub>)의 북 · 동 · 아래 성분이고, 피치를 올리면 그 세 번째 값(−sinθ)이 음수 — 기수가 "위"를 향함 — 가 됩니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 480" id="rot-svg" role="img" aria-label="롤 · 피치 · 요에 따라 기체축과 NED 축, 회전행렬이 바뀌는 3D 그림"></svg>
+    <div class="ctl">
+      <label>롤 φ <input type="range" id="rot-ph" min="-90" max="90" step="1" value="20" data-out="#rot-pho" data-unit="°"><output id="rot-pho"></output></label>
+      <label>피치 θ <input type="range" id="rot-th" min="-80" max="80" step="1" value="15" data-out="#rot-tho" data-unit="°"><output id="rot-tho"></output></label>
+      <label>요 ψ <input type="range" id="rot-ps" min="-180" max="180" step="1" value="40" data-out="#rot-pso" data-unit="°"><output id="rot-pso"></output></label>
+    </div>
+    <figcaption><b>그림 3.</b> 회색 점선: NED 축(N · E · D). 주황 x<sub>b</sub> · 청록 y<sub>b</sub> · 검정 z<sub>b</sub>: 기체축. 오른쪽: 지금 자세의 C<sub>b</sub><sup>n</sup>. 각 열은 기체축 하나를 NED 로 쓴 단위벡터, 각 행의 제곱합 = 1.</figcaption>
+  </figure>
+  <h3>행렬에서 오일러각 꺼내기</h3>
+  <p>반대로 INS 가 내부에서 DCM 을 갖고 있을 때, 표시용 오일러각은 행렬의 몇 개 원소에서 바로 나옵니다(위 식의 3행 1열 = −sinθ 등을 이용).</p>
+  <div class="eq c">θ = −asin <i>C</i><sub>31</sub>, &nbsp;&nbsp; φ = atan2(<i>C</i><sub>32</sub>, <i>C</i><sub>33</sub>), &nbsp;&nbsp; ψ = atan2(<i>C</i><sub>21</sub>, <i>C</i><sub>11</sub>)<span class="lb">C = C<sub>b</sub><sup>n</sup></span></div>
+  <p>θ = ±90° 이면 C<sub>32</sub>, C<sub>33</sub>, C<sub>21</sub>, C<sub>11</sub> 이 모두 0 이 되어 φ 와 ψ 를 따로 정할 수 없습니다. 행렬에는 문제가 없는데 <b>오일러각으로 바꾸는 순간</b> 생기는 문제로, 이것이 짐벌락입니다(→ <a href="attitude.html">자세 표현</a>).</p>
+  <h3>변환의 사슬</h3>
+  <p>실제 시스템에서는 여러 변환이 이어집니다. IMU 센서축 → 기체축(장착 행렬 C<sub>s</sub><sup>b</sup>) → NED(자세 C<sub>b</sub><sup>n</sup>) → ECEF(위경도 C<sub>n</sub><sup>e</sup>) → ECI(자전 C<sub>e</sub><sup>i</sup>). 첨자가 맞물리게 곱하면 한 번에 바꿀 수 있고, 거꾸로 가려면 각 행렬을 전치해 반대 순서로 곱합니다. 예를 들어 GNSS 안테나 위치(기체축 지렛대 팔)를 ECEF 로 옮길 때는 C<sub>n</sub><sup>e</sup> C<sub>b</sub><sup>n</sup> 을 곱합니다.</p>
+</section>
+
+<section id="example">
+  <h2 data-short="숫자 예시">숫자 예시 — 선회 중 가속도계 값을 NED 로</h2>
+  <p>오른쪽으로 <b>30° 경사 정상 선회</b>(고도 유지) 중인 기체를 생각합시다. 피치 0, 요 0(그 순간 북쪽을 향함)이라 하면 φ = 30°, θ = ψ = 0 입니다. 이때 가속도계는 기체축 <b>z 방향(배 아래 → 위쪽으로 미는 힘)</b>으로만 비력을 느낍니다 — 승객이 의자에 눌리는 방향입니다. 크기는 하중배수 1/cos30° = 1.155 g 입니다.</p>
+  <div class="eq c"><b>f</b><sup><i>b</i></sup> = (0, 0, −11.32) m/s² &nbsp;⇒&nbsp; <b>f</b><sup><i>n</i></sup> = <i>C</i><sub><i>b</i></sub><sup><i>n</i></sup> <b>f</b><sup><i>b</i></sup> = (0, <span class="o">+5.66</span>, −9.81) m/s²</div>
+  <p>φ = 30° 일 때 C<sub>b</sub><sup>n</sup> 의 세 번째 열은 (0, −sin30°, cos30°) = (0, −0.5, 0.866) 이므로 −11.32 를 곱하면 (0, 5.66, −9.81) 입니다. 여기에 중력 (0, 0, +9.81) 을 더하면 실제 가속도는 <b>(0, 5.66, 0)</b> — 동쪽(선회 중심 쪽)으로 5.66 m/s² = g·tan30° 의 구심가속도입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="turn-svg" role="img" aria-label="30도 경사 선회 중 비력을 수평 · 수직 성분으로 나누는 그림"></svg>
+    <figcaption><b>그림 4.</b> 뒤에서 본 30° 경사 선회. 가속도계는 기체 z 축 방향(주황)으로만 1.155 g 를 잰다. NED 로 돌리면 수직 성분 1 g(중력을 상쇄)와 수평 성분 0.577 g(선회 중심 쪽 구심가속도)으로 나뉜다. 기체축 숫자만 봐서는 "옆으로 가속 중" 이라는 사실이 보이지 않는다.</figcaption>
+  </figure>
+  <div class="key">기체축 값을 그대로 적분하면 안 되는 이유가 여기 있습니다. 기체축에서는 "위로 1.155 g" 뿐이지만, <em>자세로 돌려 놓아야</em> 비로소 "동쪽으로 0.577 g 가속 중" 이 드러납니다. 그래서 자세가 틀리면 가속도가 틀린 축으로 옮겨집니다.</div>
+  <p>비슷하게 속도도 바꿀 수 있습니다. φ = 30°, θ = 10°, ψ = 60° 인 기체의 기체축 속도가 (u, v, w) = (100, 0, 5) m/s 이면, C<sub>b</sub><sup>n</sup> 의 첫째 · 셋째 열(0.492, 0.853, −0.174), (0.508, −0.120, 0.853)으로 계산해 NED 속도 ≈ (51.8, 84.7, −13.1) m/s — 북동쪽으로 가면서 초당 13.1 m 씩 <b>상승</b>(D 가 음수) 중입니다.</p>
+</section>
+
+<section id="order">
+  <h2 data-short="회전 순서">회전 순서가 바뀌면 결과가 다르다</h2>
+  <p>평면에서의 회전은 순서를 바꿔도 결과가 같습니다(30° 돌고 40° 돌든, 40° 돌고 30° 돌든 70°). 하지만 <b>3차원 회전은 교환법칙이 성립하지 않습니다</b>: <span class="m">R<sub>x</sub>R<sub>y</sub> ≠ R<sub>y</sub>R<sub>x</sub></span>. 책을 들고 직접 해 보면 바로 확인됩니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="ord-svg" role="img" aria-label="같은 두 회전을 순서만 바꿔 적용한 결과 비교"></svg>
+    <figcaption><b>그림 5.</b> 같은 두 회전(기체 x 축 둘레 90°, 기체 y 축 둘레 90°)을 순서만 바꿔 적용. 왼쪽은 롤 먼저, 오른쪽은 피치 먼저. 처음 자세는 같지만 끝 자세는 완전히 다르다. 회전축은 매번 <b>기체에 붙은</b> 새 축이다.</figcaption>
+  </figure>
+  <p>이것이 오일러각에서 <b>순서를 반드시 밝혀야</b> 하는 이유입니다. 같은 (φ, θ, ψ) 세 숫자라도 3-2-1 로 해석하느냐, 1-2-3 이나 3-1-3 으로 해석하느냐에 따라 전혀 다른 자세가 됩니다. 항공기는 거의 언제나 3-2-1(요 → 피치 → 롤)을 쓰지만, 다른 분야(로봇, 위성, 게임 엔진)의 코드나 데이터를 가져올 때는 순서와 좌표계(NED/ENU, 오른손/왼손)를 꼭 확인해야 합니다. 오일러각의 다른 문제(짐벌락)와 대안(쿼터니언)은 <a href="attitude.html">자세 표현</a>에서 다룹니다.</p>
+  <div class="warn"><span class="h">흔한 실수 세 가지</span><p>① 좌표축을 돌리는 행렬(passive)과 벡터를 돌리는 행렬(active)은 서로 전치 — 부호가 하나 틀리면 이것부터 의심합니다. ② C<sub>b</sub><sup>n</sup> 과 C<sub>n</sub><sup>b</sup> 를 바꿔 씀. ③ NED 와 ENU 를 섞어 고도 · 상승률 부호가 뒤집힘. 시험할 때는 "북쪽을 향해 수평 비행하면 단위행렬, 기수를 10° 들면 첫 열의 D 성분이 −0.17" 같은 간단한 경우로 검증합니다.</p></div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>기체축 z 는 왜 아래쪽인가요? 위쪽이 더 자연스럽지 않나요?</summary><div><p>x 를 앞, y 를 오른쪽 날개로 정하면 오른손 법칙상 z 는 아래가 됩니다. 이렇게 하면 기수를 드는 피치가 +, 오른쪽 날개를 내리는 롤이 +, 기수를 오른쪽으로 돌리는 요가 + 로, 조종사의 감각과 맞습니다. 짝을 이루는 항법좌표계도 같은 이유로 NED(아래가 +)를 씁니다. 그래서 고도는 −D 이고, 상승률은 −v<sub>D</sub> 입니다.</p></div></details>
+  <details><summary>DCM 의 9 개 숫자는 독립인가요?</summary><div><p>아닙니다. 자세의 자유도는 3 개뿐이고, 9 개 숫자에는 "각 열이 단위벡터(3 개 조건)", "열끼리 직각(3 개 조건)" 이라는 6 개 제약이 있습니다. 컴퓨터로 DCM 을 오래 적분하면 반올림 오차로 이 제약이 조금씩 깨지므로 주기적으로 다시 직교화합니다(→ <a href="attitude.html">자세 표현</a>).</p></div></details>
+  <details><summary>지구가 둥근데 NED 를 평면처럼 써도 되나요?</summary><div><p>NED 는 "지금 기체가 있는 곳"의 수평면이라 국소적으로는 평면처럼 써도 됩니다. 대신 기체가 이동하면 그 수평면이 기울어집니다 — 북쪽으로 111 km 를 가면 수평면이 약 1° 돌아갑니다. INS 는 이 회전(수송률)을 매 순간 계산에 넣습니다. 짧은 시간 · 짧은 거리의 비행제어 시뮬레이션에서는 지구를 평면으로 보는 근사를 쓰기도 합니다.</p></div></details>
+  <details><summary>IMU 축과 기체축이 다르게 달려 있으면 어떻게 하나요?</summary><div><p>장착 회전행렬 <span class="m">C<sub>s</sub><sup>b</sup></span>(센서축 → 기체축)을 하나 더 곱합니다. 설계상 IMU 를 90° 돌려 달았다면 그 회전을, 장착 공차로 생긴 작은 어긋남은 장착 후 측정한 보정값을 넣습니다. 또 IMU 가 무게중심에서 떨어져 있으면 회전할 때 구심 · 접선 가속도가 더해지므로 지렛대 팔(lever arm) 보정도 합니다.</p></div></details>
+  <details><summary>ECI 는 정말 "관성" 좌표계인가요?</summary><div><p>엄밀히는 아닙니다. 지구 중심은 태양 둘레를 돌고 있으므로 가속하고 있습니다. 하지만 그 가속은 지구 전체(기체 포함)에 거의 같게 걸리고, 남는 차이(조석 효과)는 관성항법 정확도에 비해 무시할 만큼 작습니다. 그래서 항법에서는 ECI 를 관성 좌표계로 취급합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D2R = Math.PI / 180;
+
+  /* ---------- 3D 도우미 (z 위쪽 좌표) ---------- */
+  function cam(A, El){
+    A *= D2R; El *= D2R;
+    var c = [Math.cos(El) * Math.cos(A), Math.cos(El) * Math.sin(A), Math.sin(El)];
+    var r = [-Math.sin(A), Math.cos(A), 0];
+    var u = [c[1] * r[2] - c[2] * r[1], c[2] * r[0] - c[0] * r[2], c[0] * r[1] - c[1] * r[0]];
+    return {c: c, r: r, u: u};
+  }
+  function dot(a, b){ return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function mv(M, v){ return [M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2], M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2], M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2]]; }
+  function mm(A, B){ var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for(var i = 0; i < 3; i++) for(var j = 0; j < 3; j++) for(var k = 0; k < 3; k++) C[i][j] += A[i][k] * B[k][j]; return C; }
+  function tr(A){ return [[A[0][0], A[1][0], A[2][0]], [A[0][1], A[1][1], A[2][1]], [A[0][2], A[1][2], A[2][2]]]; }
+  function proj(K, ox, oy, s, p){ return [ox + s * dot(p, K.r), oy - s * dot(p, K.u), dot(p, K.c)]; }
+  /* NED → z 위쪽(ENU) */
+  function n2u(v){ return [v[1], v[0], -v[2]]; }
+  /* 3-2-1 오일러 → C_b^n */
+  function cbn(ph, th, ps){
+    var cf = Math.cos(ph), sf = Math.sin(ph), ct = Math.cos(th), st = Math.sin(th), cp = Math.cos(ps), sp = Math.sin(ps);
+    return [[ct * cp, sf * st * cp - cf * sp, cf * st * cp + sf * sp], [ct * sp, sf * st * sp + cf * cp, cf * st * sp - sf * cp], [-st, sf * ct, cf * ct]];
+  }
+  /* 비행기 모형(기체축, x 앞 y 오른쪽 z 아래) */
+  var PLANE = {
+    wing: [[0.32, 0, 0], [-0.28, 1.1, 0], [-0.48, 1.1, 0], [-0.36, 0, 0], [-0.48, -1.1, 0], [-0.28, -1.1, 0]],
+    htail: [[-0.8, 0, 0], [-1.02, 0.42, 0], [-1.14, 0.42, 0], [-1.1, 0, 0], [-1.14, -0.42, 0], [-1.02, -0.42, 0]],
+    vtail: [[-0.75, 0, 0], [-1.08, 0, -0.46], [-1.18, 0, -0.46], [-1.12, 0, 0]],
+    fus: [[1.25, 0, 0], [-1.15, 0, 0]]
+  };
+  function drawPlane(g, C, P){       /* C: 기체 → z 위쪽 좌표 행렬, P(v) → 화면 */
+    while(g.firstChild) g.removeChild(g.firstChild);
+    var polys = ['wing', 'htail', 'vtail'].map(function(k){
+      var pts = PLANE[k].map(function(v){ return P(mv(C, v)); });
+      var dz = pts.reduce(function(a, p){ return a + p[2]; }, 0) / pts.length;
+      return {k: k, pts: pts, dz: dz};
+    }).sort(function(a, b){ return a.dz - b.dz; });
+    var f = PLANE.fus.map(function(v){ return P(mv(C, v)); });
+    polys.forEach(function(o){
+      E('path', {d: 'M' + o.pts.map(function(p){ return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L') + ' Z', 'class': 'bx', style: 'fill:rgba(244,241,232,.82)'}, g);
+    });
+    E('path', {d: 'M' + f[0][0] + ' ' + f[0][1] + ' L' + f[1][0] + ' ' + f[1][1], 'class': 'ln w'}, g);
+    var tip = P(mv(C, [-0.38, 1.1, 0]));
+    E('circle', {cx: tip[0], cy: tip[1], r: 6, 'class': 'dot t'}, g);
+  }
+  function arrow(g, a, b, cls){ return E('path', {d: 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ' L' + b[0].toFixed(1) + ' ' + b[1].toFixed(1), 'class': cls}, g); }
+
+  /* ---- 그림 1 : ECI · ECEF · NED ---- */
+  (function(){
+    var svg = document.getElementById('eci-svg');
+    var K = cam(-28, 18), OX = 300, OY = 275, R = 165;
+    function P(v){ return proj(K, OX, OY, R, v); }
+    var back = E('g', {}, svg);
+    E('circle', {cx: OX, cy: OY, r: R, 'class': 'ln w'}, svg);
+    var front = E('g', {}, svg);
+    /* 범례 */
+    var LX = 640;
+    T(svg, LX, 60, '좌표계', 'tx-b');
+    E('path', {d: 'M' + LX + ' 92 h40', 'class': 'ln g'}, svg); T(svg, LX + 52, 97, 'ECI — 별에 대해 고정', 'tx-s');
+    E('path', {d: 'M' + LX + ' 124 h40', 'class': 'ln o w'}, svg); T(svg, LX + 52, 129, 'ECEF — 지구와 함께 회전', 'tx-s tx-o');
+    E('path', {d: 'M' + LX + ' 156 h40', 'class': 'ln t w'}, svg); T(svg, LX + 52, 161, 'NED — 지표의 한 점에 붙음', 'tx-s tx-t');
+    var clk = T(svg, LX, 230, '', 'tx-l');
+    var ang = T(svg, LX, 262, '', 'tx-s');
+    T(svg, LX, 320, 'ECEF x 축은 ECI x 축에서', 'tx-s');
+    T(svg, LX, 344, '하루에 360° (15.04 °/h) 돌아간다.', 'tx-s');
+    T(svg, LX, 384, 'NED 의 N · E · D 방향도', 'tx-s');
+    T(svg, LX, 408, '관성 공간에서는 계속 바뀐다.', 'tx-s');
+    var L = 37.5 * D2R, LON = 127 * D2R;
+    DP.anim(svg, function(t){
+      var th = t / 24 * 2 * Math.PI;       /* 24 초 = 1 일 */
+      [back, front].forEach(function(g){ while(g.firstChild) g.removeChild(g.firstChild); });
+      function Rz(v, a){ return [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]]; }
+      /* 적도 · 자오선 */
+      function curve(fn, n, cls, clsBack){
+        var segF = '', segB = '', prevF = null;
+        for(var i = 0; i <= n; i++){
+          var p = P(fn(i / n)), isF = p[2] > 0;
+          var cmd = p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+          if(isF){ segF += (prevF === true ? 'L' : 'M') + cmd; } else { segB += (prevF === false ? 'L' : 'M') + cmd; }
+          prevF = isF;
+        }
+        if(segB) E('path', {d: segB, 'class': clsBack}, back);
+        if(segF) E('path', {d: segF, 'class': cls}, front);
+      }
+      curve(function(u){ var a = u * 2 * Math.PI; return [Math.cos(a), Math.sin(a), 0]; }, 72, 'ln g', 'ln s');
+      for(var k = 0; k < 12; k++){
+        var lam = k / 12 * 2 * Math.PI + th;
+        curve(function(u){ var la = -Math.PI / 2 + u * Math.PI; return [Math.cos(la) * Math.cos(lam), Math.cos(la) * Math.sin(lam), Math.sin(la)]; }, 36, k === 0 ? 'ln o w' : 'ln g th', k === 0 ? 'ln o d' : 'ln s');
+      }
+      /* ECI 축 */
+      var O = P([0, 0, 0]);
+      [[[1.6, 0, 0], 'X', 'i'], [[0, 1.5, 0], 'Y', 'i'], [[0, 0, 1.45], 'Z', 'i , e']].forEach(function(a){
+        var p = P(a[0]); arrow(front, O, p, 'ln g ar');
+        var tx = T(front, p[0] + 8, p[1] - 6, a[1], 'tx-b tx-g'); E('tspan', {dy: 5, style: 'font-size:12px'}, tx).textContent = a[2];
+      });
+      /* ECEF 축 */
+      [[Rz([1.45, 0, 0], th), 'X'], [Rz([0, 1.35, 0], th), 'Y']].forEach(function(a){
+        var p = P(a[0]); arrow(front, O, p, 'ln o ar w');
+        var tx = T(front, p[0] + 8, p[1] + 18, a[1], 'tx-b tx-o'); E('tspan', {dy: 5, style: 'font-size:12px'}, tx).textContent = 'e';
+      });
+      /* NED */
+      var lam = LON + th, sL = Math.sin(L), cL = Math.cos(L);
+      var pos = [cL * Math.cos(lam), cL * Math.sin(lam), sL];
+      var Nv = [-sL * Math.cos(lam), -sL * Math.sin(lam), cL], Ev = [-Math.sin(lam), Math.cos(lam), 0], Dv = [-pos[0], -pos[1], -pos[2]];
+      var ps = P(pos), vis = ps[2] > -0.05, g = vis ? front : back;
+      var s = 0.42;
+      [[Nv, 'N'], [Ev, 'E'], [Dv, 'D']].forEach(function(a){
+        var q = P([pos[0] + a[0][0] * s, pos[1] + a[0][1] * s, pos[2] + a[0][2] * s]);
+        arrow(g, ps, q, vis ? 'ln t ar w' : 'ln t d');
+        T(g, q[0] + 6, q[1] - 6, a[1], 'tx-b tx-t').style.opacity = vis ? 1 : 0.4;
+      });
+      E('circle', {cx: ps[0], cy: ps[1], r: 6, 'class': 'dot k', style: vis ? '' : 'opacity:.4'}, g);
+      var hrs = (t % 24);
+      clk.textContent = '경과 ' + hrs.toFixed(1) + ' 시간';
+      ang.textContent = '지구 자전각 Ωt = ' + (hrs * 15.04).toFixed(0) + '°';
+    });
+  })();
+
+  /* ---- 그림 2 : 기체 · 안정 · 풍축 ---- */
+  (function(){
+    var svg = document.getElementById('ax-svg'), sa = document.getElementById('ax-a'), sb = document.getElementById('ax-b');
+    T(svg, 250, 34, '옆에서 본 모습 — 받음각 α', 'tx-b mid'); T(svg, 750, 34, '위에서 본 모습 — 미끄럼각 β', 'tx-b mid');
+    var C1 = [250, 220], C2 = [750, 225];
+    /* 옆 모습 */
+    E('path', {d: 'M-150 0 C-110 -20 90 -20 150 0 C90 18 -110 18 -150 0 Z', 'class': 'bx', transform: 'translate(250 220)'}, svg);
+    E('path', {d: 'M-125 -8 L-150 -62 L-112 -62 L-85 -10', 'class': 'bx', transform: 'translate(250 220)'}, svg);
+    E('path', {d: 'M' + C1[0] + ' ' + C1[1] + ' h210', 'class': 'ln ar'}, svg); T(svg, C1[0] + 216, C1[1] + 6, 'x', 'tx-m');
+    var xs1 = E('path', {'class': 'ln t ar w'}, svg), v1 = E('path', {'class': 'ln o ar'}, svg), arcA = E('path', {'class': 'ln g'}, svg);
+    var tA = T(svg, 0, 0, 'α', 'tx-m'), txs1 = T(svg, 0, 0, 'xₛ', 'tx-m tx-t');
+    T(svg, 70, 360, '상대풍이 기수보다 아래에서 불어 올라옴 (α > 0)', 'tx-s');
+    /* 위 모습 */
+    E('path', {d: 'M0 -150 C12 -120 14 90 0 130 C-14 90 -12 -120 0 -150 Z', 'class': 'bx', transform: 'translate(750 225)'}, svg);
+    E('path', {d: 'M-150 20 L0 -30 L150 20 L150 34 L0 0 L-150 34 Z', 'class': 'bx', transform: 'translate(750 225)', style: 'fill:rgba(244,241,232,.85)'}, svg);
+    E('path', {d: 'M-55 118 L0 100 L55 118 L55 126 L0 114 L-55 126 Z', 'class': 'bx', transform: 'translate(750 225)'}, svg);
+    var xs2 = E('path', {'class': 'ln t ar w'}, svg), v2 = E('path', {'class': 'ln o ar w'}, svg), arcB = E('path', {'class': 'ln g'}, svg);
+    var tB = T(svg, 0, 0, 'β', 'tx-m'), tV = T(svg, 0, 0, 'xw = V 방향', 'tx-s tx-o'), txs2 = T(svg, 0, 0, 'xₛ', 'tx-m tx-t');
+    E('path', {d: 'M' + C2[0] + ' ' + C2[1] + ' h170', 'class': 'ln g ar'}, svg); T(svg, C2[0] + 176, C2[1] + 6, 'y', 'tx-m tx-g');
+    T(svg, 840, 310, 'β > 0 :', 'tx-s'); T(svg, 840, 332, '상대풍이 오른쪽에서', 'tx-s');
+    function up(){
+      var a = +sa.value * D2R, b = +sb.value * D2R, L = 200;
+      var e1 = [C1[0] + L * Math.cos(a), C1[1] + L * Math.sin(a)];
+      xs1.setAttribute('d', 'M' + C1[0] + ' ' + C1[1] + ' L' + e1[0] + ' ' + e1[1]);
+      v1.setAttribute('d', 'M' + (C1[0] - 120 * Math.cos(a)) + ' ' + (C1[1] + 40 - 120 * Math.sin(a)) + ' l' + (90 * Math.cos(a)) + ' ' + (90 * Math.sin(a)));
+      arcA.setAttribute('d', 'M' + (C1[0] + 130) + ' ' + C1[1] + ' A130 130 0 0 ' + (a >= 0 ? 1 : 0) + ' ' + (C1[0] + 130 * Math.cos(a)) + ' ' + (C1[1] + 130 * Math.sin(a)));
+      tA.setAttribute('x', C1[0] + 140 * Math.cos(a / 2) + 6); tA.setAttribute('y', C1[1] + 140 * Math.sin(a / 2) + (a >= 0 ? 12 : -4));
+      txs1.setAttribute('x', e1[0] + 8); txs1.setAttribute('y', e1[1] + 16);
+      /* 위 모습: 화면 위쪽 = 기수, 오른쪽 = y */
+      var L2 = 160, xs = [C2[0], C2[1] - L2], vv = [C2[0] + L2 * Math.sin(b), C2[1] - L2 * Math.cos(b)];
+      xs2.setAttribute('d', 'M' + C2[0] + ' ' + C2[1] + ' L' + xs[0] + ' ' + xs[1]);
+      v2.setAttribute('d', 'M' + C2[0] + ' ' + C2[1] + ' L' + vv[0] + ' ' + vv[1]);
+      arcB.setAttribute('d', 'M' + C2[0] + ' ' + (C2[1] - 120) + ' A120 120 0 0 ' + (b >= 0 ? 1 : 0) + ' ' + (C2[0] + 120 * Math.sin(b)) + ' ' + (C2[1] - 120 * Math.cos(b)));
+      tB.setAttribute('x', C2[0] + 132 * Math.sin(b / 2) + (b >= 0 ? 4 : -16)); tB.setAttribute('y', C2[1] - 132 * Math.cos(b / 2));
+      txs2.setAttribute('x', xs[0] - 30); txs2.setAttribute('y', xs[1] + 4);
+      tV.setAttribute('x', vv[0] + 10); tV.setAttribute('y', vv[1] + 4);
+    }
+    sa.addEventListener('input', up); sb.addEventListener('input', up); up();
+  })();
+
+  /* ---- 그림 3 : 3D 회전 + 행렬 ---- */
+  (function(){
+    var svg = document.getElementById('rot-svg');
+    var sP = document.getElementById('rot-ph'), sT = document.getElementById('rot-th'), sS = document.getElementById('rot-ps');
+    var K = cam(-50, 22), OX = 290, OY = 250, S = 150;
+    function P(v){ return proj(K, OX, OY, S, v); }
+    /* 지면 격자 */
+    var grid = E('g', {}, svg);
+    for(var i = -2; i <= 2; i++){
+      var a = P(n2u([i * 0.6, -1.2, 0])), b = P(n2u([i * 0.6, 1.2, 0])), c = P(n2u([-1.2, i * 0.6, 0])), d = P(n2u([1.2, i * 0.6, 0]));
+      E('path', {d: 'M' + a[0] + ' ' + a[1] + ' L' + b[0] + ' ' + b[1] + ' M' + c[0] + ' ' + c[1] + ' L' + d[0] + ' ' + d[1], 'class': 'grid'}, grid);
+    }
+    var O = P([0, 0, 0]);
+    [[[1.55, 0, 0], 'N'], [[0, 1.55, 0], 'E'], [[0, 0, 1.3], 'D']].forEach(function(a){
+      var p = P(n2u(a[0])); arrow(svg, O, p, 'ln g d ar'); T(svg, p[0] + 8, p[1] + (a[1] === 'D' ? 18 : -4), a[1], 'tx-b tx-g');
+    });
+    var pl = E('g', {}, svg), ax = E('g', {}, svg);
+    /* 행렬 */
+    var MX = 640, MY = 110;
+    T(svg, MX, 56, '기체축 → NED 회전행렬', 'tx-b');
+    var hd = ['xb', 'yb', 'zb'], rows = ['N', 'E', 'D'];
+    hd.forEach(function(h, j){ T(svg, MX + 92 + j * 100, MY, h, 'tx-s mid ' + ['tx-o', 'tx-t', ''][j]); });
+    rows.forEach(function(r, i){ T(svg, MX + 18, MY + 42 + i * 40, r, 'tx-s tx-g'); });
+    E('path', {d: 'M' + (MX + 46) + ' ' + (MY + 14) + ' h-8 v124 h8', 'class': 'ln'}, svg);
+    E('path', {d: 'M' + (MX + 338) + ' ' + (MY + 14) + ' h8 v124 h-8', 'class': 'ln'}, svg);
+    var cells = [];
+    for(var r = 0; r < 3; r++){ cells.push([]); for(var c2 = 0; c2 < 3; c2++) cells[r].push(T(svg, MX + 92 + c2 * 100, MY + 42 + r * 40, '', 'tx-b mid')); }
+    var info1 = T(svg, MX, MY + 200, '', 'tx-s'), info2 = T(svg, MX, MY + 226, '', 'tx-s'), info3 = T(svg, MX, MY + 266, '', 'tx-s tx-o');
+    T(svg, MX, MY + 300, '열 = 기체축 하나를 NED 로 쓴 단위벡터', 'tx-s');
+    T(svg, MX, MY + 324, '역행렬 = 전치행렬 (CᵀC = I)', 'tx-s');
+    function up(){
+      var ph = +sP.value * D2R, th = +sT.value * D2R, ps = +sS.value * D2R;
+      var C = cbn(ph, th, ps);
+      /* 기체 → z위 : n2u ∘ C */
+      var CU = [[C[1][0], C[1][1], C[1][2]], [C[0][0], C[0][1], C[0][2]], [-C[2][0], -C[2][1], -C[2][2]]];
+      drawPlane(pl, CU, P);
+      while(ax.firstChild) ax.removeChild(ax.firstChild);
+      [[[1.6, 0, 0], 'xb', 'ln o ar w', 'tx-b tx-o'], [[0, 1.4, 0], 'yb', 'ln t ar w', 'tx-b tx-t'], [[0, 0, 1.1], 'zb', 'ln ar w', 'tx-b']].forEach(function(a){
+        var p = P(mv(CU, a[0])); arrow(ax, O, p, a[2]); T(ax, p[0] + 8, p[1] + 6, a[1], a[3]);
+      });
+      for(var i = 0; i < 3; i++) for(var j = 0; j < 3; j++){ var v = C[i][j]; cells[i][j].textContent = (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3); }
+      info1.textContent = '기수 방향(1열): 북 ' + C[0][0].toFixed(2) + ', 동 ' + C[1][0].toFixed(2) + ', 아래 ' + C[2][0].toFixed(2);
+      info2.textContent = '오른쪽 날개(2열) 아래 성분 = sinφ cosθ = ' + C[2][1].toFixed(2);
+      info3.textContent = 'det C = ' + (C[0][0] * (C[1][1] * C[2][2] - C[1][2] * C[2][1]) - C[0][1] * (C[1][0] * C[2][2] - C[1][2] * C[2][0]) + C[0][2] * (C[1][0] * C[2][1] - C[1][1] * C[2][0])).toFixed(3);
+    }
+    [sP, sT, sS].forEach(function(s){ s.addEventListener('input', up); }); up();
+  })();
+
+  /* ---- 그림 4 : 30° 선회 ---- */
+  (function(){
+    var svg = document.getElementById('turn-svg');
+    var C = [260, 210], ph = 30 * D2R;
+    E('path', {d: 'M40 350 H480', 'class': 'ln g'}, svg); T(svg, 40, 372, '수평면', 'tx-s');
+    var g = E('g', {transform: 'translate(' + C[0] + ' ' + C[1] + ') rotate(30)'}, svg);
+    E('path', {d: 'M-170 0 H170', 'class': 'ln w'}, g); E('circle', {r: 22, 'class': 'bx'}, g); E('path', {d: 'M0 -22 V-70', 'class': 'ln w'}, g);
+    E('path', {d: 'M0 0 H150', 'class': 'ln t ar'}, g); T(g, 154, 6, 'y', 'tx-m tx-t');
+    E('path', {d: 'M0 22 V110', 'class': 'ln ar'}, g); T(g, 8, 112, 'z', 'tx-m');
+    var L = 170, fx = C[0] + L * Math.sin(ph), fy = C[1] - L * Math.cos(ph);
+    E('path', {d: 'M' + C[0] + ' ' + C[1] + ' L' + fx + ' ' + fy, 'class': 'ln o ar w'}, svg);
+    T(svg, fx + 10, fy - 4, 'f = 1.155 g (기체 −z 방향)', 'tx-b tx-o');
+    E('path', {d: 'M' + C[0] + ' ' + C[1] + ' V' + fy, 'class': 'ln ar'}, svg);
+    E('path', {d: 'M' + C[0] + ' ' + fy + ' H' + fx, 'class': 'ln g d'}, svg);
+    E('path', {d: 'M' + C[0] + ' ' + C[1] + ' H' + fx, 'class': 'ln t ar w'}, svg);
+    T(svg, C[0] - 10, (C[1] + fy) / 2, '1 g', 'tx-b end');
+    T(svg, C[0] + 30, C[1] - 14, '0.577 g → 선회 중심(동쪽)', 'tx-b tx-t');
+    E('path', {d: 'M' + C[0] + ' ' + (C[1] - 70) + ' A70 70 0 0 1 ' + (C[0] + 70 * Math.sin(ph)) + ' ' + (C[1] - 70 * Math.cos(ph)), 'class': 'ln g'}, svg);
+    T(svg, C[0] + 14, C[1] - 80, '30°', 'tx-s');
+    /* 오른쪽 계산 */
+    var X = 560;
+    E('rect', {x: X - 20, y: 40, width: 440, height: 300, 'class': 'bx'}, svg);
+    T(svg, X, 76, '① 가속도계 (기체축)', 'tx-s');
+    T(svg, X, 106, 'f_b = (0, 0, −11.32) m/s²', 'tx-b');
+    T(svg, X, 146, '② NED 로 회전 (φ = 30°)', 'tx-s');
+    T(svg, X, 176, 'f_n = C_b^n f_b = (0, +5.66, −9.81)', 'tx-b');
+    T(svg, X, 216, '③ 중력 더하기  g_n = (0, 0, +9.81)', 'tx-s');
+    T(svg, X, 246, 'a_n = (0, +5.66, 0) m/s²', 'tx-b tx-o');
+    T(svg, X, 290, '= 동쪽으로 g·tan30° — 구심가속도', 'tx-s');
+    T(svg, X, 316, '수직 가속 0 → 고도 유지', 'tx-s');
+  })();
+
+  /* ---- 그림 5 : 회전 순서 ---- */
+  (function(){
+    var svg = document.getElementById('ord-svg');
+    var K = cam(-50, 22), S = 105;
+    function Rx(a){ var c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, -s], [0, s, c]]; }
+    function Ry(a){ var c = Math.cos(a), s = Math.sin(a); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; }
+    var panels = [{ox: 250, seq: [Rx, Ry], t: '롤(x) 90° 먼저 → 피치(y) 90°'}, {ox: 750, seq: [Ry, Rx], t: '피치(y) 90° 먼저 → 롤(x) 90°'}];
+    var N2U = [[0, 1, 0], [1, 0, 0], [0, 0, -1]];
+    var names = {'1,0,0': '북', '-1,0,0': '남', '0,1,0': '동', '0,-1,0': '서', '0,0,1': '아래', '0,0,-1': '위'};
+    function dirName(v){ var k = v.map(function(x){ return Math.round(x); }).join(','); return names[k] || '—'; }
+    panels.forEach(function(p){
+      p.P = function(v){ return proj(K, p.ox, 250, S, v); };
+      T(svg, p.ox, 76, p.t, 'tx-b mid');
+      var O = p.P([0, 0, 0]);
+      [[[1.5, 0, 0], 'N'], [[0, 1.5, 0], 'E'], [[0, 0, 1.25], 'D']].forEach(function(a){ var q = p.P(n2u(a[0])); arrow(svg, O, q, 'ln s ar'); T(svg, q[0] - 10, q[1] + (a[1] === 'D' ? 4 : -8), a[1], 'tx-s end'); });
+      p.pl = E('g', {}, svg); p.ax = E('g', {}, svg);
+      p.st = T(svg, p.ox, 400, '', 'tx-s mid'); p.r1 = T(svg, p.ox, 428, '', 'tx-b mid'); p.r2 = T(svg, p.ox, 452, '', 'tx-b mid');
+    });
+    E('path', {d: 'M500 90 V440', 'class': 'ln s'}, svg);
+    function ease(u){ u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }
+    DP.anim(svg, function(t){
+      var tt = t % 8, a1 = ease((tt - 0.6) / 1.8) * Math.PI / 2, a2 = ease((tt - 3.0) / 1.8) * Math.PI / 2;
+      panels.forEach(function(p){
+        var Cn = mm(p.seq[0](a1), p.seq[1](a2));           /* 기체 → NED (기체 축 기준 연속 회전) */
+        var CU = mm(N2U, Cn);
+        drawPlane(p.pl, CU, p.P);
+        while(p.ax.firstChild) p.ax.removeChild(p.ax.firstChild);
+        var O = p.P([0, 0, 0]);
+        [[[1.3, 0, 0], 'xb', 'ln o ar w', 'tx-b tx-o'], [[0, 1.1, 0], 'yb', 'ln t ar w', 'tx-b tx-t'], [[0, 0, 0.9], 'zb', 'ln ar', 'tx-b']].forEach(function(a){
+          var q = p.P(mv(CU, a[0])); arrow(p.ax, O, q, a[2]); T(p.ax, q[0] + 8, q[1] + 6, a[1], a[3]);
+        });
+        p.st.textContent = tt < 0.6 ? '처음: 수평, 기수 북쪽' : tt < 3.0 ? '① 첫 번째 회전 중' : tt < 4.8 ? '② 두 번째 회전 중' : '결과';
+        var done = tt >= 4.8;
+        p.r1.textContent = done ? '기수 → ' + dirName(mv(Cn, [1, 0, 0])) + ',  오른쪽 날개 → ' + dirName(mv(Cn, [0, 1, 0])) : '';
+        p.r2.textContent = done ? '배(z) → ' + dirName(mv(Cn, [0, 0, 1])) : '';
+      });
+    });
+  })();
+})();
+</script>
+</body>
+</html>

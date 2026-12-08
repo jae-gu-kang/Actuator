@@ -89,6 +89,15 @@ a{color:inherit;text-decoration:none}
 .foot .pips i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--grey);transition:background .3s,border-color .3s}
 .foot .pips i.on{background:var(--accent);border-color:var(--accent)}
 .dark .foot .pips i{border-color:rgba(242,240,235,.45)}
+/* 심화 링크 — 발표 흐름 밖의 상세 페이지 (deep/registry.js). 누르면 이 장 · 단계를 기억하고 넘어간다 */
+.foot .deeps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;letter-spacing:.02em;position:relative;z-index:3}
+.foot .deeps b{font-weight:900;color:var(--accent2);letter-spacing:.14em;margin-right:2px}
+.foot a.deep{font-size:15px;font-weight:800;color:var(--accent2);border:1.5px solid var(--accent2);border-radius:999px;padding:2px 12px;background:var(--paper);transition:background .2s,color .2s}
+.foot a.deep:hover{background:var(--accent2);color:var(--paper)}
+.dark .foot a.deep{background:transparent}
+[data-deep-go]{cursor:pointer}
+[data-deep-go]:hover{filter:drop-shadow(0 0 6px rgba(0,151,178,.55))}
+@media print{ .foot .deeps b,.foot a.deep{border:none;padding:0} }
 
 /* ---------- 공통 조판 ---------- */
 .sec-head{
@@ -431,6 +440,9 @@ html.m-script{height:auto;overflow:auto}
 body.m-script{height:auto;overflow:visible}
 body.m-script{background:#111;color:var(--paper);font-size:17px}
 body.m-script #stage,body.m-script #bar,body.m-script #hud,body.m-script #notes,body.m-script #rot{display:none!important}
+#scr .c-d{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+#scr .c-d b{color:var(--accent2);letter-spacing:.14em;font-weight:900}
+#scr .c-d a{color:var(--accent2);border:1.5px solid var(--accent2);border-radius:999px;padding:2px 11px;font-weight:800}
 #scr{max-width:720px;margin:0 auto;padding:0 16px 70vh}
 .s-top{position:sticky;top:0;z-index:5;background:#111;padding:12px 0 10px;border-bottom:1.5px solid rgba(242,240,235,.3)}
 .s-t1{display:flex;align-items:baseline;gap:10px}
@@ -492,10 +504,12 @@ body.hover #hud{opacity:1}
 #rot b{color:var(--accent)}
 @media (orientation:portrait) and (max-width:900px){ #rot{display:block} }
 #notes{
-  position:fixed;left:0;right:0;bottom:0;z-index:45;max-height:40vh;overflow:auto;
-  background:rgba(17,17,17,.96);color:var(--paper);border-top:3px solid var(--accent);
-  padding:18px 28px 22px;display:none;font-size:19px;line-height:1.75;
+  position:fixed;left:0;right:0;bottom:0;z-index:45;max-height:46vh;overflow:auto;overscroll-behavior:contain;
+  background:#111;color:var(--paper);border-top:3px solid var(--accent);
+  padding:14px 28px 18px;display:none;font-size:clamp(15px,1.8vh,19px);line-height:1.65;
 }
+/* 넓은 화면은 대본을 두 단으로 — 높이를 반으로 줄여 슬라이드를 덜 가린다 */
+@media (min-width:1100px){ #notes .txt{column-count:2;column-gap:44px;column-rule:1px solid rgba(242,240,235,.14)} #notes .txt p{break-inside:avoid} }
 body.notes #notes{display:block}
 #notes .top{display:flex;gap:26px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px;font-size:14px;font-weight:800;letter-spacing:.14em;color:rgba(242,240,235,.55)}
 #notes .top b{font-size:17px;color:var(--paper);letter-spacing:.04em}
@@ -733,13 +747,13 @@ body.notes #notes{display:block}
       </g>
       <!-- 1. 요구사항 → 시스템 설계 -->
       <g data-step="1">
-        <g data-cs="1" data-a="pop" style="--d:0s"><rect class="bx" x="0" y="200" width="190" height="200" rx="10" style="stroke-width:3"/>
+        <g data-deep-go="dev-standards" data-cs="1" data-a="pop" style="--d:0s"><rect class="bx" x="0" y="200" width="190" height="200" rx="10" style="stroke-width:3"/>
           <rect x="66" y="222" width="58" height="76" rx="4" fill="#F4F1E8" stroke="#111" stroke-width="2.5"/>
           <path d="M74 242 l5 5 l9 -10 M74 262 l5 5 l9 -10 M74 282 l5 5 l9 -10" fill="none" stroke="#FF4D00" stroke-width="2.5" stroke-linecap="round"/>
           <path d="M94 243 H116 M94 263 H116 M94 283 H112" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>
           <text class="bt" x="95" y="350" style="font-size:22px">요구사항</text><text class="bs" x="95" y="380" style="font-size:15px">무엇을 · 얼마나</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.3s" d="M190 300 H244"/>
-        <g data-cs="2" data-a="pop" style="--d:.4s"><rect class="bx" x="250" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
+        <g data-deep-go="safety" data-cs="2" data-a="pop" style="--d:.4s"><rect class="bx" x="250" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
           <rect x="312" y="226" width="38" height="26" rx="3" fill="#111"/><rect x="362" y="226" width="38" height="26" rx="3" fill="#111"/><rect x="337" y="278" width="38" height="26" rx="3" fill="#0097B2"/>
           <path d="M331 252 V265 H356 V278 M381 252 V265 H356" fill="none" stroke="#111" stroke-width="2"/>
           <text class="bt" x="355" y="350" style="font-size:22px">시스템 설계</text><text class="bs" x="355" y="380" style="font-size:15px">아키텍처 · ICD</text></g>
@@ -758,7 +772,7 @@ body.notes #notes{display:block}
           <path d="M568 290 H618" stroke="#6F6C66" stroke-width="1.5" stroke-dasharray="4 4"/>
           <path d="M568 326 C578 326 580 284 592 282 C602 280 604 294 611 290 L618 290" fill="none" stroke="#FF4D00" stroke-width="3"/>
           <text class="bt l" x="644" y="286" style="font-size:21px">제어법칙 개발</text><text class="bs l" x="644" y="320" style="font-size:15px">모델 · 설계 · MILS / SILS</text></g>
-        <g data-cs="3" data-a="left" style="--d:.5s"><rect class="bx" x="540" y="420" width="360" height="120" rx="10" style="stroke-width:3"/>
+        <g data-deep-go="xils" data-cs="3" data-a="left" style="--d:.5s"><rect class="bx" x="540" y="420" width="360" height="120" rx="10" style="stroke-width:3"/>
           <rect x="564" y="448" width="30" height="62" rx="2" fill="#111"/><path d="M568 462 H590 M568 476 H590 M568 490 H590" stroke="#F4F1E8" stroke-width="2"/>
           <rect x="600" y="452" width="26" height="20" rx="2" fill="#F4F1E8" stroke="#111" stroke-width="2.5"/><path d="M613 472 V480 M606 482 H620" stroke="#111" stroke-width="2.5"/>
           <path d="M603 466 l5 -6 l5 3 l6 -8" fill="none" stroke="#0097B2" stroke-width="2"/>
@@ -775,13 +789,13 @@ body.notes #notes{display:block}
           <path d="M1062 262 C1076 262 1078 248 1094 248 M1062 270 C1078 270 1078 282 1094 282" fill="none" stroke="#0097B2" stroke-width="2.5"/>
           <text class="bt" x="1075" y="350" style="font-size:22px">시스템 통합시험</text><text class="bs" x="1075" y="380" style="font-size:15px">HILS 에 실제 장비 연동</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.4s" d="M1180 300 H1224"/>
-        <g data-cs="5" data-a="pop" style="--d:.5s"><rect class="bx" x="1230" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
+        <g data-deep-go="flight-test" data-cs="5" data-a="pop" style="--d:.5s"><rect class="bx" x="1230" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
           <use href="#ac-side" x="1262" y="236" width="130" height="54" class="ac"/>
           <path d="M1250 300 H1420" stroke="#111" stroke-width="2.5"/>
           <rect x="1396" y="280" width="24" height="18" rx="2" fill="#0097B2"/><path d="M1396 288 C1380 288 1372 276 1360 272" fill="none" stroke="#0097B2" stroke-width="2"/>
           <text class="bt" x="1335" y="350" style="font-size:22px">지상시험</text><text class="bs" x="1335" y="380" style="font-size:15px">항공기에 탑재한 상태</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.7s" d="M1440 300 H1484"/>
-        <g data-cs="6" data-a="pop" style="--d:.8s"><rect class="bx" x="1490" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
+        <g data-deep-go="flight-test" data-cs="6" data-a="pop" style="--d:.8s"><rect class="bx" x="1490" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
           <path d="M1508 306 C1540 300 1560 272 1600 262 C1640 252 1666 252 1690 246" fill="none" stroke="#6F6C66" stroke-width="2" stroke-dasharray="5 6"/>
           <g><animateTransform attributeName="transform" type="translate" values="0 0; 0 -6; 0 0" dur="2.6s" repeatCount="indefinite"/>
             <g transform="rotate(-10 1595 262)"><use href="#ac-side" x="1530" y="236" width="130" height="54" class="ac"/></g></g>
@@ -917,12 +931,12 @@ body.notes #notes{display:block}
       <g data-step="1">
         <text class="bs o l" x="0" y="14" style="font-size:18px;letter-spacing:.2em">입력 · 센서</text>
         <g data-a="left" style="--d:0s" data-cs="1"><rect class="bx f" x="0" y="40" width="330" height="64" rx="6"/><text class="bt" x="165" y="72">조종 · 유도 명령</text></g>
-        <g data-a="left" style="--d:.1s" data-cs="1"><rect class="bx" x="0" y="124" width="330" height="64" rx="6"/><text class="bt" x="165" y="156">INS · 관성항법</text></g>
-        <g data-a="left" style="--d:.2s" data-cs="1"><rect class="bx" x="0" y="208" width="130" height="64" rx="6"/><text class="bt" x="65" y="240" style="font-size:19px">항재밍</text></g>
+        <g data-deep-go="ins-mech" data-a="left" style="--d:.1s" data-cs="1"><rect class="bx" x="0" y="124" width="330" height="64" rx="6"/><text class="bt" x="165" y="156">INS · 관성항법</text></g>
+        <g data-deep-go="antijam" data-a="left" style="--d:.2s" data-cs="1"><rect class="bx" x="0" y="208" width="130" height="64" rx="6"/><text class="bt" x="65" y="240" style="font-size:19px">항재밍</text></g>
         <path class="ln ar" d="M132 240 H146" data-a="fade" style="--d:.2s"/>
-        <g data-a="left" style="--d:.2s" data-cs="1"><rect class="bx" x="150" y="208" width="180" height="64" rx="6"/><text class="bt" x="240" y="240">GNSS 수신기</text></g>
-        <g data-a="left" style="--d:.3s" data-cs="1"><rect class="bx" x="0" y="292" width="330" height="64" rx="6"/><text class="bt" x="165" y="324">ADC · 대기자료</text></g>
-        <g data-a="left" style="--d:.4s" data-cs="1"><rect class="bx" x="0" y="376" width="330" height="64" rx="6"/><text class="bt" x="165" y="408">전파고도계</text></g>
+        <g data-deep-go="gnss" data-a="left" style="--d:.2s" data-cs="1"><rect class="bx" x="150" y="208" width="180" height="64" rx="6"/><text class="bt" x="240" y="240">GNSS 수신기</text></g>
+        <g data-deep-go="adc" data-a="left" style="--d:.3s" data-cs="1"><rect class="bx" x="0" y="292" width="330" height="64" rx="6"/><text class="bt" x="165" y="324">ADC · 대기자료</text></g>
+        <g data-deep-go="radalt" data-a="left" style="--d:.4s" data-cs="1"><rect class="bx" x="0" y="376" width="330" height="64" rx="6"/><text class="bt" x="165" y="408">전파고도계</text></g>
       </g>
       <g data-step="2">
         <text class="bs o" x="750" y="100" style="font-size:18px;letter-spacing:.2em">처리</text>
@@ -931,14 +945,14 @@ body.notes #notes{display:block}
         <path class="ln ar draw" pathLength="1" style="--d:.2s" d="M330 240 H554"/>
         <path class="ln ar draw" pathLength="1" style="--d:.3s" d="M330 324 C440 324 440 280 554 280"/>
         <path class="ln ar draw" pathLength="1" style="--d:.4s" d="M330 408 C450 408 440 320 554 320"/>
-        <g data-a="pop" style="--d:.3s" data-cs="2"><rect class="bx k" x="560" y="130" width="380" height="220" rx="10"/>
+        <g data-deep-go="realtime" data-a="pop" style="--d:.3s" data-cs="2"><rect class="bx k" x="560" y="130" width="380" height="220" rx="10"/>
           <text class="bt k" x="750" y="212" style="font-size:26px">비행제어컴퓨터</text>
           <text class="bt" x="750" y="266" style="font-size:46px;fill:var(--accent);font-weight:900">FLCC</text></g>
       </g>
       <g data-step="3">
         <text class="bs o" x="1175" y="100" style="font-size:18px;letter-spacing:.2em">출력</text>
         <path class="ln ar draw" pathLength="1" d="M940 190 H1054"/><text class="bs" x="998" y="168">조종면 명령</text>
-        <g data-a="left" style="--d:.2s" data-cs="3"><rect class="bx" x="1060" y="150" width="230" height="80" rx="6"/><text class="bt" x="1175" y="190">작동기 · 조종면</text></g>
+        <g data-deep-go="actuator-types" data-a="left" style="--d:.2s" data-cs="3"><rect class="bx" x="1060" y="150" width="230" height="80" rx="6"/><text class="bt" x="1175" y="190">작동기 · 조종면</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.4s" d="M1290 190 H1414"/><text class="bs" x="1352" y="168">조종면 변위</text>
         <path class="ln d ar" d="M940 312 H1054" data-a="fade" style="--d:.5s"/>
         <g data-a="left" style="--d:.5s" data-cs="3"><rect class="bx dash" x="1060" y="280" width="230" height="64" rx="6"/><text class="bt" x="1175" y="312" style="font-size:20px">추진계통 (필요시)</text></g>
@@ -1139,16 +1153,16 @@ body.notes #notes{display:block}
         <path class="ln t d ar t" d="M420 52 V86"/><path class="ln t d ar t" d="M1180 52 V86"/><path class="ln t d ar t" d="M1510 52 V86"/>
       </g>
       <g data-step="1">
-        <g data-a="left" style="--d:0s"><rect class="bx k" x="0" y="92" width="200" height="78" rx="6"/><text class="bt k" x="100" y="131">IMU</text></g>
+        <g data-deep-go="imu" data-a="left" style="--d:0s"><rect class="bx k" x="0" y="92" width="200" height="78" rx="6"/><text class="bt k" x="100" y="131">IMU</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.15s" d="M200 115 H294"/><text class="bs" x="247" y="100">각속도</text>
-        <g data-a="left" style="--d:.2s"><rect class="bx" x="300" y="92" width="240" height="78" rx="6"/><text class="bt" x="420" y="122">자세 갱신</text><text class="bs" x="420" y="150">각속도 적분 ∫</text></g>
+        <g data-deep-go="attitude" data-a="left" style="--d:.2s"><rect class="bx" x="300" y="92" width="240" height="78" rx="6"/><text class="bt" x="420" y="122">자세 갱신</text><text class="bs" x="420" y="150">각속도 적분 ∫</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.35s" d="M540 131 H634"/>
         <path class="ln ar draw" pathLength="1" style="--d:.35s" d="M100 170 V212 H800 V176"/><text class="bs" x="450" y="230">비력</text>
-        <g data-a="left" style="--d:.4s"><rect class="bx" x="640" y="92" width="320" height="78" rx="6"/><text class="bt" x="800" y="122">좌표변환 · 중력 보상</text><text class="bs" x="800" y="150">항법좌표계의 가속도로</text></g>
+        <g data-deep-go="frames" data-a="left" style="--d:.4s"><rect class="bx" x="640" y="92" width="320" height="78" rx="6"/><text class="bt" x="800" y="122">좌표변환 · 중력 보상</text><text class="bs" x="800" y="150">항법좌표계의 가속도로</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.55s" d="M960 131 H1054"/>
-        <g data-a="left" style="--d:.6s"><rect class="bx" x="1060" y="92" width="240" height="78" rx="6"/><text class="bt" x="1180" y="122">속도</text><text class="bs" x="1180" y="150">∫ 한 번</text></g>
+        <g data-deep-go="ins-mech" data-a="left" style="--d:.6s"><rect class="bx" x="1060" y="92" width="240" height="78" rx="6"/><text class="bt" x="1180" y="122">속도</text><text class="bs" x="1180" y="150">∫ 한 번</text></g>
         <path class="ln ar draw" pathLength="1" style="--d:.75s" d="M1300 131 H1384"/>
-        <g data-a="left" style="--d:.8s"><rect class="bx o" x="1390" y="92" width="240" height="78" rx="6"/><text class="bt" x="1510" y="122">위치</text><text class="bs" x="1510" y="150">∫ 두 번</text></g>
+        <g data-deep-go="ins-mech" data-a="left" style="--d:.8s"><rect class="bx o" x="1390" y="92" width="240" height="78" rx="6"/><text class="bt" x="1510" y="122">위치</text><text class="bs" x="1510" y="150">∫ 두 번</text></g>
       </g>
     </svg>
   </figure>
@@ -1374,13 +1388,13 @@ body.notes #notes{display:block}
           <path class="ln ar" d="M150 73 H208"/>
           <circle cx="230" cy="73" r="20" class="bx" data-cs="2"/><text class="bt" x="230" y="73" style="font-size:22px">Σ</text>
           <path class="ln ar" d="M250 73 H298"/>
-          <g data-a="left" style="--d:.15s" data-cs="3"><rect class="bx" x="304" y="40" width="210" height="66" rx="6"/><text class="bt" x="409" y="73" style="font-size:19px">작동기 제어기</text></g>
+          <g data-deep-go="actuator-control" data-a="left" style="--d:.15s" data-cs="3"><rect class="bx" x="304" y="40" width="210" height="66" rx="6"/><text class="bt" x="409" y="73" style="font-size:19px">작동기 제어기</text></g>
           <path class="ln ar" d="M514 73 H568"/>
-          <g data-a="left" style="--d:.3s" data-cs="4"><rect class="bx" x="574" y="40" width="170" height="66" rx="6"/><text class="bt" x="659" y="73" style="font-size:19px">구동부</text></g>
+          <g data-deep-go="actuator-types" data-a="left" style="--d:.3s" data-cs="4"><rect class="bx" x="574" y="40" width="170" height="66" rx="6"/><text class="bt" x="659" y="73" style="font-size:19px">구동부</text></g>
           <path class="ln ar" d="M744 73 H798"/>
           <g data-a="left" style="--d:.45s" data-cs="5"><rect class="bx k" x="804" y="40" width="170" height="66" rx="6"/><text class="bt k" x="889" y="73" style="font-size:19px">조종면</text></g>
           <path id="p13-fb" class="ln t ar t" d="M889 106 V190 H230 V95"/>
-          <g data-hot="3" data-cs="6"><rect class="bx t" x="470" y="160" width="200" height="56" rx="6"/><text class="bt" x="570" y="188" style="font-size:19px">위치센서</text></g>
+          <g data-deep-go="actuator-types" data-hot="3" data-cs="6"><rect class="bx t" x="470" y="160" width="200" height="56" rx="6"/><text class="bt" x="570" y="188" style="font-size:19px">위치센서</text></g>
           <text class="bs t l" x="244" y="140" style="font-size:16px">−</text>
           <circle r="7" class="fd t"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#p13-fb"/></animateMotion></circle>
         </g>
@@ -1473,7 +1487,7 @@ body.notes #notes{display:block}
         </g>
         <g data-a="fade" style="--d:.5s">
           <path class="ln" d="M170 362 V380"/><path d="M146 362 Q170 332 194 362 Z" fill="#111"/>
-          <g data-hot="3"><rect class="bx t" x="20" y="380" width="300" height="96" rx="8" style="stroke-width:3"/><text class="bt" x="170" y="414" style="font-size:20px">안테나 · 신호처리</text><text class="bs t" x="170" y="448" style="font-size:18px">항재밍 기능</text></g>
+          <g data-deep-go="antijam" data-hot="3"><rect class="bx t" x="20" y="380" width="300" height="96" rx="8" style="stroke-width:3"/><text class="bt" x="170" y="414" style="font-size:20px">안테나 · 신호처리</text><text class="bs t" x="170" y="448" style="font-size:18px">항재밍 기능</text></g>
           <g data-hot="2"><path class="ln ar" d="M320 428 H374"/><path class="ln ar" d="M600 428 H654"/><path class="ln ar" d="M910 428 H964"/></g>
           <rect class="bx" x="380" y="390" width="220" height="76" rx="6"/><text class="bt" x="490" y="428" style="font-size:20px">GNSS 수신기</text>
           <rect class="bx" x="660" y="390" width="250" height="76" rx="6"/><text class="bt" x="785" y="420" style="font-size:20px">항법장비</text><text class="bs" x="785" y="448">통합항법</text>
@@ -2293,13 +2307,13 @@ body.notes #notes{display:block}
     <svg viewBox="0 0 1700 470">
       <g data-step="1">
         <text class="bs o l" x="40" y="16" style="font-size:16px;letter-spacing:.2em">개발 · 분해</text>
-        <g data-a="left" style="--d:0s" data-cs="1"><rect class="bx" x="40" y="40" width="300" height="74" rx="8"/><text class="bt" x="190" y="77">시스템 요구사항</text></g>
+        <g data-deep-go="dev-standards" data-a="left" style="--d:0s" data-cs="1"><rect class="bx" x="40" y="40" width="300" height="74" rx="8"/><text class="bt" x="190" y="77">시스템 요구사항</text></g>
         <g data-a="left" style="--d:.2s" data-cs="2"><rect class="bx" x="230" y="160" width="300" height="74" rx="8"/><text class="bt" x="380" y="197">기능 · 설계</text></g>
         <g data-a="left" style="--d:.4s" data-cs="3"><rect class="bx" x="420" y="280" width="300" height="74" rx="8"/><text class="bt" x="570" y="317">상세 설계</text></g>
         <path class="ln ar draw" pathLength="1" d="M200 114 L300 156"/><path class="ln ar draw" pathLength="1" style="--d:.2s" d="M390 234 L490 276"/>
         <path class="ln ar draw" pathLength="1" style="--d:.4s" d="M580 354 L690 392"/>
       </g>
-      <g data-a="pop" style="--d:.3s" data-cs="4"><rect class="bx k" x="700" y="380" width="300" height="74" rx="8"/><text class="bt k" x="850" y="417">구현 · 코드 · 하드웨어</text></g>
+      <g data-deep-go="dev-standards" data-a="pop" style="--d:.3s" data-cs="4"><rect class="bx k" x="700" y="380" width="300" height="74" rx="8"/><text class="bt k" x="850" y="417">구현 · 코드 · 하드웨어</text></g>
       <g data-step="2">
         <text class="bs o r" x="1660" y="16" style="font-size:16px;letter-spacing:.2em">통합 · 검증</text>
         <path class="ln ar draw" pathLength="1" d="M1010 392 L1120 354"/><path class="ln ar draw" pathLength="1" style="--d:.2s" d="M1210 276 L1310 234"/>
@@ -2352,7 +2366,7 @@ body.notes #notes{display:block}
       <g data-step="2">
         <g data-a="fade"><rect class="bx t dash" x="300" y="10" width="400" height="70" rx="8"/><text class="bt" x="500" y="45" style="fill:var(--accent2)">환경 · 대기 · 바람</text></g>
         <path class="ln t ar t" d="M500 80 V114"/>
-        <g data-a="pop" style="--d:.1s" data-cs="2"><rect class="bx" x="300" y="120" width="400" height="280" rx="10" style="stroke-width:3"/>
+        <g data-deep-go="eom" data-a="pop" style="--d:.1s" data-cs="2"><rect class="bx" x="300" y="120" width="400" height="280" rx="10" style="stroke-width:3"/>
           <text class="bt" x="500" y="156" style="font-size:24px">힘 · 모멘트 모델</text>
           <rect class="bx f" x="330" y="190" width="160" height="80" rx="6"/><text class="bt" x="410" y="230" style="font-size:20px">공력</text>
           <rect class="bx f" x="510" y="190" width="160" height="80" rx="6"/><text class="bt" x="590" y="230" style="font-size:20px">추진</text>
@@ -2503,11 +2517,11 @@ body.notes #notes{display:block}
         <rect x="0" y="40" width="860" height="400" rx="16" class="bx dash" style="fill:#EFEBDF;stroke-width:3"/>
         <text class="bt l" x="28" y="80" style="font-size:24px">실시간 시뮬레이터</text>
         <text class="bs l" x="28" y="110" style="font-size:16px">가상 항공기 · 환경 · 센서 · 작동기</text>
-        <g data-a="left" style="--d:0s" data-cs="5"><rect class="bx" x="40" y="180" width="220" height="110" rx="8"/><text class="bt" x="150" y="235">작동기 모델</text></g>
+        <g data-deep-go="simulation" data-a="left" style="--d:0s" data-cs="5"><rect class="bx" x="40" y="180" width="220" height="110" rx="8"/><text class="bt" x="150" y="235">작동기 모델</text></g>
         <path class="ln ar" d="M260 235 H314"/>
-        <g data-a="left" style="--d:.15s" data-cs="6"><rect class="bx k" x="320" y="160" width="250" height="150" rx="8"/><text class="bt k" x="445" y="222">6-DOF</text><text class="bt k" x="445" y="256">· 환경 모델</text></g>
+        <g data-deep-go="eom" data-a="left" style="--d:.15s" data-cs="6"><rect class="bx k" x="320" y="160" width="250" height="150" rx="8"/><text class="bt k" x="445" y="222">6-DOF</text><text class="bt k" x="445" y="256">· 환경 모델</text></g>
         <path class="ln ar" d="M570 235 H624"/>
-        <g data-a="left" style="--d:.3s" data-cs="1"><rect class="bx" x="630" y="180" width="200" height="110" rx="8"/><text class="bt" x="730" y="235">센서 모델</text></g>
+        <g data-deep-go="simulation" data-a="left" style="--d:.3s" data-cs="1"><rect class="bx" x="630" y="180" width="200" height="110" rx="8"/><text class="bt" x="730" y="235">센서 모델</text></g>
       </g>
       <g data-step="1">
         <g data-a="pop" data-cs="3"><rect x="1210" y="160" width="300" height="200" rx="12" fill="#FF4D00"/>
@@ -2796,7 +2810,7 @@ body.notes #notes{display:block}
 </div>
 
 <div id="bar"></div>
-<div id="hud"><span class="n">1 / 1</span><span class="k">→ 다음 단계 · ← 이전 · N 대본 · F 전체화면 · P 폰 대본 · B 화면 가리기</span></div>
+<div id="hud"><span class="n">1 / 1</span><span class="k">→ 다음 단계 · ← 이전 · N 대본 · F 전체화면 · P 폰 대본 · D 심화 목록 · B 화면 가리기</span></div>
 <div id="rot">가로로 돌려 보세요 · 화면 <b>오른쪽</b>을 누르면 다음, <b>왼쪽</b>은 이전</div>
 <div id="notes"><div class="top"></div><div class="txt"></div></div>
 
@@ -4025,6 +4039,7 @@ INIT.integ = function(sl){
 /*INITS-END*/
 </script>
 
+<script src="deep/registry.js"></script>
 <script>
 /* ===== 장표 엔진 : → 한 번 = 한 단계, 단계를 다 보이면 다음 장 ===== */
 (function(){
@@ -4035,6 +4050,11 @@ INIT.integ = function(sl){
   var notes = document.getElementById('notes');
   var MODE = /[?&]script\b/.test(location.search) ? 'script' : 'deck';
   body.classList.add('m-' + MODE); document.documentElement.classList.add('m-' + MODE);
+
+  /* 심화 자료(deep/) — 장의 P번호에 걸린 주제. 발표 흐름 밖, 질문이 나오면 눌러서 간다 */
+  var DEEP = window.DEEP_TOPICS || [];
+  function pid(s){ var e = s.querySelector('.sec-head .idx'); return e ? e.textContent.trim() : ''; }
+  function deepFor(s){ var p = pid(s); return p ? DEEP.filter(function(t){ return t.slides.indexOf(p) >= 0; }) : []; }
 
   /* 0. 공통 머리줄 · 바닥줄 — 장마다 같은 표식을 되풀이해 쓰지 않도록 여기서 만든다 */
   var SECS = ['도입', '시스템', '제어법칙', '검증', '정리'];
@@ -4048,7 +4068,11 @@ INIT.integ = function(sl){
     }
     if(!s.hasAttribute('data-nofoot')){
       var f = document.createElement('div'); f.className = 'foot';
-      f.innerHTML = '<span>비행제어 개론 · 신입사원 교육</span><span class="pips"></span><span class="r"></span>';
+      var dl = deepFor(s);
+      f.innerHTML = (dl.length
+        ? '<span class="deeps"><b>심화 ↗</b>' + dl.map(function(t){ return '<a class="deep" href="deep/' + t.id + '.html" title="' + t.title + '">' + t.short + '</a>'; }).join('') + '</span>'
+        : '<span>비행제어 개론 · 신입사원 교육</span>') +
+        '<span class="pips"></span><span class="r"></span>';
       s.appendChild(f);
     }
   });
@@ -4181,6 +4205,12 @@ INIT.integ = function(sl){
       while(nx){ if(nx.hasAttribute('data-at')){ until = +nx.getAttribute('data-at'); break; } nx = nx.nextElementSibling; }
       p.classList.toggle('now', st >= at && st < until);
     });
+    /* 지금 문단이 대본 창 밖이면 보이게 굴린다 */
+    var now = notes.querySelector('.txt p.now');
+    if(now && body.classList.contains('notes')){
+      var nr = now.getBoundingClientRect(), br = notes.getBoundingClientRect();
+      if(nr.top < br.top || nr.bottom > br.bottom) notes.scrollTop += nr.top - br.top - 40;
+    }
   }
   function renderClock(){
     if(cur < 0) return;
@@ -4287,6 +4317,7 @@ INIT.integ = function(sl){
     else if(code === 'KeyN'){ body.classList.toggle('notes'); renderNotes(); }
     else if(code === 'KeyF') toggleFull();
     else if(code === 'KeyP') toggleQR();
+    else if(code === 'KeyD' && !e.repeat) goDeep('deep/index.html' + (pid(slides[cur]) ? '#' + pid(slides[cur]) : ''));
     else done = false;
     if(done) e.preventDefault();
   });
@@ -4337,10 +4368,11 @@ INIT.integ = function(sl){
   var rot = document.getElementById('rot');
   setTimeout(function(){ rot.classList.add('gone'); }, 6000);
 
-  /* 8-3. 폰으로 보는 대본 — 같은 파일을 ?script 로 연다. 장표에서 P 를 누르면 QR 코드. */
+  /* 8-3. 폰으로 보는 대본 — 같은 파일을 ?script 로 연다(짧은 주소 script/ 는 ?script 로 넘겨줌). 장표에서 P 를 누르면 QR 코드. */
   var PUBLIC = 'https://jaegukang.com/lecture/';
   function scriptURL(){
-    return location.protocol === 'file:' ? PUBLIC + '?script' : location.href.split('#')[0].split('?')[0] + '?script';
+    var base = location.protocol === 'file:' ? PUBLIC : location.href.split('#')[0].split('?')[0].replace(/index\.html$/, '');
+    return base + 'script/';
   }
   var qrBox = null;
   function toggleQR(){
@@ -4396,6 +4428,12 @@ INIT.integ = function(sl){
       var note = sl.querySelector('aside.note'); bd.innerHTML = note ? note.innerHTML : '';   /* 이 파일 안의 대본 — 외부 입력 아님 */
       /* 클릭 표시(.ck)는 대본 원문에 이미 들어 있다 — 3. 쪽 번호 · 단계 수 */
       h.appendChild(n); h.appendChild(t); h.appendChild(m); li.appendChild(h); li.appendChild(bd);
+      var dl = deepFor(sl);
+      if(dl.length){
+        var dv = document.createElement('div'); dv.className = 'c-d';
+        dv.innerHTML = '<b>심화</b>' + dl.map(function(t){ return '<a class="deep" href="deep/' + t.id + '.html">' + t.short + '</a>'; }).join('');
+        li.appendChild(dv);
+      }
       li.addEventListener('click', function(){ set(i, true); });
       list.appendChild(li);
     });
@@ -4460,17 +4498,53 @@ INIT.integ = function(sl){
     window.__script = {cur: function(){ return st.cur; }, elapsed: elapsed};
   }
 
-  /* 주소의 #번호만 바꿔도 그 장으로 (replaceState 는 이 이벤트를 내지 않는다) */
+  /* 주소의 #번호(#12) 나 #P번호(#P08)로 그 장 — 심화 페이지가 돌아올 때도 쓴다 */
+  function hashIndex(){
+    var h = decodeURIComponent((location.hash || '').replace('#', ''));
+    if(/^P\d/.test(h)){ for(var i = 0; i < total; i++) if(pid(slides[i]) === h) return i; return -1; }
+    var n = parseInt(h, 10);
+    return n > 0 && n <= total ? n - 1 : -1;
+  }
+  /* replaceState 는 이 이벤트를 내지 않는다 */
   window.addEventListener('hashchange', function(){
-    var n = parseInt((location.hash || '').replace('#', ''), 10);
-    if(MODE === 'deck' && n > 0 && n <= total && n - 1 !== cur) goTo(n - 1);
+    var n = hashIndex();
+    if(MODE === 'deck' && n >= 0 && n !== cur) goTo(n);
   });
+
+  /* 8-4. 심화로 갔다가 돌아오기 — 떠날 때 장 · 클릭 · 강의 시계 · 대본창을 sessionStorage 에 적어 둔다 */
+  var RET = 'fc-deck-ret';
+  function saveRet(){
+    var r = MODE === 'script'
+      ? {mode: 'script'}
+      : {mode: 'deck', n: cur, p: cur >= 0 ? pid(slides[cur]) : '', v: cur >= 0 ? slides[cur]._v : 0, t0: clockT0, notes: body.classList.contains('notes')};
+    try { sessionStorage.setItem(RET, JSON.stringify(r)); } catch(err){}
+  }
+  function goDeep(href){ saveRet(); location.href = href; }
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a.deep, [data-deep-go]');
+    if(!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); e.stopPropagation();
+    goDeep(a.getAttribute('href') || 'deep/' + a.getAttribute('data-deep-go') + '.html');
+  }, true);
+  function restoreRet(n){
+    var r = null;
+    try { r = JSON.parse(sessionStorage.getItem(RET) || 'null'); sessionStorage.removeItem(RET); } catch(err){}
+    if(!r || r.mode !== 'deck' || r.n !== n) return;
+    var v = Math.max(0, Math.min(slides[n]._keys.length, Math.round(+r.v) || 0));
+    if(v) setClick(n, v, false, 0);
+    if(typeof r.t0 === 'number' && isFinite(r.t0) && r.t0 <= Date.now()) clockT0 = r.t0;
+    if(r.notes) body.classList.add('notes');
+    renderNotes();
+  }
+  /* 뒤로 가기(bfcache)로 돌아오면 장표가 그대로 살아 있으니 적어 둔 것만 지운다 */
+  window.addEventListener('pageshow', function(e){ if(e.persisted) try { sessionStorage.removeItem(RET); } catch(err){} });
 
   /* 9. 시작 */
   if(MODE === 'script') script();
   else {
-    var start = parseInt((location.hash || '').replace('#', ''), 10);
-    goTo(start > 0 && start <= total ? start - 1 : 0);
+    var start = hashIndex();
+    goTo(start >= 0 ? start : 0);
+    restoreRet(cur);
   }
   window.__deck = {goTo: goTo, next: next, prev: prev, cur: function(){ return cur; }, step: function(){ return cur >= 0 ? slides[cur]._v : 0; }, sub: function(){ return cur >= 0 ? slides[cur]._st : 0; },
     maxStep: function(i){ return slides[i === undefined ? cur : i]._keys.length; }, maxSub: function(i){ return slides[i === undefined ? cur : i]._max; }, total: total, planTotal: planTotal, mode: MODE};

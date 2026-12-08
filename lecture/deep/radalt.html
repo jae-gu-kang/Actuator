@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>전파고도계의 원리 — 비행제어 개론 심화</title>
+<meta name="description" content="FMCW 와 비트 주파수, 측정 범위 · 빔 · 정확도, 지형 반사, 고도 종류 비교, C-대역 간섭">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="radalt" data-rel="pitot-static,adc,gnss">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>전파고도계의 원리</h1>
+  <p class="lead">전파고도계는 전파를 바로 아래로 쏘아 <b>땅에서 되돌아오는 시간</b>으로 지표면까지의 높이를 잽니다. 기압고도나 GNSS 고도와 달리 "발밑까지 몇 m 남았는가"를 직접 알려 주므로 착륙과 저고도 비행에 꼭 필요합니다. 이 페이지는 FMCW 방식이 주파수 차이로 시간을 재는 원리, 빔과 지형이 측정값에 주는 영향, 그리고 여러 고도가 왜 서로 다른 숫자를 내는지를 설명합니다.</p>
+</header>
+
+<section id="what">
+  <h2 data-short="무엇을 재나">무엇을 재나 — 지표면까지의 높이(AGL)</h2>
+  <p>전파고도계(Radar Altimeter, 또는 Radio Altimeter, RA)가 내는 값은 <b>기체 바로 아래 지면 · 수면 · 건물 · 숲 꼭대기까지의 거리</b>, 즉 AGL(Above Ground Level)입니다. 평균해수면(MSL) 기준도, 표준대기 기준도 아닙니다. 그래서 같은 높이로 날아도 산 위를 지나면 값이 확 줄어듭니다(장표 P16).</p>
+  <div class="grid3">
+    <div class="card hl"><span class="no">원리</span><h4>왕복 시간</h4><p>거리 R = c·τ/2. 전파는 1 µs 에 300 m 를 가므로, 고도 150 m 는 왕복 1 µs 입니다.</p></div>
+    <div class="card t"><span class="no">구성</span><h4>송신 · 수신 안테나 두 개</h4><p>동체 아래에 송신용 · 수신용 안테나를 따로 붙입니다. 넓은 빔으로 아래를 비춥니다.</p></div>
+    <div class="card"><span class="no">대역</span><h4>4.2 – 4.4 GHz</h4><p>국제적으로 전파고도계에 배정된 항공 무선항행 대역. 파장 약 7 cm.</p></div>
+  </div>
+  <p>왕복 시간이 아주 짧다는 점이 핵심 난제입니다. 고도 1 m 의 차이는 왕복 시간으로 <b>6.67 ns</b>(10억분의 6.67 초)입니다. 이 짧은 시간을 직접 재는 대신, 주파수 차이로 바꿔 재는 것이 FMCW 방식입니다.</p>
+</section>
+
+<section id="fmcw">
+  <h2 data-short="FMCW 원리">FMCW — 시간 차이를 주파수 차이로</h2>
+  <p>FMCW(Frequency-Modulated Continuous Wave)는 전파를 끊지 않고 계속 쏘되, <b>주파수를 톱니처럼 일정한 속도로 올립니다</b>. 땅에서 돌아온 전파는 τ 만큼 전에 보낸 것이므로 <b>그만큼 낮은 주파수</b>입니다. 지금 보내는 전파와 돌아온 전파를 섞으면(믹서) 두 주파수의 차이 — <b>비트 주파수</b> f<sub>b</sub> — 가 나옵니다.</p>
+  <div class="eq c"><span class="row"><i>f</i><sub>b</sub> = <span class="fr"><span><i>B</i></span><span><i>T</i></span></span> · τ ,&nbsp;&nbsp; τ = <span class="fr"><span>2 <i>R</i></span><span><i>c</i></span></span> &nbsp;⇒&nbsp; <i>R</i> = <span class="fr"><span><i>c</i> · <i>T</i></span><span>2 <i>B</i></span></span> · <i>f</i><sub>b</sub></span><span class="lb" style="display:block;margin:6px 0 0">B: 주파수 변화 폭(sweep bandwidth), T: 한 번 올리는 시간, B/T: 주파수 기울기</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="ra-fmcw" role="img" aria-label="FMCW 송신 수신 톱니파와 비트 주파수, 고도 조절"></svg>
+    <div class="ctl">
+      <label>고도 <input type="range" id="ra-h" min="10" max="1500" step="10" value="300" data-out="#ra-ho" data-unit=" m"><output id="ra-ho"></output></label>
+      <span class="g">B = 100 MHz, T = 10 ms (교육용) · 그림의 지연은 보이도록 크게 과장</span>
+    </div>
+    <figcaption><b>그림 1.</b> 왼쪽: 송신파(주황)가 내려가 땅에서 반사되어 올라옵니다(청록). 오른쪽 위: 시간에 따른 송신 · 수신 주파수. 수신 톱니는 τ 만큼 늦으므로 같은 순간에 f<sub>b</sub> 만큼 낮습니다. 오른쪽 아래: 두 신호를 섞은 비트 신호 — 고도가 높을수록 빨리 흔들립니다.</figcaption>
+  </figure>
+  <h3>숫자 한 번</h3>
+  <p>B = 100 MHz 를 T = 10 ms 동안 올리면 기울기 B/T = 10<sup>10</sup> Hz/s 입니다. 고도 300 m 이면 τ = 2 × 300 / (3×10<sup>8</sup>) = <b>2 µs</b>, f<sub>b</sub> = 10<sup>10</sup> × 2×10<sup>−6</sup> = <b>20 kHz</b>. 고도 1 m 당 약 <b>66.7 Hz</b> 입니다. 나노초를 재는 대신 수십 kHz 의 주파수를 재면 되므로, 오디오 수준의 신호처리(FFT, 주파수 계수)로 충분합니다.</p>
+  <div class="tip"><span class="h">톱니 대신 삼각파를 쓰는 이유</span><p>기체가 오르내리면 반사파에 <b>도플러 이동</b> f<sub>d</sub> = 2v/λ 가 더해집니다. 하강률 5 m/s, 파장 7 cm 이면 f<sub>d</sub> ≈ 143 Hz — 고도로 약 2 m 오차입니다. 주파수를 올렸다 내렸다(삼각파) 하면 올릴 때는 f<sub>b</sub> − f<sub>d</sub>, 내릴 때는 f<sub>b</sub> + f<sub>d</sub> 가 나오므로, 평균하면 거리, 차이를 보면 수직속도가 나옵니다.</p></div>
+  <p>B 는 <b>거리 분해능</b>도 정합니다: ΔR = c/(2B) = 1.5 m (B = 100 MHz). 서로 1.5 m 이상 떨어진 두 반사면(예: 숲 꼭대기와 땅)은 구별할 수 있다는 뜻입니다. 측정 정확도 자체는 여러 번 평균하고 주파수를 정밀하게 추정해 이보다 좋게 만듭니다.</p>
+</section>
+
+<section id="pulse">
+  <h2 data-short="펄스 방식 비교">펄스 방식과의 비교</h2>
+  <p>다른 방법은 짧은 펄스를 쏘고 돌아올 때까지의 시간을 직접 세는 <b>펄스 방식</b>입니다. 고속 카운터나, 수신 펄스를 따라가는 추적 게이트(지연을 조절해 펄스 앞 가장자리에 맞추는 회로)로 지연을 잽니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>FMCW</th><th>펄스</th></tr></thead>
+    <tbody>
+      <tr><th>재는 것</th><td>송수신 주파수 차이(비트 주파수)</td><td>펄스 왕복 시간</td></tr>
+      <tr><th>송신 전력</th><td>낮은 연속 출력 (수백 mW 수준)</td><td>짧고 높은 첨두 출력</td></tr>
+      <tr class="hot"><th>저고도 (0 – 수 m)</th><td>강함 — 지연이 작아도 비트 주파수로 잼</td><td>송신 펄스와 수신 펄스가 겹쳐 어려움</td></tr>
+      <tr><th>고고도</th><td>반사 신호가 약해지면 잡음에 묻힘</td><td>첨두 출력이 커서 먼 거리에 유리</td></tr>
+      <tr><th>안테나</th><td>송수신 분리 (동시 송수신)</td><td>하나로 겸용 가능</td></tr>
+      <tr><th>주 사용</th><td>민항기 · 헬기 대부분</td><td>일부 군용 · 고고도용</td></tr>
+    </tbody>
+  </table></div>
+  <p>어느 방식이든 <b>설치 지연</b> 보정이 필요합니다. 안테나 케이블에서 생기는 지연과 안테나 높이 때문에, 주바퀴가 땅에 닿은 순간 0 이 나오도록 장착 시 교정값(AID, Aircraft Installation Delay)을 넣습니다.</p>
+</section>
+
+<section id="beam">
+  <h2 data-short="빔·자세·지형">빔 · 자세 · 지형 — 무엇이 먼저 돌아오나</h2>
+  <p>전파고도계 안테나의 빔은 일부러 <b>넓게</b>(교육용 예로 꼭지각 40 – 60°) 만듭니다. 그리고 수신 신호 중 <b>가장 먼저 돌아온 반사</b>(가장 가까운 점)를 고도로 씁니다. 이 두 가지 설계 덕분에 기체가 기울어도 대체로 바로 아래 높이를 잽니다. 단계별로 보세요.</p>
+  <figure class="fig" data-stepper id="ra-beam">
+    <svg viewBox="0 0 1000 380" role="img" aria-label="빔과 자세, 지형 경사, 반사면에 따른 측정 단계">
+      <g data-s-only="1">
+        <path class="area-t" d="M500 96 L360 330 L640 330 Z"/>
+        <path class="ln t" d="M500 96 L360 330 M500 96 L640 330"/>
+        <path class="ln w" d="M80 330 H920"/>
+        <path class="ln o w ar" d="M500 100 V326"/>
+        <text class="tx-b tx-o" x="512" y="230">가장 가까운 반사 = 바로 아래</text>
+        <text class="tx-s" x="512" y="254">측정값 = 높이 h</text>
+        <path class="bx" d="M440 80 L560 76 Q590 78 600 84 Q590 90 560 92 L440 90 Z"/>
+      </g>
+      <g data-s-only="2">
+        <g transform="rotate(20 500 86)">
+          <path class="area-t" d="M500 96 L380 300 L620 300 Z"/>
+          <path class="ln t" d="M500 96 L380 300 M500 96 L620 300"/>
+          <path class="bx" d="M440 80 L560 76 Q590 78 600 84 Q590 90 560 92 L440 90 Z"/>
+          <path class="bx" d="M490 84 L510 84 L506 40 L494 40 Z"/>
+        </g>
+        <path class="ln w" d="M80 330 H920"/>
+        <path class="ln o w ar" d="M500 100 V326"/>
+        <path class="ln g d" d="M500 100 L417 326"/>
+        <text class="tx-s" x="330" y="356">빔 중심</text>
+        <text class="tx-b tx-o" x="585" y="200">자세 20° 기울어짐 — 바로 아래가 아직 빔 안</text>
+        <text class="tx-s" x="585" y="224">측정값 ≈ h — 가장 가까운 점은 여전히 수직 아래</text>
+        <text class="tx-s" x="585" y="250">기울기가 빔 반폭(여기 25°)을 넘으면</text><text class="tx-s" x="585" y="272"> 바로 아래가 빔 밖 → 비스듬한 거리를 읽어 크게</text>
+      </g>
+      <g data-s-only="3">
+        <path class="bx soft" d="M80 370 L80 340 L920 220 L920 370 Z"/>
+        <path class="ln w" d="M80 340 L920 220"/>
+        <path class="area-t" d="M500 96 L360 330 L640 330 Z" style="opacity:.6"/>
+        <path class="ln g d" d="M500 100 V280"/>
+        <path class="ln o w ar" d="M500 100 L533 274"/>
+        <text class="tx-s" x="380" y="200">수직 아래까지</text>
+        <text class="tx-b tx-o" x="560" y="170">경사면에 수직인 점이 가장 가까움</text>
+        <text class="tx-s" x="560" y="194">측정값 = 수직 높이 × cos(경사) — 조금 작게</text>
+        <text class="tx-s" x="560" y="218">경사 10° → 약 1.5 % 작게</text>
+        <path class="bx" d="M440 80 L560 76 Q590 78 600 84 Q590 90 560 92 L440 90 Z"/>
+      </g>
+      <g data-s-only="4">
+        <text class="tx-b mid" x="170" y="40">숲</text>
+        <path class="ln w" d="M40 330 H300"/>
+        <path class="bx t" d="M60 330 V250 M60 250 a24 30 0 1 1 1 0 M130 330 V240 M130 240 a26 34 0 1 1 1 0 M200 330 V246 M200 246 a24 30 0 1 1 1 0 M270 330 V252 M270 252 a22 28 0 1 1 1 0" style="fill:none"/>
+        <path class="ln o ar" d="M170 90 V200"/><path class="ln o d" d="M170 200 V326"/>
+        <text class="tx-s" x="40" y="360">나무 꼭대기 반사가 먼저 · 땅까지는 일부만</text>
+        <text class="tx-b mid" x="500" y="40">잔잔한 물</text>
+        <path class="ln t w" d="M370 330 H630"/>
+        <path class="ln o ar" d="M500 90 V326"/><path class="ln o ar" d="M500 90 L420 326"/><path class="ln g d" d="M420 326 L340 200"/>
+        <text class="tx-s" x="370" y="360">거울 반사 — 바로 아래만 강하게 돌아옴</text>
+        <text class="tx-s" x="512" y="240">기울면</text><text class="tx-s" x="512" y="260">빗나감</text>
+        <text class="tx-b mid" x="830" y="40">거친 땅 · 파도 · 눈</text>
+        <path class="ln w" d="M700 330 l20 -10 l20 12 l20 -14 l20 10 l20 -8 l20 12 l20 -10 l20 8 l20 -12 l20 10 l20 -6 l20 8"/>
+        <path class="ln o ar" d="M830 90 V310"/><path class="ln g ar" d="M760 320 L800 200"/><path class="ln g ar" d="M900 318 L860 200"/>
+        <text class="tx-s" x="700" y="360">여러 방향으로 흩어짐 — 기울어도 안정적</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="수평 비행">넓은 빔이 아래를 비춥니다. 땅의 여러 점에서 반사가 오지만, 가장 먼저 도착하는 것은 <b>가장 가까운 점</b> — 평지라면 바로 아래입니다. 수신기는 이 "첫 귀환"의 지연을 고도로 씁니다.</li>
+      <li data-label="기울어진 자세">뱅크 · 피치로 기체가 기울어도 바로 아래 점이 빔 안에 있는 한 가장 가까운 반사는 여전히 수직 아래입니다. 그래서 일반적인 선회 · 착륙 자세에서는 자세 보정 없이도 AGL 에 가깝습니다. 빔 반폭을 넘게 기울면 비스듬한 거리를 재서 값이 커지거나 신호가 약해집니다.</li>
+      <li data-label="경사 지형">땅이 기울어 있으면 경사면에 수직으로 내린 점이 가장 가깝습니다. 측정값은 수직 높이보다 조금 작습니다. 절벽 · 건물 가장자리처럼 지형이 급변하면 값이 계단처럼 튑니다.</li>
+      <li data-label="숲 · 물 · 눈">숲에서는 나무 꼭대기가 먼저 돌아와 땅보다 높이를 작게 읽을 수 있습니다. 잔잔한 물은 거울처럼 반사해 바로 아래로만 강하게 돌아오고, 기체가 많이 기울면 신호가 약해집니다. 거친 땅 · 파도는 사방으로 흩어 반사해 자세에 덜 민감합니다. 마른 눈 · 얼음은 전파가 조금 파고들어 오차가 생길 수 있습니다.</li>
+    </ol>
+    <figcaption><b>그림 2.</b> 전파고도계 빔(청록)과 첫 귀환(주황). 단계 버튼으로 상황을 바꿔 보세요.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>항목</th><th>교육용 대표값</th><th>의미</th></tr></thead>
+    <tbody>
+      <tr><th>측정 범위</th><td class="num">0 – 약 1,500 m (5,000 ft)</td><td>민항 수송기는 2,500 ft 이하에서 표시하는 경우가 많음. 범위 밖이면 "계산 불가"</td></tr>
+      <tr class="hot"><th>정확도</th><td class="num">±0.5 m 또는 ±2 – 3 %</td><td>저고도일수록 절대 오차가 작음 — 착륙에 맞춘 설계</td></tr>
+      <tr><th>빔 꼭지각</th><td class="num">약 40 – 60°</td><td>자세 변화에도 바로 아래를 포함</td></tr>
+      <tr><th>갱신 · 지연</th><td class="num">수십 Hz · 수십 ms</td><td>착륙 플레어 · 지형 회피 루프에 충분해야 함</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="use">
+  <h2 data-short="활용">어디에 쓰나</h2>
+  <div class="grid2">
+    <div class="card hl"><span class="no">착륙</span><h4>플레어 · 결심고도 · 자동착륙</h4><p>정밀접근의 결심고도(낮은 범주)는 전파고도로 판단하고, 자동착륙은 전파고도를 보며 기수를 드는 플레어와 추력 감소를 시작합니다. "50, 40, 30…" 같은 고도 호출도 전파고도입니다.</p></div>
+    <div class="card t"><span class="no">경고</span><h4>GPWS · TAWS</h4><p>지상접근경고장치는 전파고도와 그 변화율로 "지형에 너무 빨리 다가간다", "착륙 형상이 아닌데 너무 낮다" 같은 상황을 경고합니다. 전방 지형 데이터베이스를 쓰는 TAWS 도 전파고도로 상태를 확인합니다.</p></div>
+    <div class="card"><span class="no">저고도 비행</span><h4>지형추적 · 지형회피</h4><p>군용기 · 무인기의 저고도 침투 비행에서 지면과의 간격을 유지하는 기준값입니다. 전방 지형은 별도 레이더나 지형 데이터로 보고, 전파고도로 현재 간격을 확인합니다.</p></div>
+    <div class="card"><span class="no">헬기 · 무인기</span><h4>제자리비행 · 착지</h4><p>헬기의 고도 유지 · 제자리비행, 무인기의 자동 착지에서 지면까지의 거리를 직접 줍니다. 바다 위 헬기 운용에서 특히 중요합니다.</p></div>
+  </div>
+  <div class="warn"><span class="h">비행제어에서 주의할 점</span><p>전파고도는 <b>지형을 따라 출렁이는 값</b>입니다. 고도 유지 루프에 그대로 넣으면 산을 넘을 때 기체가 오르내립니다. 그래서 순항 고도 유지에는 기압고도를, 착륙 · 지형 간격 유지에만 전파고도를 쓰고, 유효 범위 · 상태 비트 · 두 대 이상의 비교로 유효성을 관리합니다. 장표 P16 의 "같은 비행, 다른 숫자"가 이 이야기입니다.</p></div>
+</section>
+
+<section id="out">
+  <h2 data-short="출력·유효성·고장">출력 · 유효성 · 고장 모드</h2>
+  <p>전파고도계는 계산한 높이를 디지털 버스로 FLCC · 자동비행 · 경고장치 · 표시기에 보냅니다. ARINC 429 를 쓰는 경우 전파고도에는 흔히 레이블 164(8진)가 쓰입니다(실제 배정은 장비 ICD 를 따름). 값과 함께 가는 <b>상태 비트</b>가 값만큼 중요합니다 — 범위 밖, 신호 상실, 자체시험 중에는 "계산 불가"나 "고장"으로 표시되어야 합니다(→ <a href="adc.html">ADC 출력 · SSM</a>, <a href="databus.html">데이터버스</a>).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>상황</th><th>무엇이 일어나나</th><th>설계 · 감시 대책</th></tr></thead>
+    <tbody>
+      <tr><th>측정 범위 밖 (높은 고도)</th><td>반사 신호가 잡음보다 약해 추적 상실</td><td>"계산 불가" 표시, 사용 기능은 다른 고도로 전환</td></tr>
+      <tr class="hot"><th>송수신 안테나 사이 누설</th><td>송신파가 땅을 거치지 않고 바로 들어와 "0 m 근처" 가짜 반사처럼 보임</td><td>안테나 간 거리 · 차폐로 격리, 최소 지연 이하 무시</td></tr>
+      <tr><th>다중경로 · 큰 구조물</th><td>건물 · 선박 · 다른 항공기의 반사가 먼저 돌아와 값이 튐</td><td>변화율 검사, 다른 고도 정보와 일관성 비교</td></tr>
+      <tr><th>큰 자세각</th><td>바로 아래가 빔 밖 → 값이 크거나 신호 약화</td><td>자세각이 클 때 유효성 낮춤</td></tr>
+      <tr><th>인접 대역 강한 신호</th><td>수신 감도 저하, 오측정 가능</td><td>수신 필터, 운용 제한(8절)</td></tr>
+      <tr><th>자체시험(BIT)</th><td>지상에서 시험 신호로 정해진 높이를 표시</td><td>시험 중 값이 제어에 쓰이지 않게 상태 비트 처리</td></tr>
+    </tbody>
+  </table></div>
+  <p>비가 전파고도계에 주는 영향은 4 GHz 대역에서는 작습니다(빗방울보다 파장이 훨씬 김). 그래서 기상과 무관하게 동작한다는 것이 장점이지만, 위 표의 상황들 때문에 <b>"갑자기 틀린 값"</b>이 나올 수 있다는 점은 기억해야 합니다. 자동착륙처럼 전파고도가 직접 제어에 들어가는 기능은 두세 대를 비교해 쓰고, 고장 시의 전환 동작을 고장주입 시험으로 확인합니다(→ <a href="fault-injection.html">고장주입</a>).</p>
+</section>
+
+<section id="compare">
+  <h2 data-short="고도 종류 비교">고도 종류 비교 — 같은 순간, 다른 숫자</h2>
+  <p>아래 그림은 기체가 <b>일정한 기압고도</b>로 산 위를 지나가는 모습입니다. 기압고도 · GNSS 고도는 거의 그대로인데, 전파고도는 지형을 따라 계속 변합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="ra-alts" role="img" aria-label="산 위를 비행할 때 기압고도, GNSS 고도, 전파고도 비교 움직임"></svg>
+    <figcaption><b>그림 3.</b> 일정한 기압고도로 비행(그날 기온이 표준보다 낮아 실제 해발고도는 약간 낮음). 주황 = 전파고도(지면까지), 검정 = 해발고도(지오이드 · 평균해수면 기준), 청록 = GNSS 타원체고(타원체 기준). 지오이드와 타원체의 간격 N 은 보이도록 과장했습니다. 전파고도가 측정 범위를 넘으면 "계산 불가"가 됩니다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>고도</th><th>기준면</th><th>어떻게 얻나</th><th>특징 · 주의</th></tr></thead>
+    <tbody>
+      <tr><th>기압고도</th><td>표준대기의 압력면 (또는 QNH)</td><td>정압 → 표준대기 식 (→ <a href="pitot-static.html">피토 · 정압</a>)</td><td>관제 고도 분리의 기준. 기온 · 기압이 표준과 다르면 실제 높이와 다름</td></tr>
+      <tr><th>GNSS 고도</th><td>타원체 (WGS84)</td><td>위성 위치결정</td><td>수직 정확도는 수평보다 나쁨. MSL 로 쓰려면 지오이드고 N 을 빼야 함</td></tr>
+      <tr><th>해발고도 (MSL, 정표고)</th><td>지오이드 ≈ 평균해수면</td><td>GNSS 타원체고 − N, 또는 보정된 기압고도</td><td>지도 · 지형 데이터의 높이 기준 (→ <a href="geodesy.html">고도 기준</a>)</td></tr>
+      <tr class="hot"><th>전파고도 (AGL)</th><td>바로 아래 지표면</td><td>전파 왕복 시간</td><td>지형 · 숲 · 건물을 따라 변함. 측정 범위 제한</td></tr>
+      <tr><th>관성 고도</th><td>초기값 기준</td><td>수직 가속도 이중 적분</td><td>혼자서는 발산 — 기압고도 · GNSS 로 붙잡아 씀(기압-관성 혼합)</td></tr>
+    </tbody>
+  </table></div>
+  <p>관계를 식으로 쓰면 <b>h<sub>MSL</sub> = h<sub>타원체</sub> − N</b>, <b>AGL = h<sub>MSL</sub> − 지형 표고</b> 입니다. 한반도 부근의 지오이드고 N 은 대략 +20 – +30 m 수준이라, GNSS 타원체고를 그대로 해발고도로 쓰면 그만큼 틀립니다.</p>
+</section>
+
+<section id="cband">
+  <h2 data-short="C-대역 간섭">5G C-대역 간섭 이슈</h2>
+  <p>여러 나라가 3 – 4 GHz 대역(C-대역)을 5G 이동통신에 배정하면서 전파고도계와의 간섭이 문제가 되었습니다. 예를 들어 미국은 <b>3.7 – 3.98 GHz</b> 를 5G 에 배정했는데, 전파고도계 대역(4.2 – 4.4 GHz)과는 <b>220 MHz</b> 떨어져 있습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 320" id="ra-band" role="img" aria-label="5G C-대역과 전파고도계 대역, 수신 필터 비교"></svg>
+    <figcaption><b>그림 4.</b> 주파수 배치(개념도). 오래된 전파고도계 일부는 수신 필터가 넓어(회색 점선) 인접 5G 대역의 강한 신호가 수신기로 들어올 수 있습니다. 대책은 가파른 필터(주황)로 바꾸고, 공항 주변 기지국 출력 · 안테나 방향을 제한하는 것입니다. 배정 대역은 나라마다 다릅니다.</figcaption>
+  </figure>
+  <p>문제의 본질은 5G 신호가 전파고도계 대역 <b>안</b>에 들어온다기보다, 전파고도계 수신기가 대역 <b>밖</b>의 강한 신호를 충분히 걸러내지 못해 감도가 떨어지거나(블로킹) 엉뚱한 반사로 오인할 수 있다는 것입니다. 전파고도계는 수십 년 동안 이웃 대역이 조용하다는 전제로 설계되어 왔기 때문입니다. 전파고도가 착륙 · 경고 · 비행제어에 두루 쓰이므로, 항공 당국은 특정 공항의 저시정 착륙을 제한하거나 필터 개조를 요구하는 조치를 했습니다.</p>
+  <div class="key">비행제어 관점의 교훈: 전파고도는 <em>"항상 있는 값"이 아니라 환경에 따라 무효가 될 수 있는 값</em>입니다. 유효성 판단과, 무효일 때의 기능 전환이 설계되어 있어야 합니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>기압고도가 있는데 전파고도계가 왜 따로 필요한가요?</summary><div><p>기압고도는 해수면(또는 표준 압력면) 기준이라 발밑의 땅이 얼마나 높은지 모릅니다. 착륙 직전에 필요한 것은 "바퀴가 땅에서 몇 m 위인가"이고, 이것을 직접 재는 것은 전파고도계뿐입니다. 반대로 순항 중에는 지형 따라 출렁이는 전파고도보다 기압고도가 유용합니다.</p></div></details>
+  <details><summary>FMCW 에서 B 를 크게 하면 무엇이 좋아지나요?</summary><div><p>같은 고도에서 비트 주파수가 커지고, 거리 분해능 c/(2B) 가 좋아집니다(가까운 두 반사면을 구별). 대신 4.2 – 4.4 GHz 의 200 MHz 대역 안에 들어가야 하고, 넓을수록 이웃 대역 간섭에 대한 여유가 줄어듭니다.</p></div></details>
+  <details><summary>물 위에서는 왜 전파고도가 튀나요?</summary><div><p>잔잔한 수면은 거울처럼 반사해 기체가 조금만 기울어도 반사파가 빗나가 신호가 약해집니다. 반대로 파도가 있으면 사방으로 흩어져 안정적입니다. 또 너울(큰 파도)의 높이만큼 값이 오르내립니다. 바다 위 저고도 운용에서는 필터링과 유효성 처리가 중요합니다.</p></div></details>
+  <details><summary>전파고도계로 수직속도도 알 수 있나요?</summary><div><p>삼각파 변조에서 올라가는 구간과 내려가는 구간의 비트 주파수 차이로 도플러, 즉 지면에 대한 접근 속도를 알 수 있습니다. 다만 지형이 변하면 지면 접근 속도는 기체의 수직속도와 다릅니다. 그래서 GPWS 는 이 "지형 접근율"을 그 자체로 경고에 씁니다.</p></div></details>
+  <details><summary>전파고도계를 두 대 이상 다는 이유는?</summary><div><p>자동착륙처럼 전파고도가 직접 제어에 들어가는 기능은 한 대의 고장이 위험하므로, 두세 대를 달아 비교 · 선택합니다. 안테나 위치가 다르면 같은 순간에도 값이 조금 다르므로(자세에 따른 안테나 높이 차) 비교 문턱에 이를 반영합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, C = 3e8, BW = 100e6, TM = 10e-3;
+  function fmt(x, d){ return x.toLocaleString('en-US', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0}); }
+  var PLANE = 'M-60 -4 L30 -6 Q55 -5 64 0 Q55 5 30 6 L-60 5 Z M-58 -4 L-70 -26 L-56 -26 L-40 -5 Z';
+
+  /* ---- 그림 1 : FMCW ---- */
+  (function(){
+    var svg = document.getElementById('ra-fmcw'), hin = document.getElementById('ra-h');
+    var GX = 175, GY = 370;
+    E('path', {d: 'M30 ' + GY + ' H320', 'class': 'ln w'}, svg);
+    for(var i = 0; i < 14; i++) E('path', {d: 'M' + (36 + i * 20) + ' ' + (GY + 4) + ' l-12 14', 'class': 'ln g th'}, svg);
+    T(svg, 30, GY + 40, '지면', 'tx-s');
+    var plane = E('path', {d: PLANE, 'class': 'bx'}, svg);
+    var hLine = E('path', {'class': 'ln g d'}, svg), hTxt = T(svg, GX + 12, 0, '', 'tx-b');
+    var waves = E('g', {}, svg);
+    /* 오른쪽 위 : 주파수-시간 */
+    var X0 = 420, X1 = 960, FY0 = 280, FY1 = 70, NP = 3, TP = (X1 - X0) / NP;
+    function FY(f){ return FY0 - (f - 4200) / 200 * (FY0 - FY1); }
+    E('path', {d: 'M' + X0 + ' ' + FY1 + ' V' + FY0 + ' H' + X1, 'class': 'axis'}, svg);
+    [4200, 4300, 4400].forEach(function(f){ E('path', {d: 'M' + X0 + ' ' + FY(f) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, FY(f) + 5, (f / 1000).toFixed(1), 'tx-s end'); });
+    T(svg, X0 - 10, FY1 - 14, 'GHz', 'tx-s end');
+    T(svg, X1, FY0 + 22, '시간 →', 'tx-s end');
+    var tx = E('path', {'class': 'pl o'}, svg), rx = E('path', {'class': 'pl t'}, svg);
+    var cur = E('path', {'class': 'ln s'}, svg), fbA = E('path', {'class': 'ln w'}, svg);
+    var fbT = T(svg, 0, 0, '', 'tx-b'); fbT.innerHTML = 'f<tspan baseline-shift="sub" font-size="70%">b</tspan>';
+    E('path', {d: 'M' + (X0 + 10) + ' 36 h30', 'class': 'pl o'}, svg); T(svg, X0 + 48, 42, '송신', 'tx-s');
+    E('path', {d: 'M' + (X0 + 110) + ' 36 h30', 'class': 'pl t'}, svg); T(svg, X0 + 148, 42, '수신 (τ 늦음)', 'tx-s');
+    /* 오른쪽 아래 : 비트 신호 + 수치 */
+    var SY = 340;
+    E('path', {d: 'M' + X0 + ' ' + SY + ' H' + X1, 'class': 'ln s'}, svg);
+    T(svg, X0, 312, '믹서 출력 — 비트 신호', 'tx-s');
+    var beat = E('path', {'class': 'pl'}, svg);
+    var r1 = T(svg, X0, 404, '', 'tx-b'), r2 = T(svg, X0, 428, '', 'tx-b tx-o');
+    function alt(){ return +hin.value; }
+    function yOf(h){ return 330 - (Math.log10(h) - 1) / (Math.log10(1500) - 1) * 250; }
+    function rampY(x, sh){ var u = ((x - X0 - sh) % TP + TP) % TP / TP; return FY(4250 + 100 * u); }
+    function sawPath(sh){
+      var d = '', step = 2;
+      for(var x = X0; x <= X1; x += step){
+        var y = rampY(x, sh), yp = rampY(x - step, sh);
+        d += (x === X0 || y > yp + 5 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1);
+      }
+      return d;
+    }
+    DP.anim(svg, function(t){
+      var h = alt(), AY = yOf(h), tau = 2 * h / C, fb = BW / TM * tau;
+      plane.setAttribute('transform', 'translate(' + GX + ' ' + AY + ')');
+      hLine.setAttribute('d', 'M' + GX + ' ' + (AY + 8) + ' V' + (GY - 2));
+      hTxt.setAttribute('y', (AY + GY) / 2); hTxt.textContent = h + ' m';
+      /* 파면 */
+      while(waves.firstChild) waves.removeChild(waves.firstChild);
+      var dist = GY - AY, per = 0.9, sp = 260;
+      for(var k = 0; k < 4; k++){
+        var age = ((t - k * per) % (per * 4) + per * 4) % (per * 4), r = age * sp;
+        if(r < 6) continue;
+        if(r < dist){
+          var a = 0.5; E('path', {d: 'M' + (GX - r * Math.sin(a)) + ' ' + (AY + r * Math.cos(a)) + ' A' + r + ' ' + r + ' 0 0 0 ' + (GX + r * Math.sin(a)) + ' ' + (AY + r * Math.cos(a)), 'class': 'ln o'}, waves);
+        } else if(r < 2 * dist){
+          var iy = 2 * GY - AY, a2 = 0.5;
+          E('path', {d: 'M' + (GX - r * Math.sin(a2)) + ' ' + (iy - r * Math.cos(a2)) + ' A' + r + ' ' + r + ' 0 0 1 ' + (GX + r * Math.sin(a2)) + ' ' + (iy - r * Math.cos(a2)), 'class': 'ln t'}, waves);
+        }
+      }
+      /* 톱니 */
+      var sh = (h / 1500) * 0.28 * TP + 4;
+      tx.setAttribute('d', sawPath(0)); rx.setAttribute('d', sawPath(sh));
+      var cx = X0 + ((t * 70) % (X1 - X0));
+      cur.setAttribute('d', 'M' + cx + ' ' + FY1 + ' V' + FY0);
+      var y1 = rampY(cx, 0), y2 = rampY(cx, sh);
+      if(y2 > y1){ fbA.setAttribute('d', 'M' + cx + ' ' + y1 + ' V' + y2); fbT.setAttribute('x', cx + 8); fbT.setAttribute('y', (y1 + y2) / 2 + 6); fbT.style.opacity = 1; }
+      else { fbA.setAttribute('d', ''); fbT.style.opacity = 0; }
+      /* 비트 신호 */
+      var cyc = 1.5 + 28 * h / 1500, d = '';
+      for(var x = X0; x <= X1; x += 2){ d += (x === X0 ? 'M' : 'L') + x + ' ' + (SY - 22 * Math.sin(2 * Math.PI * ((x - X0) / (X1 - X0) * cyc - t * 0.8))).toFixed(1); }
+      beat.setAttribute('d', d);
+      var SB = 'f<tspan baseline-shift="sub" font-size="70%">b</tspan>';
+      r1.innerHTML = 'τ = 2h/c = ' + (tau * 1e6).toFixed(2) + ' µs  →  ' + SB + ' = (B/T)·τ = ' + (fb / 1000).toFixed(1) + ' kHz';
+      r2.innerHTML = '거꾸로: h = c·T·' + SB + ' / (2B) = ' + fmt(C * TM * fb / (2 * BW)) + ' m';
+    });
+  })();
+
+  /* ---- 그림 2 : 단계 ---- */
+  document.getElementById('ra-beam')._setStep(1);
+
+  /* ---- 그림 3 : 고도 비교 ---- */
+  (function(){
+    var svg = document.getElementById('ra-alts');
+    var SEA = 350, ELL = 392, VS = 0.15, AX = 320, HT = 1800, N = 25, RMAX = 1500;
+    function terr(s){ var m = ((s % 6000) + 6000) % 6000; return Math.max(0, 220 + 160 * Math.sin(s / 330) + 1150 * Math.exp(-Math.pow((m - 3200) / 520, 2)) + 500 * Math.exp(-Math.pow((m - 1300) / 300, 2))); }
+    function Y(h){ return SEA - h * VS; }
+    var tg = E('path', {'class': 'bx soft', style: 'fill:rgba(17,17,17,.10)'}, svg), tl = E('path', {'class': 'ln w'}, svg);
+    E('path', {d: 'M0 ' + SEA + ' H1000', 'class': 'ln'}, svg);
+    E('path', {d: 'M0 ' + ELL + ' H1000', 'class': 'ln t d'}, svg);
+    T(svg, 990, SEA + 20, '지오이드 ≈ 평균해수면', 'tx-s end');
+    T(svg, 990, ELL + 22, '타원체 (간격 N 과장)', 'tx-s tx-t end');
+    E('path', {d: 'M0 ' + Y(1830) + ' H660', 'class': 'ln g d'}, svg);
+    T(svg, 20, Y(1830) - 8, '표준대기라면 이 높이 (기압고도 1,830 m)', 'tx-s');
+    var beamP = E('path', {'class': 'area-o'}, svg);
+    var plane = E('path', {d: PLANE, 'class': 'bx', transform: 'translate(' + AX + ' ' + Y(HT) + ')'}, svg);
+    var lR = E('path', {'class': 'ln o w ar'}, svg), lM = E('path', {'class': 'ln w ar'}, svg), lG = E('path', {'class': 'ln t w ar'}, svg);
+    /* 수치 판 */
+    var PX = 680;
+    E('rect', {x: PX - 16, y: 58, width: 330, height: 196, 'class': 'bx'}, svg);
+    var v = [T(svg, PX, 90, '', 'tx-b'), T(svg, PX, 126, '', 'tx-b'), T(svg, PX, 162, '', 'tx-b tx-t'), T(svg, PX, 198, '', 'tx-l tx-o'), T(svg, PX, 232, '', 'tx-s')];
+    var s0 = 0;
+    DP.anim(svg, function(t){
+      s0 = t * 400;
+      var d = 'M0 ' + SEA, dl = '';
+      for(var x = 0; x <= 1000; x += 5){ var e = terr(s0 + x * 10); d += ' L' + x + ' ' + Y(e).toFixed(1); dl += (x ? 'L' : 'M') + x + ' ' + Y(e).toFixed(1); }
+      tg.setAttribute('d', d + ' L1000 ' + SEA + ' Z'); tl.setAttribute('d', dl);
+      var eg = terr(s0 + AX * 10), agl = HT - eg, ay = Y(HT);
+      lR.setAttribute('d', 'M' + AX + ' ' + (ay + 8) + ' V' + (Y(eg) - 3));
+      lM.setAttribute('d', 'M' + (AX - 22) + ' ' + (ay + 8) + ' V' + (SEA - 3));
+      lG.setAttribute('d', 'M' + (AX + 22) + ' ' + (ay + 8) + ' V' + (ELL - 3));
+      beamP.setAttribute('d', 'M' + AX + ' ' + (ay + 6) + ' L' + (AX - (Y(eg) - ay) * 0.45) + ' ' + Y(eg) + ' L' + (AX + (Y(eg) - ay) * 0.45) + ' ' + Y(eg) + ' Z');
+      v[0].textContent = '기압고도 (표준 설정) 1,830 m — 일정';
+      v[1].textContent = '해발고도 (MSL) ' + fmt(HT) + ' m — 일정';
+      v[2].textContent = 'GNSS 타원체고 ' + fmt(HT + N) + ' m — 일정';
+      v[3].textContent = agl > RMAX ? '전파고도: 범위 밖 (계산 불가)' : '전파고도 ' + fmt(agl) + ' m';
+      v[4].textContent = '바로 아래 지형 표고 ' + fmt(eg) + ' m';
+      lR.style.opacity = agl > RMAX ? 0.3 : 1;
+    });
+  })();
+
+  /* ---- 그림 4 : 주파수 배치 ---- */
+  (function(){
+    var svg = document.getElementById('ra-band');
+    var F0 = 3300, F1 = 4600, X0 = 60, X1 = 960, Y0 = 250, Y1 = 60;
+    function X(f){ return X0 + (f - F0) / (F1 - F0) * (X1 - X0); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    for(var f = 3400; f <= 4600; f += 200){ E('path', {d: 'M' + X(f) + ' ' + Y0 + ' v8', 'class': 'axis'}, svg); T(svg, X(f), Y0 + 28, (f / 1000).toFixed(1), 'tx-s mid'); }
+    T(svg, X1, Y0 + 52, 'GHz', 'tx-s end');
+    E('rect', {x: X(3700), y: 120, width: X(3980) - X(3700), height: Y0 - 120, 'class': 'area-t'}, svg);
+    E('path', {d: 'M' + X(3700) + ' 120 H' + X(3980), 'class': 'ln t w'}, svg);
+    T(svg, (X(3700) + X(3980)) / 2, 108, '5G C-대역 (예: 미국)', 'tx-b tx-t mid');
+    T(svg, (X(3700) + X(3980)) / 2, 160, '3.70 – 3.98', 'tx-s mid');
+    E('rect', {x: X(4200), y: 120, width: X(4400) - X(4200), height: Y0 - 120, 'class': 'area-o'}, svg);
+    E('path', {d: 'M' + X(4200) + ' 120 H' + X(4400), 'class': 'ln o w'}, svg);
+    T(svg, (X(4200) + X(4400)) / 2, 108, '전파고도계', 'tx-b tx-o mid');
+    T(svg, (X(4200) + X(4400)) / 2, 160, '4.2 – 4.4', 'tx-s mid');
+    E('path', {d: 'M' + X(3980) + ' 196 H' + X(4200), 'class': 'ln ar'}, svg);
+    E('path', {d: 'M' + X(4200) + ' 196 H' + X(3980), 'class': 'ln ar'}, svg);
+    T(svg, (X(3980) + X(4200)) / 2, 188, '220 MHz', 'tx-b mid');
+    var dOld = 'M' + X(3750) + ' ' + Y0, dNew = 'M' + X(4130) + ' ' + Y0;
+    dOld += ' C' + X(3950) + ' ' + Y0 + ' ' + X(4050) + ' 70 ' + X(4200) + ' 70 H' + X(4400) + ' C' + X(4550) + ' 70 ' + X(4600) + ' ' + Y0 + ' ' + X(4600) + ' ' + Y0;
+    dNew += ' C' + X(4170) + ' ' + Y0 + ' ' + X(4180) + ' 70 ' + X(4205) + ' 70 H' + X(4395) + ' C' + X(4420) + ' 70 ' + X(4430) + ' ' + Y0 + ' ' + X(4470) + ' ' + Y0;
+    E('path', {d: dOld, 'class': 'pl g'}, svg); E('path', {d: dNew, 'class': 'pl o'}, svg);
+    T(svg, X(3420), 40, '수신 필터 통과 대역:', 'tx-s');
+    E('path', {d: 'M' + X(3640) + ' 34 h30', 'class': 'pl g'}, svg); T(svg, X(3640) + 38, 40, '오래된 넓은 필터', 'tx-s');
+    E('path', {d: 'M' + X(3940) + ' 34 h30', 'class': 'pl o'}, svg); T(svg, X(3940) + 38, 40, '개선된 가파른 필터', 'tx-s');
+    T(svg, X(3350), 230, '다른 나라 배정 예: 3.4 – 3.7', 'tx-s');
+  })();
+})();
+</script>
+</body>
+</html>

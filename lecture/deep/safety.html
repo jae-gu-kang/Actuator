@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>안전성 분석 상세 — 비행제어 개론 심화</title>
+<meta name="description" content="ARP4761 FHA · PSSA · SSA, 심각도와 확률 목표, DAL, FTA 계산, FMEA, 공통원인 분석">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="safety" data-rel="redundancy,dev-standards,fault-injection">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>안전성 분석 상세</h1>
+  <p class="lead">장표 P18 에서 센서와 채널을 세 벌 두는 이중화를 봤습니다. 그런데 <b>왜 세 벌인지</b>, 두 벌이나 네 벌이 아닌지는 누가 정할까요? 답은 <b>안전성 분석</b>입니다. 기능이 잘못되면 얼마나 위험한지(심각도)를 먼저 정하고, 그 심각도에 맞는 <b>허용 확률</b>을 넘지 않도록 구조를 고릅니다. 이 페이지는 FHA → PSSA → SSA 흐름, 확률 계산(FTA), 부품 고장 표(FMEA), 공통원인 분석을 숫자와 움직이는 그림으로 설명합니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 분석으로 정하나">왜 분석으로 정하는가</h2>
+  <p>비행제어는 기능 하나를 잃으면 곧바로 기체를 잃을 수 있는 계통입니다. 기계식 백업이 없거나 제한적인 전자식 조종(FBW)에서는 특히 그렇습니다. 그렇다고 모든 것을 열 벌씩 둘 수는 없습니다. 무게 · 전력 · 비용 · 정비 부담이 늘고, 장비가 많아지면 <b>고장 자체는 더 자주</b> 납니다. 그래서 "얼마나 안전해야 하는가"를 먼저 숫자로 정하고, 그 목표를 만족하는 가장 단순한 구조를 찾습니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">신뢰성 · Reliability</span><h4>고장이 얼마나 자주 나는가</h4><p>MTBF(평균 고장 간격), 임무 성공 확률, 정비 빈도. 장비가 <b>몇 번 고장 나는지</b>를 봅니다. 채널을 늘리면 오히려 나빠집니다(고장 날 장비가 많아지므로).</p></div>
+    <div class="card hl"><span class="no">안전성 · Safety</span><h4>고장이 나면 얼마나 위험한가</h4><p>고장 조건의 <b>심각도</b>와 <b>발생 확률</b>. 채널 하나가 고장 나도 다른 채널이 이어받으면 안전에는 영향이 없습니다. 채널을 늘리면 좋아집니다.</p></div>
+  </div>
+  <p>두 지표는 서로 반대로 움직일 때가 많습니다. 삼중 채널은 단일 채널보다 <b>정비 요청은 약 세 배</b>(신뢰성 나쁨)지만 <b>기능 상실 확률은 수천 배 이상 낮습니다</b>(안전성 좋음). 안전성 분석은 이 두 번째 질문에 답하는 일입니다.</p>
+  <div class="key">안전성 분석은 설계가 끝난 뒤 검사하는 서류가 아니라, <em>설계를 정하는 입력</em>입니다. 채널 수, 감시 방법, 고장 시 기능 전환이 모두 여기서 나옵니다.</div>
+</section>
+
+<section id="flow">
+  <h2 data-short="개발 흐름 속 위치">개발 흐름 속 위치 — ARP4754A 와 ARP4761</h2>
+  <p>민항 분야에서는 두 문서가 짝을 이룹니다. <b>ARP4754A</b> 는 항공기 · 시스템 <b>개발 과정</b>(요구 → 아키텍처 → 구현 → 검증)을, <b>ARP4761</b> 은 그 과정에 맞물려 돌아가는 <b>안전성 평가 방법</b>을 다룹니다. 두 문서 모두 2023년 무렵 개정판(ARP4754B, ARP4761A)이 나왔지만 기본 흐름은 같습니다. 표준 전체 지도는 <a href="dev-standards.html">개발 표준과 V-모델</a>에 있습니다.</p>
+  <figure class="fig" data-stepper id="sf-flow">
+    <svg viewBox="0 0 1000 440" id="sf-flow-svg" role="img" aria-label="개발 단계와 FHA · PSSA · SSA · CCA 의 대응"></svg>
+    <ol class="st-src">
+      <li data-label="FHA"><b>FHA(기능 위험 평가)</b> — 장비가 정해지기 전, <b>기능 목록</b>만 가지고 시작합니다. "피치 제어를 잃으면?", "잘못된 방향으로 움직이면?"을 묻고 심각도를 매겨 <b>안전 목표</b>(허용 확률)를 정합니다. 항공기 수준 FHA 다음에 시스템 수준 FHA 를 합니다.</li>
+      <li data-label="PSSA"><b>PSSA(예비 시스템 안전성 평가)</b> — 후보 아키텍처를 놓고 "이 구조로 목표를 만족할 수 있는가"를 FTA 등으로 미리 계산합니다. 모자라면 채널을 늘리거나 감시를 넣습니다. 그 결과로 장비 · 소프트웨어에 <b>고장률 예산</b>과 <b>DAL</b> 이 내려갑니다.</li>
+      <li data-label="SSA"><b>SSA(시스템 안전성 평가)</b> — 실제 구현된 설계(부품 고장률, 확정된 FMEA, 시험 결과)로 다시 계산해 목표 충족을 <b>입증</b>합니다. 인증 당국에 제출하는 증거가 됩니다.</li>
+      <li data-label="CCA"><b>CCA(공통원인 분석)</b> — FTA 는 "채널 고장은 서로 독립"이라고 가정합니다. 그 가정이 깨지는 경우(같은 구역 화재, 엔진 파편, 같은 설계 오류)를 따로 찾습니다. ZSA · PRA · CMA 세 가지로 나뉘고, PSSA 와 SSA 양쪽에 걸쳐 수행합니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 위 줄은 개발(ARP4754A), 아래 줄은 안전성 평가(ARP4761). 회색 화살표는 설계안이 분석으로, 주황 화살표는 분석 결과(안전 요구 · DAL)가 설계로 가는 흐름. 단계 버튼으로 하나씩 보세요.</figcaption>
+  </figure>
+  <p>핵심은 화살표가 <b>양방향</b>이라는 점입니다. 장표 P03-2 의 "신뢰성 · 안전성 분석은 처음부터 끝까지 나란히 간다"는 말이 이 그림입니다.</p>
+</section>
+
+<section id="fha">
+  <h2 data-short="FHA와 심각도">FHA — 기능에서 시작해 심각도를 매긴다</h2>
+  <h3>절차</h3>
+  <ol>
+    <li><b>기능 목록</b>: 항공기가 하는 일을 장비가 아니라 기능으로 적습니다. 예: 피치 제어, 롤 제어, 자동 고도 유지, 조종면 위치 표시.</li>
+    <li><b>고장 조건</b>: 기능마다 "상실"과 "오작동"을 나눠 적습니다. 상실도 <b>경고가 있는 상실</b>과 <b>경고 없는 상실</b>은 다릅니다. 오작동은 상실보다 위험한 경우가 많습니다(잘못된 방향으로 조종면을 움직임).</li>
+    <li><b>비행 단계별 영향</b>: 같은 고장도 이륙 · 착륙(고도 여유 없음)과 순항(회복 시간 있음)에서 영향이 다릅니다.</li>
+    <li><b>심각도 분류</b>: 항공기 · 승무원 · 탑승자에 미치는 영향으로 다섯 등급 중 하나를 고릅니다.</li>
+    <li><b>안전 목표</b>: 심각도에 대응하는 허용 확률과 정성 요구(단일 고장 금지 등)를 붙입니다.</li>
+  </ol>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>기능</th><th>고장 조건</th><th>비행 단계</th><th>영향(교육용 예)</th><th>심각도</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>피치 제어</th><td>완전 상실</td><td>전 단계</td><td>자세 · 고도 유지 불가</td><td>치명</td></tr>
+      <tr class="hot"><th>피치 제어</th><td>오작동 — 최대 기수 내림 명령</td><td>이륙 · 착륙</td><td>회복 고도 없음, 지면 충돌 가능</td><td>치명</td></tr>
+      <tr><th>피치 제어</th><td>오작동 — 같은 고장</td><td>순항</td><td>큰 고도 이탈 · 과하중, 회복 가능성 있음</td><td>위험</td></tr>
+      <tr><th>피치 제어</th><td>성능 저하(감쇠 감소)</td><td>순항</td><td>조종 업무량 상당히 증가</td><td>중대</td></tr>
+      <tr><th>자동 고도 유지</th><td>상실 — 경고 있음</td><td>순항</td><td>조종사가 수동으로 비행</td><td>경미</td></tr>
+      <tr><th>자동 고도 유지</th><td>경고 없이 서서히 이탈</td><td>순항</td><td>고도 이탈 인지 지연</td><td>중대</td></tr>
+    </tbody>
+  </table></div>
+  <h3>심각도 · 확률 목표 · DAL</h3>
+  <p>민항 운송기 기준(AC/AMC 25.1309 계열과 ARP4761 에서 흔히 쓰는 표)을 정리하면 다음과 같습니다. 확률은 <b>비행시간당 평균</b>입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>심각도</th><th>영향</th><th>허용 확률 (/비행시간)</th><th>확률 용어</th><th>DAL</th></tr></thead>
+    <tbody>
+      <tr><th>영향 없음</th><td>안전에 영향 없음</td><td class="num">요구 없음</td><td>—</td><td>E</td></tr>
+      <tr><th>경미 Minor</th><td>안전 여유 약간 감소, 업무량 약간 증가, 승객 불편</td><td class="num">≤ 10⁻³</td><td>Probable</td><td>D</td></tr>
+      <tr><th>중대 Major</th><td>안전 여유 상당 감소, 업무량 상당 증가, 경상 가능</td><td class="num">≤ 10⁻⁵</td><td>Remote</td><td>C</td></tr>
+      <tr><th>위험 Hazardous</th><td>안전 여유 크게 감소, 승무원이 완전히 대처하리라 기대할 수 없음, 소수 중상 · 사망</td><td class="num">≤ 10⁻⁷</td><td>Extremely Remote</td><td>B</td></tr>
+      <tr class="hot"><th>치명 Catastrophic</th><td>다수 사망, 보통 기체 손실</td><td class="num">≤ 10⁻⁹</td><td>Extremely Improbable</td><td>A</td></tr>
+    </tbody>
+  </table></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 410" id="sf-sev" role="img" aria-label="심각도별 허용 확률 로그 눈금 그림"></svg>
+    <figcaption><b>그림 2.</b> 심각도가 한 단계 오를 때마다 허용 확률은 100 배씩 엄격해진다(로그 눈금). 청록은 허용 영역, 주황은 허용되지 않는 영역. 아래는 대응하는 개발보증 수준(DAL).</figcaption>
+  </figure>
+  <h3>10⁻⁹ 은 어디서 나왔나</h3>
+  <p>흔히 설명되는 근거는 이렇습니다. 과거 운송기의 중대 사고율이 대략 <b>비행시간당 10⁻⁶</b> 수준이었고, 그중 약 10% 가 시스템 고장 때문이었습니다. 시스템 몫을 10⁻⁷ 로 잡고, 한 기체에 치명 고장 조건이 <b>대략 100개</b> 있다고 가정해 나누면 하나당 <b>10⁻⁹</b> 이 됩니다. 즉 10⁻⁹ 은 "개별 고장 조건이 전체 사고율을 거의 늘리지 않게" 하자는 배분의 결과입니다.</p>
+  <div class="tip"><span class="h">감 잡기</span><p>10⁻⁹ /h 는 기체 1000대가 하루 10시간씩 30년을 날아도(약 10⁸ 시간) 한 번 날까 말까 한 확률입니다. 시험으로는 절대 보일 수 없으므로 <b>분석으로 입증</b>합니다. 또 확률과 별도로 "<b>단일 고장</b>이 치명 고장 조건을 일으켜서는 안 된다"는 정성 요구가 붙습니다(고장 안전 설계 개념).</p></div>
+  <div class="warn"><span class="h">군용 · 무인기는 체계가 다르다</span><p>군용은 MIL-STD-882(시스템 안전)를 많이 씁니다. 심각도 범주 1 – 4(파국 · 위험 · 경미 · 무시)와 발생 가능성 수준 A – F(빈번 … 제거됨)를 행렬로 엮어 <b>위험 지수</b>(높음 · 심각 · 중간 · 낮음)를 매기고, 위험을 누가 수용하는지를 정합니다. 감항 인증 기준은 MIL-HDBK-516 이, 무인기는 별도 기준(예: STANAG 4671 계열)이 쓰입니다. 숫자와 용어는 적용 기준과 체계 요구사항을 따릅니다.</p></div>
+</section>
+
+<section id="dal">
+  <h2 data-short="DAL 배분">개발보증 수준(DAL)과 배분</h2>
+  <p>하드웨어의 무작위 고장은 고장률 λ 로 확률을 계산할 수 있습니다. 그런데 <b>소프트웨어 오류나 설계 오류</b>는 확률이 없습니다. 같은 입력이면 매번 똑같이 틀립니다. 그래서 이런 오류는 확률 대신 <b>개발 과정의 엄격함</b>으로 관리합니다. 이것이 DAL(Development Assurance Level)입니다.</p>
+  <ul>
+    <li><b>FDAL</b>(기능 개발보증 수준): 기능 · 시스템 수준에 배정. 고장 조건의 최악 심각도에서 출발합니다(치명 → A).</li>
+    <li><b>IDAL</b>(아이템 개발보증 수준): 소프트웨어(DO-178C)와 복합 전자 하드웨어(DO-254) 각각에 배정. 레벨이 높을수록 만족해야 할 목표, 독립 검증, 구조적 커버리지(MC/DC 등) 요구가 늘어납니다(→ <a href="dev-standards.html">개발 표준과 V-모델</a>).</li>
+  </ul>
+  <h3>독립성으로 DAL 낮추기</h3>
+  <p>치명 고장 조건이 <b>서로 독립인 두 구성원</b>이 함께 잘못되어야만 생기도록 설계하면, 두 구성원 모두 A 로 개발하지 않아도 되는 경우가 있습니다. ARP4754A 의 배분 표에는 "하나는 A, 다른 하나는 더 낮게(예: C)" 또는 "둘 다 B" 같은 조합이 있습니다. 단, 두 구성원이 <b>정말 독립</b>이라는 근거(다른 요구사항 출처, 다른 설계팀, 다른 프로세서 · 언어 · 도구)가 있어야 하며 이것도 CCA 로 확인합니다.</p>
+  <div class="tip"><span class="h">실무 예</span><p>명령 채널(COM)과 감시 채널(MON)을 서로 다른 프로세서와 다른 팀이 만든 소프트웨어로 구성하는 이유 중 하나가 이것입니다. 한쪽의 설계 오류를 다른 쪽이 잡아낼 수 있고, DAL 배분에도 근거가 됩니다(→ <a href="redundancy.html">이중화 · 감시 · 고장관리</a>).</p></div>
+</section>
+
+<section id="fta">
+  <h2 data-short="FTA 계산">FTA — 위에서 아래로, 확률 계산까지</h2>
+  <p>FTA(고장 나무 분석)는 FHA 에서 나온 고장 조건 하나를 맨 위(최상위 사건)에 놓고, "이것이 일어나려면 무엇이 일어나야 하는가"를 아래로 쪼개 내려갑니다. 끝까지 쪼갠 맨 아래가 <b>기본 사건</b>(부품 고장 모드)입니다.</p>
+  <figure class="fig" data-stepper id="sf-cutfig">
+    <svg viewBox="0 0 1000 500" id="sf-cut" role="img" aria-label="피치 제어 상실 고장 나무와 최소 절단 집합"></svg>
+    <ol class="st-src">
+      <li data-label="기호와 구조"><b>OR 게이트</b>는 아래 사건 중 하나만 일어나도, <b>AND 게이트</b>는 모두 일어나야 위 사건이 일어납니다. 원은 더 쪼개지 않는 기본 사건, 마름모는 자료가 없거나 따로 분석하는 미전개 사건입니다. 채널 1 · 2 는 같은 전원 버스 1 에서 전원을 받는다고 가정했습니다.</li>
+      <li data-label="1차 절단 집합"><b>{공통원인}</b> — 사건 하나만으로 최상위 사건이 일어납니다. 1차 절단 집합이 있다는 것은 <b>단일 고장으로 치명 조건</b>이 생길 수 있다는 뜻이므로, 치명 조건에서는 원칙적으로 없애야 합니다.</li>
+      <li data-label="2차 절단 집합"><b>{버스 1, 채널 3}</b> — 숨어 있던 공유 자원이 드러납니다. 삼중 채널인데 실제로는 고장 두 개면 기능을 잃습니다. 채널마다 전원을 분리하면 이 집합이 사라집니다.</li>
+      <li data-label="3차 절단 집합"><b>{채널 1, 채널 2, 채널 3}</b> — 설계자가 의도한 경로입니다. {채널 1, 버스 1, 채널 3} 같은 조합도 최상위를 일으키지만 {버스 1, 채널 3} 을 이미 포함하므로 최소가 아닙니다(흡수).</li>
+    </ol>
+    <figcaption><b>그림 3.</b> 교육용 고장 나무 — 최상위 사건 "피치 제어 상실". 단계마다 최소 절단 집합 하나를 주황으로 표시한다.</figcaption>
+  </figure>
+  <h3>최소 절단 집합</h3>
+  <p><b>절단 집합</b>은 "모두 일어나면 최상위 사건이 일어나는 기본 사건의 묶음", <b>최소 절단 집합</b>은 그중 하나라도 빼면 더 이상 최상위를 일으키지 못하는 묶음입니다. 고장 나무를 불 대수로 정리하면 최상위 사건 = 최소 절단 집합들의 OR 가 됩니다. 집합의 <b>차수</b>(원소 수)가 낮을수록 위험합니다. 그래서 FTA 결과를 볼 때는 확률 숫자보다 먼저 <b>1차 · 2차 절단 집합이 있는지</b>를 봅니다.</p>
+  <h3>계산 규칙</h3>
+  <div class="eq c"><span class="row"><i>P</i>(고장, 시간 <i>t</i>) = 1 − e<sup>−λ<i>t</i></sup> ≈ λ<i>t</i><span class="lb">λt ≪ 1 일 때</span></span><span class="row">AND : <i>P</i> = <i>P</i><sub>1</sub> · <i>P</i><sub>2</sub> · <i>P</i><sub>3</sub><span class="lb">독립일 때만</span></span><span class="row">OR : <i>P</i> ≈ <i>P</i><sub>1</sub> + <i>P</i><sub>2</sub> + …<span class="lb">드문 사건 근사</span></span></div>
+  <p><b>노출 시간</b>이 중요합니다. 비행 전 점검(BIT)에서 드러나는 고장은 비행을 시작할 때 없다고 볼 수 있으므로 노출 시간이 비행시간 <span class="m">T</span> 입니다. 반면 감시가 닿지 않는 <b>잠재 고장</b>(예: 평소에 쓰지 않는 예비 채널, 감시 회로 자체의 고장)은 정비 점검 주기 <span class="m">τ</span> 동안 숨어 있을 수 있습니다. 점검 직후 0, 다음 점검 직전 λτ 이므로 <b>평균 λτ/2</b> 의 확률로 "이미 고장 나 있는" 상태에서 비행합니다.</p>
+  <div class="eq c"><i>Q</i><sub>잠재</sub> ≈ <span class="fr"><span>λ τ</span><span>2</span></span><span class="lb">τ: 점검 주기 — τ = 100 h 면 비행 1시간 노출의 50배</span></div>
+  <h3>공통원인 — β 요인</h3>
+  <p>같은 설계 · 같은 부품 · 같은 환경의 채널은 <b>같은 원인으로 함께</b> 고장 날 수 있습니다. 가장 간단한 모델은 β 요인 모델입니다. 채널 고장률 λ 중 β 비율은 모든 채널을 동시에 망가뜨리는 공통원인 고장이고, 나머지 (1−β)λ 만 독립이라고 봅니다. 동일 하드웨어에서 β 는 문헌상 대략 수 % 수준을 대표값으로 씁니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 450" id="sf-calc" role="img" aria-label="삼중 채널 고장 나무 확률 계산기"></svg>
+    <div class="ctl">
+      <label>채널 고장률 λ <input type="range" id="sf-lam" min="-6" max="-3" step="0.1" value="-4"><output id="sf-lamo"></output></label>
+      <label>공통원인 β <input type="range" id="sf-beta" min="0" max="10" step="0.1" value="1" data-out="#sf-betao" data-fmt="1" data-unit=" %"><output id="sf-betao"></output></label>
+      <label>점검 주기 τ <input type="range" id="sf-tau" min="10" max="2000" step="10" value="100" data-out="#sf-tauo" data-fmt="0" data-unit=" h"><output id="sf-tauo"></output></label>
+      <label><input type="checkbox" id="sf-lat" checked> 채널 3 고장은 잠재(점검 때만 발견)</label>
+    </div>
+    <figcaption><b>그림 4.</b> 삼중 채널 피치 제어의 최상위 확률(비행시간 T = 1 h). 막대는 로그 눈금이며 주황 점선이 치명 목표 10⁻⁹. 조절판을 움직이면 막대가 따라 움직이고, 가장 큰 기여 항목이 점멸한다. β 를 0 으로 내려 보면 독립 고장만 남는다.</figcaption>
+  </figure>
+  <h3>숫자로 한 번</h3>
+  <p>λ = 10⁻⁴ /h, T = 1 h, β = 1 %, τ = 100 h, 채널 3 은 잠재 고장이라고 놓습니다(독립 부분은 (1−β)λ ≈ λ 로 근사).</p>
+  <ul>
+    <li>채널 1 · 2 : <span class="m">Q</span> = 10⁻⁴ × 1 = 10⁻⁴</li>
+    <li>채널 3(잠재) : <span class="m">Q</span> = 10⁻⁴ × 100 / 2 = 5 × 10⁻³ — 잠재 하나가 확률을 50배 키웁니다.</li>
+    <li>독립 AND : 10⁻⁴ × 10⁻⁴ × 5×10⁻³ = <b>5 × 10⁻¹¹</b> (모두 비행 전 점검으로 드러나면 10⁻¹²)</li>
+    <li>공통원인 : β λ T = 0.01 × 10⁻⁴ = <b>10⁻⁶</b></li>
+    <li>최상위 ≈ 5×10⁻¹¹ + 10⁻⁶ ≈ <b>1.0 × 10⁻⁶</b> — 목표 10⁻⁹ 의 1000배.</li>
+  </ul>
+  <div class="key">삼중화로 독립 고장은 10⁻¹¹ 까지 내려가지만, 결과는 <em>공통원인 1% 가 지배</em>합니다. 같은 채널을 더 늘려도 β λ 는 줄지 않습니다. 그래서 공통원인은 <em>이종 설계 · 분리 · 개발보증</em>으로 원인 자체를 없앱니다.</div>
+</section>
+
+<section id="fmea">
+  <h2 data-short="FMEA">FMEA — 아래에서 위로</h2>
+  <p>FMEA(고장 모드 · 영향 분석)는 반대 방향입니다. 부품 하나를 잡고 "이것이 어떻게 고장 날 수 있고, 그러면 위로 어떤 영향이 올라가며, 어떻게 알아차리는가"를 표로 씁니다. 빠짐없이 훑는 데 강하고, 여러 고장의 조합을 보는 데는 약합니다.</p>
+  <h3>표 작성법 — LVDT 예</h3>
+  <p>예: 승강타 작동기의 위치를 재는 LVDT(선형 가변 차동 변압기). 2차 코일 두 개의 전압 <span class="m">V<sub>a</sub></span>, <span class="m">V<sub>b</sub></span> 차이로 위치를 구하고, 정상이면 합 <span class="m">V<sub>a</sub>+V<sub>b</sub></span> 가 거의 일정하다는 성질로 스스로 감시합니다(→ <a href="actuator-types.html">작동기의 종류와 구조</a>).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>항목</th><th>고장 모드</th><th>원인</th><th>국부 영향</th><th>상위 영향</th><th>최종 영향</th><th>검출 방법</th><th>심각도</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>작동기 LVDT (채널 1)</th><td>2차 코일 단선</td><td>진동 피로, 커넥터 접촉 불량</td><td>한쪽 전압 0, 위치 신호 급변</td><td>채널 1 위치 되먹임 상실</td><td>다른 채널로 계속 제어 — 영향 없음 · 경미</td><td>합(Va+Vb) 검사, 채널 간 비교</td><td>경미</td></tr>
+      <tr><th>작동기 LVDT (채널 1)</th><td>1차 여자 단락</td><td>절연 파괴</td><td>두 출력 모두 0</td><td>채널 1 위치 상실, 여자 회로 과전류</td><td>채널 격리, 경고 — 경미</td><td>여자 전류 감시, 합 검사</td><td>경미</td></tr>
+      <tr><th>작동기 LVDT (채널 1)</th><td>코어 기계적 분리</td><td>체결부 풀림</td><td>출력은 정상 범위, 위치와 무관</td><td>잘못된 위치를 정상처럼 보고</td><td>감시가 없으면 오작동 가능 — 중대 이상</td><td>채널 간 비교(합 검사로는 안 잡힘)</td><td>중대</td></tr>
+    </tbody>
+  </table></div>
+  <p>세 번째 줄이 FMEA 의 가치입니다. 합 검사는 단선을 잘 잡지만, <b>값이 그럴듯하게 틀리는</b> 고장은 못 잡습니다. 이런 줄이 나오면 채널 간 비교 감시가 설계 요구로 올라갑니다.</p>
+  <h3>FMEA 와 FTA 의 관계</h3>
+  <div class="grid2">
+    <div class="card t"><span class="no">하향식 · Top-down</span><h4>FTA</h4><p>고장 조건 하나에서 출발. <b>조합</b>(AND)과 확률을 본다. 정해진 최상위 사건만 다룬다.</p></div>
+    <div class="card"><span class="no">상향식 · Bottom-up</span><h4>FMEA</h4><p>부품 하나에서 출발. <b>빠짐없이</b> 모든 고장 모드를 훑는다. 조합은 보지 않는다.</p></div>
+  </div>
+  <p>둘은 서로를 채웁니다. FMEA 의 고장 모드와 고장률이 FTA 의 <b>기본 사건</b>이 되고(같은 최종 영향끼리 묶은 것을 FMES 라 합니다), FTA 가 "이 기본 사건이 중요하다"고 짚으면 FMEA 로 그 부품을 더 자세히 봅니다. FMEA 에서 찾은 <b>검출 방법</b>은 그대로 <a href="redundancy.html">고장관리</a> 요구가 되고, 나중에 <a href="fault-injection.html">고장주입 시험</a>의 시나리오가 됩니다.</p>
+</section>
+
+<section id="cca">
+  <h2 data-short="공통원인 분석">공통원인 분석 — ZSA · PRA · CMA</h2>
+  <p>FTA 의 AND 계산은 "채널 고장이 서로 독립"이라는 가정 위에 서 있습니다. CCA 는 그 가정이 깨지는 길을 찾습니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">ZSA</span><h4>구역 안전성 분석</h4><p>기체를 구역으로 나눠 실제 설치 상태를 봅니다. 배선이 유압관 · 연료관 옆을 지나는가, 누유가 전자장비 위로 떨어지는가, 정비 중 잘못 연결할 수 있는가.</p></div>
+    <div class="card hl"><span class="no">PRA</span><h4>특정 위험 분석</h4><p>구역을 넘나드는 특정 사건. 엔진 · APU 회전체 비격납 파손(파편), 조류 충돌, 화재, 타이어 파열, 낙뢰 · HIRF, 고압 덕트 파열.</p></div>
+    <div class="card t"><span class="no">CMA</span><h4>공통 모드 분석</h4><p>같은 설계 · 같은 소프트웨어 · 같은 부품 로트 · 같은 정비 절차 · 같은 요구사항 오류. 이중화된 것들이 같은 약점을 공유하는지 봅니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="sf-pra" role="img" aria-label="회전체 파편과 배선 분리 움직이는 그림"></svg>
+    <div class="ctl">
+      <label><input type="checkbox" id="sf-sep"> 배선 경로 분리</label>
+      <span class="g">끄면 세 채널 배선이 한 다발 · 켜면 단면의 서로 다른 위치로</span>
+    </div>
+    <figcaption><b>그림 5.</b> 동체 단면(앞에서 본 모습)과 날개 아래 엔진. 엔진 회전체가 깨지면 파편이 주황 부채꼴 안 어느 방향으로든 날아간다. 청록 원 세 개가 채널 1 · 2 · 3 배선 다발. 한 다발로 묶으면 파편 하나가 세 채널을 동시에 끊고, 분리하면 파편 하나로는 한 채널만 끊긴다.</figcaption>
+  </figure>
+  <p>회전체 파편 분석은 보통 <b>파편 하나</b>가 회전면 앞뒤 일정 각도 범위로 날아간다고 보고, 그 경로가 중복 계통을 모두 끊을 수 없도록 배선 · 배관을 배치합니다. 분리가 안 되면 차폐를 두거나 계통을 다른 경로로 돌립니다. 화재 · 누유에 대해서는 구역 자체를 나눕니다. 이것은 확률 계산이 아니라 <b>배치 설계</b>로 푸는 문제입니다.</p>
+</section>
+
+<section id="design">
+  <h2 data-short="설계에 반영">분석 결과가 설계를 바꾸는 과정</h2>
+  <p>FHA 가 정한 목표와 FTA · CCA 의 결과를 <b>위험도 행렬</b> 하나에 놓으면 설계 변경의 흐름이 보입니다. 장표 P18-1 의 행렬을 확률 구간까지 붙여 다시 그렸습니다.</p>
+  <figure class="fig" data-stepper id="sf-matfig">
+    <svg viewBox="0 0 1000 420" id="sf-mat" role="img" aria-label="위험도 행렬과 설계 변경에 따른 고장 조건 이동"></svg>
+    <ol class="st-src">
+      <li data-label="행렬">가로는 심각도, 세로는 발생 가능성(비행시간당)입니다. 아래로 갈수록 드뭅니다.</li>
+      <li data-label="허용 경계"><b>대각선 경계</b>: 심각할수록 더 드물어야 합니다. 청록 칸은 허용, 주황 칸은 허용되지 않습니다. 치명 열은 맨 아래 칸(10⁻⁹ 미만)만 허용됩니다.</li>
+      <li data-label="단일 채널"><b>단일 채널</b>: 채널 고장률 10⁻⁴ /h 이면 "피치 제어 상실"(치명)이 "가끔" 칸에 놓입니다. 허용되지 않습니다. 비교로 "고도 표시 오류"(경미)는 같은 확률이어도 허용됩니다.</li>
+      <li data-label="동일 삼중화"><b>같은 채널 세 벌</b>: 독립 고장은 10⁻¹¹ 수준이지만 공통원인(β = 1 %) 10⁻⁶ 이 남아 "드묾" 칸. 아직 부족합니다. 채널을 네 벌로 늘려도 이 칸에서 움직이지 않습니다.</li>
+      <li data-label="이종 · 분리"><b>이종 설계 + 전원 · 배선 분리 + 잠재 고장 점검</b>: 공통원인 기여를 원인별로 없애고, 남은 것을 β 가 훨씬 작은 수준으로 정당화해 10⁻⁹ 미만으로 내립니다. 비로소 허용 칸에 들어옵니다.</li>
+    </ol>
+    <figcaption><b>그림 6.</b> 위험도 행렬(교육용). 주황 점 "피치 제어 상실"이 설계 변경에 따라 아래로 내려간다. 회색 점은 이전 위치.</figcaption>
+  </figure>
+  <h3>설계 변경의 종류</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>분석 결과</th><th>설계 변경</th><th>효과</th></tr></thead>
+    <tbody>
+      <tr><td>독립 고장 확률이 목표 초과</td><td>채널 수 증가(이중 → 삼중 · 사중), 명령/감시 쌍</td><td>AND 차수 증가</td></tr>
+      <tr><td>2차 절단 집합에 공유 자원(전원 버스 · 버스 통신)</td><td>채널별 전원 · 통신 분리</td><td>숨은 낮은 차수 집합 제거</td></tr>
+      <tr><td>공통원인이 지배</td><td>이종 하드웨어 · 소프트웨어, 다른 센서 원리</td><td>β 감소, 설계 오류 공유 방지</td></tr>
+      <tr><td>PRA 에서 한 파편이 모든 채널 손상</td><td>배선 경로 분리, 차폐</td><td>공간적 독립 확보</td></tr>
+      <tr><td>잠재 고장이 큰 기여</td><td>BIT 범위 확대, 점검 주기 단축</td><td>λτ/2 감소</td></tr>
+      <tr class="hot"><td>오작동이 치명</td><td>권한 제한, 감시로 오작동을 "경고 있는 상실"로 바꿈, 대체 제어법칙</td><td>고장 조건의 <b>심각도 자체</b>를 낮춤</td></tr>
+    </tbody>
+  </table></div>
+  <p>마지막 줄이 중요합니다. 확률을 낮추는 것만이 답이 아닙니다. 오작동을 빨리 잡아 끊으면 "잘못 움직이는 피치 제어"(치명)가 "경고와 함께 기능 전환"(중대 이하)으로 바뀌고, 요구되는 확률도 100배 이상 느슨해집니다. 장표 P18 의 <b>정상 · 제한 · 안전한 상태</b> 전환이 이 역할을 합니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>10⁻⁹ 을 시험으로 확인할 수 있나요?</summary><div><p>할 수 없습니다. 10⁻⁹ /h 를 통계적으로 보이려면 10⁹ 시간 이상 고장 없이 운용해야 합니다. 그래서 부품 고장률 데이터(시험 · 운용 실적 · 핸드북), FTA 의 구조적 논리, CCA 로 독립성 근거를 조합해 <b>분석으로 입증</b>하고, 시험은 그 분석의 가정(감시가 실제로 고장을 잡는가, 전환이 되는가)을 확인하는 데 씁니다.</p></div></details>
+  <details><summary>소프트웨어는 고장률이 없는데 FTA 에 어떻게 넣나요?</summary><div><p>보통 확률 숫자를 넣지 않습니다. 소프트웨어 오류는 DAL 에 맞는 개발 과정(DO-178C)으로 "충분히 엄격하게 만들었다"를 보이고, FTA 에서는 소프트웨어 공통 오류가 단일 원인이 되지 않도록 <b>구조</b>(이종 소프트웨어, 독립 감시, 권한 제한)로 막혀 있는지를 봅니다. 일부 분석에서 소프트웨어 사건을 표시는 하되 확률 계산에서 제외하는 이유입니다.</p></div></details>
+  <details><summary>왜 세 벌인가요? 두 벌이면 안 되나요?</summary><div><p>두 벌은 서로 다르다는 것은 알 수 있지만 <b>어느 쪽이 틀렸는지</b>는 비교만으로 알기 어렵습니다. 그래서 두 벌이면 고장 시 기능을 끄는 수밖에 없습니다(고장 안전). 고장 후에도 계속 동작(고장 운용)해야 하는 기능이면 세 벌로 중간값을 고르거나, 두 벌 각각에 강한 자체 감시를 넣습니다. 몇 벌이 필요한지는 이 페이지의 FTA 로 정해지고, 구성 방법은 <a href="redundancy.html">이중화 · 감시 · 고장관리</a>에서 다룹니다.</p></div></details>
+  <details><summary>고장률 λ 는 어디서 가져오나요?</summary><div><p>부품 공급자의 시험 · 현장 운용 자료, 신뢰도 예측 핸드북(예: MIL-HDBK-217 계열이나 업계 자료), 유사 장비의 운용 실적을 씁니다. 같은 부품이라도 환경(온도 · 진동)에 따라 보정합니다. 출처에 따라 몇 배씩 차이가 나므로, 분석서에는 출처와 가정을 함께 남깁니다.</p></div></details>
+  <details><summary>FMEA 와 FTA 중 무엇을 먼저 하나요?</summary><div><p>개발 초기(PSSA)에는 FTA 가 먼저입니다. 아키텍처를 고르는 도구이기 때문입니다. 부품이 정해진 뒤에는 FMEA 로 빠짐없이 훑고, 그 결과를 FTA 의 기본 사건으로 넣어 SSA 에서 다시 계산합니다. 실제로는 서로 오가며 여러 번 고칩니다.</p></div></details>
+  <details><summary>무인기에도 같은 기준을 쓰나요?</summary><div><p>사람이 타지 않으므로 "탑승자 영향" 대신 지상 · 공중의 제3자 위험을 중심으로 심각도를 정의하는 등 기준이 다릅니다. 군용은 MIL-STD-882 의 위험 행렬, 감항 인증은 MIL-HDBK-516, 무인기 감항 기준(예: STANAG 4671 계열) 등을 체계 요구에 맞게 적용합니다. 분석 방법(FHA · FTA · FMEA · CCA)은 거의 같습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  var SUP = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
+  function pw(e){ return '10' + String(e).split('').map(function(c){ return SUP[c] || c; }).join(''); }
+  function sci(x){
+    if(!(x > 0)) return '0';
+    var e = Math.floor(Math.log10(x)), m = x / Math.pow(10, e);
+    if(m >= 9.95){ m = 1; e++; }
+    return m.toFixed(1) + '×' + pw(e);
+  }
+
+  /* ---- 그림 1 : 개발 흐름과 안전성 평가 ---- */
+  (function(){
+    var svg = document.getElementById('sf-flow-svg');
+    T(svg, 40, 34, '시스템 개발 — ARP4754A', 'tx-b');
+    var dev = [['기능 · 요구', '항공기 → 시스템'], ['아키텍처', '기능 배분 · 이중화'], ['아이템 설계', 'HW · SW 구현'], ['통합 · 검증', '시험 · 분석'], ['인증', '적합성 입증']];
+    dev.forEach(function(d, i){
+      var x = 40 + i * 190;
+      E('rect', {x: x, y: 50, width: 160, height: 64, 'class': 'bx'}, svg);
+      T(svg, x + 80, 78, d[0], 'tx-b mid'); T(svg, x + 80, 100, d[1], 'tx-s mid');
+      if(i < 4) E('path', {d: 'M' + (x + 160) + ' 82 H' + (x + 188), 'class': 'ln ar'}, svg);
+    });
+    T(svg, 40, 328, '안전성 평가 — ARP4761', 'tx-b tx-o');
+    function sbox(g, x, w, a, b){
+      E('rect', {x: x, y: 236, width: w, height: 64, 'class': 'bx o'}, g);
+      T(g, x + w / 2, 263, a, 'tx-b mid'); T(g, x + w / 2, 285, b, 'tx-s mid');
+    }
+    var g1 = E('g', {'data-s': 1}, svg);
+    sbox(g1, 40, 160, 'FHA', '기능 위험 평가');
+    E('path', {d: 'M90 116 V232', 'class': 'ln g ar'}, g1);
+    E('path', {d: 'M150 234 V118', 'class': 'ln o ar'}, g1);
+    var g2 = E('g', {'data-s': 2}, svg);
+    sbox(g2, 230, 350, 'PSSA', '아키텍처 평가 · 고장률 예산 · DAL 배분');
+    E('path', {d: 'M200 268 H226', 'class': 'ln o ar'}, g2);
+    E('path', {d: 'M280 116 V232', 'class': 'ln g ar'}, g2);
+    E('path', {d: 'M350 234 V118', 'class': 'ln o ar'}, g2);
+    E('path', {d: 'M500 234 V118', 'class': 'ln o ar'}, g2);
+    var g3 = E('g', {'data-s': 3}, svg);
+    sbox(g3, 610, 160, 'SSA', '구현 결과로 입증');
+    E('path', {d: 'M580 268 H606', 'class': 'ln o ar'}, g3);
+    E('path', {d: 'M690 116 V232', 'class': 'ln g ar'}, g3);
+    E('path', {d: 'M770 268 H840 V118', 'class': 'ln o ar'}, g3);
+    var g4 = E('g', {'data-s': 4}, svg);
+    E('rect', {x: 230, y: 340, width: 730, height: 56, 'class': 'bx t'}, g4);
+    T(g4, 595, 365, 'CCA 공통원인 분석', 'tx-b mid tx-t');
+    T(g4, 595, 386, 'ZSA 구역 · PRA 특정 위험 · CMA 공통 모드 — 독립 가정이 맞는지 확인', 'tx-s mid');
+    E('path', {d: 'M405 340 V304', 'class': 'ln t d'}, g4);
+    E('path', {d: 'M690 340 V304', 'class': 'ln t d'}, g4);
+    T(svg, 40, 430, '회색 ↓ 설계안을 분석으로 · 주황 ↑ 안전 요구 · DAL 을 설계로', 'tx-s');
+    document.getElementById('sf-flow')._setStep(1);
+  })();
+
+  /* ---- 그림 2 : 심각도별 허용 확률 ---- */
+  (function(){
+    var svg = document.getElementById('sf-sev');
+    var Y0 = 40, DY = 27, X0 = 210;
+    function Y(e){ return Y0 + (-e) * DY; }          /* e = 0 … -10 */
+    for(var e = 0; e >= -10; e--){
+      E('path', {d: 'M' + X0 + ' ' + Y(e) + ' H960', 'class': 'grid'}, svg);
+      T(svg, X0 - 12, Y(e) + 5, pw(e), 'tx-s end');
+    }
+    T(svg, 40, 24, '허용 최대 확률 (/비행시간, 로그)', 'tx-s');
+    var cols = [['영향 없음', 'DAL E', null], ['경미', 'DAL D', -3], ['중대', 'DAL C', -5], ['위험', 'DAL B', -7], ['치명', 'DAL A', -9]];
+    cols.forEach(function(c, i){
+      var x = X0 + 20 + i * 150, w = 120, lim = c[2] === null ? 0 : c[2];
+      if(c[2] !== null){
+        var bad = E('rect', {x: x, y: Y(0), width: w, height: 0, 'class': 'area-o'}, svg);
+        bad.style.transition = 'height .9s ease ' + (i * 0.12) + 's';
+        requestAnimationFrame(function(){ requestAnimationFrame(function(){ bad.setAttribute('height', Y(lim) - Y(0)); }); });
+        E('path', {d: 'M' + x + ' ' + Y(lim) + ' h' + w, 'class': 'ln o w'}, svg);
+        T(svg, x + w / 2, Y(lim) - 10, '≤ ' + pw(lim), 'tx-b tx-o mid');
+      } else {
+        T(svg, x + w / 2, Y(0) + 26, '요구 없음', 'tx-s mid');
+      }
+      E('rect', {x: x, y: Y(lim), width: w, height: Y(-10) - Y(lim), 'class': 'area-t'}, svg);
+      T(svg, x + w / 2, 340, c[0], 'tx-b mid');
+      T(svg, x + w / 2, 364, c[1], 'tx-s mid' + (i === 4 ? ' tx-o' : ''));
+    });
+    T(svg, 960, 398, '심각도 →', 'tx-s end');
+  })();
+
+  /* ---- 그림 3 : 고장 나무와 최소 절단 집합 ---- */
+  (function(){
+    var svg = document.getElementById('sf-cut'), fig = document.getElementById('sf-cutfig');
+    function AND(cx, cy, lab){ var g = E('g', {}, svg); E('path', {d: 'M' + (cx - 24) + ' ' + (cy + 20) + ' V' + cy + ' A24 24 0 0 1 ' + (cx + 24) + ' ' + cy + ' V' + (cy + 20) + ' Z', 'class': 'bx'}, g); T(g, cx, cy + 14, lab || 'AND', 'tx-s mid', {style: 'font-size:12px'}); return g; }
+    function OR(cx, cy){ var g = E('g', {}, svg); E('path', {d: 'M' + (cx - 24) + ' ' + (cy + 20) + ' Q' + cx + ' ' + (cy + 8) + ' ' + (cx + 24) + ' ' + (cy + 20) + ' Q' + (cx + 22) + ' ' + (cy - 6) + ' ' + cx + ' ' + (cy - 24) + ' Q' + (cx - 22) + ' ' + (cy - 6) + ' ' + (cx - 24) + ' ' + (cy + 20) + ' Z', 'class': 'bx'}, g); T(g, cx, cy + 12, 'OR', 'tx-s mid', {style: 'font-size:12px'}); return g; }
+    function EV(cx, cy, a, b){ var c = E('circle', {cx: cx, cy: cy, r: 30, 'class': 'bx'}, svg); T(svg, cx, cy - 2, a, 'tx-s mid', {style: 'fill:#111;font-weight:800'}); T(svg, cx, cy + 15, b, 'tx-s mid', {style: 'font-size:12px'}); return c; }
+    /* 최상위 */
+    E('rect', {x: 380, y: 16, width: 240, height: 48, 'class': 'bx f'}, svg);
+    T(svg, 500, 47, '피치 제어 상실', 'tx-b tx-w mid');
+    E('path', {d: 'M500 64 V92', 'class': 'ln'}, svg);
+    OR(500, 116);
+    E('path', {d: 'M500 136 V150 M300 150 H720 M300 150 V176 M720 150 V172', 'class': 'ln'}, svg);
+    AND(300, 200);
+    T(svg, 334, 194, '세 채널 모두 상실', 'tx-s');
+    var ccf = E('path', {d: 'M720 172 L748 200 L720 228 L692 200 Z', 'class': 'bx'}, svg);
+    T(svg, 720, 252, '공통원인 고장', 'tx-b mid'); T(svg, 720, 274, '(미전개 사건)', 'tx-s mid');
+    E('path', {d: 'M300 220 V236 M140 236 H500 M140 236 V256 M320 236 V256 M500 236 V256', 'class': 'ln'}, svg);
+    var b1 = E('rect', {x: 75, y: 256, width: 130, height: 44, 'class': 'bx'}, svg); T(svg, 140, 284, '채널 1 상실', 'tx-b mid');
+    var b2 = E('rect', {x: 255, y: 256, width: 130, height: 44, 'class': 'bx'}, svg); T(svg, 320, 284, '채널 2 상실', 'tx-b mid');
+    var c3 = EV(500, 290, '채널 3', 'HW 고장');
+    E('path', {d: 'M140 300 V320 M320 300 V320', 'class': 'ln'}, svg);
+    OR(140, 344); OR(320, 344);
+    E('path', {d: 'M140 364 V378 M90 378 H190 M90 378 V390 M190 378 V390 M320 364 V378 M270 378 H370 M270 378 V390 M370 378 V390', 'class': 'ln'}, svg);
+    var c1 = EV(90, 420, '채널 1', 'HW 고장'), bu1 = EV(190, 420, '버스 1', '전원 상실');
+    var c2 = EV(270, 420, '채널 2', 'HW 고장'), bu2 = EV(370, 420, '버스 1', '전원 상실');
+    T(svg, 280, 482, '전원 버스 1 은 두 곳에 나온다 (채널 1 · 2 공용)', 'tx-s tx-o mid');
+    /* 범례 */
+    var lg = E('g', {transform: 'translate(800 30)'}, svg);
+    var l1 = E('path', {d: 'M-14 14 Q0 8 14 14 Q13 -2 0 -14 Q-13 -2 -14 14 Z', 'class': 'bx'}, lg); T(lg, 26, 6, 'OR · 하나라도', 'tx-s');
+    E('path', {d: 'M-14 54 V42 A14 14 0 0 1 14 42 V54 Z', 'class': 'bx'}, lg); T(lg, 26, 52, 'AND · 모두', 'tx-s');
+    E('circle', {cx: 0, cy: 84, r: 12, 'class': 'bx'}, lg); T(lg, 26, 89, '기본 사건', 'tx-s');
+    E('path', {d: 'M0 108 L13 121 L0 134 L-13 121 Z', 'class': 'bx'}, lg); T(lg, 26, 126, '미전개 사건', 'tx-s');
+    /* 오른쪽 : 최소 절단 집합 */
+    E('rect', {x: 590, y: 318, width: 380, height: 168, 'class': 'bx soft'}, svg);
+    T(svg, 610, 346, '최소 절단 집합', 'tx-b');
+    var rows = [T(svg, 610, 378, '{공통원인} — 1차', ''), T(svg, 610, 408, '{버스 1, 채널 3} — 2차', ''), T(svg, 610, 438, '{채널 1, 채널 2, 채널 3} — 3차', '')];
+    T(svg, 610, 468, '최상위 = 세 집합의 OR', 'tx-s');
+    var sets = [[], [ccf], [bu1, bu2, c3], [c1, c2, c3]];
+    fig.addEventListener('dp:step', function(e){
+      var k = e.detail;
+      [ccf, c1, c2, c3, bu1, bu2].forEach(function(el){ el.style.stroke = ''; el.style.fill = ''; el.style.strokeWidth = ''; });
+      (sets[k - 1] || []).forEach(function(el){ el.style.stroke = '#FF4D00'; el.style.fill = 'rgba(255,77,0,.16)'; el.style.strokeWidth = '3.5'; });
+      rows.forEach(function(r, i){ r.style.fill = (i === k - 2) ? '#FF4D00' : (k === 1 ? '#111' : '#6F6C66'); r.style.fontWeight = (i === k - 2) ? 800 : 400; });
+    });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 4 : FTA 계산기 ---- */
+  (function(){
+    var svg = document.getElementById('sf-calc');
+    var lam = document.getElementById('sf-lam'), beta = document.getElementById('sf-beta'), tau = document.getElementById('sf-tau'), lat = document.getElementById('sf-lat');
+    var lamo = document.getElementById('sf-lamo');
+    var LO = -14, HI = -1, X0 = 370, X1 = 960;
+    function X(e){ return X0 + (Math.max(LO, Math.min(HI, e)) - LO) / (HI - LO) * (X1 - X0); }
+    var AY = 372;
+    for(var e = LO; e <= HI; e++){
+      E('path', {d: 'M' + X(e) + ' 34 V' + AY, 'class': 'grid'}, svg);
+      if(e % 2 === 0) T(svg, X(e), AY + 22, pw(e), 'tx-s mid');
+    }
+    E('path', {d: 'M' + X0 + ' ' + AY + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X(-9) + ' 28 V' + AY, 'class': 'ln o d'}, svg);
+    T(svg, X(-9) + 8, 24, '치명 목표 10⁻⁹', 'tx-s tx-o');
+    var R = [
+      ['채널 1', '(1−β)·λ·T', 40], ['채널 2', '(1−β)·λ·T', 92], ['채널 3', '', 144],
+      ['독립: 셋 모두 AND', 'Q₁ × Q₂ × Q₃', 206], ['공통원인', 'β · λ · T', 258], ['최상위 OR', '≈ 독립 + 공통원인', 314]
+    ];
+    E('path', {d: 'M40 192 H960', 'class': 'ln s'}, svg);
+    E('path', {d: 'M40 302 H960', 'class': 'ln s'}, svg);
+    var bars = R.map(function(r, i){
+      T(svg, X0 - 14, r[2] + 18, r[0], 'tx-b end');
+      var f = T(svg, X0 - 14, r[2] + 36, r[1], 'tx-s end');
+      var cls = i === 5 ? 'bx f' : i === 4 ? 'bx fo' : i === 3 ? 'bx ft' : 'bx';
+      var b = E('rect', {x: X0, y: r[2] + 6, height: 30, width: 0, 'class': cls}, svg);
+      var v = T(svg, X0, r[2] + 27, '', 'tx-b');
+      return {bar: b, val: v, f: f, cur: LO, tgt: LO, filled: i >= 3};
+    });
+    var sum = T(svg, 40, 430, '', 'tx-b tx-o');
+    T(svg, 960, 430, '확률 (1시간 비행당, 로그)', 'tx-s end');
+    function calc(){
+      var L = Math.pow(10, +lam.value), B = +beta.value / 100, Tf = 1, ta = +tau.value;
+      lamo.textContent = sci(L) + ' /h';
+      var q1 = (1 - B) * L * Tf, q2 = q1, q3 = lat.checked ? (1 - B) * L * ta / 2 : q1;
+      var ind = q1 * q2 * q3, cc = B * L * Tf, top = ind + cc;
+      bars[2].f.textContent = lat.checked ? '잠재: (1−β)·λ·τ/2' : '(1−β)·λ·T';
+      [q1, q2, q3, ind, cc, top].forEach(function(p, i){ bars[i].tgt = p > 0 ? Math.log10(p) : LO - 1; bars[i].p = p; });
+      var dom = cc > ind ? 4 : 3;
+      bars.forEach(function(b, i){ b.dom = (i === dom); });
+      sum.textContent = cc > ind ? '공통원인이 독립 고장의 ' + sci(cc / ind) + ' 배 — 최상위를 지배' : (cc > 0 ? '독립 고장이 공통원인보다 큼' : 'β = 0 : 독립 고장만 남음');
+      sum.style.fill = top > 1e-9 ? '#FF4D00' : '#0097B2';
+    }
+    [lam, beta, tau].forEach(function(r){ r.addEventListener('input', calc); });
+    lat.addEventListener('change', calc);
+    calc();
+    DP.anim(svg, function(t, dt){
+      bars.forEach(function(b){
+        b.cur += (b.tgt - b.cur) * (dt ? Math.min(1, dt * 6) : 1);
+        var w = Math.max(0, X(b.cur) - X0);
+        b.bar.setAttribute('width', w);
+        b.bar.style.opacity = b.dom ? (0.65 + 0.35 * Math.cos(t * 5)) : 1;
+        var txt = b.p > 0 ? sci(b.p) : '0';
+        b.val.textContent = txt;
+        if(X0 + w > 840){ b.val.setAttribute('x', X0 + w - 8); b.val.setAttribute('class', b.filled ? 'tx-b tx-w end' : 'tx-b end'); }
+        else { b.val.setAttribute('x', X0 + w + 8); b.val.setAttribute('class', 'tx-b'); }
+      });
+    });
+  })();
+
+  /* ---- 그림 5 : 회전체 파편과 배선 분리 ---- */
+  (function(){
+    var svg = document.getElementById('sf-pra'), sep = document.getElementById('sf-sep');
+    var CX = 380, CY = 225, RF = 170, EX = 770, EY = 350;
+    T(svg, CX, 30, '동체 단면 (앞에서 본 모습)', 'tx-s mid');
+    var A0 = 172, A1 = 224;
+    function ang(d){ return d * Math.PI / 180; }
+    var far = 700;
+    E('path', {d: 'M' + EX + ' ' + EY + ' L' + (EX + far * Math.cos(ang(A0))) + ' ' + (EY + far * Math.sin(ang(A0))) + ' L' + (EX + far * Math.cos(ang(A1))) + ' ' + (EY + far * Math.sin(ang(A1))) + ' Z', 'class': 'area-o'}, svg);
+    E('circle', {cx: CX, cy: CY, r: RF, 'class': 'bx', style: 'fill:rgba(244,241,232,.75)'}, svg);
+    var hw = Math.sqrt(RF * RF - 55 * 55);
+    E('path', {d: 'M' + (CX - hw) + ' 280 H' + (CX + hw), 'class': 'ln g'}, svg);
+    T(svg, CX, 300, '객실 바닥', 'tx-s mid');
+    E('path', {d: 'M' + (CX + 160) + ' 282 L990 296', 'class': 'ln w'}, svg);
+    T(svg, 975, 318, '날개', 'tx-s end');
+    E('path', {d: 'M' + EX + ' 300 V' + (EY - 46), 'class': 'ln'}, svg);
+    E('circle', {cx: EX, cy: EY, r: 46, 'class': 'bx'}, svg);
+    E('circle', {cx: EX, cy: EY, r: 22, 'class': 'bx o'}, svg);
+    T(svg, EX, 420, '엔진 — 회전체 비격납 파손', 'tx-s mid');
+    var st1 = T(svg, 590, 70, '', 'tx-b'), st2 = T(svg, 590, 98, '', 'tx-s');
+    var trail = E('path', {'class': 'ln o w'}, svg);
+    var frag = E('circle', {r: 7, 'class': 'dot'}, svg);
+    var POS = {
+      bundle: [[290, 330], [312, 330], [301, 349]],
+      split: [[400, 84], [262, 322], [292, 148]]
+    };
+    var bs = [0, 1, 2].map(function(i){ return E('circle', {r: 10, 'class': 'bx t', style: 'stroke-width:3'}, svg); });
+    var lbl = [0, 1, 2].map(function(i){ return T(svg, 0, 0, String(i + 1), 'tx-s'); });
+    var seq = [176, 181.7, 188, 195, 202.9, 209, 216.5, 221], worst = 0;
+    function place(){
+      var P = sep.checked ? POS.split : POS.bundle;
+      bs.forEach(function(b, i){ b.setAttribute('cx', P[i][0]); b.setAttribute('cy', P[i][1]); });
+      lbl.forEach(function(l, i){ l.setAttribute('x', P[i][0] + (sep.checked ? (i === 0 ? -28 : 14) : (i === 0 ? -26 : i === 1 ? 16 : -4))); l.setAttribute('y', P[i][1] + (sep.checked ? (i === 0 ? 6 : -10) : (i === 2 ? 36 : -6))); });
+      worst = 0;
+    }
+    sep.addEventListener('change', place); place();
+    var DUR = 1.5;
+    DP.anim(svg, function(t){
+      var k = Math.floor(t / DUR), u = t / DUR - k, a = ang(seq[k % seq.length]);
+      var dx = Math.cos(a), dy = Math.sin(a), d = Math.min(1, u / 0.75) * far;
+      var fx = EX + dx * d, fy = EY + dy * d;
+      frag.setAttribute('cx', fx); frag.setAttribute('cy', fy); frag.style.opacity = u < 0.75 ? 1 : 0;
+      trail.setAttribute('d', 'M' + (EX + dx * 24) + ' ' + (EY + dy * 24) + ' L' + fx + ' ' + fy);
+      trail.style.opacity = u < 0.9 ? 0.55 : 0;
+      var P = sep.checked ? POS.split : POS.bundle, hit = 0;
+      bs.forEach(function(b, i){
+        var px = P[i][0] - EX, py = P[i][1] - EY, along = px * dx + py * dy, perp = Math.abs(px * dy - py * dx);
+        var cut = perp < 19 && along > 0 && along < d;
+        if(perp < 19 && along > 0) hit++;
+        b.style.fill = cut ? '#FF4D00' : '';
+        b.style.stroke = cut ? '#FF4D00' : '';
+      });
+      if(u > 0.75 && hit > worst) worst = hit;
+      st1.textContent = '이 파편 경로에 걸린 채널: ' + hit + '개';
+      st2.textContent = '지금까지 최악: ' + worst + '개 동시 손상 ' + (worst >= 3 ? '— 이중화 무력화' : worst ? '— 나머지 채널로 계속 제어' : '');
+      st1.style.fill = hit >= 3 ? '#FF4D00' : '#111';
+    }, {speed: 1});
+  })();
+
+  /* ---- 그림 6 : 위험도 행렬 ---- */
+  (function(){
+    var svg = document.getElementById('sf-mat'), fig = document.getElementById('sf-matfig');
+    var X0 = 260, CW = 138, Y0 = 40, CH = 58;
+    var rowN = [['자주', '> 10⁻³'], ['가끔', '10⁻³ – 10⁻⁵'], ['드묾', '10⁻⁵ – 10⁻⁷'], ['극히 드묾', '10⁻⁷ – 10⁻⁹'], ['극히 불가능', '< 10⁻⁹']];
+    var colN = [['영향 없음', 'E'], ['경미', 'D'], ['중대', 'C'], ['위험', 'B'], ['치명', 'A']];
+    T(svg, 40, 26, '발생 가능성 (/비행시간)', 'tx-s');
+    var shade = E('g', {'data-s': 2}, svg);
+    for(var r = 0; r < 5; r++){
+      for(var c = 0; c < 5; c++){
+        var ok = r >= c;
+        E('rect', {x: X0 + c * CW, y: Y0 + r * CH, width: CW, height: CH, 'class': ok ? 'area-t' : 'area-o'}, shade);
+      }
+    }
+    for(r = 0; r < 5; r++){
+      for(c = 0; c < 5; c++) E('rect', {x: X0 + c * CW, y: Y0 + r * CH, width: CW, height: CH, 'class': 'bx', style: 'fill:none;stroke-width:1.5'}, svg);
+      T(svg, X0 - 14, Y0 + r * CH + 26, rowN[r][0], 'tx-b end');
+      T(svg, X0 - 14, Y0 + r * CH + 46, rowN[r][1], 'tx-s end');
+    }
+    colN.forEach(function(n, c){
+      T(svg, X0 + c * CW + CW / 2, Y0 + 5 * CH + 26, n[0], 'tx-b mid');
+      T(svg, X0 + c * CW + CW / 2, Y0 + 5 * CH + 48, 'DAL ' + n[1], 'tx-s mid');
+    });
+    T(svg, X0 + 5 * CW, 410, '심각도 →', 'tx-s end');
+    /* 경계선 */
+    var bd = 'M' + (X0 + CW) + ' ' + Y0;
+    for(c = 1; c < 5; c++) bd += ' V' + (Y0 + c * CH) + ' H' + (X0 + (c + 1) * CW);
+    E('path', {d: bd, 'class': 'ln o w', 'data-s': 2}, svg);
+    function cell(c, r){ return [X0 + c * CW + CW / 2, Y0 + r * CH + CH / 2]; }
+    /* 비교 : 표시 오류 */
+    var a = cell(1, 1), ga = E('g', {'data-s': 3}, svg);
+    E('circle', {cx: a[0], cy: a[1] + 10, r: 9, 'class': 'dot t'}, ga);
+    T(ga, a[0], a[1] - 8, '고도 표시 오류', 'tx-s mid', {style: 'fill:#111'});
+    /* 이전 위치 유령 */
+    var p1 = cell(4, 1), p2 = cell(4, 2);
+    E('circle', {cx: p1[0], cy: p1[1] + 10, r: 9, 'class': 'dot k', style: 'opacity:.3'}, E('g', {'data-s': 4}, svg));
+    E('circle', {cx: p2[0], cy: p2[1] + 10, r: 9, 'class': 'dot k', style: 'opacity:.3'}, E('g', {'data-s': 5}, svg));
+    var mv = E('g', {'data-s': 3, style: 'transition:transform .8s ease'}, svg);
+    E('circle', {cx: 0, cy: 10, r: 11, 'class': 'dot'}, mv);
+    T(mv, 0, -8, '피치 제어 상실', 'tx-s mid', {style: 'fill:#111;font-weight:800'});
+    var tag = T(svg, 40, 410, '', 'tx-b tx-o');
+    var pos = {1: 1, 2: 1, 3: 1, 4: 2, 5: 4};
+    var tags = {1: '', 2: '', 3: '단일 채널 ≈ 10⁻⁴ — 허용 안 됨', 4: '동일 삼중 ≈ 10⁻⁶ (공통원인) — 허용 안 됨', 5: '이종 · 분리 < 10⁻⁹ — 허용'};
+    fig.addEventListener('dp:step', function(e){
+      var k = e.detail, p = cell(4, pos[k]);
+      mv.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px)';
+      tag.textContent = tags[k];
+      tag.style.fill = k === 5 ? '#0097B2' : '#FF4D00';
+    });
+    var p0 = cell(4, 1); mv.style.transform = 'translate(' + p0[0] + 'px,' + p0[1] + 'px)';
+    fig._setStep(1);
+  })();
+})();
+</script>
+</body>
+</html>

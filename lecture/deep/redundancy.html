@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>이중화 · 감시 · 고장관리 — 비행제어 개론 심화</title>
+<meta name="description" content="채널 구성 · 중간값 투표 · 비교감시 · BIT · 재구성">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="redundancy" data-rel="fault-injection,databus,realtime">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>이중화 · 감시 · 고장관리</h1>
+  <p class="lead">전자식 비행제어에서는 <b>FLCC 가 멈추면 조종면도 멈춥니다</b>. 그래서 중요한 장비를 여러 벌 두고(이중화), 서로 비교하고 스스로 점검해 이상을 찾고(감시), 고장 난 것을 떼어 내고 남은 것으로 계속 날거나 안전한 상태로 넘어갑니다(고장관리). 이 페이지는 장표 P18 의 네 항목 — <b>이중화의 목적, BIT · 유효성 · 상태감시, FDIR, 정상 · 제한 · 안전한 상태</b> — 을 원리부터 풀어 봅니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 이중화인가">왜 여러 벌을 두는가 — 10<sup>−9</sup> 라는 숫자</h2>
+  <p>예전 항공기는 조종간에서 조종면까지 케이블 · 로드로 이어져 있었습니다. 유압이나 전자 장치가 고장 나도 조종사가 힘으로 조종면을 움직일 길이 남아 있었습니다. <b>전자식 조종(FBW, Fly-By-Wire)</b>에서는 조종간 신호도, 센서 신호도 모두 FLCC 를 거쳐 작동기로 갑니다. 기계식 백업이 없거나 아주 제한적이라면 <b>FLCC 의 고장이 곧 조종 불능</b>입니다.</p>
+  <p>조종 불능은 기체 손실로 이어지는 <b>치명적(Catastrophic)</b> 고장 조건입니다. 민항 감항 기준에서는 이런 조건이 "극히 있을 수 없는(extremely improbable)" 수준, 대략 <b>비행시간당 10<sup>−9</sup> 이하</b>여야 한다고 봅니다. 10 억 비행시간에 한 번입니다. 심각도와 확률 목표를 정하는 절차는 <a href="safety.html">안전성 분석 상세</a>에서 다룹니다.</p>
+
+  <h3>한 벌로는 왜 안 되는가 — 숫자로 한 번</h3>
+  <p>잘 만든 컴퓨터 한 채널의 고장률을 <span class="m">λ</span> = 1 × 10<sup>−4</sup> /h 라고 해 봅시다(평균 고장 간격 1만 시간, 교육용 대표값). 1시간 비행 중 고장 날 확률은 약 <span class="m">λt</span> = 10<sup>−4</sup> 입니다. 목표 10<sup>−9</sup> 와 <b>다섯 자리</b>가 차이 납니다. 부품을 아무리 좋게 만들어도 한 벌로 다섯 자리를 줄일 수는 없습니다.</p>
+  <p>서로 독립인 채널 두 개가 <b>모두</b> 고장 나야 기능을 잃는다면 확률은 곱이 됩니다.</p>
+  <div class="eq c"><i>P</i><sub>이중</sub> ≈ (<i>λt</i>)<sup>2</sup> = 10<sup>−8</sup>, &nbsp; <i>P</i><sub>삼중</sub> ≈ (<i>λt</i>)<sup>3</sup> = 10<sup>−12</sup><span class="lb">독립 · 완벽 검출을 가정한 이상적인 값</span></div>
+  <p>숫자만 보면 이중으로도 거의 되고 삼중이면 넉넉합니다. 그런데 여기에는 두 가지 큰 가정이 숨어 있습니다.</p>
+  <ol>
+    <li><b>고장을 검출하고 어느 채널인지 식별할 수 있다</b> — 두 채널 값이 다를 때 누가 틀렸는지 모르면, 하나만 고장 나도 둘 다 믿을 수 없습니다. 고장을 제대로 잡아내는 비율을 <b>검출 범위(coverage)</b> <span class="m">c</span> 라고 합니다.</li>
+    <li><b>채널들이 독립이다</b> — 같은 설계 오류, 같은 전원, 같은 배선 다발, 같은 결빙처럼 한 원인이 여러 채널을 동시에 무너뜨리면(공통원인 고장) 곱셈이 성립하지 않습니다.</li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 410" id="rd-rel" role="img" aria-label="채널 수에 따른 기능 상실 확률 막대 그림(로그 눈금)"></svg>
+    <div class="ctl">
+      <label>채널 고장률 λ <input type="range" id="rd-rel-l" min="-5" max="-3" step="0.1" value="-4"><output id="rd-rel-lo"></output></label>
+      <label>검출 범위 c <input type="range" id="rd-rel-c" min="1" max="5" step="1" value="2"><output id="rd-rel-co"></output></label>
+    </div>
+    <figcaption><b>그림 1.</b> 1 비행시간 동안 기능을 잃을 확률(대략식, 로그 눈금 — 막대가 길수록 안전). 주황 점선이 10<sup>−9</sup>. 이중 채널은 하나가 고장 났을 때 누가 틀렸는지 식별하지 못하는 몫 2λ(1−c) 가 지배해, 검출 범위를 높이지 않으면 목표에 닿지 못한다. 공통원인 고장은 이 그림에 넣지 않았다 — 넣으면 모든 막대가 그 바닥에서 멈춘다(<a href="safety.html">안전성 분석</a>).</figcaption>
+  </figure>
+  <div class="key">이중화의 목적은 "부품을 더 좋게"가 아니라 <em>고장이 나도 기능이 남도록</em> 하는 것입니다. 그리고 그 효과는 <em>검출 · 식별 능력</em>과 <em>채널 간 독립성</em>이 받쳐 줄 때만 나옵니다.</div>
+</section>
+
+<section id="config">
+  <h2 data-short="채널 구성·등급">채널 구성과 고장 후 동작 등급</h2>
+  <p>채널 수는 "몇 번 고장 나도 계속 날 수 있어야 하는가"로 정합니다. 고장 뒤의 동작을 두 가지로 부릅니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">FO · Fail-Operational</span><h4>고장 후에도 기능 유지</h4><p>고장 채널을 떼어 내고 남은 채널로 <b>같은 기능</b>을 계속합니다. 조종사는 경고만 받고 비행은 그대로입니다.</p></div>
+    <div class="card t"><span class="no">FS · Fail-Safe (Fail-Passive)</span><h4>고장 후 안전하게 멈춤</h4><p>기능은 잃지만 <b>엉뚱한 명령을 내지 않고</b> 안전한 상태로 물러납니다. 예: 자동조종 해제, 작동기를 중립 · 감쇠 모드로, 하위 제어법칙으로 전환.</p></div>
+  </div>
+  <p>그래서 등급은 고장 순서대로 적습니다. <b>FO/FO/FS</b> 는 "첫 번째 고장 후에도 동작, 두 번째 고장 후에도 동작, 세 번째 고장에서는 안전하게 정지"라는 뜻입니다. 흔히 "2중 고장 동작(two-fail operational)"이라고 부릅니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>구성</th><th>채널</th><th>1차 고장 후</th><th>2차 고장 후</th><th>대표 등급</th><th>비고</th></tr></thead>
+    <tbody>
+      <tr><th>단일 (simplex)</th><td class="num">1</td><td>기능 상실(자체 감시로 잡으면 정지)</td><td>—</td><td>FS 또는 없음</td><td>안전에 덜 중요한 기능</td></tr>
+      <tr><th>이중 (duplex)</th><td class="num">2</td><td>비교로 <b>검출</b>은 됨, 식별은 자체 감시에 달림</td><td>기능 상실</td><td>FS (감시 좋으면 FO/FS)</td><td>명령 · 감시(COM/MON) 쌍이 대표적</td></tr>
+      <tr class="hot"><th>삼중 (triplex)</th><td class="num">3</td><td>투표로 검출 · 식별 → 2채널로 계속</td><td>비교로 검출, 식별은 자체 감시</td><td>FO/FS</td><td>중간값 투표의 기본형</td></tr>
+      <tr><th>사중 (quadruplex)</th><td class="num">4</td><td>투표 → 3채널</td><td>투표 → 2채널</td><td>FO/FO/FS</td><td>기계식 백업 없는 전자식 조종에 흔함</td></tr>
+    </tbody>
+  </table></div>
+  <figure class="fig" data-stepper id="rd-quad-fig">
+    <svg viewBox="0 0 1000 380" id="rd-quad" role="img" aria-label="사중 채널이 고장을 하나씩 겪는 단계 그림">
+      <g id="rd-q-ch"></g>
+      <rect class="bx" x="380" y="130" width="190" height="110" rx="6"/>
+      <text class="tx-b mid" x="475" y="172">투표 · 감시</text>
+      <text class="tx-s mid" x="475" y="200" id="rd-q-vt">중간 두 값 평균</text>
+      <path class="ln ar" d="M570 185 H640"/>
+      <rect class="bx o" x="640" y="155" width="110" height="60"/>
+      <text class="tx-b mid" x="695" y="191">작동기</text>
+      <text class="tx-s" x="790" y="60">남은 채널</text>
+      <text class="tx-l" x="790" y="100" id="rd-q-n">4 / 4</text>
+      <text class="tx-s" x="790" y="150">현재 상태</text>
+      <text class="tx-l tx-o" x="790" y="190" id="rd-q-st">정상</text>
+      <text class="tx-s" x="790" y="240">다음 고장을</text>
+      <text class="tx-b" x="790" y="266" id="rd-q-nx">투표로 식별</text>
+      <text class="tx-s" x="790" y="320">등급 표기</text>
+      <text class="tx-b" x="790" y="346" id="rd-q-gr">FO / FO / FS</text>
+    </svg>
+    <ol class="st-src">
+      <li data-label="정상">네 채널이 같은 값을 냅니다. 넷 중 가장 큰 값과 가장 작은 값을 버리고 <b>가운데 두 값을 평균</b>해 씁니다. 한 채널이 이상해져도 출력에 들어가지 않습니다.</li>
+      <li data-label="1차 고장">D 채널이 혼자 벗어납니다. 나머지 셋과 비교해 <b>누가 틀렸는지 바로 압니다</b>(다수결). D 를 격리하고 3채널 중간값으로 계속 — <b>FO</b>.</li>
+      <li data-label="2차 고장">C 채널도 벗어납니다. 남은 셋 중 둘(A · B)이 일치하므로 여전히 식별이 됩니다. C 를 격리하고 2채널로 계속 — <b>FO</b>. 이제부터는 두 값을 비교하는 것만 남았습니다.</li>
+      <li data-label="3차 고장">A 와 B 가 서로 다릅니다. <b>다르다는 것은 알지만(검출) 누가 틀렸는지는 비교만으로 모릅니다(식별 불가)</b>. 자체 감시(BIT · 합리성 검사)가 범인을 지목하면 1채널로 계속할 수도 있지만, 확신이 없으면 기능을 내려놓고 <b>안전한 상태</b>(하위 제어법칙 등)로 갑니다 — <b>FS</b>.</li>
+    </ol>
+    <figcaption><b>그림 2.</b> 사중(4채널) 구성의 FO/FO/FS. 단계 버튼으로 고장을 하나씩 넣어 보세요. 채널 수가 하나 줄 때마다 "식별"의 근거가 약해진다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">명령 · 감시(COM/MON) 구조</span><p>한 채널 안에 계산 레인을 두 개 넣고 서로 비교하게 하는 방식입니다. 명령 레인이 작동기를 움직이고, 감시 레인은 같은 계산을 해서 비교만 합니다. 둘이 다르면 그 채널은 스스로 출력을 끊습니다(자기 차단, fail-passive). 이런 채널 두 개를 두면 "누가 틀렸는지"를 각 채널이 스스로 답해 주므로, 이중 구성으로도 FO 에 가까운 동작을 얻습니다.</p></div>
+</section>
+
+<section id="dissimilar">
+  <h2 data-short="동일 vs 이종">동일 다중과 이종 다중 — 공통원인 고장</h2>
+  <p>그림 1 의 곱셈은 채널이 <b>서로 독립</b>일 때만 맞습니다. 같은 회사의 같은 보드에 같은 소프트웨어를 올린 네 채널은 하드웨어 무작위 고장(부품 파손)에는 독립이지만, <b>설계 오류</b>에는 독립이 아닙니다. 특정 입력 조합에서 소프트웨어가 멈추는 버그가 있으면 네 채널이 <b>같은 순간에 똑같이</b> 멈춥니다. 투표는 다수결이라, 모두 똑같이 틀리면 아무것도 걸러내지 못합니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">설계 · 소프트웨어</span><h4>공통 설계 오류</h4><p>같은 코드 · 같은 컴파일러 · 같은 요구사항 오류. 모든 채널에 동시에 나타납니다.</p></div>
+    <div class="card"><span class="no">환경 · 물리</span><h4>공통 환경</h4><p>모든 피토관 동시 결빙, 같은 구역의 화재 · 파편, 같은 전원 버스, 같은 배선 다발, 냉각 상실.</p></div>
+    <div class="card"><span class="no">운용 · 정비</span><h4>공통 절차 오류</h4><p>같은 정비사가 네 센서를 같은 방식으로 잘못 장착, 같은 잘못된 보정값 적재.</p></div>
+  </div>
+  <h3>대책</h3>
+  <ul>
+    <li><b>이종 하드웨어</b>: 채널(또는 레인)마다 다른 프로세서 · 다른 회로를 씁니다. 공개 자료로 잘 알려진 예로, 한 민항기의 주 비행제어컴퓨터는 레인마다 서로 다른 회사의 프로세서를 씁니다.</li>
+    <li><b>이종 소프트웨어</b>: 다른 팀 · 다른 언어 · 다른 도구로 같은 요구사항을 따로 구현합니다(N-버전). 비용이 크고, 같은 요구사항에서 출발하면 같은 오해를 할 수 있어 효과에 한계가 있다는 연구도 있습니다.</li>
+    <li><b>이종 백업 채널</b>: 주 채널과 전혀 다른, 단순한 하드웨어 · 단순한 법칙(예: 직접법칙)을 따로 둡니다. 복잡한 주 계통에 공통 오류가 있어도 단순한 백업은 살아남도록.</li>
+    <li><b>이종 센서 · 해석적 중복</b>: 같은 물리량을 다른 원리로 재거나 다른 센서로 추정합니다(아래 "모델 기반 감시").</li>
+    <li><b>물리적 분리</b>: 전원 버스, 배선 경로, 장착 위치를 채널마다 떼어 놓습니다. 한 구역의 화재나 파편이 두 채널 이상을 끊지 못하게.</li>
+    <li><b>개발 보증</b>: 공통 설계 오류는 확률로 줄일 수 없어서, 엄격한 개발 절차(DO-178C · DO-254 의 높은 DAL)로 오류 자체를 줄입니다(→ <a href="dev-standards.html">개발 표준</a>).</li>
+  </ul>
+  <div class="warn"><span class="h">흔한 오해</span><p>"사중이니까 10<sup>−16</sup>" 같은 계산은 거의 언제나 틀립니다. 실제 시스템의 기능 상실 확률은 대개 <b>검출하지 못한 고장</b>과 <b>공통원인 고장</b>이 정합니다. 채널을 하나 더 늘리는 것보다 공통원인 하나를 끊는 것이 효과가 더 큰 경우가 많습니다.</p></div>
+</section>
+
+<section id="voting">
+  <h2 data-short="센서 투표">센서 투표 — 중간값 선택</h2>
+  <p>같은 물리량(예: 피치 각속도)을 재는 센서가 세 개 있으면 FLCC 는 매 프레임 세 값 중 하나를 골라 써야 합니다. 가장 널리 쓰는 방법이 <b>중간값 선택(mid-value select, MVS)</b>입니다. 세 값을 크기순으로 놓고 <b>가운데 값</b>을 씁니다.</p>
+  <div class="eq c"><i>y</i> = mid(<i>a</i>, <i>b</i>, <i>c</i>) = <i>a</i> + <i>b</i> + <i>c</i> − max(<i>a</i>, <i>b</i>, <i>c</i>) − min(<i>a</i>, <i>b</i>, <i>c</i>)<span class="lb">분기 없이 계산하는 한 가지 방법</span></div>
+  <p>한 채널이 아무리 크게 튀거나 한쪽 끝에 붙어 버려도, 그 값은 최댓값이나 최솟값이 될 뿐 가운데로 오지 못합니다. 출력은 늘 <b>건강한 두 채널 사이</b>에 머뭅니다. 고장이 검출되기 <b>전에도</b> 이미 걸러진다는 것이 핵심입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="rd-mvs" role="img" aria-label="세 센서 신호와 중간값 출력 움직임"></svg>
+    <div class="ctl">
+      <label>C 채널 고장 <select id="rd-mvs-type">
+        <option value="spike">튐 (순간 큰 값)</option>
+        <option value="freeze">고착 (값 멈춤)</option>
+        <option value="hard">급변 (한쪽 끝으로)</option>
+        <option value="drift">드리프트 (서서히 벗어남)</option>
+      </select></label>
+      <label><input type="checkbox" id="rd-mvs-mean" checked> 단순 평균도 보기</label>
+    </div>
+    <figcaption><b>그림 3.</b> 세 채널 A(검정) · B(회색) · C(청록)와 중간값 출력(주황 굵은 선). 2.5초부터 C 가 고장 난다(12초마다 반복). 주황 선은 흔들리지 않지만, 회색 점선(세 값의 단순 평균)은 고장 값의 1/3 만큼 끌려간다.</figcaption>
+  </figure>
+  <h3>평균 · 가중 평균과 비교</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>방법</th><th>정상일 때</th><th>한 채널 고장 시 (검출 전)</th><th>쓰임</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>중간값 선택</th><td>잡음 감소 효과는 평균보다 약간 작음</td><td>출력이 건강한 두 값 사이에 머묾 — <b>영향 한정</b></td><td>3채널 센서 · 명령 선택의 기본</td></tr>
+      <tr><th>단순 평균</th><td>잡음이 가장 잘 줄어듦(√3 배)</td><td>고장 크기의 1/3 이 그대로 출력에 섞임</td><td>고장을 이미 걸러낸 뒤의 값에</td></tr>
+      <tr><th>가중 평균</th><td>정밀한 센서에 큰 가중</td><td>가중치만큼 섞임 — 고장 채널 가중치를 0 으로 내리는 감시가 필요</td><td>등급이 다른 센서를 섞을 때</td></tr>
+      <tr><th>4채널: 중간 두 값 평균</th><td>평균에 가까운 잡음 감소</td><td>최대 · 최소를 버리므로 한 채널 고장 영향 없음</td><td>사중 구성</td></tr>
+    </tbody>
+  </table></div>
+  <h3>채널이 줄어들 때의 선택 규칙</h3>
+  <p>투표 규칙은 남은 채널 수에 따라 바뀝니다. 4채널 → (1차 고장) → 3채널 → (2차 고장) → 2채널. 여기서 문제가 생깁니다.</p>
+  <ul>
+    <li><b>3채널</b>: 중간값 선택. 하나가 벗어나면 나머지 둘과 비교해 누가 범인인지 압니다.</li>
+    <li><b>2채널</b>: 가운데 값이 없습니다. 두 값의 평균을 쓰거나 한쪽을 고르고, 두 값의 차이를 감시합니다. 차이가 커지면 <b>검출은 되지만 식별은 안 됩니다</b>. A 가 높은지 B 가 낮은지 비교만으로는 알 수 없기 때문입니다.</li>
+    <li>그래서 2채널 단계에서는 <b>자체 감시</b>(각 채널이 스스로 내는 유효 신호, 범위 · 변화율 검사, 다른 센서로 만든 추정값과의 비교)가 식별을 맡습니다. 그래도 모르면 둘 다 믿지 않고 하위 모드로 갑니다.</li>
+  </ul>
+  <div class="tip"><span class="h">중간값 선택이 못 막는 것</span><p>두 채널이 <b>같은 방향으로 함께</b> 틀리면 중간값도 틀립니다. 피토관 세 개가 동시에 결빙되어 셋 다 속도를 낮게 읽으면, 투표는 아무 문제도 발견하지 못합니다. 투표는 <b>독립적인 단일 고장</b>을 거르는 도구이지 공통원인 대책이 아닙니다.</p></div>
+</section>
+
+<section id="monitor">
+  <h2 data-short="비교 감시">비교 감시 — 임계값과 지속 시간</h2>
+  <p>투표는 고장 값이 출력에 들어가지 않게 막아 줄 뿐, 고장 채널을 <b>떼어 내지는</b> 않습니다. 떼어 내야 다음 고장이 왔을 때 다시 투표할 수 있습니다. 그래서 각 채널 값과 투표 출력(또는 다른 채널)의 차이를 계속 감시합니다.</p>
+  <div class="eq c">|<i>x</i><sub>i</sub> − <i>y</i>| &gt; <i>T</i> &nbsp;가&nbsp; <i>N</i> 프레임 지속 &nbsp;⇒&nbsp; 채널 <i>i</i> 고장<span class="lb">T: 감시 임계, N: 지속 프레임 수</span></div>
+  <h3>왜 "지속"이 필요한가 — 오경보 계산</h3>
+  <p>정상인 두 채널도 잡음 때문에 조금씩 다릅니다. 차이가 표준편차 <span class="m">σ</span> 인 정규분포라고 하고 임계값을 3σ 로 잡으면, 한 표본이 임계를 넘을 확률은 약 <b>0.27 %</b> 입니다. 100 Hz 로 감시하면 1초에 0.27 번 — <b>4초에 한 번 꼴로 오경보</b>가 납니다. 건강한 채널을 잘못 떼어 내면 남은 채널이 줄어 그 자체가 위험입니다.</p>
+  <p>"연속 N 번 넘어야 고장"으로 바꾸면, 표본이 서로 독립일 때 오경보 확률은 0.0027<sup>N</sup> 으로 떨어집니다. N = 5 만 되어도 10<sup>−13</sup> 수준입니다. 실제 잡음은 필터를 거쳐 앞뒤 표본이 서로 닮아 있으므로(상관) 이만큼 줄지는 않습니다. 그래서 실제 임계값과 지속 시간은 <b>시험 데이터와 시뮬레이션</b>으로 정합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="rd-pers" role="img" aria-label="채널 차이 신호, 임계값, 지속 카운터 움직임"></svg>
+    <div class="ctl">
+      <label>감시 임계 T <input type="range" id="rd-pers-th" min="0.8" max="3.4" step="0.1" value="1.8" data-out="#rd-pers-tho" data-fmt="1"><output id="rd-pers-tho"></output></label>
+      <label>지속 시간 <input type="range" id="rd-pers-n" min="20" max="300" step="10" value="120" data-out="#rd-pers-no" data-fmt="0" data-unit=" ms"><output id="rd-pers-no"></output></label>
+    </div>
+    <figcaption><b>그림 4.</b> 위: 한 채널과 투표 출력의 차이 |Δ|(교육용 합성 신호, 100 Hz). 1.6 s · 3.4 s 의 짧은 튐과 6 s 부터의 실제 고장(바이어스). 아래: 지속 카운터 — 임계를 넘으면 올라가고 아니면 내려간다. 점선에 닿으면 고장 판정(래치). 임계를 낮추거나 지속 시간을 줄이면 튐에 오경보가 나고, 임계를 너무 올리면 실제 고장을 놓친다.</figcaption>
+  </figure>
+  <h3>임계값은 어떻게 잡는가</h3>
+  <p>임계값 T 는 <b>정상 상태에서 나올 수 있는 최대 차이</b>보다 커야 합니다. 그 차이는 여러 몫의 합입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>정상 차이의 원인</th><th>예 (교육용)</th></tr></thead>
+    <tbody>
+      <tr><th>센서 공차 · 바이어스</th><td>센서마다 ±0.2 °/s</td></tr>
+      <tr><th>장착 오차 · 기체 휨</th><td>장착 위치가 달라 구조 진동 · 휨을 다르게 느낌</td></tr>
+      <tr><th>샘플링 시차</th><td>채널 프레임이 10 ms 어긋나 있고 각가속도가 20 °/s² 이면 0.2 °/s 차이</td></tr>
+      <tr><th>전송 지연 · 양자화</th><td>버스 경로 · 분해능 차이</td></tr>
+    </tbody>
+  </table></div>
+  <p>T 를 넘지 않는 고장은 <b>검출되지 않습니다</b>. 그래서 거꾸로 "임계 아래에 숨어 있는 가장 큰 고장이 비행에 허용 가능한가"를 확인해야 합니다. 중간값 선택은 이 숨은 고장의 영향도 건강한 채널 범위로 한정해 줍니다.</p>
+  <div class="key">임계를 낮추고 지속 시간을 줄이면 <em>빨리 잡지만 오경보</em>가 늘고, 높이고 늘리면 <em>오경보는 줄지만 늦게 잡거나 놓칩니다</em>. 그 사이 균형을 시험 데이터로 찾는 것이 감시 설계입니다.</div>
+  <p>지속 카운터는 보통 "넘으면 +1, 아니면 −1(0 아래로는 안 감)"처럼 <b>오르내리게</b> 만듭니다. 매번 0 으로 되돌리면 잡음이 섞인 실제 고장에서 카운터가 계속 리셋되어 영영 판정이 안 날 수 있기 때문입니다. 반대로 정상으로 돌아왔다고 판정하는 데도 별도 지속 시간을 둡니다.</p>
+</section>
+
+<section id="ccdl">
+  <h2 data-short="CCDL과 동기">채널 간 데이터 교환(CCDL)과 동기</h2>
+  <p>각 채널이 투표를 하려면 다른 채널의 값을 알아야 합니다. 채널끼리 값을 주고받는 전용 연결을 <b>CCDL(Cross-Channel Data Link)</b>이라고 합니다. 매 프레임 각 채널은 자기 센서 입력, 계산 중간값, 작동기 명령, 자기 상태(건강 · 모드)를 다른 채널에 보내고, 받은 값으로 똑같은 투표를 합니다. 그러면 <b>모든 채널이 같은 입력으로 같은 계산</b>을 하게 되어 출력이 서로 일치합니다.</p>
+  <h3>동기식과 비동기식</h3>
+  <div class="grid2">
+    <div class="card hl"><span class="no">프레임 동기</span><h4>모든 채널이 같은 순간에 시작</h4><p>CCDL 로 동기 신호를 주고받아 프레임 시작을 맞춥니다(어긋남 수 µs 수준). 같은 순간 샘플링 → 채널 간 차이가 작아 <b>감시 임계를 좁게</b> 잡을 수 있습니다. 대신 동기 장치 자체가 공통원인이 되지 않도록 설계해야 합니다.</p></div>
+    <div class="card"><span class="no">비동기</span><h4>각자 자기 시계로</h4><p>채널이 독립 시계로 돕니다. 공통 시계 고장이 없어 독립성이 좋지만, 샘플링 시점이 최대 한 프레임까지 어긋나 <b>정상 차이가 커지고</b> 임계를 넓혀야 합니다. 채널 출력을 서로 맞추는 균등화(equalization) 로직이 따로 필요합니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="rd-ccdl" role="img" aria-label="세 채널의 CCDL 교환과 샘플링 시차"></svg>
+    <div class="ctl">
+      <label><input type="checkbox" id="rd-ccdl-sync"> 프레임 동기</label>
+      <label>최대 시차 <input type="range" id="rd-ccdl-sk" min="0" max="20" step="1" value="12" data-out="#rd-ccdl-sko" data-fmt="0" data-unit=" ms"><output id="rd-ccdl-sko"></output></label>
+    </div>
+    <figcaption><b>그림 5.</b> 왼쪽: 세 채널이 CCDL 로 매 프레임 값을 주고받는다. 오른쪽: 기동 중인 피치 각속도(검정 곡선)를 세 채널이 각자의 프레임 시점(20 ms 주기)에 샘플링해 붙잡은 값(계단). 비동기이면 계단이 어긋나 채널 간 차이가 생긴다 — 대략 변화율 × 시차. 동기를 켜면 세 계단이 겹친다.</figcaption>
+  </figure>
+  <p>CCDL 자체도 고장 날 수 있습니다. 메시지마다 CRC · 순번 카운터(최신성)를 붙여 깨진 값이나 멈춘 값을 버리고, 한 채널이 다른 채널마다 <b>다른 값을 보내는 고장</b>(비잔틴 고장)에 대비해 받은 값을 다시 교차 확인하는 구조도 씁니다. 메시지 무결성 · 최신성 확인은 <a href="databus.html">데이터버스</a>, 프레임 · 지터는 <a href="realtime.html">실시간 처리</a>에서 다룹니다.</p>
+</section>
+
+<section id="self">
+  <h2 data-short="자체 감시·BIT">자체 감시 — BIT · 워치독 · 합리성 · 모델 기반</h2>
+  <p>비교 감시는 "남들과 다르다"를 봅니다. 채널이 둘만 남으면 그것으로 식별이 안 되므로, 각 장비가 <b>스스로</b> 자신이 건강한지 판단하는 능력이 필요합니다. 이것이 장표 P18 의 <b>BIT · 유효성 · 상태감시</b>입니다.</p>
+  <h3>BIT(Built-In Test)의 세 가지</h3>
+  <div class="grid3">
+    <div class="card hl"><span class="no">PBIT · 전원 인가</span><h4>켜질 때 한 번, 철저하게</h4><p>메모리 CRC, RAM 쓰기 · 읽기, CPU 명령 시험, 타이머 · 워치독 동작, I/O 되돌림(wrap-around) 시험. 수 초 걸려도 됩니다. 통과 못 하면 그 채널은 처음부터 참여하지 않습니다.</p></div>
+    <div class="card t"><span class="no">CBIT · 연속</span><h4>비행 중 매 프레임, 가볍게</h4><p>워치독, 전원 전압, 메시지 CRC · 최신성, D/A 출력을 다시 A/D 로 읽어 비교, 작동기 위치 피드백 비교, 센서 유효 비트. 제어 계산을 방해하지 않을 만큼만.</p></div>
+    <div class="card"><span class="no">IBIT · 시동/정비</span><h4>사람이 시작, 지상에서만</h4><p>작동기를 끝까지 움직여 보기, 센서 자극 시험 등 비행 중엔 할 수 없는 시험. 바퀴 하중(지상) 조건 같은 인터록으로 비행 중 실행을 막습니다.</p></div>
+  </div>
+  <h3>워치독</h3>
+  <p>소프트웨어가 멈추거나 무한 루프에 빠지면 스스로 "멈췄다"고 말하지 못합니다. 그래서 <b>하드웨어 타이머</b>를 두고, 소프트웨어가 매 프레임 정해진 순서로 타이머를 되돌려 놓게(kick) 합니다. 정해진 시간 안에 되돌리지 않으면 타이머가 만료되어 그 채널의 출력을 끊거나 재시작합니다. 너무 <b>이르게</b> 되돌려도 고장으로 보는 창(window) 방식을 쓰면, 프레임을 건너뛰며 빨리 도는 이상도 잡습니다.</p>
+  <h3>합리성 검사(유효성 확인)</h3>
+  <ul>
+    <li><b>범위 검사</b>: 물리적으로 나올 수 없는 값(받음각 90°, 고도 −2000 m)은 버립니다.</li>
+    <li><b>변화율 검사</b>: 한 프레임에 기체가 낼 수 없는 만큼 변하면(고도 10 ms 에 50 m) 튐으로 봅니다.</li>
+    <li><b>고착 검사</b>: 움직여야 할 값이 비트 하나 변하지 않고 그대로면 의심합니다 — 장표 P41 의 "고도값 멈춤"이 이것입니다.</li>
+    <li><b>최신성 · 무결성</b>: 측정 후 경과시간(데이터 최신성), 순번 카운터, CRC, 장비가 보내는 상태 비트.</li>
+  </ul>
+  <h3>모델 기반 감시 — 해석적 중복</h3>
+  <p>같은 센서를 하나 더 다는 대신, <b>다른 센서와 물리 관계로 같은 값을 추정</b>해 비교하는 방법입니다. 하드웨어 대신 계산으로 만든 중복이라 해석적 중복(analytical redundancy)이라고 합니다.</p>
+  <div class="eq c"><i>r</i> = <i>y</i><sub>측정</sub> − <i>ŷ</i><sub>추정</sub> , &nbsp; |<i>r</i>| &gt; <i>T</i><sub>r</sub> (지속) ⇒ 의심<span class="lb">r: 잔차(residual)</span></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>감시 대상</th><th>다른 경로로 만든 추정값</th><th>한계</th></tr></thead>
+    <tbody>
+      <tr><th>ADC 승강률</th><td>INS 수직 가속도를 적분한 수직 속도</td><td>적분 표류 — 저주파는 상보 필터로 맞춤</td></tr>
+      <tr><th>받음각 베인</th><td>피치각 − 비행경로각 (바람 없는 대략 관계)</td><td>바람 · 돌풍, 선회 중 오차</td></tr>
+      <tr><th>피치 각속도</th><td>자세각(피치 · 롤)의 변화율로 계산한 값</td><td>자세 출력의 지연 · 잡음</td></tr>
+      <tr><th>작동기 위치</th><td>명령을 작동기 모델에 넣어 예측한 위치</td><td>부하 · 온도에 따른 응답 변화</td></tr>
+    </tbody>
+  </table></div>
+  <p>해석적 중복은 공통원인에도 강합니다. 피토관 세 개가 동시에 결빙되어 속도가 함께 떨어지는데, 관성 · GNSS 로 추정한 속도는 그대로라면 잔차가 커져 이상을 알립니다. 다만 모델 오차와 바람 때문에 임계를 넓게 잡아야 하므로, 보통 <b>식별의 보조 근거</b>로 씁니다.</p>
+</section>
+
+<section id="fdir">
+  <h2 data-short="FDIR 흐름">고장 처리 흐름 — 검출 · 격리 · 재구성 · 알림</h2>
+  <p>장표의 <b>FDIR</b>(Fault Detection, Isolation and Recovery)은 고장 하나를 처리하는 순서입니다. 그림의 단계를 넘겨 보세요.</p>
+  <figure class="fig" data-stepper id="rd-fdir-fig">
+    <svg viewBox="0 0 1000 330" id="rd-fdir" role="img" aria-label="고장 처리 흐름 단계 그림">
+      <g id="rd-fd-boxes"></g>
+      <g data-s-only="1">
+        <text class="tx-s" x="40" y="214">· 비교 감시: |C − 중간값| &gt; T 가 120 ms 지속</text>
+        <text class="tx-s" x="40" y="240">· 자체 감시: CRC 오류, 워치독, 범위 · 변화율 · 고착</text>
+        <text class="tx-s" x="40" y="266">· 이 단계까지는 중간값 선택이 출력을 지키고 있다</text>
+      </g>
+      <g data-s-only="2">
+        <text class="tx-s" x="280" y="214">· "어느 채널 · 어느 장비인가"를 지목</text>
+        <text class="tx-s" x="280" y="240">· C 를 투표에서 제외(가중치 0) · 출력 차단</text>
+        <text class="tx-s" x="280" y="266">· 다른 기능이 C 값을 쓰지 않도록 유효 비트를 내림</text>
+      </g>
+      <g data-s-only="3">
+        <text class="tx-s" x="420" y="214">· 남은 채널 수에 맞게 투표 규칙 변경(3 → 2채널)</text>
+        <text class="tx-s" x="420" y="240">· 필요하면 하위 제어법칙 · 모드로 전환</text>
+        <text class="tx-s" x="420" y="266">· 전환 순간 출력이 튀지 않게 과도 억제(페이더)</text>
+      </g>
+      <g data-s-only="4">
+        <text class="tx-s" x="560" y="214">· 조종사: 경고 · 주의 · 권고 등급별 표시</text>
+        <text class="tx-s" x="560" y="240">· 정비: 고장 코드 · 시각 · 당시 데이터 기록</text>
+        <text class="tx-s" x="560" y="266">· 래치 여부에 따라 복구 시도 또는 유지</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="검출">무언가 이상하다는 것을 압니다. 비교 감시, 자체 감시, 합리성 검사의 어느 것이든 지속 조건을 만족하면 검출입니다.</li>
+      <li data-label="격리">어느 채널 · 어느 장비가 고장인지 지목하고 떼어 냅니다. 3채널 이상이면 투표로, 2채널 이하면 자체 감시로 지목합니다. 지목을 못 하면 의심 채널 모두를 믿지 않는 쪽으로 갑니다.</li>
+      <li data-label="재구성">남은 자원으로 할 수 있는 최선의 구성으로 바꿉니다. 같은 기능을 유지(FO)하거나, 기능을 줄여 안전한 상태로(FS) 넘어갑니다. 장표의 "정상 · 제한 · 안전한 상태" 전환이 이것입니다.</li>
+      <li data-label="알림 · 기록">조종사에게 필요한 만큼만 알리고, 정비를 위해 자세히 기록합니다. 조종사가 할 일이 없는 고장은 비행 중에 알리지 않고 정비 기록만 남기기도 합니다.</li>
+    </ol>
+    <figcaption><b>그림 6.</b> FDIR 네 단계. 앞 단계일수록 빨라야 하고(수십 – 수백 ms), 뒤 단계일수록 사람과 정비에 맞춘다.</figcaption>
+  </figure>
+  <h3>고장 등급과 조종사 경고</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>등급</th><th>의미</th><th>예 (개념)</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>경고 (Warning)</th><td>즉시 인지 · 즉시 조치. 보통 빨강 · 음성 경보</td><td>비행제어 기능 대부분 상실, 직접법칙 전환</td></tr>
+      <tr><th>주의 (Caution)</th><td>즉시 인지, 후속 조치 필요. 보통 황색</td><td>한 채널 상실로 여유 감소, 대체법칙 전환</td></tr>
+      <tr><th>권고 (Advisory)</th><td>알아 두면 되는 상태</td><td>센서 하나 격리 — 기능은 그대로</td></tr>
+      <tr><th>정비 기록만</th><td>비행 중 표시 없음</td><td>순간 통신 오류 후 복구</td></tr>
+    </tbody>
+  </table></div>
+  <p>경고를 너무 자주 띄우면 조종사가 경고에 무뎌지고(성가신 경고), 중요한 경고가 묻힙니다. 그래서 "조종사가 무엇을 해야 하는가"를 기준으로 등급을 나눕니다.</p>
+  <h3>래치 고장과 복구 가능 고장</h3>
+  <div class="grid2">
+    <div class="card hl"><span class="no">래치(latch)</span><h4>한 번 판정되면 비행 끝까지 유지</h4><p>하드웨어 고장, 워치독 만료처럼 다시 믿기 어려운 고장. 지상에서 정비 절차로만 해제합니다. 간헐 고장 채널이 들락날락하며 출력을 흔드는 것을 막습니다.</p></div>
+    <div class="card t"><span class="no">복구 가능(recoverable)</span><h4>정상으로 돌아오면 다시 참여</h4><p>버스 메시지 한두 개 누락, 순간 전원 변동처럼 일시적인 원인. 정상 상태가 일정 시간 지속되면 복귀시킵니다. 복귀 횟수에 상한을 두고, 넘으면 래치합니다.</p></div>
+  </div>
+</section>
+
+<section id="reconfig">
+  <h2 data-short="재구성·모드 전환">재구성 — 정상법칙 · 대체법칙 · 직접법칙</h2>
+  <p>재구성의 가장 큰 형태는 <b>제어법칙 자체를 바꾸는 것</b>입니다. 정상 제어법칙은 대기자료, 관성 자료, 여러 센서를 모두 써서 좋은 조종성과 보호 기능을 줍니다. 그 자료를 잃으면 그 자료 없이도 안전한, 더 단순한 법칙으로 내려갑니다. 장표 P18 의 <b>정상 · 제한 · 안전한 상태</b>를 제어법칙으로 옮기면 다음과 같습니다(명칭과 단계는 기종마다 다릅니다).</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="rd-mode" data-smil role="img" aria-label="제어법칙 모드 전환 상태도">
+      <rect class="bx o" x="30" y="90" width="250" height="110" rx="8"/>
+      <text class="tx-l mid" x="155" y="135">정상법칙</text>
+      <text class="tx-s mid" x="155" y="162">명령 형상 · 보호 기능</text>
+      <text class="tx-s mid" x="155" y="184">모든 자료 사용</text>
+      <rect class="bx" x="375" y="90" width="250" height="110" rx="8"/>
+      <text class="tx-l mid" x="500" y="135">대체법칙</text>
+      <text class="tx-s mid" x="500" y="162">보호 기능 축소</text>
+      <text class="tx-s mid" x="500" y="184">고정 게인 · 단순 증강</text>
+      <rect class="bx t" x="720" y="90" width="250" height="110" rx="8"/>
+      <text class="tx-l mid" x="845" y="135">직접법칙</text>
+      <text class="tx-s mid" x="845" y="162">조종간 → 조종면 비례</text>
+      <text class="tx-s mid" x="845" y="184">되먹임 증강 없음</text>
+      <path class="ln ar" d="M280 145 H372"/>
+      <path class="ln ar" d="M625 145 H717"/>
+      <text class="tx-s mid" x="327" y="70">대기자료 ·</text>
+      <text class="tx-s mid" x="327" y="88">센서 일부 상실</text>
+      <text class="tx-s mid" x="672" y="70">관성 자료 상실 ·</text>
+      <text class="tx-s mid" x="672" y="88">채널 다중 고장</text>
+      <path id="rd-mode-p" class="ln s" d="M155 250 H845"/>
+      <circle r="9" class="dot"><animateMotion dur="7s" repeatCount="indefinite" keyPoints="0;0;0.5;0.5;1;1" keyTimes="0;0.2;0.4;0.6;0.8;1" calcMode="linear"><mpath href="#rd-mode-p"/></animateMotion></circle>
+      <text class="tx-s mid" x="155" y="282">기능 많음 · 자료 많이 필요</text>
+      <text class="tx-s mid" x="845" y="282">기능 적음 · 자료 적게 필요</text>
+      <rect class="bx d" x="720" y="310" width="250" height="64" rx="8"/>
+      <text class="tx-b mid" x="845" y="338">기계식 백업 (있는 경우)</text>
+      <text class="tx-s mid" x="845" y="360">트림 · 케이블 등 제한적 조종</text>
+      <path class="ln g ar d" d="M955 200 V306"/>
+      <text class="tx-s" x="40" y="338">각 단계는 그 단계에 필요한 자료가</text>
+      <text class="tx-s" x="40" y="362">유효할 때만 들어갈 수 있다 — 오른쪽일수록 단순</text>
+    </svg>
+    <figcaption><b>그림 7.</b> 제어법칙 단계 전환의 개념도(명칭 · 조건은 교육용 예). 주황 점은 고장이 쌓이며 오른쪽 단계로 넘어가는 모습. 단계마다 필요한 자료가 적어 그만큼 고장에 강하다.</figcaption>
+  </figure>
+  <h3>전환할 때 주의할 점</h3>
+  <ul>
+    <li><b>과도 없는 전환</b>: 법칙이 바뀌는 순간 조종면 명령이 계단처럼 바뀌면 기체가 튑니다. 새 법칙의 적분기를 현재 출력에 맞춰 초기화하고, 일정 시간 동안 두 출력을 섞는(페이드) 방식으로 부드럽게 넘깁니다.</li>
+    <li><b>조종 특성 변화 알림</b>: 대체 · 직접법칙에서는 보호 기능이 없어 조종사가 받음각 · 하중을 직접 관리해야 합니다. 경고 · 표시로 반드시 알립니다.</li>
+    <li><b>되돌아가기</b>: 원인이 일시적이었다면 정상법칙으로 돌아갈 수도 있지만, 오락가락하지 않도록 조건을 엄격하게 둡니다. 많은 경우 비행 끝까지 하위 법칙을 유지합니다.</li>
+    <li><b>고장 조합의 검증</b>: 어떤 고장 조합에서 어느 법칙으로 가는지는 표로 정의하고, HILS 고장주입으로 하나하나 확인합니다(→ <a href="fault-injection.html">고장주입</a>).</li>
+  </ul>
+  <div class="key">고장관리는 <em>"고장이 나도 계속 난다"</em>와 <em>"계속 날 수 없으면 안전하게 물러난다"</em> 두 가지를 미리 설계해 두는 일입니다. 몇 번째 고장까지 계속 날지, 어디로 물러날지는 <a href="safety.html">안전성 분석</a>이 정합니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>왜 2개가 아니라 3개, 4개인가요?</summary><div><p>2개는 서로 다르다는 것은 알아도 누가 틀렸는지 비교만으로는 모릅니다. 3개면 다수결로 식별이 되어 첫 고장 후에도 계속 날 수 있습니다(FO/FS). 기계식 백업이 없어 두 번째 고장 후에도 계속 날아야 하면 4개(FO/FO/FS)가 필요합니다. 몇 개로 할지는 결국 기능 상실의 심각도와 확률 목표, 그리고 무게 · 전력 · 비용을 놓고 안전성 분석으로 정합니다.</p></div></details>
+  <details open><summary>중간값 선택을 하면 고장 채널을 굳이 격리할 필요가 있나요?</summary><div><p>있습니다. 중간값 선택은 고장이 <b>하나일 때</b> 출력을 지켜 줍니다. 고장 채널을 그대로 두면 두 번째 고장이 왔을 때 세 값 중 둘이 틀려 중간값도 틀립니다. 격리해 두면 남은 둘을 비교 감시로 지킬 수 있습니다. 또 정비사에게 무엇을 바꿔야 하는지 알려 주려면 어느 채널이 고장인지 기록해야 합니다.</p></div></details>
+  <details><summary>감시 임계값과 지속 시간은 어떻게 정하나요?</summary><div><p>먼저 정상 상태에서 채널 간 차이가 최대 얼마까지 나는지 — 센서 공차, 장착 오차, 샘플링 시차, 전송 지연 — 를 분석과 시험 데이터로 구합니다. 임계는 그보다 여유 있게 잡습니다. 그다음 임계 아래에 숨은 최대 고장이 허용 가능한지, 지속 시간 동안 고장 값이 출력에 미치는 과도가 허용 가능한지 시뮬레이션과 HILS 고장주입으로 확인합니다. 오경보와 미검출의 균형이 핵심입니다.</p></div></details>
+  <details><summary>소프트웨어 버그는 이중화로 막을 수 있나요?</summary><div><p>같은 소프트웨어를 여러 채널에 올리면 막지 못합니다. 같은 입력에서 모든 채널이 똑같이 틀립니다. 그래서 소프트웨어는 이중화가 아니라 <b>개발 보증</b>(DO-178C 의 엄격한 절차와 검증)으로 오류 자체를 줄이고, 필요하면 이종 소프트웨어나 단순한 이종 백업 채널을 둡니다.</p></div></details>
+  <details><summary>센서가 두 개뿐인데 값이 다르면 어떻게 하나요?</summary><div><p>각 센서의 자체 유효 신호, 범위 · 변화율 · 고착 검사, 다른 센서로 만든 추정값(해석적 중복)과 비교해 어느 쪽이 그럴듯한지 판단합니다. 그래도 판단이 서지 않으면 둘 다 믿지 않고 그 자료가 필요 없는 하위 모드로 전환하고 조종사에게 알립니다. 장표 P18 에서 "두 개뿐이면 판정할 수 없을 수 있다"고 한 것이 이 상황입니다.</p></div></details>
+  <details><summary>FDIR 은 어느 장비가 하나요?</summary><div><p>주로 FLCC 탑재 소프트웨어의 고장관리 로직이 합니다. 다만 센서 · 작동기 같은 장비도 각자 BIT 를 돌려 상태 비트를 보내고, FLCC 는 그것과 자기 감시 결과를 합쳐 판단합니다. 경고 표시와 정비 기록은 항공전자 계통(표시 · 정비 컴퓨터)과 나눠 맡는 경우가 많습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function sup(n){ var m = '⁰¹²³⁴⁵⁶⁷⁸⁹'; return String(n).replace('-', '⁻').replace(/\d/g, function(d){ return m.charAt(+d); }); }
+  function sci(p){ if(p <= 0) return '0'; var e = Math.floor(Math.log10(p)), m = p / Math.pow(10, e); if(m >= 9.95){ m = 1; e++; } return m.toFixed(1) + '×10' + sup(e); }
+
+  /* ---- 그림 1 : 채널 수와 기능 상실 확률 ---- */
+  (function(){
+    var svg = document.getElementById('rd-rel'), sl = document.getElementById('rd-rel-l'), sc = document.getElementById('rd-rel-c');
+    var lo = document.getElementById('rd-rel-lo'), co = document.getElementById('rd-rel-co');
+    var X0 = 210, X1 = 960, EMAX = 16;
+    function X(p){ var e = Math.min(EMAX, -Math.log10(Math.max(p, 1e-16))); return X0 + e / EMAX * (X1 - X0); }
+    for(var e = 0; e <= EMAX; e += 2){ E('path', {d: 'M' + X(Math.pow(10, -e)) + ' 40 V330', 'class': 'grid'}, svg); T(svg, X(Math.pow(10, -e)), 354, e ? '10' + sup(-e) : '1', 'tx-s mid'); }
+    T(svg, X1, 384, '← 자주 · · · 드묾 → (1 비행시간당)', 'tx-s end');
+    E('path', {d: 'M' + X(1e-9) + ' 34 V336', 'class': 'ln o d'}, svg);
+    T(svg, X(1e-9) + 8, 30, '목표 10⁻⁹', 'tx-s tx-o');
+    var rows = [['단일', '1채널'], ['이중', '2채널'], ['삼중', '3채널 투표'], ['사중', '4채널 투표']], bars = [], vals = [], fs = [];
+    rows.forEach(function(r, i){
+      var y = 58 + i * 68;
+      T(svg, X0 - 18, y + 20, r[0], 'tx-b end'); T(svg, X0 - 18, y + 40, r[1], 'tx-s end');
+      var b = E('rect', {x: X0, y: y + 4, height: 30, width: 0, 'class': 'bx f'}, svg);
+      b.style.transition = 'width .5s ease';
+      bars.push(b); vals.push(T(svg, X0, y + 26, '', 'tx-b'));
+      fs.push(T(svg, X0, y + 52, '', 'tx-s'));
+    });
+    function up(){
+      var L = Math.pow(10, +sl.value), c = 1 - Math.pow(10, -(+sc.value)), u = 1 - c;
+      lo.textContent = sci(L) + ' /h';
+      co.textContent = (c * 100).toFixed(Math.max(0, +sc.value - 2)) + ' %';
+      var P = [L, L * L + 2 * L * u, 3 * L * (2 * L * u + L * L), 6 * L * L * (2 * L * u + L * L)];
+      var F = ['λ', 'λ² + 2λ(1−c)', '3λ · [2λ(1−c) + λ²]', '6λ² · [2λ(1−c) + λ²]'];
+      P.forEach(function(p, i){
+        var w = X(p) - X0;
+        bars[i].setAttribute('width', w);
+        bars[i].setAttribute('class', p <= 1e-9 ? 'bx ft' : 'bx f');
+        var inside = w > 170;
+        vals[i].setAttribute('x', inside ? X0 + w - 10 : X0 + w + 10);
+        vals[i].setAttribute('class', 'tx-b' + (inside ? ' end tx-w' : ''));
+        vals[i].textContent = '≈ ' + sci(p);
+        fs[i].setAttribute('x', X0); fs[i].textContent = F[i];
+      });
+    }
+    sl.addEventListener('input', up); sc.addEventListener('input', up); up();
+  })();
+
+  /* ---- 그림 2 : 사중 채널 단계 ---- */
+  (function(){
+    var fig = document.getElementById('rd-quad-fig'), g = document.getElementById('rd-q-ch');
+    var names = ['A', 'B', 'C', 'D'], ch = [];
+    names.forEach(function(n, i){
+      var y = 30 + i * 82;
+      var r = E('rect', {x: 60, y: y, width: 200, height: 60, rx: 6, 'class': 'bx'}, g);
+      var t = T(g, 100, y + 37, '채널 ' + n, 'tx-b');
+      var v = T(g, 245, y + 37, '정상', 'tx-s end');
+      var l = E('path', {d: 'M260 ' + (y + 30) + ' L380 185', 'class': 'ln'}, g);
+      var x = E('path', {d: 'M70 ' + (y + 6) + ' L250 ' + (y + 54) + ' M250 ' + (y + 6) + ' L70 ' + (y + 54), 'class': 'ln o w'}, g);
+      ch.push({r: r, v: v, l: l, x: x});
+    });
+    var S = [
+      {bad: [], q: [], n: '4 / 4', st: '정상', nx: '투표로 식별', vt: '중간 두 값 평균', gr: 'FO / FO / FS'},
+      {bad: [3], q: [], n: '3 / 4', st: '1차 고장 — FO', nx: '투표로 식별', vt: '3채널 중간값', gr: '▸FO / FO / FS'},
+      {bad: [3, 2], q: [], n: '2 / 4', st: '2차 고장 — FO', nx: '비교 + 자체 감시', vt: '2채널 비교 감시', gr: 'FO / ▸FO / FS'},
+      {bad: [3, 2], q: [0, 1], n: '2 / 4 ?', st: '3차 고장 — FS', nx: '—', vt: 'A ≠ B : 누가?', gr: 'FO / FO / ▸FS'}
+    ];
+    fig.addEventListener('dp:step', function(e){
+      var s = S[e.detail - 1];
+      ch.forEach(function(c, i){
+        var bad = s.bad.indexOf(i) >= 0, q = s.q.indexOf(i) >= 0;
+        c.r.setAttribute('class', 'bx' + (bad ? ' soft' : q ? ' o' : ''));
+        c.x.style.opacity = bad ? 1 : 0;
+        c.l.setAttribute('class', 'ln' + (bad ? ' s' : q ? ' o d' : ''));
+        c.v.textContent = bad ? '격리' : q ? '불일치' : '정상';
+        c.v.setAttribute('class', 'tx-s end' + (bad || q ? ' tx-o' : ''));
+      });
+      document.getElementById('rd-q-n').textContent = s.n;
+      document.getElementById('rd-q-st').textContent = s.st;
+      document.getElementById('rd-q-nx').textContent = s.nx;
+      document.getElementById('rd-q-vt').textContent = s.vt;
+      document.getElementById('rd-q-gr').textContent = s.gr;
+    });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 3 : 중간값 선택 ---- */
+  (function(){
+    var svg = document.getElementById('rd-mvs'), sel = document.getElementById('rd-mvs-type'), mc = document.getElementById('rd-mvs-mean');
+    var PX0 = 70, PX1 = 740, PY0 = 50, PY1 = 350, W = 6, CYC = 12, TF = 2.5;
+    function Y(v){ return (PY0 + PY1) / 2 - v / 1.8 * (PY1 - PY0) / 2; }
+    E('rect', {x: PX0, y: PY0, width: PX1 - PX0, height: PY1 - PY0, 'class': 'bx', style: 'fill:#fff8;stroke:rgba(17,17,17,.25);stroke-width:1.2'}, svg);
+    E('path', {d: 'M' + PX0 + ' ' + Y(0) + ' H' + PX1, 'class': 'grid'}, svg);
+    T(svg, PX0, 36, '피치 각속도 (교육용 합성 신호)', 'tx-s');
+    T(svg, PX1, 378, '시간 →  (최근 6 s)', 'tx-s end');
+    var pA = E('path', {'class': 'pl', style: 'stroke-width:1.6'}, svg);
+    var pB = E('path', {'class': 'pl', style: 'stroke:#6F6C66;stroke-width:1.6'}, svg);
+    var pC = E('path', {'class': 'pl t', style: 'stroke-width:2'}, svg);
+    var pM = E('path', {'class': 'pl g'}, svg);
+    var pY = E('path', {'class': 'pl o', style: 'stroke-width:4.5;opacity:.9'}, svg);
+    var mk = E('path', {'class': 'ln o d'}, svg), mkT = T(svg, 0, PY0 + 20, 'C 고장 시작', 'tx-s tx-o');
+    /* 오른쪽 패널 */
+    var RX = 775;
+    T(svg, RX, 70, '지금 값', 'tx-b');
+    var lab = [['A', 'tx-b'], ['B', 'tx-b tx-g'], ['C', 'tx-b tx-t'], ['중간값', 'tx-b tx-o'], ['평균', 'tx-b tx-g']], vt = [];
+    lab.forEach(function(l, i){ T(svg, RX, 110 + i * 36, l[0], l[1]); vt.push(T(svg, 975, 110 + i * 36, '', 'tx-b end')); });
+    var st1 = T(svg, RX, 316, '', 'tx-s'), st2 = T(svg, RX, 340, '', 'tx-s');
+    var nA = rng(11), nB = rng(22), nC = rng(33), spk = rng(44);
+    var hist = [], lastTc = 0, frozen = 0, spikeUntil = -1, spikeVal = 0, nextSpike = 0;
+    function truth(t){ return 0.85 * Math.sin(0.9 * t) + 0.35 * Math.sin(2.3 * t + 1); }
+    function med(a, b, c){ return a + b + c - Math.max(a, b, c) - Math.min(a, b, c); }
+    function reset(t0){ hist = []; spikeUntil = -1; nextSpike = TF + 0.3; t0 = t0 || 0;
+      for(var k = 120; k > 0; k--){ var tp = t0 - k * W / 120, sp = truth(tp), a0 = sp + 0.035 * (nA() - 0.5), b0 = sp + 0.03 + 0.035 * (nB() - 0.5), c0 = sp - 0.02 + 0.035 * (nC() - 0.5); hist.push([tp, a0, b0, c0, med(a0, b0, c0), (a0 + b0 + c0) / 3]); } }
+    sel.addEventListener('change', function(){ spikeUntil = -1; nextSpike = lastTc + 0.2; frozen = hist.length ? hist[hist.length - 1][3] : 0; });
+    var lastT = 0;
+    DP.anim(svg, function(t){
+      var tc = t % CYC;
+      if(tc < lastTc || t === 0 || !hist.length) reset(t - tc);
+      lastTc = tc; lastT = t;
+      var s = truth(t);
+      var a = s + 0.035 * (nA() - 0.5), b = s + 0.03 + 0.035 * (nB() - 0.5), c = s - 0.02 + 0.035 * (nC() - 0.5);
+      var ty = sel.value, fault = tc >= TF;
+      if(!fault) frozen = c;
+      if(fault){
+        if(ty === 'freeze') c = frozen;
+        else if(ty === 'hard') c = Math.min(1.7, frozen + (tc - TF) * 6);
+        else if(ty === 'drift') c = c + 0.28 * (tc - TF);
+        else {
+          if(tc >= nextSpike){ spikeUntil = tc + 0.07; spikeVal = (spk() < 0.5 ? -1 : 1) * (0.9 + 0.7 * spk()); nextSpike = tc + 0.45 + 0.6 * spk(); }
+          if(tc < spikeUntil) c = s + spikeVal;
+        }
+      }
+      c = Math.max(-1.75, Math.min(1.75, c));
+      var y = med(a, b, c), m = (a + b + c) / 3;
+      hist.push([t, a, b, c, y, m]);
+      while(hist.length && t - hist[0][0] > W) hist.shift();
+      var d = ['', '', '', '', ''];
+      hist.forEach(function(h, i){
+        var x = (PX1 - (t - h[0]) / W * (PX1 - PX0)).toFixed(1), k = i ? 'L' : 'M';
+        for(var j = 0; j < 5; j++) d[j] += k + x + ' ' + Y(h[j + 1]).toFixed(1);
+      });
+      pA.setAttribute('d', d[0]); pB.setAttribute('d', d[1]); pC.setAttribute('d', d[2]); pY.setAttribute('d', d[3]); pM.setAttribute('d', d[4]);
+      pM.style.opacity = mc.checked ? 1 : 0;
+      var tfAbs = t - tc + TF, xf = PX1 - (t - tfAbs) / W * (PX1 - PX0);
+      var showMk = fault && xf > PX0;
+      mk.setAttribute('d', showMk ? 'M' + xf + ' ' + PY0 + ' V' + PY1 : '');
+      mkT.setAttribute('x', xf + 6); mkT.style.opacity = showMk && xf < PX1 - 90 ? 1 : 0;
+      [a, b, c, y, m].forEach(function(v, i){ vt[i].textContent = (v >= 0 ? '+' : '') + v.toFixed(2); });
+      vt[4].style.opacity = mc.checked ? 1 : 0.3;
+      st1.textContent = fault ? 'C 고장 중' : '세 채널 정상';
+      st2.textContent = fault ? '중간값 오차 ' + Math.abs(y - s).toFixed(2) + ' · 평균 오차 ' + Math.abs(m - s).toFixed(2) : '중간값 ≈ 평균';
+    });
+  })();
+
+  /* ---- 그림 4 : 지속 카운터 ---- */
+  (function(){
+    var svg = document.getElementById('rd-pers'), th = document.getElementById('rd-pers-th'), pn = document.getElementById('rd-pers-n');
+    var X0 = 90, X1 = 960, TT = 10, DT = 0.01, NS = TT / DT;
+    var AY0 = 50, AY1 = 230, VMAX = 4.2, CY0 = 290, CY1 = 410;
+    function X(t){ return X0 + t / TT * (X1 - X0); }
+    function YA(v){ return AY1 - Math.min(v, VMAX) / VMAX * (AY1 - AY0); }
+    /* 신호 미리 만들기 (고정 난수) */
+    var r = rng(7), sig = [], f = 0;
+    for(var i = 0; i < NS; i++){
+      var g = 0; for(var k = 0; k < 6; k++) g += r(); g = (g - 3) * 1.41;
+      f = 0.6 * f + 0.4 * g;
+      var t = i * DT, v = 0.7 * f;
+      if(t >= 1.6 && t < 1.65) v += 3.0;
+      if(t >= 3.4 && t < 3.48) v += 2.6;
+      if(t >= 6.0) v += 2.4;
+      sig.push(Math.abs(v));
+    }
+    E('path', {d: 'M' + X0 + ' ' + AY1 + ' H' + X1 + ' M' + X0 + ' ' + AY0 + ' V' + AY1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + CY1 + ' H' + X1 + ' M' + X0 + ' ' + CY0 + ' V' + CY1, 'class': 'axis'}, svg);
+    for(var s = 0; s <= TT; s += 2){ T(svg, X(s), CY1 + 24, s + ' s', 'tx-s mid'); E('path', {d: 'M' + X(s) + ' ' + AY0 + ' V' + AY1 + ' M' + X(s) + ' ' + CY0 + ' V' + CY1, 'class': 'grid'}, svg); }
+    T(svg, X0, AY0 - 14, '채널 차이 |Δ|', 'tx-s');
+    T(svg, X0, CY0 - 14, '지속 카운터', 'tx-s');
+    E('rect', {x: X(6), y: AY0, width: X1 - X(6), height: AY1 - AY0, 'class': 'area-t'}, svg);
+    T(svg, X(6) + 8, AY0 + 20, '실제 고장(바이어스)', 'tx-s tx-t');
+    T(svg, X(1.6), AY0 + 20, '짧은 튐', 'tx-s mid');
+    T(svg, X(3.4), AY0 + 20, '짧은 튐', 'tx-s mid');
+    var thL = E('path', {'class': 'ln o d'}, svg), thT = T(svg, X1, 0, '', 'tx-s tx-o end');
+    var trL = E('path', {'class': 'ln d'}, svg), trT = T(svg, X1, 0, '판정 기준', 'tx-s end');
+    var pS = E('path', {'class': 'pl', style: 'stroke-width:1.8'}, svg);
+    var pC = E('path', {'class': 'pl o', style: 'stroke-width:2.4'}, svg);
+    var cur = E('path', {'class': 'ln g th'}, svg);
+    var ev = E('path', {'class': 'ln o w'}, svg), evT = T(svg, 0, CY0 + 20, '', 'tx-b tx-o');
+    var res = T(svg, X0 + 10, 456, '', 'tx-b');
+    var cnt = [], trip = -1, NT = 1, CMAX = 1;
+    function calc(){
+      var T0 = +th.value; NT = Math.max(1, Math.round(+pn.value / 10));
+      cnt = []; trip = -1; var c = 0;
+      for(var i = 0; i < NS; i++){
+        if(trip < 0){ c = sig[i] > T0 ? c + 1 : Math.max(0, c - 1); if(c >= NT) trip = i; }
+        cnt.push(c);
+      }
+      CMAX = NT * 1.25;
+      thL.setAttribute('d', 'M' + X0 + ' ' + YA(T0) + ' H' + X1);
+      thT.setAttribute('y', YA(T0) - 6); thT.textContent = '임계 T = ' + T0.toFixed(1);
+      var yt = CY1 - NT / CMAX * (CY1 - CY0);
+      trL.setAttribute('d', 'M' + X0 + ' ' + yt + ' H' + X1); trT.setAttribute('y', yt - 6);
+      trT.textContent = '판정 기준 ' + NT + ' 프레임 (' + NT * 10 + ' ms)';
+      var msg;
+      if(trip < 0) msg = '미검출 — 실제 고장이 임계 근처라 카운터가 오르내리기만 한다';
+      else if(trip * DT < 6) msg = '오경보 — ' + (trip * DT).toFixed(2) + ' s 의 튐을 고장으로 판정(건강한 채널을 잃음)';
+      else msg = '정상 동작 — 튐은 무시, 고장 시작 후 ' + Math.round((trip * DT - 6) * 1000) + ' ms 에 검출';
+      res.textContent = msg;
+    }
+    th.addEventListener('input', calc); pn.addEventListener('input', calc); calc();
+    DP.anim(svg, function(t){
+      var tc = t % 12, n = Math.min(NS, Math.floor(tc / TT * NS));
+      var ds = '', dc = '';
+      for(var i = 0; i < n; i++){
+        ds += (i ? 'L' : 'M') + X(i * DT).toFixed(1) + ' ' + YA(sig[i]).toFixed(1);
+        dc += (i ? 'L' : 'M') + X(i * DT).toFixed(1) + ' ' + (CY1 - Math.min(cnt[i], CMAX) / CMAX * (CY1 - CY0)).toFixed(1);
+      }
+      pS.setAttribute('d', ds); pC.setAttribute('d', dc);
+      cur.setAttribute('d', n < NS ? 'M' + X(n * DT) + ' ' + AY0 + ' V' + CY1 : '');
+      var shown = trip >= 0 && n > trip;
+      ev.setAttribute('d', shown ? 'M' + X(trip * DT) + ' ' + (CY0 - 4) + ' V' + CY1 : '');
+      evT.textContent = shown ? (trip * DT < 6 ? '오경보' : '고장 판정') : '';
+      var xe = shown ? X(trip * DT) : 0;
+      evT.setAttribute('x', xe > X1 - 120 ? xe - 10 : xe + 10);
+      evT.setAttribute('class', 'tx-b tx-o' + (xe > X1 - 120 ? ' end' : ''));
+      res.style.opacity = n >= NS ? 1 : 0.25;
+    }, {speed: 1.6});
+  })();
+
+  /* ---- 그림 5 : CCDL 과 샘플링 시차 ---- */
+  (function(){
+    var svg = document.getElementById('rd-ccdl'), sy = document.getElementById('rd-ccdl-sync'), sk = document.getElementById('rd-ccdl-sk');
+    var P = {A: [190, 90], B: [80, 300], C: [300, 300]};
+    var links = [['A', 'B'], ['B', 'C'], ['C', 'A']];
+    links.forEach(function(l){ E('path', {d: 'M' + P[l[0]] + ' L' + P[l[1]], 'class': 'ln t w', style: 'opacity:.35'}, svg); });
+    T(svg, 190, 205, 'CCDL', 'tx-s tx-t mid');
+    var dots = [];
+    links.forEach(function(l){ dots.push([E('circle', {r: 7, 'class': 'dot t'}, svg), l, 0]); dots.push([E('circle', {r: 7, 'class': 'dot t'}, svg), [l[1], l[0]], 0.5]); });
+    var lbl = {A: '채널 A', B: '채널 B', C: '채널 C'}, cls = {A: 'bx f', B: 'bx', C: 'bx t'};
+    Object.keys(P).forEach(function(k){
+      E('rect', {x: P[k][0] - 60, y: P[k][1] - 30, width: 120, height: 60, rx: 6, 'class': cls[k]}, svg);
+      T(svg, P[k][0], P[k][1] + 6, lbl[k], 'tx-b mid' + (k === 'A' ? ' tx-w' : ''));
+    });
+    T(svg, 190, 380, '매 프레임: 입력 · 상태 · 명령 교환', 'tx-s mid');
+    T(svg, 190, 404, '받은 값으로 모두 같은 투표', 'tx-s mid');
+    /* 오른쪽 그래프 */
+    var GX0 = 430, GX1 = 970, GY0 = 60, GY1 = 330, WIN = 0.24, FR = 0.02;
+    E('path', {d: 'M' + GX0 + ' ' + GY1 + ' H' + GX1 + ' M' + GX0 + ' ' + GY0 + ' V' + GY1, 'class': 'axis'}, svg);
+    T(svg, GX0, 44, '피치 각속도 q — 최근 0.24 s, 세로축 자동 확대', 'tx-s');
+    T(svg, GX1, 356, '시간 →', 'tx-s end');
+    var cl = E('g', {}, svg);
+    var tru = E('path', {'class': 'pl', style: 'stroke-width:1.6'}, cl);
+    var sA = E('path', {'class': 'pl', style: 'stroke-width:3'}, cl), sB = E('path', {'class': 'pl', style: 'stroke:#6F6C66;stroke-width:3'}, cl), sC = E('path', {'class': 'pl t', style: 'stroke-width:3'}, cl);
+    var info = T(svg, GX0 + 10, 390, '', 'tx-b'), info2 = T(svg, GX0 + 10, 414, '', 'tx-s');
+    function q(t){ return 10 * Math.sin(2 * Math.PI * 0.6 * t); }
+    function qd(t){ return 10 * 2 * Math.PI * 0.6 * Math.cos(2 * Math.PI * 0.6 * t); }
+    var lo = -11, hi = 11;
+    function Y(v){ return GY1 - (v - lo) / (hi - lo) * (GY1 - GY0); }
+    function stair(t, off){
+      var d = '', t0 = t - WIN, k = Math.floor((t0 - off) / FR);
+      var first = true;
+      for(; ; k++){
+        var ts = k * FR + off, te = ts + FR;
+        if(ts > t) break;
+        var a = Math.max(ts, t0), b = Math.min(te, t), v = Y(q(ts));
+        var xa = GX1 - (t - a) / WIN * (GX1 - GX0), xb = GX1 - (t - b) / WIN * (GX1 - GX0);
+        d += (first ? 'M' : 'L') + xa.toFixed(1) + ' ' + v.toFixed(1) + ' L' + xb.toFixed(1) + ' ' + v.toFixed(1);
+        first = false;
+      }
+      return d;
+    }
+    DP.anim(svg, function(t){
+      dots.forEach(function(d){
+        var u = ((t * 1.2 + d[2]) % 1), p = P[d[1][0]], q2 = P[d[1][1]];
+        d[0].setAttribute('cx', p[0] + (q2[0] - p[0]) * u); d[0].setAttribute('cy', p[1] + (q2[1] - p[1]) * u);
+      });
+      var tt = t * 0.25 + 0.5;
+      var s = sy.checked ? 0 : +sk.value / 1000;
+      var oB = s, oC = s * 0.55;
+      var dt = '';
+      for(var i = 0; i <= 80; i++){ var ti = tt - WIN + WIN * i / 80; dt += (i ? 'L' : 'M') + (GX0 + (GX1 - GX0) * i / 80).toFixed(1) + ' ' + Y(q(ti)).toFixed(1); }
+      var mn = 1e9, mx = -1e9;
+      for(var j = 0; j <= 40; j++){ var vj = q(tt - WIN - FR + (WIN + FR) * j / 40); mn = Math.min(mn, vj); mx = Math.max(mx, vj); }
+      var pad = Math.max(0.8, 0.15 * (mx - mn)); lo = mn - pad; hi = mx + pad;
+      dt = '';
+      for(var i2 = 0; i2 <= 80; i2++){ var ti2 = tt - WIN + WIN * i2 / 80; dt += (i2 ? 'L' : 'M') + (GX0 + (GX1 - GX0) * i2 / 80).toFixed(1) + ' ' + Y(q(ti2)).toFixed(1); }
+      tru.setAttribute('d', dt);
+      sA.setAttribute('d', stair(tt, 0)); sB.setAttribute('d', stair(tt, oB)); sC.setAttribute('d', stair(tt, oC));
+      var rate = Math.abs(qd(tt));
+      info.textContent = sy.checked ? '동기: 세 채널이 같은 순간 샘플링 — 계단이 겹친다' : '비동기: 채널 간 차이 ≈ |q̇| × 시차';
+      info2.textContent = sy.checked ? '정상 차이가 작아 감시 임계를 좁게 잡을 수 있다' : '지금 |q̇| ≈ ' + rate.toFixed(0) + ' °/s² × ' + (+sk.value) + ' ms ≈ ' + (rate * (+sk.value) / 1000).toFixed(2) + ' °/s';
+    }, {speed: 1});
+  })();
+
+  /* ---- 그림 6 : FDIR 흐름 ---- */
+  (function(){
+    var fig = document.getElementById('rd-fdir-fig'), g = document.getElementById('rd-fd-boxes');
+    var B = [['검출', 'Detection'], ['격리', 'Isolation'], ['재구성', 'Recovery'], ['알림 · 기록', 'Annunciation']], bx = [];
+    B.forEach(function(b, i){
+      var x = 40 + i * 240;
+      var r = E('rect', {x: x, y: 50, width: 190, height: 100, rx: 8, 'class': 'bx'}, g);
+      var t1 = T(g, x + 95, 96, b[0], 'tx-l mid'), t2 = T(g, x + 95, 124, b[1], 'tx-s mid');
+      if(i < 3) E('path', {d: 'M' + (x + 192) + ' 100 H' + (x + 236), 'class': 'ln ar'}, g);
+      bx.push([r, t1, t2]);
+    });
+    T(g, 40, 310, '고장 발생 → 수십 – 수백 ms 안에 1 – 3 단계, 4 단계는 조종사 · 정비에 맞춰', 'tx-s');
+    fig.addEventListener('dp:step', function(e){
+      bx.forEach(function(b, i){
+        var on = i === e.detail - 1, done = i < e.detail - 1;
+        b[0].setAttribute('class', on ? 'bx fo' : done ? 'bx o' : 'bx');
+        b[1].setAttribute('class', 'tx-l mid' + (on ? ' tx-w' : ''));
+        b[2].setAttribute('class', 'tx-s mid' + (on ? ' tx-w' : ''));
+      });
+    });
+    fig._setStep(1);
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>칼만필터의 원리와 예시 — 비행제어 개론 심화</title>
+<meta name="description" content="불확실성의 역수로 가중 평균 · 칼만 게인 · 예측과 갱신 · Q 와 R 튜닝 · 관측 가능성 · EKF · UKF · 혁신 검사">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="kalman" data-rel="imu-errors,ins-mech,realtime">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>칼만필터의 원리와 예시</h1>
+  <p class="lead">칼만필터는 "모델로 예측한 값"과 "센서로 잰 값"이라는 <b>두 개의 불확실한 정보</b>를, 각각 얼마나 믿을 만한지(분산)에 따라 가중 평균하는 방법입니다. 이것을 매 순간 반복하며 불확실성 자체도 함께 계산합니다. 장표 P10 에서 "단순 평균이 아니다"라고 한 이유를 1차원 숫자 예부터 직접 조작해 보는 시뮬레이션까지 차례로 설명합니다.</p>
+</header>
+
+<section id="idea">
+  <h2 data-short="직관: 가중 평균">직관 — 믿을 만한 쪽에 더 무게를 둔다</h2>
+  <p>항공기 고도를 알고 싶다고 합시다. 정보가 두 개 있습니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">예측 (모델)</span><h4>1초 전 고도 + 승강률 × 1초</h4><p>계산값 <b>1000 m</b>. 하지만 승강률도 정확하지 않고 그 사이 기류도 있었으니 표준편차 <b>σ = 20 m</b> 정도 불확실합니다. 분산 <span class="m">P</span> = 400 m².</p></div>
+    <div class="card t"><span class="no">측정 (센서)</span><h4>기압고도계가 읽은 값</h4><p>측정값 <b>1030 m</b>. 센서 잡음이 있어 표준편차 <b>σ = 10 m</b>. 분산 <span class="m">R</span> = 100 m².</p></div>
+  </div>
+  <p>둘 중 하나만 믿을 이유는 없습니다. 둘을 섞되, <b>불확실성이 작은 쪽(분산이 작은 쪽)에 더 큰 무게</b>를 주는 것이 자연스럽습니다. 분산의 역수로 가중 평균하면 이렇게 됩니다.</p>
+  <div class="eq c"><span class="row"><i>x̂</i> = <span class="fr"><span><i>R</i></span><span><i>P</i> + <i>R</i></span></span> <i>x</i><sub>예측</sub> + <span class="fr"><span><i>P</i></span><span><i>P</i> + <i>R</i></span></span> <i>z</i> = <i>x</i><sub>예측</sub> + <span class="o"><i>K</i></span> (<i>z</i> − <i>x</i><sub>예측</sub>)</span><span class="row"><span class="o"><i>K</i> = <span class="fr"><span><i>P</i></span><span><i>P</i> + <i>R</i></span></span></span>,&nbsp;&nbsp; <i>P</i><sub>새</sub> = (1 − <i>K</i>) <i>P</i><span class="lb">K: 칼만 게인 — 측정을 얼마나 반영할지 (0 ~ 1)</span></span></div>
+  <h3>숫자를 넣어 한 번</h3>
+  <ol>
+    <li>게인 K = 400 / (400 + 100) = <b>0.8</b> — 측정 쪽이 4배 더 정확하므로 차이의 80% 를 받아들입니다.</li>
+    <li>차이(혁신, innovation) = z − x<sub>예측</sub> = 1030 − 1000 = 30 m</li>
+    <li>추정값 x̂ = 1000 + 0.8 × 30 = <b>1024 m</b></li>
+    <li>새 분산 P = (1 − 0.8) × 400 = 80 m² → σ = <b>8.9 m</b></li>
+  </ol>
+  <div class="key">합친 결과(σ 8.9 m)는 <em>둘 중 더 좋은 쪽(10 m)보다도 정확</em>합니다. 독립적인 정보 두 개를 합치면 불확실성은 항상 줄어듭니다. 이것이 칼만필터 갱신의 전부입니다.</div>
+  <p>K 의 양 끝을 보면 의미가 분명합니다. 측정이 완벽하면(R → 0) K → 1 로 측정값을 그대로 쓰고, 예측이 완벽하면(P → 0) K → 0 으로 측정을 무시합니다.</p>
+</section>
+
+<section id="gauss">
+  <h2 data-short="가우시안의 곱">그림으로 — 두 분포를 곱하면 더 좁은 분포</h2>
+  <p>예측과 측정을 각각 정규분포(가우시안)로 그리면, 둘을 합친 결과는 <b>두 분포를 곱한 모양</b>입니다. 가우시안끼리 곱하면 다시 가우시안이 되고, 위 식과 같은 평균 · 분산이 나옵니다. 조절판으로 두 분포의 폭을 바꿔 보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="kf-gauss" role="img" aria-label="예측 분포와 측정 분포를 곱한 결과 분포 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>예측 σ (√P) <input type="range" id="kf-sp" min="4" max="40" step="1" value="20" data-out="#kf-spo" data-unit=" m"><output id="kf-spo"></output></label>
+      <label>측정 σ (√R) <input type="range" id="kf-sr" min="4" max="40" step="1" value="10" data-out="#kf-sro" data-unit=" m"><output id="kf-sro"></output></label>
+    </div>
+    <figcaption><b>그림 1.</b> 회색 = 예측(평균 1000 m), 청록 = 측정(평균이 천천히 움직임), 주황 = 합친 결과. 결과는 항상 둘 사이에 있고, 더 좁은(분산이 작은) 쪽에 가깝게 붙으며, 폭은 둘보다 좁다.</figcaption>
+  </figure>
+  <p>예측 σ 를 키우면(모델을 덜 믿으면) 주황 분포가 측정 쪽으로 끌려가고, 측정 σ 를 키우면(센서를 덜 믿으면) 예측 쪽에 머뭅니다. 칼만필터를 튜닝한다는 것은 결국 이 두 폭을 정하는 일입니다.</p>
+</section>
+
+<section id="cycle">
+  <h2 data-short="예측 – 갱신 사이클">예측 – 갱신 사이클과 행렬 식</h2>
+  <p>실제 문제에서는 상태가 여러 개(위치 · 속도 · 자세 · 센서 바이어스 …)이고 시간이 흐릅니다. 칼만필터는 두 단계를 번갈아 반복합니다.</p>
+  <figure class="fig" data-stepper id="kf-cycle">
+    <svg viewBox="0 0 1000 430" id="kf-cycle-svg" role="img" aria-label="칼만필터 예측과 갱신 단계 그림"></svg>
+    <ol class="st-src">
+      <li data-label="지금 추정">지금 상태 추정 x̂ 와 그 불확실성 P 가 있습니다(검정 분포).</li>
+      <li data-label="예측">시간이 Δt 지나는 동안 모델(F)로 상태를 앞으로 옮깁니다. 위치는 속도만큼 이동하고, 모델이 완벽하지 않으므로 <b>불확실성이 커집니다</b>(+Q). 분포가 이동하며 넓어집니다.</li>
+      <li data-label="측정 도착">센서 측정 z 가 들어옵니다(청록). 측정도 R 만큼 불확실합니다. 예측과 측정의 차이가 <b>혁신</b>(innovation)입니다.</li>
+      <li data-label="갱신">게인 K 로 혁신의 일부를 받아들여 상태를 고치고, <b>불확실성이 줄어듭니다</b>(주황). 그리고 다시 2단계로.</li>
+      <li data-label="반복하면">P 는 예측 때마다 커지고 갱신 때마다 줄어드는 <b>톱니 모양</b>이 됩니다. 시간이 지나면 늘고 주는 양이 같아져 일정한 크기(정상 상태)에 머뭅니다. 측정이 끊기면 예측만 반복되어 P 가 계속 커집니다.</li>
+    </ol>
+    <figcaption><b>그림 2.</b> 한 주기의 예측과 갱신. 단계 버튼으로 넘겨 보세요. 오른쪽은 그 단계의 식.</figcaption>
+  </figure>
+  <div class="eq c"><span class="row"><span class="g" style="font-family:var(--sans);font-size:18px;font-weight:800">예측 &nbsp;</span> <i>x̂</i><sup>−</sup><sub><i>k</i></sub> = <i><b>F</b></i> <i>x̂</i><sub><i>k</i>−1</sub> + <i><b>B</b></i> <i>u</i><sub><i>k</i></sub> ,&nbsp;&nbsp; <i><b>P</b></i><sup>−</sup><sub><i>k</i></sub> = <i><b>F P</b></i><sub><i>k</i>−1</sub> <i><b>F</b></i><sup>T</sup> + <span class="o"><i><b>Q</b></i></span></span><span class="row"><span class="g" style="font-family:var(--sans);font-size:18px;font-weight:800">갱신 &nbsp;</span> <i><b>K</b></i> = <i><b>P</b></i><sup>−</sup><i><b>H</b></i><sup>T</sup>(<i><b>H P</b></i><sup>−</sup><i><b>H</b></i><sup>T</sup> + <span class="tc"><i><b>R</b></i></span>)<sup>−1</sup></span><span class="row"><i>x̂</i><sub><i>k</i></sub> = <i>x̂</i><sup>−</sup><sub><i>k</i></sub> + <i><b>K</b></i>(<i>z</i><sub><i>k</i></sub> − <i><b>H</b></i> <i>x̂</i><sup>−</sup><sub><i>k</i></sub>) ,&nbsp;&nbsp; <i><b>P</b></i><sub><i>k</i></sub> = (<i><b>I</b></i> − <i><b>K H</b></i>) <i><b>P</b></i><sup>−</sup><sub><i>k</i></sub></span></div>
+  <p>1차원 식의 P/(P + R) 가 행렬로 바뀌었을 뿐 구조는 같습니다. 각 기호의 뜻은 다음과 같습니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>기호</th><th>이름</th><th>뜻 (고도 · 승강률 예)</th></tr></thead>
+    <tbody>
+      <tr><th>x̂</th><td>상태 추정</td><td>추정하려는 값들의 묶음. 예: [고도, 승강률]. 모자(^)는 "추정값", 윗첨자 − 는 "갱신 전(예측)"</td></tr>
+      <tr><th>P</th><td>오차 공분산</td><td>추정이 얼마나 불확실한지. 대각 성분 = 각 상태의 분산(σ²), 비대각 = 상태 오차끼리의 상관</td></tr>
+      <tr><th>F</th><td>상태 천이 행렬</td><td>Δt 동안 상태가 어떻게 변하는지의 모델. 예: 고도 ← 고도 + 승강률 × Δt</td></tr>
+      <tr><th>B, u</th><td>입력 행렬 · 입력</td><td>알고 있는 입력의 영향(예: 명령, 관성센서 측정). 없으면 생략</td></tr>
+      <tr class="hot"><th>Q</th><td>과정 잡음 공분산</td><td>모델이 설명하지 못하는 변화의 크기 — 돌풍, 모델 오차, 센서 잡음 적분 등. <b>예측을 얼마나 못 믿는가</b></td></tr>
+      <tr><th>z</th><td>측정값</td><td>센서가 준 값. 예: 기압고도</td></tr>
+      <tr><th>H</th><td>측정 행렬</td><td>상태 → 측정의 관계. 고도만 재면 H = [1 0]</td></tr>
+      <tr class="hot"><th>R</th><td>측정 잡음 공분산</td><td>센서 잡음의 크기. <b>측정을 얼마나 못 믿는가</b></td></tr>
+      <tr><th>K</th><td>칼만 게인</td><td>혁신을 각 상태에 얼마나 나눠 반영할지. 고도만 재도 승강률까지 고쳐진다(P 의 상관 덕분)</td></tr>
+      <tr><th>z − H x̂⁻</th><td>혁신 (innovation)</td><td>측정과 예측의 차이. 이상 측정 검사에 쓰인다(아래)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tip"><span class="h">고도만 쟀는데 승강률이 왜 고쳐지나</span><p>예측 단계에서 "고도 ← 고도 + 승강률 × Δt" 를 거치면, 승강률이 틀렸을 때 고도도 같은 방향으로 틀리게 됩니다. 이 관계가 P 의 비대각 성분(상관)으로 기록됩니다. 그래서 고도 측정이 예측보다 계속 높게 나오면, K 를 통해 승강률 추정도 위로 고쳐집니다. 직접 재지 않는 상태(속도, 센서 바이어스)를 추정할 수 있는 이유이고, INS/GNSS 통합항법이 GNSS 위치로 자이로 · 가속도계 바이어스까지 추정하는 원리입니다.</p></div>
+</section>
+
+<section id="sim">
+  <h2 data-short="시뮬레이션">직접 해 보기 — 잡음 섞인 고도 측정을 추정하기</h2>
+  <p>항공기 고도(참값, 검정)가 오르내리고, 기압고도계가 0.1 초마다 표준편차 8 m 의 잡음이 섞인 값(청록 점)을 줍니다. 칼만필터(상태 = 고도 · 승강률, 등속 모델)가 추정한 고도가 주황 선, 주황 띠는 필터가 스스로 계산한 ±1σ 입니다. 조절판으로 Q 와 R 을 바꿔 보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="kf-sim" role="img" aria-label="칼만필터 고도 추정 실시간 시뮬레이션"></svg>
+    <div class="ctl">
+      <label>과정 잡음 Q <input type="range" id="kf-q" min="-2" max="3" step="0.1" value="0.5"><output id="kf-qo"></output></label>
+      <label>측정 잡음 R (σ) <input type="range" id="kf-r" min="1" max="60" step="1" value="8" data-out="#kf-ro" data-unit=" m"><output id="kf-ro"></output></label>
+      <label><input type="checkbox" id="kf-gap"> 측정 끊기</label>
+    </div>
+    <figcaption><b>그림 3.</b> 실시간 시뮬레이션(30 초 창). 실제 센서 잡음은 8 m 로 고정이고, 조절판은 <b>필터가 가정하는</b> 값이다. Q 를 낮추거나 R 을 높이면 매끄럽지만 기동에 늦게 따라가고, Q 를 높이거나 R 을 낮추면 빨리 따라가지만 잡음까지 따라간다. 측정을 끊으면 추정은 마지막 승강률로 직진하고 ±σ 띠가 넓어진다.</figcaption>
+  </figure>
+  <div class="grid3">
+    <div class="card"><span class="no">Q 작게 · R 크게</span><h4>모델을 믿는다</h4><p>출력이 매끄럽다. 대신 실제 기동(모델에 없는 변화)에 <b>늦게</b> 반응해 오차가 한쪽으로 쌓인다.</p></div>
+    <div class="card hl"><span class="no">맞게 맞춘 경우</span><h4>둘의 균형</h4><p>추정 오차가 측정 잡음보다 작고, 기동도 따라간다. ±σ 띠 안에 참값이 대부분(약 68%) 들어온다.</p></div>
+    <div class="card"><span class="no">Q 크게 · R 작게</span><h4>측정을 믿는다</h4><p>기동은 잘 따라가지만 측정 잡음을 <b>그대로</b> 따라 출렁인다. 필터를 쓰는 의미가 줄어든다.</p></div>
+  </div>
+</section>
+
+<section id="tune">
+  <h2 data-short="Q · R 튜닝">Q 와 R 튜닝의 의미</h2>
+  <p>칼만 게인을 정하는 것은 Q 와 R 의 <b>상대적 크기</b>입니다. 둘을 똑같이 10배 하면 게인은 그대로이고 P 만 10배가 됩니다. 실무에서 각각은 다음처럼 정합니다.</p>
+  <ul>
+    <li><b>R(측정 잡음)</b>: 센서 사양서, 정지 상태 시험 데이터의 분산에서 비교적 쉽게 구합니다. GNSS 처럼 상황에 따라 품질이 변하는 센서는 수신기가 주는 정확도 추정(DOP, 공분산)을 매번 R 로 씁니다.</li>
+    <li><b>Q(과정 잡음)</b>: 모델이 놓치는 것들의 크기라 직접 재기 어렵습니다. 관성센서의 잡음 · 바이어스 변화(→ <a href="imu-errors.html">관성센서 오차 모델</a>의 랜덤워크 · Allan 분산)처럼 근거가 있는 부분은 계산하고, 나머지는 시뮬레이션과 시험 데이터로 맞춥니다.</li>
+  </ul>
+  <div class="tip"><span class="h">잘 맞았는지 확인하는 법 — 일관성 검사</span><p>필터가 정직하다면 혁신(z − Hx̂⁻)은 평균 0 이고, 그 크기는 필터가 예상한 혁신 분산 <b>S = HP⁻Hᵀ + R</b> 와 맞아야 합니다. 혁신이 S 보다 계속 크면 필터가 자신을 과신하는 것(Q 또는 R 과소)이고, 계속 작으면 지나치게 겸손한 것입니다. 시뮬레이션에서는 참값을 알므로 "추정 오차가 ±σ 안에 약 68% 들어오는지"로도 확인합니다.</p></div>
+</section>
+
+<section id="obs">
+  <h2 data-short="관측 가능성">관측 가능성 — 측정으로 구별할 수 없는 상태</h2>
+  <p>칼만필터가 모든 상태를 추정해 주는 것은 아닙니다. 측정과 모델로 <b>서로 구별할 방법이 없는 상태</b>는 아무리 오래 돌려도 P 가 줄지 않습니다. 이것을 관측 불가능(unobservable)하다고 합니다.</p>
+  <p>예: 상태를 [실제 고도 h, 기압고도계 바이어스 b] 로 두고, 측정은 기압고도계 하나(z = h + b)뿐이라고 합시다. 필터는 "합 h + b"는 정확히 알게 되지만, 고도가 높은 건지 바이어스가 큰 건지는 구별하지 못합니다. 여기에 바이어스가 없는 다른 고도 측정(예: GNSS 고도)이 들어오면 비로소 둘이 갈라집니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="kf-obs" role="img" aria-label="관측 불가능한 상태의 표준편차가 줄지 않다가 새 측정이 들어오면 줄어드는 움직이는 그림"></svg>
+    <figcaption><b>그림 4.</b> 필터가 계산한 표준편차. 0 – 15 초는 기압고도계만: 합(h + b, 검정 점선)은 금세 정확해지지만 h(주황) · b(청록) 각각은 줄다 멈춘다(합이 정해지면 h 를 아는 만큼만 b 를 알므로 두 선이 겹친다). 15 초부터 GNSS 고도(σ 10 m, 1 Hz)가 추가되면 둘 다 줄어든다.</figcaption>
+  </figure>
+  <p>통합항법에서 대표적인 예가 <b>방위각(헤딩) 오차</b>입니다. 기체가 등속 직진만 하면 GNSS 위치 · 속도로 방위 오차를 거의 구별할 수 없고, 가속 · 선회 기동을 해야 관측 가능해집니다. 그래서 정렬 직후나 장시간 직진 후에는 방위 추정 정확도가 기대만큼 좋지 않을 수 있습니다(→ <a href="ins-gnss.html">통합항법</a>, <a href="alignment.html">초기정렬</a>).</p>
+  <div class="warn"><span class="h">P 가 줄었다고 정확한 것은 아니다</span><p>P 는 필터가 <b>모델이 맞다고 가정하고</b> 계산한 값입니다. 모델이 틀렸거나 Q · R 이 실제와 다르면, P 는 작은데 실제 오차는 큰 상황이 생깁니다. P 는 "필터의 자기 평가"이지 보증이 아닙니다.</p></div>
+</section>
+
+<section id="nonlin">
+  <h2 data-short="비선형 · 오차상태">비선형 확장 — EKF · UKF, 그리고 오차상태 필터</h2>
+  <p>기본 칼만필터는 F, H 가 행렬(선형)이고 잡음이 가우시안일 때 최적입니다. 실제 항법 문제는 비선형입니다 — 자세가 들어간 회전, 위성까지의 거리(제곱근) 등. 그래서 확장판을 씁니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>방식</th><th>아이디어</th><th>특징</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>EKF (확장 칼만필터)</th><td>현재 추정점에서 비선형 함수를 <b>선형화</b>(야코비안 행렬)해 F, H 로 쓴다</td><td>가장 널리 쓰임. 비선형이 심하거나 초기 오차가 크면 선형화 오차로 발산 가능</td></tr>
+      <tr><th>UKF (무향 칼만필터)</th><td>평균 주위에 대표점(시그마 점) 몇 개를 골라 <b>비선형 함수에 그대로 통과</b>시킨 뒤 평균 · 공분산을 다시 계산</td><td>야코비안 불필요, 강한 비선형에서 더 정확. 계산량은 조금 더 큼</td></tr>
+      <tr><th>입자 필터</th><td>수백 – 수천 개 표본으로 임의의 분포를 표현</td><td>비가우시안 · 다봉 분포 가능, 계산량 큼. 지형 대조 항법 등</td></tr>
+    </tbody>
+  </table></div>
+  <h3>INS/GNSS 의 오차상태 필터</h3>
+  <p>통합항법에서는 위치 · 속도 · 자세 자체를 필터 상태로 두지 않고, <b>관성항법 계산값의 오차</b>(위치 오차, 속도 오차, 자세 오차, 자이로 · 가속도계 바이어스 …)를 상태로 두는 경우가 많습니다. 이를 오차상태(error-state) 또는 간접 칼만필터라고 합니다.</p>
+  <ul>
+    <li>관성항법은 수백 Hz 로 비선형 계산을 그대로 하고, 필터는 작고 천천히 변하는 <b>오차</b>만 다루므로 선형화가 잘 맞습니다.</li>
+    <li>필터는 GNSS 가 올 때(1 – 10 Hz)만 갱신하면 되므로 계산 부담이 적습니다.</li>
+    <li>추정한 오차를 관성항법 계산에 되먹여 고치고(피드백), 추정한 센서 바이어스를 IMU 출력에서 뺍니다.</li>
+  </ul>
+  <p>구성은 <a href="ins-gnss.html">통합항법 방식과 항법해 구성</a>에서 블록도로 설명합니다.</p>
+</section>
+
+<section id="practice">
+  <h2 data-short="실무 주의">실무에서 주의할 점</h2>
+  <h3>1. 발산</h3>
+  <p>P 가 실제 오차보다 지나치게 작아지면 K 가 0 에 가까워져 필터가 측정을 무시하고, 실제 오차는 점점 커집니다. 이것이 대표적인 발산입니다. 원인은 Q 과소(모델 과신), 모델에 없는 오차(빠뜨린 바이어스 상태), 선형화 오차 등입니다. Q 에 여유를 주고, 모델링하지 않은 오차를 보상하는 항을 넣습니다.</p>
+  <h3>2. 공분산의 대칭성과 양정치성</h3>
+  <p>P 는 수학적으로 대칭이고 고유값이 모두 양수여야 합니다. 그런데 부동소수점 계산을 수만 번 반복하면 반올림 오차로 비대칭이 되거나 음의 분산이 나올 수 있습니다. 흔한 대책은 다음과 같습니다.</p>
+  <ul>
+    <li>갱신 뒤 P ← (P + Pᵀ)/2 로 대칭화</li>
+    <li>조셉(Joseph) 형식 P = (I − KH)P⁻(I − KH)ᵀ + KRKᵀ 사용 — 계산은 늘지만 수치적으로 안정</li>
+    <li>제곱근 · UD 분해 필터, 배정밀도 사용, 대각 성분 하한 설정</li>
+  </ul>
+  <h3>3. 측정 거부 — 혁신 검사</h3>
+  <p>센서가 순간적으로 튀거나(다중경로, 고장, 스푸핑) 잘못된 값을 주면 그대로 받아들이는 순간 추정이 망가집니다. 그래서 갱신 전에 혁신의 크기를 예상 분산과 비교합니다.</p>
+  <div class="eq c"><span class="row">ν = <i>z</i> − <i><b>H</b></i> <i>x̂</i><sup>−</sup> ,&nbsp;&nbsp; <i><b>S</b></i> = <i><b>H P</b></i><sup>−</sup><i><b>H</b></i><sup>T</sup> + <i><b>R</b></i></span><span class="row">ν<sup>T</sup> <i><b>S</b></i><sup>−1</sup> ν &lt; <span class="o">문턱값</span> 이면 사용, 아니면 거부<span class="lb">1차원이면 |ν| &lt; 3√S (3σ) 와 같은 뜻</span></span></div>
+  <p>앞 절 숫자 예에서 S = 400 + 100 = 500, √S ≈ 22.4 m 입니다. 3σ 문턱이면 혁신이 67 m 를 넘는 측정은 거부합니다. 30 m 는 통과합니다. 거부가 연속되면 센서 이상으로 판단해 그 센서를 배제하고, 상태 정보에 표시합니다(→ 장표 P18 상태감시).</p>
+  <h3>4. 시간 — 측정이 언제 잰 값인가</h3>
+  <p>측정이 필터에 도착할 때는 이미 과거 값입니다(장표 P05, P17). 지연을 무시하고 "지금" 측정으로 쓰면, 기동 중에는 지연 × 변화율만큼 오차가 들어갑니다. 측정에 붙은 타임태그로 그 시점의 예측과 비교하거나, 지연을 보상하는 방법을 씁니다(→ <a href="realtime.html">실시간 처리와 지터</a>).</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>칼만필터는 그냥 저역통과필터(평균 필터)와 무엇이 다른가요?</summary><div><p>저역통과필터는 게인이 고정이고 모델이 없습니다. 칼만필터는 (1) 운동 모델로 <b>예측</b>하므로 지연 없이 따라갈 수 있고, (2) 게인이 불확실성에 따라 <b>매 순간 바뀌며</b>, (3) 직접 재지 않는 상태(속도, 바이어스)까지 추정하고, (4) 자기 추정의 <b>불확실성(P)</b>을 함께 냅니다. 선형 시불변 문제에서 정상 상태가 되면 칼만필터도 결국 고정 게인 필터와 같아지는데, 그 고정 게인을 "최적"으로 정해 주는 방법이라고 볼 수도 있습니다.</p></div></details>
+  <details><summary>칼만필터가 "최적"이라는 것은 무슨 뜻인가요?</summary><div><p>모델이 선형이고 잡음이 가우시안이며 Q · R 을 정확히 알 때, 추정 오차의 분산을 가장 작게 하는 추정기라는 뜻입니다. 가우시안이 아니어도 "선형 추정기 중에서는" 최소 분산입니다. 반대로 모델 · Q · R 이 실제와 다르면 최적이 아니며, 그래서 튜닝과 검증이 중요합니다.</p></div></details>
+  <details><summary>상보필터(complementary filter)와는 어떤 관계인가요?</summary><div><p>상보필터는 "빠르지만 떠도는 센서"(자이로 적분)는 고역으로, "느리지만 장기적으로 정확한 센서"(가속도계 수평, GNSS)는 저역으로 거른 뒤 더하는 고정 게인 구조입니다. 칼만필터의 정상 상태가 바로 이런 상보 구조가 됩니다. 상보필터는 간단하고 검증이 쉬워 자세 기준 장치(AHRS) 등에 많이 쓰이고, 칼만필터는 게인을 상황에 맞게 바꾸고 바이어스까지 추정한다는 점이 다릅니다.</p></div></details>
+  <details><summary>비행제어 루프 안에 칼만필터를 직접 넣나요?</summary><div><p>보통은 항법장비(통합항법) 안에서 돌고, 비행제어는 그 출력(자세 · 속도 · 위치)과 유효성 정보를 받습니다. 비행제어 쪽에서 쓰는 추정기는 대개 더 단순한 상보필터나 관측기입니다. 필터 출력을 제어 루프에 쓸 때는 필터 지연 · 대역폭이 제어 루프의 위상 여유를 깎지 않는지, 필터가 리셋 · 측정 거부로 값이 튈 때 제어가 어떻게 반응하는지를 확인해야 합니다.</p></div></details>
+  <details><summary>Q 와 R 을 정하는 공식이 있나요?</summary><div><p>R 은 센서 데이터로 비교적 바로 구할 수 있습니다. Q 는 센서 오차 모델(랜덤워크 계수 등)에서 계산하는 부분과, 모델이 놓친 것을 덮는 여유분으로 나뉩니다. 최종적으로는 몬테카를로 시뮬레이션에서 "실제 오차가 ±σ 안에 기대만큼 들어오는지", 혁신이 예상 분산과 맞는지로 확인하며 맞춥니다. 시험 데이터로 Q · R 을 추정하는 적응 기법도 있지만 인증이 필요한 체계에서는 고정값을 선호합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function gpdf(x, m, s){ return Math.exp(-0.5 * (x - m) * (x - m) / (s * s)) / (s * Math.sqrt(2 * Math.PI)); }
+
+  /* ---- 그림 1 : 가우시안 곱 ---- */
+  (function(){
+    var svg = document.getElementById('kf-gauss'), sp = document.getElementById('kf-sp'), sr = document.getElementById('kf-sr');
+    var X0 = 50, X1 = 680, Y0 = 340, LO = 920, HI = 1100, SC = 3000;
+    function X(v){ return X0 + (v - LO) / (HI - LO) * (X1 - X0); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    for(var v = 940; v <= 1100; v += 20){ E('path', {d: 'M' + X(v) + ' ' + Y0 + ' v6', 'class': 'axis'}, svg); T(svg, X(v), Y0 + 26, String(v), 'tx-s mid'); }
+    T(svg, X1, Y0 + 50, '고도 [m]', 'tx-s end');
+    var aP = E('path', {style: 'fill:rgba(17,17,17,.08)'}, svg), lP = E('path', {'class': 'pl g'}, svg);
+    var aR = E('path', {'class': 'area-t'}, svg), lR = E('path', {'class': 'pl t'}, svg);
+    var aF = E('path', {'class': 'area-o'}, svg), lF = E('path', {'class': 'pl o'}, svg);
+    var mP = E('path', {'class': 'ln g d th'}, svg), mR = E('path', {'class': 'ln t d th'}, svg), mF = E('path', {'class': 'ln o d th'}, svg);
+    var RX = 720;
+    E('path', {d: 'M705 30 V380', 'class': 'ln s'}, svg);
+    var t1 = T(svg, RX, 60, '', 'tx-b tx-g'), t2 = T(svg, RX, 90, '', 'tx-b tx-t');
+    var t3 = T(svg, RX, 140, '', 'tx-l tx-o');
+    var t4 = T(svg, RX, 180, '', 'tx-b tx-o'), t5 = T(svg, RX, 210, '', 'tx-b tx-o');
+    T(svg, RX, 262, 'K = P / (P + R)', 'tx-m');
+    T(svg, RX, 296, 'x̂ = x⁻ + K (z − x⁻)', 'tx-m');
+    T(svg, RX, 332, '결과 σ 는 항상 둘보다 작다', 'tx-s');
+    function curve(m, s, cap){ var d = '', pts = []; for(var i = 0; i <= 200; i++){ var v = LO + (HI - LO) * i / 200, y = Y0 - Math.min(cap, gpdf(v, m, s) * SC); pts.push(X(v).toFixed(1) + ' ' + y.toFixed(1)); } return pts; }
+    DP.anim(svg, function(t){
+      var P = Math.pow(+sp.value, 2), R = Math.pow(+sr.value, 2), xp = 1000, z = 1030 + 22 * Math.sin(0.5 * t);
+      var K = P / (P + R), xf = xp + K * (z - xp), Pf = (1 - K) * P;
+      [[aP, lP, mP, xp, Math.sqrt(P)], [aR, lR, mR, z, Math.sqrt(R)], [aF, lF, mF, xf, Math.sqrt(Pf)]].forEach(function(c){
+        var pts = curve(c[3], c[4], 290);
+        c[1].setAttribute('d', 'M' + pts.join(' L'));
+        c[0].setAttribute('d', 'M' + X(LO) + ' ' + Y0 + ' L' + pts.join(' L') + ' L' + X(HI) + ' ' + Y0 + ' Z');
+        c[2].setAttribute('d', 'M' + X(c[3]).toFixed(1) + ' ' + Y0 + ' V' + (Y0 - Math.min(290, gpdf(c[3], c[3], c[4]) * SC)).toFixed(1));
+      });
+      t1.textContent = '예측 1000 m, σ ' + Math.sqrt(P).toFixed(0) + ' m';
+      t2.textContent = '측정 ' + z.toFixed(0) + ' m, σ ' + Math.sqrt(R).toFixed(0) + ' m';
+      t3.textContent = 'K = ' + K.toFixed(2);
+      t4.textContent = '결과 ' + xf.toFixed(1) + ' m';
+      t5.textContent = '결과 σ ' + Math.sqrt(Pf).toFixed(1) + ' m';
+    });
+  })();
+
+  /* ---- 그림 2 : 예측 – 갱신 단계 ---- */
+  (function(){
+    var fig = document.getElementById('kf-cycle'), svg = document.getElementById('kf-cycle-svg');
+    var X0 = 40, X1 = 600, Y0 = 260, SC = 2600;
+    function X(v){ return X0 + v / 100 * (X1 - X0); }
+    function dist(m, s, cls, st, at){
+      var pts = []; for(var i = 0; i <= 160; i++){ var v = i / 160 * 100, y = Y0 - gpdf(v, m, s) * SC; pts.push(X(v).toFixed(1) + ' ' + y.toFixed(1)); }
+      var g = E('g', at, svg);
+      E('path', {d: 'M' + X(0) + ' ' + Y0 + ' L' + pts.join(' L') + ' L' + X(100) + ' ' + Y0 + ' Z', style: st}, g);
+      E('path', {d: 'M' + pts.join(' L'), 'class': cls}, g);
+      return g;
+    }
+    var g1 = E('g', {'data-s-only': '1,2,3,4'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1, 'class': 'axis'}, g1);
+    T(g1, X1, Y0 + 26, '위치 →', 'tx-s end');
+    dist(22, 5, 'pl', 'fill:rgba(17,17,17,.10)', {'data-s-only': '1,2,3,4', 'data-s-dim': '2'});
+    T(svg, X(22), 80, 'x̂, P', 'tx-b mid', {'data-s-only': '1'});
+    var g2 = dist(52, 9, 'pl g', 'fill:rgba(17,17,17,.06)', {'data-s': '2', 'data-s-only': '2,3,4'});
+    E('path', {d: 'M' + X(25) + ' 150 H' + X(48), 'class': 'ln ar', 'data-s-only': '2'}, svg);
+    T(svg, X(36), 140, '이동 (F)', 'tx-s mid', {'data-s-only': '2'});
+    T(svg, X(52) + 40, 200, '넓어짐 (+Q)', 'tx-s', {'data-s-only': '2'});
+    T(svg, X(52), Y0 + 26, 'x̂⁻', 'tx-s mid', {'data-s-only': '2,3,4'});
+    dist(68, 6, 'pl t', 'fill:rgba(0,151,178,.12)', {'data-s-only': '3,4'});
+    T(svg, X(68), Y0 + 26, 'z', 'tx-s tx-t mid', {'data-s-only': '3,4'});
+    E('path', {d: 'M' + X(52) + ' ' + (Y0 + 42) + ' H' + X(68), 'class': 'ln o ar', 'data-s-only': '3'}, svg);
+    T(svg, X(60), Y0 + 66, '혁신 = z − Hx̂⁻', 'tx-s tx-o mid', {'data-s-only': '3'});
+    var Pp = 81, Rr = 36, Kk = Pp / (Pp + Rr), mf = 52 + Kk * 16, sf = Math.sqrt((1 - Kk) * Pp);
+    dist(mf, sf, 'pl o', 'fill:rgba(255,77,0,.16)', {'data-s-only': '4'});
+    T(svg, X(mf) - 24, 60, 'x̂, P (갱신)', 'tx-b tx-o end', {'data-s-only': '4'});
+    /* 5단계 : 톱니 */
+    var g5 = E('g', {'data-s-only': '5'}, svg);
+    var PX0 = 60, PX1 = 600, PY0 = 360, PH = 280;
+    E('path', {d: 'M' + PX0 + ' ' + PY0 + ' H' + PX1 + ' M' + PX0 + ' ' + PY0 + ' V' + (PY0 - PH), 'class': 'axis'}, g5);
+    T(g5, PX0 + 8, PY0 - PH + 4, 'P (불확실성)', 'tx-s');
+    T(g5, PX1, PY0 + 26, '시간 →', 'tx-s end');
+    var P = 1.0, q = 0.08, r = 0.25, pts = [], x = PX0, dx = 18;
+    pts.push([x, P]);
+    for(var k = 0; k < 29; k++){
+      var gap = (k >= 19 && k < 25);
+      var Pn = P + q; x += dx; pts.push([x, Pn]); P = Pn;
+      if(!gap){ P = P * r / (P + r); pts.push([x, P]); }
+    }
+    E('path', {d: 'M' + pts.map(function(p){ return p[0].toFixed(1) + ' ' + (PY0 - p[1] * 220).toFixed(1); }).join(' L'), 'class': 'pl o'}, g5);
+    E('rect', {x: PX0 + 19 * dx + 2, y: PY0 - PH, width: 6 * dx - 4, height: PH, style: 'fill:rgba(17,17,17,.06)'}, g5);
+    T(g5, PX0 + 22 * dx, PY0 - PH + 24, '측정 끊김', 'tx-s mid');
+    T(g5, PX0 + 4 * dx, PY0 - 240, '처음엔 크게 줄고', 'tx-s');
+    T(g5, PX0 + 9 * dx, PY0 - 100, '정상 상태: 예측↑ 갱신↓ 반복', 'tx-s tx-o');
+    /* 오른쪽 식 */
+    var RX = 640;
+    E('path', {d: 'M625 30 V400', 'class': 'ln s'}, svg);
+    var eqs = [
+      ['1', [['지금 추정', 'tx-b'], ['상태 x̂', 'tx-m'], ['공분산 P', 'tx-m'], ['(분포의 중심과 폭)', 'tx-s']]],
+      ['2', [['예측 (시간 갱신)', 'tx-b'], ['x̂⁻ = F x̂ + B u', 'tx-m'], ['P⁻ = F P Fᵀ + Q', 'tx-m'], ['→ 이동하고 넓어진다', 'tx-s']]],
+      ['3', [['측정 도착', 'tx-b tx-t'], ['z (불확실성 R)', 'tx-m'], ['혁신 ν = z − H x̂⁻', 'tx-m'], ['S = H P⁻ Hᵀ + R', 'tx-m']]],
+      ['4', [['갱신 (측정 갱신)', 'tx-b tx-o'], ['K = P⁻ Hᵀ S⁻¹', 'tx-m'], ['x̂ = x̂⁻ + K ν', 'tx-m'], ['P = (I − K H) P⁻', 'tx-m'], ['→ 좁아진다', 'tx-s']]],
+      ['5', [['반복', 'tx-b'], ['P 는 톱니 모양으로', 'tx-s'], ['정상 상태에 수렴', 'tx-s'], ['측정이 없으면 계속 증가', 'tx-s tx-o']]]
+    ];
+    eqs.forEach(function(s){ var g = E('g', {'data-s-only': s[0]}, svg); s[1].forEach(function(l, k){ T(g, RX, 80 + k * 46, l[0], l[1]); }); });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 3 : 실시간 시뮬레이션 ---- */
+  (function(){
+    var svg = document.getElementById('kf-sim'), qs = document.getElementById('kf-q'), rs = document.getElementById('kf-r'), gap = document.getElementById('kf-gap'), qo = document.getElementById('kf-qo');
+    var X0 = 60, X1 = 720, Y0 = 400, Y1 = 30, LO = 900, HI = 1100, WIN = 30, DT = 0.1, SIGMA = 8;
+    function Y(v){ return Y0 - (v - LO) / (HI - LO) * (Y0 - Y1); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1 + ' M' + X0 + ' ' + Y0 + ' V' + Y1, 'class': 'axis'}, svg);
+    for(var v = 900; v <= 1100; v += 50){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 8, Y(v) + 5, String(v), 'tx-s end'); }
+    T(svg, X0 + 6, Y1 + 14, '고도 [m]', 'tx-s');
+    T(svg, X1, Y0 + 26, '← 30 초 →', 'tx-s end');
+    var band = E('path', {'class': 'area-o'}, svg);
+    var dots = E('g', {}, svg), dl = [];
+    for(var k = 0; k < WIN / DT; k++) dl.push(E('circle', {r: 2.4, 'class': 'dot t', style: 'opacity:0'}, dots));
+    var pt = E('path', {'class': 'pl'}, svg), pe = E('path', {'class': 'pl o'}, svg);
+    var gapR = E('g', {}, svg);
+    var RX = 750;
+    E('path', {d: 'M735 30 V420', 'class': 'ln s'}, svg);
+    E('path', {d: 'M' + RX + ' 52 h30', 'class': 'pl'}, svg); T(svg, RX + 40, 58, '참값', 'tx-s');
+    E('circle', {cx: RX + 15, cy: 82, r: 4, 'class': 'dot t'}, svg); T(svg, RX + 40, 88, '측정 (σ 8 m)', 'tx-s');
+    E('path', {d: 'M' + RX + ' 112 h30', 'class': 'pl o'}, svg); T(svg, RX + 40, 118, '추정 ± σ', 'tx-s');
+    var tK = T(svg, RX, 172, '', 'tx-l tx-o');
+    var tS = T(svg, RX, 204, '', 'tx-b');
+    T(svg, RX, 252, '최근 30 초 RMS 오차', 'tx-s');
+    var tM = T(svg, RX, 282, '', 'tx-b tx-t'), tE = T(svg, RX, 312, '', 'tx-b tx-o');
+    var tIn = T(svg, RX, 352, '', 'tx-s'), tSt = T(svg, RX, 388, '', 'tx-s tx-o');
+    var seed = 5; function rnd(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    function gauss(){ var u = rnd() || 1e-9, w = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); }
+    function truth(t){ return 1000 + 55 * Math.sin(0.21 * t) + 22 * Math.sin(0.57 * t + 1) + (Math.floor(t / 23) % 2 ? 18 : -18) * Math.min(1, ((t % 23)) / 3); }
+    var st, hist, simT, inside;
+    function reset(){ st = {x: [truth(0), 0], P: [[400, 0], [0, 100]]}; hist = []; simT = 0; }
+    reset();
+    function step(){
+      simT += DT;
+      var q = Math.pow(10, +qs.value), R = Math.pow(+rs.value, 2);
+      var x = st.x, P = st.P;
+      var xp = [x[0] + DT * x[1], x[1]];
+      var q11 = q * DT * DT * DT / 3, q12 = q * DT * DT / 2, q22 = q * DT;
+      var P11 = P[0][0] + 2 * DT * P[0][1] + DT * DT * P[1][1] + q11, P12 = P[0][1] + DT * P[1][1] + q12, P22 = P[1][1] + q22;
+      var tr = truth(simT), z = tr + SIGMA * gauss(), has = !gap.checked;
+      if(has){
+        var S = P11 + R, K1 = P11 / S, K2 = P12 / S, nu = z - xp[0];
+        xp = [xp[0] + K1 * nu, xp[1] + K2 * nu];
+        var n11 = (1 - K1) * P11, n12 = (1 - K1) * P12, n22 = P22 - K2 * P12;
+        P11 = n11; P12 = n12; P22 = n22;
+        st.K = K1;
+      }
+      st.x = xp; st.P = [[P11, P12], [P12, P22]];
+      hist.push({t: simT, tr: tr, z: has ? z : null, x: xp[0], s: Math.sqrt(Math.max(0, P11))});
+      while(hist.length && simT - hist[0].t > WIN) hist.shift();
+    }
+    qs.addEventListener('input', function(){ qo.textContent = Math.pow(10, +qs.value).toPrecision(2); });
+    qo.textContent = Math.pow(10, +qs.value).toPrecision(2);
+    var acc = 0;
+    DP.anim(svg, function(t, dt){
+      if(t === 0){ reset(); acc = 0; }
+      acc += dt * 3;
+      var n = 0; while(acc >= DT && n < 20){ acc -= DT; step(); n++; }
+      if(!hist.length) return;
+      var tEnd = Math.max(WIN, simT);
+      function XX(tt){ return X1 - (tEnd - tt) / WIN * (X1 - X0); }
+      var dT = '', dE = '', up = [], lo = [], se = 0, sm = 0, nm = 0, ins = 0;
+      hist.forEach(function(h, i){
+        var xx = XX(h.t).toFixed(1);
+        dT += (i ? ' L' : 'M') + xx + ' ' + Y(h.tr).toFixed(1);
+        dE += (i ? ' L' : 'M') + xx + ' ' + Y(h.x).toFixed(1);
+        up.push(xx + ' ' + Y(Math.min(HI, h.x + h.s)).toFixed(1)); lo.push(xx + ' ' + Y(Math.max(LO, h.x - h.s)).toFixed(1));
+        se += (h.x - h.tr) * (h.x - h.tr); if(Math.abs(h.x - h.tr) <= h.s) ins++;
+        if(h.z !== null){ sm += (h.z - h.tr) * (h.z - h.tr); nm++; }
+      });
+      pt.setAttribute('d', dT); pe.setAttribute('d', dE);
+      band.setAttribute('d', 'M' + up.join(' L') + ' L' + lo.reverse().join(' L') + ' Z');
+      var off = dl.length - hist.length;
+      dl.forEach(function(c, i){ var h = hist[i - off]; if(!h || h.z === null || h.z < LO || h.z > HI){ c.style.opacity = 0; return; } c.setAttribute('cx', XX(h.t)); c.setAttribute('cy', Y(h.z)); c.style.opacity = 0.75; });
+      var last = hist[hist.length - 1];
+      tK.textContent = gap.checked ? 'K = — (측정 없음)' : 'K = ' + (st.K || 0).toFixed(3);
+      tS.textContent = '필터의 σ = ' + last.s.toFixed(1) + ' m';
+      tM.textContent = '측정 ' + (nm ? Math.sqrt(sm / nm).toFixed(1) + ' m' : '—');
+      tE.textContent = '추정 ' + Math.sqrt(se / hist.length).toFixed(1) + ' m';
+      tIn.textContent = '±σ 안에 든 비율 ' + Math.round(100 * ins / hist.length) + ' %';
+      var ratio = Math.sqrt(se / hist.length) / (last.s || 1);
+      tSt.textContent = ratio > 2.2 ? '필터가 자신을 과신 (σ 가 실제보다 작음)' : (ratio < 0.45 ? '필터가 지나치게 겸손' : '');
+    });
+  })();
+
+  /* ---- 그림 4 : 관측 가능성 ---- */
+  (function(){
+    var svg = document.getElementById('kf-obs');
+    var X0 = 70, X1 = 700, Y0 = 350, Y1 = 40, TM = 30, SM = 55;
+    function X(t){ return X0 + t / TM * (X1 - X0); }
+    function Y(s){ return Y0 - s / SM * (Y0 - Y1); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1 + ' M' + X0 + ' ' + Y0 + ' V' + Y1, 'class': 'axis'}, svg);
+    for(var s = 0; s <= 50; s += 10){ E('path', {d: 'M' + X0 + ' ' + Y(s) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 8, Y(s) + 5, s + ' m', 'tx-s end'); }
+    for(var t = 0; t <= 30; t += 5){ E('path', {d: 'M' + X(t) + ' ' + Y0 + ' v6', 'class': 'axis'}, svg); T(svg, X(t), Y0 + 24, t + ' s', 'tx-s mid'); }
+    E('rect', {x: X(15), y: Y1, width: X(30) - X(15), height: Y0 - Y1, style: 'fill:rgba(0,151,178,.06)'}, svg);
+    T(svg, X(15) + 8, Y1 + 18, 'GNSS 고도 추가', 'tx-s tx-t');
+    T(svg, X(0) + 8, Y1 + 18, '기압고도계만', 'tx-s');
+    /* 공분산 계산 (결정론적) */
+    var P = [[2500, 0], [0, 900]], dt = 0.1, qh = 2, qb = 0.01, Rb = 9, Rg = 100, ser = [[0, 50, 30, Math.sqrt(3400)]];
+    for(var k = 1; k <= TM / dt; k++){
+      var tt = k * dt;
+      if(k > 1){ P = [[P[0][0] + qh * dt, P[0][1]], [P[1][0], P[1][1] + qb * dt]]; }
+      function upd(H, R){
+        var PH = [P[0][0] * H[0] + P[0][1] * H[1], P[1][0] * H[0] + P[1][1] * H[1]];
+        var S = H[0] * PH[0] + H[1] * PH[1] + R, K = [PH[0] / S, PH[1] / S];
+        P = [[P[0][0] - K[0] * PH[0], P[0][1] - K[0] * PH[1]], [P[1][0] - K[1] * PH[0], P[1][1] - K[1] * PH[1]]];
+      }
+      upd([1, 1], Rb);
+      if(tt >= 15 && k % 10 === 0) upd([1, 0], Rg);
+      ser.push([tt, Math.sqrt(P[0][0]), Math.sqrt(P[1][1]), Math.sqrt(Math.max(0, P[0][0] + P[1][1] + 2 * P[0][1]))]);
+    }
+    var ph = E('path', {'class': 'pl o', style: 'stroke-width:7;opacity:.55'}, svg), pb = E('path', {'class': 'pl t'}, svg), ps = E('path', {'class': 'pl g', style: 'stroke:var(--ink)'}, svg);
+    var cur = E('path', {'class': 'ln g d th'}, svg);
+    var RX = 730;
+    E('path', {d: 'M' + RX + ' 70 h30', 'class': 'pl o'}, svg); T(svg, RX + 40, 76, '고도 h 의 σ', 'tx-s');
+    E('path', {d: 'M' + RX + ' 100 h30', 'class': 'pl t'}, svg); T(svg, RX + 40, 106, '바이어스 b 의 σ', 'tx-s');
+    E('path', {d: 'M' + RX + ' 130 h30', 'class': 'pl g', style: 'stroke:var(--ink)'}, svg); T(svg, RX + 40, 136, '합 h + b 의 σ', 'tx-s');
+    var vh = T(svg, RX, 190, '', 'tx-b tx-o'), vb = T(svg, RX, 220, '', 'tx-b tx-t'), vs = T(svg, RX, 250, '', 'tx-b');
+    var msg = T(svg, RX, 300, '', 'tx-s'), msg2 = T(svg, RX, 324, '', 'tx-s');
+    DP.anim(svg, function(t){
+      var tt = (t * 2.5) % (TM + 6), n = Math.min(ser.length - 1, Math.round(Math.min(TM, tt) / 0.1));
+      function pl(idx){ var d = ''; for(var i = 0; i <= n; i++) d += (i ? ' L' : 'M') + X(ser[i][0]).toFixed(1) + ' ' + Y(Math.min(SM, ser[i][idx])).toFixed(1); return d; }
+      ph.setAttribute('d', pl(1)); pb.setAttribute('d', pl(2)); ps.setAttribute('d', pl(3));
+      cur.setAttribute('d', 'M' + X(ser[n][0]) + ' ' + Y1 + ' V' + Y0);
+      vh.textContent = 'σ_h = ' + ser[n][1].toFixed(1) + ' m';
+      vb.textContent = 'σ_b = ' + ser[n][2].toFixed(1) + ' m';
+      vs.textContent = 'σ_(h+b) = ' + ser[n][3].toFixed(1) + ' m';
+      var gnss = ser[n][0] >= 15;
+      msg.textContent = gnss ? '다른 측정이 들어오자' : '합은 알지만 각각은 모른다';
+      msg2.textContent = gnss ? 'h 와 b 가 구별된다 → 둘 다 감소' : '→ h, b 는 관측 불가능';
+    });
+  })();
+})();
+</script>
+</body>
+</html>

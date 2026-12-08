@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>MILS · SILS · PILS · HILS 상세 — 비행제어 개론 심화</title>
+<meta name="description" content="X-in-the-Loop 검증 단계의 목적과 차이, back-to-back 비교, HILS 실시간 조건과 인터페이스">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="xils" data-rel="simulation,realtime,fault-injection,dev-standards">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>MILS · SILS · PILS · HILS 상세</h1>
+  <p class="lead">네 가지 검증환경은 이름이 비슷하지만 묻는 질문이 다릅니다. 핵심은 하나 — <b>무엇을 실물로 넣고, 무엇을 모델로 남겨 두는가</b>입니다. 한 단계씩 실물이 늘어날 때마다 새로운 종류의 문제가 보이고, 대신 비용과 준비가 커집니다. 이 페이지는 각 단계가 무엇을 확인하는지, 단계 사이를 어떻게 비교하는지(back-to-back), 그리고 HILS 에서 왜 <b>시간</b>이 가장 중요한지를 그림으로 설명합니다.</p>
+</header>
+
+<section id="xl-concept">
+  <h2 data-short="X-in-the-Loop 개념">X-in-the-Loop — 고리 안에 무엇을 넣는가</h2>
+  <p>비행제어는 폐루프입니다. 제어기가 명령을 내면 항공기가 움직이고, 센서가 그 움직임을 재서 다시 제어기로 돌려줍니다. 검증할 때도 이 <b>고리(loop)를 닫은 채로</b> 시험해야 의미가 있습니다. 제어기만 떼어 내 입력 하나 넣고 출력 하나 보는 것으로는 안정성도, 고장 시 거동도 알 수 없기 때문입니다.</p>
+  <p>그래서 고리의 한쪽(항공기 · 센서 · 작동기)은 모델로 두고, 다른 한쪽(제어기)을 점점 실물에 가깝게 바꿔 끼웁니다. "X-in-the-Loop" 의 X 자리에 무엇이 들어가느냐가 단계 이름이 됩니다.</p>
+  <figure class="fig" data-stepper id="xl-fig-steps">
+    <svg viewBox="0 0 1000 400" role="img" aria-label="X-in-the-Loop 네 단계에서 실물과 모델의 구성">
+      <!-- 제목 -->
+      <text class="tx-l" x="50" y="44" data-s-only="1">MILS — 모델 + 모델</text>
+      <text class="tx-l" x="50" y="44" data-s-only="2">SILS — 실행 코드 + 모델</text>
+      <text class="tx-l" x="50" y="44" data-s-only="3">PILS — 타깃 프로세서의 코드 + 모델</text>
+      <text class="tx-l" x="50" y="44" data-s-only="4">HILS — 실제 하드웨어 + 실시간 모델</text>
+      <!-- 제어기 쪽 -->
+      <g data-s-only="1"><rect class="bx d" x="50" y="90" width="330" height="150" rx="6"/><text class="tx-l mid" x="215" y="155">제어법칙 모델</text><text class="tx-s mid" x="215" y="185">블록선도 · 수식 · 배정밀도</text></g>
+      <g data-s-only="2"><rect class="bx t" x="50" y="90" width="330" height="150" rx="6"/><text class="tx-l mid" x="215" y="155">실행 코드 (C 등)</text><text class="tx-s mid" x="215" y="185">생성 · 작성 코드를 PC 에서 컴파일</text></g>
+      <g data-s-only="3"><rect class="bx t" x="50" y="90" width="330" height="150" rx="6"/><rect class="bx" x="110" y="168" width="210" height="50" rx="4"/><text class="tx-l mid" x="215" y="140">실행 코드</text><text class="tx-b mid" x="215" y="199">타깃 · 대표 프로세서</text></g>
+      <g data-s-only="4"><rect class="bx o" x="50" y="90" width="330" height="150" rx="6" style="stroke-width:3.5"/><text class="tx-l mid" x="215" y="155">실제 FLCC</text><text class="tx-s mid" x="215" y="185">시험 대상 하드웨어 + 탑재 SW</text></g>
+      <text class="tx-s mid" x="215" y="268" data-s-only="1,2">실행: PC · 시뮬레이션 도구</text>
+      <text class="tx-s mid" x="215" y="268" data-s-only="3">실행: 타깃 보드 (PC 와 통신)</text>
+      <text class="tx-s mid tx-o" x="215" y="268" data-s-only="4">실물 — 전기 신호로 연결</text>
+      <!-- 플랜트 쪽 -->
+      <rect class="bx d" x="620" y="90" width="330" height="150" rx="6"/>
+      <text class="tx-l mid" x="785" y="155">플랜트 모델</text>
+      <text class="tx-s mid" x="785" y="185">항공기 6-DOF · 센서 · 작동기</text>
+      <text class="tx-s mid" x="785" y="268" data-s-only="1,2,3">같은 모델 · 비실시간이어도 됨</text>
+      <text class="tx-s mid tx-o" x="785" y="268" data-s-only="4">실시간 시뮬레이터 · 고정 스텝</text>
+      <!-- 연결 -->
+      <path class="ln ar" d="M380 130 H616"/>
+      <path class="ln ar" d="M620 210 H384"/>
+      <text class="tx-s mid" x="500" y="104">조종면 명령</text>
+      <text class="tx-s mid" x="500" y="252">센서 데이터</text>
+      <g data-s-only="4"><rect class="bx o" x="462" y="114" width="76" height="32" rx="3"/><text class="tx-s mid" x="500" y="136">I/O</text><rect class="bx o" x="462" y="194" width="76" height="32" rx="3"/><text class="tx-s mid" x="500" y="216">I/O</text></g>
+      <!-- 아래 설명 -->
+      <path class="ln s" d="M50 296 H950"/>
+      <text class="tx-b" x="50" y="330" data-s-only="1">실물: 없음 — 모두 모델. 알고리즘이 맞는지만 본다.</text>
+      <text class="tx-b" x="50" y="330" data-s-only="2">실물: 없음 — 다만 제어법칙이 "코드"가 되었다. 변환이 맞는지 본다.</text>
+      <text class="tx-b" x="50" y="330" data-s-only="3">실물: 프로세서 — 진짜 컴파일러 · 진짜 CPU 로 같은 결과가 나오는지 본다.</text>
+      <text class="tx-b" x="50" y="330" data-s-only="4">실물: 하드웨어 · 탑재 SW · 전기 I/O — 그리고 시간이 진짜가 된다.</text>
+      <rect class="bx d" x="50" y="354" width="36" height="22"/><text class="tx-s" x="96" y="371">모델</text>
+      <rect class="bx t" x="170" y="354" width="36" height="22"/><text class="tx-s" x="216" y="371">소프트웨어 실행물</text>
+      <rect class="bx o" x="380" y="354" width="36" height="22"/><text class="tx-s" x="426" y="371">실물 하드웨어</text>
+    </svg>
+    <ol class="st-src">
+      <li data-label="MILS"><b>Model-in-the-Loop.</b> 제어법칙도 모델, 항공기도 모델입니다. 둘 다 PC 의 시뮬레이션 도구 안에서 돌고, 실시간일 필요가 없습니다(빨리 돌려도, 멈춰 놓고 봐도 됩니다).</li>
+      <li data-label="SILS"><b>Software-in-the-Loop.</b> 제어법칙 모델 자리에 실제로 탑재할 코드(자동 생성 또는 직접 작성)를 넣습니다. 플랜트 모델은 MILS 와 같은 것을 씁니다 — 그래야 차이가 코드 때문인지 알 수 있습니다.</li>
+      <li data-label="PILS"><b>Processor-in-the-Loop.</b> 같은 코드를 타깃 컴파일러로 빌드해 실제(또는 대표) 프로세서에서 돌립니다. 플랜트 모델은 PC 에 있고, 매 스텝 값을 주고받습니다. 보통 아직 실시간이 아닙니다.</li>
+      <li data-label="HILS"><b>Hardware-in-the-Loop.</b> 시험 대상 하드웨어(이 강의에서는 FLCC)가 실제 전기 신호로 실시간 시뮬레이터와 연결됩니다. 하드웨어는 실제 시간으로 돌기 때문에 모델도 벽시계에 맞춰 돌아야 합니다. HILS 의 대상이 반드시 FLCC 일 필요는 없습니다 — 작동기 제어기, 항법장치처럼 시험 대상 하드웨어면 무엇이든 됩니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 같은 고리, 바뀌는 한쪽. 단계 버튼으로 MILS → HILS 를 넘겨 보세요. 왼쪽(제어기)만 실물에 가까워지고, 오른쪽(가상 항공기)은 끝까지 모델입니다.</figcaption>
+  </figure>
+  <div class="key">각 단계는 바로 앞 단계와 <em>딱 한 가지만 다르게</em> 구성합니다. 그래야 결과가 달라졌을 때 원인이 그 한 가지라고 말할 수 있습니다.</div>
+</section>
+
+<section id="xl-compare">
+  <h2 data-short="단계별 비교">단계별 비교 — 대상 · 환경 · 시간 · 찾는 문제 · 비용</h2>
+  <p>장표 P37 의 표를 조금 더 자세히 펼치면 다음과 같습니다. 단계 이름과 경계는 조직 · 사업마다 다르게 쓰기도 합니다. 중요한 것은 이름이 아니라 <b>각 칸에 무엇이 실물인가</b>입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>시험 대상</th><th>실행 환경</th><th>실시간</th><th>주로 찾는 문제</th><th>비용 · 준비</th></tr></thead>
+    <tbody>
+      <tr><th>MILS</th><td>제어법칙 모델</td><td>PC 시뮬레이션 도구</td><td>아니오</td><td>알고리즘 · 제어 구조 · 게인 · 모드 전환 논리 · 요구 해석 오류</td><td>가장 낮음 · 하루에 수천 번 실행 가능</td></tr>
+      <tr><th>SILS</th><td>실행 코드</td><td>PC (호스트 컴파일러)</td><td>아니오</td><td>코드 변환 · 자료형 · 정밀도 · 초기화 · 실행 순서 · 모델–코드 불일치</td><td>낮음 · 모델 시험을 그대로 재사용</td></tr>
+      <tr><th>PILS</th><td>코드 + 타깃 프로세서</td><td>타깃 · 대표 보드 + PC</td><td>보통 아니오</td><td>컴파일러 · 최적화 · 부동소수점 구현 차이 · 실행시간 · 스택 · 메모리</td><td>중간 · 보드와 디버그 연결 필요</td></tr>
+      <tr class="hot"><th>HILS</th><td>실제 하드웨어 + 탑재 SW</td><td>실시간 시뮬레이터 + I/O</td><td>예 (필수)</td><td>I/O · 통신 · 타이밍 · 하드웨어 연동 · 고장관리 · 실제 지연</td><td>높음 · 전용 설비 · 형상관리</td></tr>
+    </tbody>
+  </table></div>
+  <p>아래로 갈수록 실제에 가까워지지만, 한 번 시험하는 데 드는 시간과 비용이 커지고 문제가 생겼을 때 원인을 좁히기도 어려워집니다. 그래서 <b>앞 단계에서 찾을 수 있는 문제는 앞 단계에서 다 찾고</b> 넘어가는 것이 원칙입니다. HILS 에서 게인 오류를 발견하는 것은 비싼 실수입니다.</p>
+  <div class="tip"><span class="h">같은 시나리오를 재사용</span><p>잘 짜인 검증환경은 MILS 에서 만든 시험 시나리오(초기조건 · 명령 · 외란 · 판정 기준)를 SILS · PILS · HILS 에서 <b>그대로</b> 다시 돌릴 수 있게 만듭니다. 시나리오가 같아야 단계 사이 결과를 비교할 수 있습니다.</p></div>
+</section>
+
+<section id="xl-mils">
+  <h2 data-short="MILS">MILS — 알고리즘이 맞는가</h2>
+  <p>MILS 는 Simulink 같은 블록선도 도구나 수식 기반 도구 안에서 제어법칙 모델과 플랜트 모델을 연결해 돌립니다. 계산은 보통 <b>배정밀도</b>(double, 유효숫자 약 16자리)로 하므로 수치 오차는 사실상 없다고 봅니다. 그래서 MILS 결과는 이후 단계의 <b>기준(reference)</b>이 됩니다.</p>
+  <ul>
+    <li><b>무엇을 보나</b>: 명령 추종, 안정성 여유, 외란 응답, 게인 스케줄 전 범위의 거동, 모드 전환 논리, 제한기 동작.</li>
+    <li><b>장점</b>: 실시간이 아니므로 빠르게(또는 아주 느리게) 돌릴 수 있고, 내부 신호를 전부 볼 수 있습니다. 몬테카를로처럼 수천 번 돌리는 해석도 여기서 합니다.</li>
+    <li><b>한계</b>: 모델은 "의도"입니다. 이 의도가 코드와 하드웨어로 그대로 옮겨졌는지는 MILS 가 말해 주지 않습니다. 또 플랜트 모델이 틀리면 MILS 결과도 같이 틀립니다(→ <a href="simulation.html">비행 시뮬레이션 모델</a>).</li>
+  </ul>
+  <p>모델 기반 개발에서는 MILS 시험 자체가 요구사항 검증 증거의 일부가 되기도 합니다. 이 경우 모델도 형상관리 대상이며, 모델이 요구사항을 정확히 반영했는지 검토가 필요합니다(→ <a href="dev-standards.html">개발 표준과 V-모델</a>).</p>
+</section>
+
+<section id="xl-sils">
+  <h2 data-short="SILS · back-to-back">SILS — 모델과 코드가 같은가 (back-to-back 비교)</h2>
+  <p>SILS 는 모델에서 생성했거나 손으로 작성한 <b>C 코드</b>를 PC 에서 컴파일해 같은 플랜트 모델과 연결합니다. 모든 사업이 자동 코드 생성을 쓰는 것은 아니지만, 어느 쪽이든 질문은 같습니다. <b>"모델과 코드가 같은 입력에 같은 출력을 내는가?"</b></p>
+  <h3>모델과 코드가 달라지는 이유</h3>
+  <ul>
+    <li><b>자료형</b>: 탑재 코드는 메모리 · 속도 때문에 단정밀도(float, 유효숫자 약 7자리)나 고정소수점(정수에 비례계수를 곱해 실수를 표현)을 쓰기도 합니다.</li>
+    <li><b>고정소수점의 함정</b>: 분해능(LSB)보다 작은 값은 사라집니다. 적분기에 매 스텝 아주 작은 값을 더하면 반올림으로 0 이 되어 <b>적분이 멈출 수</b> 있습니다. 반대로 범위를 넘으면 넘침(overflow)이 생깁니다.</li>
+    <li><b>실행 순서 · 초기화</b>: 블록 실행 순서, 지연 블록의 초기값, 상태 변수 리셋 시점이 다르면 첫 몇 스텝 또는 모드 전환 순간에 차이가 납니다.</li>
+    <li><b>구현 누락 · 오해석</b>: 포화, 속도 제한, 적분 제한(안티와인드업) 같은 비선형 요소를 빠뜨리거나 다르게 구현한 경우 — 평소에는 같다가 큰 명령에서만 갈라집니다.</li>
+  </ul>
+  <h3>back-to-back 비교</h3>
+  <p>같은 시나리오를 MILS 와 SILS 에서 각각 돌리고, 출력 신호를 시간마다 빼서 <b>차이</b>를 봅니다. 차이가 미리 정한 <b>허용 기준</b>(허용 띠) 안에 있으면 합격입니다. 허용 기준은 "0" 이 될 수 없습니다 — 단정밀도만 써도 반올림 차이가 있기 때문입니다. 보통 자료형의 분해능과 신호의 크기를 보고 절대값 · 상대값 기준을 함께 정합니다.</p>
+  <div class="eq c"><span class="row">| <i>y</i><sub>SILS</sub>(<i>t<sub>k</sub></i>) − <i>y</i><sub>MILS</sub>(<i>t<sub>k</sub></i>) | ≤ <i>ε</i><sub>abs</sub> + <i>ε</i><sub>rel</sub> · | <i>y</i><sub>MILS</sub>(<i>t<sub>k</sub></i>) |<span class="lb">모든 시점 k, 모든 비교 신호</span></span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 450" id="xl-b2b" role="img" aria-label="MILS 와 SILS 응답, 차이와 허용 띠 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>SILS 구현 <select id="xl-b2b-kind">
+        <option value="f32">단정밀도(float32) 변환</option>
+        <option value="fix">고정소수점 — 분해능 충분 (LSB 2⁻¹²)</option>
+        <option value="fixlo">고정소수점 — 분해능 부족 (LSB 2⁻⁷)</option>
+        <option value="lag" selected>입력 처리 순서 차이 (1 스텝 지연)</option>
+        <option value="nowind">결함: 적분 제한(안티와인드업) 누락</option>
+      </select></label>
+      <label>허용 띠 ± <input type="range" id="xl-b2b-tol" min="0.002" max="0.03" step="0.001" value="0.01" data-out="#xl-b2b-tolo" data-fmt="3"><output id="xl-b2b-tolo"></output></label>
+    </div>
+    <figcaption><b>그림 2.</b> 위: 같은 고도 명령(계단)에 대한 MILS 출력(굵은 회색)과 SILS 출력(주황). 아래: 둘의 차이(검정)와 허용 띠(청록). 단정밀도 변환은 차이가 10⁻⁷ 수준이라 0 처럼 보입니다. 1 스텝 지연은 띠 근처까지 — 띠를 좁히면 불합격이 됩니다. 분해능 부족과 적분 제한 누락은 겉보기 응답도 다르고 띠를 크게 벗어납니다. 교육용 단순 모델.</figcaption>
+  </figure>
+  <div class="warn"><span class="h">겉으로 같아 보여도</span><p>위 그래프에서 두 곡선이 겹쳐 보여도 아래 차이 그래프는 다른 이야기를 할 수 있습니다. 반드시 <b>차이 신호를 따로</b> 그리고, 기준을 넘은 시점과 신호 이름을 자동으로 보고하게 만듭니다. 또 계단 하나로는 부족합니다 — 포화 · 제한이 걸리는 큰 명령, 모드 전환, 초기화 직후처럼 <b>비선형 요소가 깨어나는 시나리오</b>를 꼭 넣어야 적분 제한 누락 같은 결함이 드러납니다.</p></div>
+  <p>SILS 의 한계는 분명합니다. PC 의 컴파일러 · CPU 는 타깃과 다르므로 같은 코드라도 타깃에서는 결과가 미세하게 다를 수 있고, 실행시간은 전혀 대표하지 못합니다. 물리 I/O 도 아직 없습니다.</p>
+</section>
+
+<section id="xl-pils">
+  <h2 data-short="PILS">PILS — 타깃 프로세서에서도 같은가, 시간 안에 끝나는가</h2>
+  <p>PILS 는 코드를 <b>타깃 컴파일러로 빌드</b>해 실제 프로세서(또는 같은 계열의 평가 보드)에서 실행합니다. 플랜트 모델은 PC 에 두고, 디버그 포트나 통신 링크로 매 스텝 입력을 보내고 출력을 받습니다. 한 스텝씩 맞춰 주고받는 방식(lock-step)이라 대개 실시간이 아닙니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">질문 1</span><h4>수치 동등성</h4><p>SILS 와 PILS 의 출력을 back-to-back 으로 비교합니다. 차이의 원인: 컴파일러 최적화가 연산 순서를 바꿈, 곱셈-덧셈 결합(FMA) 명령, 라이브러리 함수(sin, sqrt)의 구현 차이, 정수 나눗셈 · 시프트의 부호 처리, 바이트 순서(엔디언).</p></div>
+    <div class="card t"><span class="no">질문 2</span><h4>실행시간 · 자원</h4><p>한 프레임 계산이 타깃에서 몇 ms 걸리는지 잽니다. 가장 오래 걸리는 경로(모드 전환, 고장 처리, 초기화)가 프레임 예산 안에 드는지, 스택 · 메모리 사용량이 한도 안인지 확인합니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 360" id="xl-pils-svg" role="img" aria-label="프레임별 실행시간 막대와 프레임 예산"></svg>
+    <figcaption><b>그림 3.</b> PILS 에서 잰 프레임별 실행시간(교육용 예). 회색은 같은 코드를 PC(SILS)에서 잰 값 — 훨씬 짧아서 타깃 시간을 대표하지 못합니다. 주황 막대는 모드 전환 프레임처럼 평소보다 긴 경로. 측정 최댓값만 보지 말고 최악 실행시간(WCET) 분석값과 프레임 예산 사이 여유를 확인합니다.</figcaption>
+  </figure>
+  <p>여기서 잰 실행시간은 HILS 와 실제 탑재 상태의 시간 예산(타이밍 예산)의 근거가 됩니다. 측정은 "관찰한 최댓값"일 뿐이므로, 모든 경로를 덮는 시험이나 정적 분석으로 최악의 경우를 따로 확인합니다(→ <a href="realtime.html">실시간 처리와 지터</a>).</p>
+</section>
+
+<section id="xl-hils">
+  <h2 data-short="HILS 구성 · I/O">HILS — 실제 하드웨어와 전기 신호로 연결</h2>
+  <p>HILS 에서는 시험 대상 하드웨어가 <b>실제 전기 신호</b>로 가상 항공기와 이어집니다. FLCC 는 자기가 진짜 항공기에 실려 있다고 "믿고" 탑재 소프트웨어를 그대로 돌립니다. 이것이 가능하려면 실시간 시뮬레이터가 FLCC 가 기대하는 형태 그대로 — <b>ICD(인터페이스 정의서)</b>에 적힌 형식 · 단위 · 부호 · 유효성 · 주기 그대로 — 신호를 만들어야 합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" data-smil role="img" aria-label="HILS 구성과 I/O 종류, 신호가 도는 움직임">
+      <rect class="bx" x="340" y="16" width="320" height="58"/>
+      <text class="tx-b mid" x="500" y="42">시험통제 · 데이터 기록</text>
+      <text class="tx-s mid" x="500" y="63">시나리오 · 모니터링 · 고장주입 · 저장</text>
+      <path class="ln g d" d="M400 74 L180 118"/><path class="ln g d" d="M600 74 L760 120"/>
+      <path class="ln" d="M340 312 V375 H300"/><path class="ln" d="M340 152 V218 H300"/>
+      <path id="xl-p-sens" d="M300 375 H340 V312 H680" fill="none" stroke="none"/>
+      <path id="xl-p-cmd" d="M680 152 H340 V218 H300" fill="none" stroke="none"/>
+      <circle r="8" class="dot"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#xl-p-sens"/></animateMotion></circle>
+      <circle r="8" class="dot t"><animateMotion dur="2.6s" begin="1.3s" repeatCount="indefinite"><mpath href="#xl-p-cmd"/></animateMotion></circle>
+      <!-- 실시간 시뮬레이터 -->
+      <rect class="bx d" x="30" y="118" width="300" height="320" rx="6"/>
+      <text class="tx-b" x="48" y="146">실시간 시뮬레이터</text>
+      <text class="tx-s" x="48" y="168">고정 스텝 (예: 1 ms)</text>
+      <rect class="bx" x="60" y="190" width="240" height="56"/><text class="tx-b mid" x="180" y="224">작동기 모델</text>
+      <rect class="bx" x="60" y="276" width="240" height="56"/><text class="tx-b mid" x="180" y="310">6-DOF · 환경 모델</text>
+      <rect class="bx" x="60" y="362" width="240" height="56"/><text class="tx-b mid" x="180" y="396">센서 모델</text>
+      <path class="ln ar" d="M180 246 V272"/><path class="ln ar" d="M180 332 V358"/>
+      <!-- I/O -->
+      <rect class="bx o" x="400" y="120" width="210" height="64"/><text class="tx-b mid" x="505" y="148">아날로그 I/O</text><text class="tx-s mid" x="505" y="170">A/D · D/A, 서보 전류</text>
+      <rect class="bx o" x="400" y="200" width="210" height="64"/><text class="tx-b mid" x="505" y="228">이산 신호</text><text class="tx-s mid" x="505" y="250">스위치 · 상태 · 고장</text>
+      <rect class="bx o" x="400" y="280" width="210" height="64"/><text class="tx-b mid" x="505" y="308">버스 · 직렬</text><text class="tx-s mid" x="505" y="330">1553 · 429 · RS-422 등</text>
+      <rect class="bx o" x="400" y="360" width="210" height="64"/><text class="tx-b mid" x="505" y="388">LVDT 모의</text><text class="tx-s mid" x="505" y="410">여자 신호 → 2차 전압</text>
+      <path class="ln" d="M330 152 H400 M330 232 H400 M330 312 H400 M330 392 H400"/>
+      <path class="ln" d="M610 152 H680 M610 232 H680 M610 312 H680 M610 392 H680"/>
+      <!-- FLCC -->
+      <rect class="bx o" x="680" y="120" width="290" height="304" rx="6" style="stroke-width:3.5"/>
+      <text class="tx-l mid" x="825" y="250">실제 FLCC</text>
+      <text class="tx-s mid" x="825" y="278">시험 대상 하드웨어</text>
+      <text class="tx-s mid" x="825" y="300">+ 탑재 소프트웨어</text>
+      <text class="tx-s mid" x="500" y="458">I/O 카드는 실제 장비가 보는 전기 신호를 ICD 그대로 재현</text>
+    </svg>
+    <figcaption><b>그림 4.</b> FLCC 를 시험 대상으로 한 HILS 구성 예. 주황 점: 센서 모델의 값이 버스 메시지로 FLCC 에 들어감. 청록 점: FLCC 가 낸 서보 명령(아날로그)이 작동기 모델로 돌아감. 실제 작동기나 센서를 넣으면 해당 모델과 I/O 를 시험 목적에 맞게 바꿉니다.</figcaption>
+  </figure>
+  <h3>I/O 종류별로 재현해야 하는 것</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>종류</th><th>예</th><th>HILS 가 해야 하는 일</th><th>자주 나는 실수</th></tr></thead>
+    <tbody>
+      <tr><th>아날로그</th><td>서보밸브 전류 명령, 압력 · 온도 센서 전압</td><td>FLCC 출력 전류를 A/D 로 읽어 모델에 넣고, 센서 전압을 D/A 로 만듦. 부하 저항 · 접지 · 잡음 재현</td><td>부호 · 비례계수 · 오프셋 불일치, 부하 저항이 실제와 달라 전류가 달라짐</td></tr>
+      <tr><th>이산</th><td>착륙장치 상태, 모드 스위치, 고장 신호</td><td>열림/닫힘(또는 접지/개방) 상태를 정해진 전압 수준으로 만들고 읽음</td><td>논리 반전(능동 저/고) 혼동, 채터링(떨림) 미재현</td></tr>
+      <tr><th>버스 · 직렬</th><td>MIL-STD-1553B, ARINC 429, RS-422</td><td>메시지 형식 · 주기 · 라벨 · 상태 비트 · 신선도 카운터를 ICD 대로 생성 · 수신</td><td>단위 · 해상도 · 부호 비트 · 바이트 순서 오류, 유효성 비트 누락(→ <a href="databus.html">데이터버스</a>)</td></tr>
+      <tr><th>LVDT 모의</th><td>작동기 위치 센서</td><td>FLCC 가 보내는 교류 여자 신호를 받아, 모의 위치에 비례하는 두 2차 전압을 <b>여자 신호와 동기</b>해 돌려줌</td><td>위상 · 동기 불일치, 합(sum) 전압 감시에 걸리는 비율 설정</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tip"><span class="h">LVDT 모의는 왜 특별한가</span><p>LVDT 는 FLCC 가 1차 코일에 교류를 넣고(여자), 코어 위치에 따라 달라지는 두 2차 전압을 읽어 위치를 계산합니다. 그래서 HILS 는 "위치 값"을 보내는 것이 아니라, FLCC 의 여자 신호를 받아 그 순간의 진폭에 맞춘 교류 전압을 만들어야 합니다. 많은 FLCC 는 두 2차 전압의 합이 일정한지 감시(단선 검출)하므로, 이것까지 맞춰야 정상으로 인식합니다(→ <a href="actuator-types.html">작동기의 종류와 구조</a>).</p></div>
+  <p>HILS 에 반드시 FLCC 가 들어가는 것은 아닙니다. 작동기 제어기, 항법장치, 대기자료컴퓨터(ADC)도 같은 방식으로 HILS 시험을 합니다. 시험 대상 하드웨어가 실시간 가상환경과 폐루프를 이루면 HILS 입니다.</p>
+</section>
+
+<section id="xl-rt">
+  <h2 data-short="실시간 · 시간 일관성">HILS 실시간 조건과 시간 일관성</h2>
+  <p>MILS · SILS · PILS 에서는 시간이 "숫자"였습니다. HILS 에서는 FLCC 가 자기 시계로 움직이므로 시뮬레이터의 시간도 <b>벽시계와 똑같이</b> 흘러야 합니다. 여기서 네 가지 조건이 나옵니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">조건 1</span><h4>고정 스텝 = 실제 경과시간</h4><p>적분 스텝을 예컨대 1 ms 로 고정하고, 매 스텝 계산을 1 ms 안에 끝낸 뒤 다음 1 ms 경계를 기다립니다. 가변 스텝 적분은 쓰지 않습니다.</p></div>
+    <div class="card"><span class="no">조건 2</span><h4>오버런 금지 · 기록</h4><p>한 스텝 계산이 1 ms 를 넘으면(오버런) 그 순간 시뮬레이션 시간이 벽시계보다 뒤처집니다. 오버런은 발생 시각과 함께 기록하고, 시험 유효성을 판단하는 근거로 씁니다.</p></div>
+    <div class="card"><span class="no">조건 3</span><h4>I/O 지연 측정 · 보상</h4><p>A/D · D/A 변환, 버스 전송, 스텝 경계 대기 때문에 실제 항공기에 없는 지연이 생깁니다. 루프백 시험(출력을 곧바로 입력으로 되돌려 시각 차를 잼)이나 오실로스코프로 재고, 모델 쪽 지연을 그만큼 줄이는 식으로 보상합니다.</p></div>
+    <div class="card"><span class="no">조건 4</span><h4>주기 · 위상 일관성</h4><p>센서 메시지 주기, FLCC 프레임, 시뮬레이터 스텝의 위상 관계를 같은 시간축에서 확인합니다. 위상이 시험마다 달라지면 같은 시나리오인데 결과가 달라집니다(재현성 저하).</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="xl-tl" role="img" aria-label="시뮬레이터 스텝과 FLCC 프레임의 타이밍 다이어그램, 오버런"></svg>
+    <div class="ctl">
+      <label><input type="checkbox" id="xl-ovr" checked> 10 ms 스텝에 오버런 넣기</label>
+      <span class="g">시뮬레이터 1 ms · FLCC 5 ms 프레임 (교육용 예)</span>
+    </div>
+    <figcaption><b>그림 5.</b> 같은 시간축 위의 시뮬레이터 스텝(위, 주황 = 계산)과 FLCC 프레임(가운데, 청록 = 계산). 회색 화살표: FLCC 가 프레임 시작에 센서 데이터를 읽음. 청록 화살표: 명령 출력이 다음 시뮬레이터 스텝에서 반영됨 — 이 간격이 HILS 가 만든 I/O 지연입니다. 오버런을 넣으면 10 ms 스텝의 계산이 11 ms 경계를 넘어 다음 스텝 하나를 건너뛰게 되고, 아래 줄의 "시뮬레이션 시간 − 벽시계"가 −1 ms 로 떨어진 채 남습니다(이 예의 스케줄러는 건너뛴 스텝을 따라잡지 않음).</figcaption>
+  </figure>
+  <h3>지연이 폐루프 응답을 바꾼다</h3>
+  <p>왜 수 ms 의 지연에 이렇게 신경을 쓸까요? 폐루프에서 지연은 <b>위상 지연</b>(각주파수 ω 에서 ω·τ 라디안)이 되어 안정성 여유를 깎습니다. HILS 가 실제 항공기에 없는 지연을 끼워 넣으면, 실제보다 더 흔들리는 응답이 나와 멀쩡한 제어법칙을 불합격시키거나, 반대로 보상을 과하게 해서 실제 문제를 가릴 수 있습니다(→ <a href="frequency.html">주파수영역 해석</a>).</p>
+  <div class="eq c">위상 지연 = ω τ &nbsp;→&nbsp; ω = 6 rad/s, τ = 60 ms 이면 0.36 rad ≈ 21°<span class="lb">교차 주파수 근처에서 위상 여유가 그만큼 줄어듦</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="xl-dly" role="img" aria-label="지연에 따른 폐루프 자세 응답 비교 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>추가 지연 τ <input type="range" id="xl-dly-tau" min="0" max="120" step="5" value="60" data-out="#xl-dly-tauo" data-fmt="0" data-unit=" ms"><output id="xl-dly-tauo"></output></label>
+      <span class="g">0 ms 는 회색 점선(기준)</span>
+    </div>
+    <figcaption><b>그림 6.</b> 피치 자세 계단 명령에 대한 폐루프 응답(교육용 단순 모델: 교차 주파수 약 6 rad/s). 지연이 커질수록 오버슈트가 커지고 진동이 오래 갑니다. HILS 에서 이런 차이가 보이면 제어법칙보다 먼저 <b>I/O 지연 측정값</b>을 확인합니다.</figcaption>
+  </figure>
+</section>
+
+<section id="xl-found">
+  <h2 data-short="단계별 발견 문제">각 단계에서 실제로 발견되는 문제 (교육용 예시)</h2>
+  <p>아래는 단계별로 흔히 드러나는 문제의 <b>유형</b>입니다. 특정 사업의 사례가 아니라, 각 단계가 어떤 종류의 문제를 처음으로 볼 수 있는지 보여 주는 예시입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>단계</th><th>문제 예</th><th>왜 이 단계에서야 보이나</th></tr></thead>
+    <tbody>
+      <tr><th>MILS</th><td>고도 오차 부호가 반대로 들어가 목표에서 멀어짐 · 모드 전환 시 명령이 튐 · 게인 스케줄 경계에서 진동</td><td>알고리즘 자체의 문제 — 이후 모든 단계에서 똑같이 나옴, 가장 싸게 고치는 곳</td></tr>
+      <tr><th>SILS</th><td>고정소수점 적분 증분 소실로 정상상태 오차 · 적분 제한 누락 · 지연 블록 초기값 차이로 첫 프레임 튐</td><td>모델 → 코드 변환에서 생긴 차이, back-to-back 으로 처음 보임</td></tr>
+      <tr><th>PILS</th><td>최적화 옵션에 따라 결과 미세 변화 · 삼각함수 라이브러리 차이 · 모드 전환 프레임이 예산 초과 · 스택 넘침</td><td>타깃 컴파일러 · CPU 에서만 생김</td></tr>
+      <tr class="hot"><th>HILS</th><td>ICD 부호 · 단위 불일치 · 버스 메시지 주기 어긋남으로 신선도 감시가 오작동 · LVDT 위상 문제 · 전원 투입 순서에 따른 초기 BIT 실패 · 실제 지연으로 진동</td><td>실제 전기 신호 · 실제 시간 · 실제 하드웨어가 있어야 보임</td></tr>
+    </tbody>
+  </table></div>
+  <div class="key">HILS 에서 발견된 문제는 먼저 <em>"HILS 쪽 문제인가, 장비 쪽 문제인가"</em>를 가립니다. ICD 해석 오류나 I/O 지연처럼 시험환경이 만든 문제도 많기 때문입니다.</div>
+</section>
+
+<section id="xl-ops">
+  <h2 data-short="Iron Bird · 자동화 · 형상">Iron Bird · 시험 자동화 · 형상관리</h2>
+  <h3>Iron Bird — 실물 작동기와 유압까지</h3>
+  <p>Iron Bird 는 항공기의 비행제어 · 유압 계통을 지상에 실물 배치로 꾸민 대형 시험대입니다. 실제 작동기, 유압 펌프 · 배관, 조종면(또는 같은 관성 · 하중을 주는 부하 장치), 때로는 조종석까지 실제 배치와 길이대로 놓고, 가상 항공기 모델과 폐루프로 돌립니다. HILS 를 "작동기와 유압까지 실물로" 확장한 것으로 볼 수 있습니다.</p>
+  <ul>
+    <li>유압 압력 변동, 여러 작동기가 동시에 움직일 때의 유량 부족, 배관 길이에 따른 지연 · 공진처럼 <b>모델로는 잘 안 맞는 현상</b>을 봅니다.</li>
+    <li>작동기 고장 · 유압 계통 상실 같은 고장 시나리오를 실물로 확인합니다(→ <a href="fault-injection.html">고장주입과 검증 시나리오</a>).</li>
+    <li>모든 사업이 Iron Bird 를 갖추지는 않습니다. 규모 · 비용 때문에 작동기 시험대와 HILS 를 조합하기도 합니다.</li>
+  </ul>
+  <h3>시험 자동화와 회귀시험</h3>
+  <p>코드나 모델이 바뀔 때마다 수백 개의 시나리오를 손으로 다시 돌릴 수는 없습니다. 그래서 시나리오를 <b>스크립트</b>로 쓰고, 실행 · 기록 · 판정까지 자동화합니다.</p>
+  <figure class="fig" data-stepper id="xl-fig-auto">
+    <svg viewBox="0 0 1000 250" role="img" aria-label="시험 자동화 흐름 단계 그림">
+      <g><rect class="bx" x="20" y="60" width="160" height="90"/><text class="tx-b mid" x="100" y="100">시나리오</text><text class="tx-s mid" x="100" y="124">스크립트</text></g>
+      <g><path class="ln ar" d="M180 105 H212"/><rect class="bx" x="216" y="60" width="160" height="90"/><text class="tx-b mid" x="296" y="100">구성 확인</text><text class="tx-s mid" x="296" y="124">버전 · 초기조건</text></g>
+      <g><path class="ln ar" d="M376 105 H408"/><rect class="bx" x="412" y="60" width="160" height="90"/><text class="tx-b mid" x="492" y="100">실행 · 기록</text><text class="tx-s mid" x="492" y="124">오버런 포함</text></g>
+      <g><path class="ln ar" d="M572 105 H604"/><rect class="bx" x="608" y="60" width="160" height="90"/><text class="tx-b mid" x="688" y="100">자동 판정</text><text class="tx-s mid" x="688" y="124">합격 기준 대비</text></g>
+      <g><path class="ln ar" d="M768 105 H800"/><rect class="bx" x="804" y="60" width="170" height="90"/><text class="tx-b mid" x="889" y="100">보고 · 비교</text><text class="tx-s mid" x="889" y="124">지난 결과와</text></g>
+      <g data-s="5"><path class="ln o ar" d="M889 150 V200 H100 V154"/><text class="tx-s tx-o mid" x="494" y="226">형상이 바뀔 때마다 전체를 다시 — 회귀시험</text></g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="시나리오">시나리오 스크립트에는 시험 ID, 관련 요구사항, 초기조건(고도 · 속도 · 자세 · 모드), 입력 명령과 외란 · 고장주입 시점, <b>합격 기준</b>이 들어갑니다. 예: ALT-HOLD-정상-01.</li>
+      <li data-label="구성 확인">실행 전에 FLCC 소프트웨어 판, 모델 판, ICD 판, 기록 채널을 자동으로 읽어 시나리오가 요구하는 구성과 같은지 확인합니다. 다르면 시험을 시작하지 않습니다.</li>
+      <li data-label="실행 · 기록">시나리오대로 명령 · 외란을 넣고 모든 신호를 기록합니다. 오버런 · 통신 오류 같은 시험환경 상태도 같이 기록해야 결과의 유효성을 판단할 수 있습니다.</li>
+      <li data-label="자동 판정">기록에서 합격 기준(예: 고도 오차 ± 허용치, 정착시간, 경고 표시 시각)을 계산해 합격 · 불합격을 냅니다. 사람이 그래프를 눈으로 보는 판정은 재현되지 않습니다.</li>
+      <li data-label="보고 · 회귀"><b>회귀시험.</b> 결과를 지난 형상의 결과와 비교해 바뀐 것을 보고합니다. 코드 · 모델이 바뀔 때마다 전체 시나리오를 다시 돌려, 고친 곳 때문에 다른 곳이 망가지지 않았는지 확인합니다.</li>
+    </ol>
+    <figcaption><b>그림 7.</b> 시험 자동화 흐름. 단계 버튼을 누르면 해당 상자가 주황으로 강조되고, 마지막 단계에서 회귀시험 고리가 나타납니다.</figcaption>
+  </figure>
+  <h3>형상관리 — 모델 버전이 곧 시험 증거</h3>
+  <p>HILS 결과가 인증 · 검증 증거로 쓰이려면 "무엇으로 시험했는가"를 나중에 정확히 다시 만들 수 있어야 합니다(재현성). 그래서 시험 기록에는 결과 데이터뿐 아니라 다음이 함께 묶여 보존됩니다.</p>
+  <ul>
+    <li>시험 대상: FLCC 하드웨어 일련번호 · 개조 상태, 탑재 소프트웨어 판</li>
+    <li>시험환경: 실시간 시뮬레이터의 모델 판(공력 데이터 판 포함), I/O 설정, ICD 판, 시험 스크립트 판</li>
+    <li>실행 상태: 날짜 · 운용자, 오버런 기록, 보정 · 교정 상태</li>
+  </ul>
+  <p>모델이 바뀌면 같은 소프트웨어라도 결과가 달라질 수 있으므로, <b>모델 역시 형상관리 대상</b>입니다. 시험 목적에 따라서는 시험환경 자체의 적합성(모델이 실제를 충분히 대표하는지, I/O 가 ICD 대로인지)을 미리 확인 · 문서화해 둡니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>SILS 와 HILS 의 가장 큰 차이는 무엇인가요?</summary><div><p>HILS 에는 실제 하드웨어가 들어가고, 그 때문에 <b>실제 시간</b>과 <b>실제 전기 신호</b>가 들어옵니다. SILS 는 PC 에서 코드를 돌리므로 타깃 프로세서의 실행시간, 물리 I/O, 통신 타이밍, 전원 투입 순서 같은 것은 볼 수 없습니다. 반대로 SILS 는 빠르고 싸서 수천 개의 시나리오를 돌릴 수 있습니다.</p></div></details>
+  <details open><summary>MILS 에서 다 확인했는데 SILS 를 왜 또 하나요?</summary><div><p>MILS 는 "의도"를, SILS 는 "구현"을 확인합니다. 자료형 변환, 고정소수점 반올림, 실행 순서, 초기화, 비선형 요소 구현 누락처럼 모델에는 없고 코드에만 생기는 문제가 있습니다. 그림 2 의 적분 제한 누락처럼 평소 응답은 같다가 큰 명령에서만 갈라지는 결함은 back-to-back 비교가 아니면 놓치기 쉽습니다.</p></div></details>
+  <details><summary>back-to-back 허용 기준은 어떻게 정하나요?</summary><div><p>정답 숫자는 없고, 자료형과 신호 크기로 정합니다. 단정밀도라면 신호 크기의 10<sup>−6</sup> 정도 상대 기준이 출발점이고, 고정소수점이라면 출력 LSB 몇 개 수준의 절대 기준을 둡니다. 기준이 너무 넓으면 결함을 놓치고, 너무 좁으면 의미 없는 반올림 차이로 계속 불합격이 납니다. 기준과 그 근거를 시험 계획에 미리 적어 둡니다.</p></div></details>
+  <details><summary>HILS 시뮬레이터 스텝은 왜 1 ms 처럼 작게 잡나요?</summary><div><p>두 가지 이유입니다. 첫째, FLCC 프레임(수 ms – 수십 ms)보다 충분히 짧아야 FLCC 가 읽는 시점마다 최신 값이 준비되고, 스텝 경계 대기로 생기는 지연이 작아집니다. 둘째, 작동기처럼 빠른 동특성을 고정 스텝으로 안정하게 적분하려면 스텝이 작아야 합니다. 대신 스텝이 작을수록 오버런 위험이 커지므로, 모델을 여러 주기로 나눠(빠른 작동기 모델은 짧게, 느린 공력은 길게) 돌리기도 합니다.</p></div></details>
+  <details><summary>오버런이 한 번 났으면 그 시험은 무효인가요?</summary><div><p>조직 기준에 따릅니다. 일반적으로는 오버런 횟수 · 시점 · 길이를 기록하고, 판정 구간(예: 고장주입 직후 과도 구간)에 오버런이 있었으면 그 시험을 다시 합니다. 오버런은 장비 문제가 아니라 시험환경이 인위적인 지연을 끼워 넣은 것이므로, 그 상태의 결과를 장비 성능으로 해석하면 안 됩니다.</p></div></details>
+  <details><summary>PILS 를 건너뛰고 바로 HILS 로 가도 되나요?</summary><div><p>가능한 경우도 많습니다. 타깃 FLCC 가 일찍 준비되면 HILS 에서 수치 동등성과 실행시간을 함께 볼 수 있습니다. 다만 HILS 는 실시간이라 내부 변수를 마음대로 멈춰 보기 어렵고, 문제가 생겼을 때 원인이 수치인지 I/O 인지 타이밍인지 가리기 어렵습니다. 그래서 수치 동등성과 실행시간만 먼저 PILS 로 좁혀 두면 HILS 에서의 디버깅이 쉬워집니다.</p></div></details>
+  <details><summary>HILS 에서 결과가 좋으면 비행시험은 형식인가요?</summary><div><p>아닙니다. HILS 의 가상 항공기는 모델이므로, 모델에 없는 현상(실제 공력 · 구조 진동 · 장착 상태 · 전자기 환경)은 보지 못합니다. HILS 는 비행시험 전에 <b>위험한 조건과 고장 시나리오를 미리 다 돌려 보는 곳</b>이고, 비행시험은 모델이 실제와 맞는지 확인하는 곳입니다(→ <a href="flight-test.html">지상시험과 비행시험</a>).</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+
+  /* ---- 그림 2 : back-to-back ---- */
+  (function(){
+    var svg = document.getElementById('xl-b2b'), sel = document.getElementById('xl-b2b-kind'), tolIn = document.getElementById('xl-b2b-tol');
+    var N = 600, DT = 0.01;
+    function sim(kind){
+      var w = 3, z = 0.6, Kp = 1, Ki = 4, Imax = 1.05, Umax = 1.15;
+      var q = kind === 'fixlo' ? 1 / 128 : 1 / 4096;
+      var x1 = 0, x2 = 0, I = 0, prev = 0, out = [];
+      var F = kind === 'f32' ? Math.fround : function(v){ return v; };
+      var Q = (kind === 'fix' || kind === 'fixlo') ? function(v){ return Math.round(v / q) * q; } : function(v){ return v; };
+      for(var k = 0; k <= N; k++){
+        var t = k * DT, r = t >= 0.5 ? 1 : 0;
+        var meas = kind === 'lag' ? prev : x1; prev = x1;
+        var e = F(Q(r - meas)); I = F(Q(I + F(Ki * e * DT)));
+        if(kind !== 'nowind') I = Math.max(-Imax, Math.min(Imax, I));
+        var u = F(Q(F(Kp * e) + I)), ua = Math.max(-Umax, Math.min(Umax, u));
+        out.push(x1);
+        var a = -2 * z * w * x2 - w * w * x1 + w * w * ua; x2 += a * DT; x1 += x2 * DT;
+      }
+      return out;
+    }
+    var ref = sim('ref'), cur = null, curKind = '';
+    var X0 = 90, X1 = 960, TY0 = 230, TH = 170, DY = 360, DH = 60, DMAX = 0.04;
+    function X(t){ return X0 + t / 6 * (X1 - X0); }
+    function Yt(v){ return TY0 - (v + 0.05) / 1.45 * TH; }
+    function Yd(v){ return DY - Math.max(-1.08, Math.min(1.08, v / DMAX)) * DH; }
+    /* 축 */
+    E('path', {d: 'M' + X0 + ' ' + TY0 + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Yt(1) + ' H' + X1, 'class': 'grid'}, svg);
+    T(svg, X0 - 10, Yt(1) + 5, '1', 'tx-s end'); T(svg, X0 - 10, Yt(0) + 5, '0', 'tx-s end');
+    T(svg, X0, 28, '출력 y (예: 고도 응답, 정규화)', 'tx-s');
+    var lg = E('g', {}, svg);
+    E('path', {d: 'M420 22 h34', 'class': 'pl', style: 'stroke-width:7;opacity:.3'}, lg); T(lg, 462, 28, 'MILS (모델)', 'tx-s');
+    E('path', {d: 'M580 22 h34', 'class': 'pl o'}, lg); T(lg, 622, 28, 'SILS (코드)', 'tx-s');
+    var band = E('rect', {x: X0, width: X1 - X0, 'class': 'area-t'}, svg);
+    var bT = E('path', {'class': 'ln t th'}, svg), bB = E('path', {'class': 'ln t th'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + DY + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + (DY - DH) + ' V' + (DY + DH), 'class': 'axis'}, svg);
+    T(svg, X0 - 10, DY - DH + 5, '+' + DMAX, 'tx-s end'); T(svg, X0 - 10, DY + DH + 5, '−' + DMAX, 'tx-s end');
+    T(svg, X0, DY - DH - 16, '차이 y(SILS) − y(MILS)', 'tx-s');
+    for(var s = 0; s <= 6; s++) T(svg, X(s), DY + DH + 26, s + (s === 6 ? ' s' : ''), 'tx-s mid');
+    var pM = E('path', {'class': 'pl', style: 'stroke-width:7;opacity:.3'}, svg), pS = E('path', {'class': 'pl o'}, svg), pD = E('path', {'class': 'pl'}, svg);
+    var cursor = E('path', {'class': 'ln g th'}, svg);
+    var res = T(svg, X1, DY - DH - 16, '', 'tx-b end');
+    var bad = E('circle', {r: 7, 'class': 'dot', style: 'opacity:0'}, svg);
+    function band_(){
+      var tol = +tolIn.value;
+      band.setAttribute('y', Yd(tol)); band.setAttribute('height', Yd(-tol) - Yd(tol));
+      bT.setAttribute('d', 'M' + X0 + ' ' + Yd(tol) + ' H' + X1); bB.setAttribute('d', 'M' + X0 + ' ' + Yd(-tol) + ' H' + X1);
+    }
+    var a = DP.anim(svg, function(t){
+      if(curKind !== sel.value){ curKind = sel.value; cur = sim(curKind); }
+      band_();
+      var tt = t % 8, kEnd = Math.min(N, Math.floor(tt / 5.5 * N));
+      var dm = '', ds = '', dd = '', mx = 0, mxk = 0, tol = +tolIn.value, firstBad = -1;
+      for(var k = 0; k <= kEnd; k++){
+        var x = X(k * DT).toFixed(1), c = k ? 'L' : 'M', df = cur[k] - ref[k];
+        dm += c + x + ' ' + Yt(ref[k]).toFixed(1);
+        ds += c + x + ' ' + Yt(cur[k]).toFixed(1);
+        dd += c + x + ' ' + Yd(df).toFixed(1);
+        if(Math.abs(df) > mx){ mx = Math.abs(df); mxk = k; }
+        if(firstBad < 0 && Math.abs(df) > tol) firstBad = k;
+      }
+      pM.setAttribute('d', dm); pS.setAttribute('d', ds); pD.setAttribute('d', dd);
+      cursor.setAttribute('d', 'M' + X(kEnd * DT) + ' 40 V' + (DY + DH));
+      var fmt = mx < 1e-4 ? mx.toExponential(1) : mx.toFixed(4);
+      var verdict = kEnd < N ? '비교 중…' : (firstBad < 0 ? '합격' : '불합격 (t = ' + (firstBad * DT).toFixed(2) + ' s 에서 초과)');
+      res.textContent = '최대 |차이| ' + fmt + ' · ' + verdict;
+      res.setAttribute('class', 'tx-b end' + (kEnd >= N && firstBad >= 0 ? ' tx-o' : ''));
+      if(firstBad >= 0){ bad.style.opacity = 1; bad.setAttribute('cx', X(firstBad * DT)); bad.setAttribute('cy', Yd(cur[firstBad] - ref[firstBad])); }
+      else bad.style.opacity = 0;
+    });
+    sel.addEventListener('change', function(){ a.reset(); });
+  })();
+
+  /* ---- 그림 3 : PILS 실행시간 ---- */
+  (function(){
+    var svg = document.getElementById('xl-pils-svg');
+    var X0 = 90, X1 = 960, Y0 = 290, H = 230, TMAX = 6;
+    function Y(v){ return Y0 - v / TMAX * H; }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' V' + (Y0 - H), 'class': 'axis'}, svg);
+    for(var v = 0; v <= 6; v++){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(v) + 5, String(v), 'tx-s end'); }
+    T(svg, X0, Y0 - H - 14, '실행시간 [ms]', 'tx-s');
+    T(svg, X1, Y0 + 30, '프레임 번호 →', 'tx-s end');
+    var n = 40, bw = (X1 - X0) / n;
+    for(var i = 0; i < n; i++){
+      var base = 2.5 + 0.35 * Math.sin(i * 1.7) + 0.2 * Math.sin(i * 0.53 + 1);
+      var spike = (i === 17 || i === 31) ? 1.25 : 0;
+      var vt = base + spike, vp = 0.35 + 0.05 * Math.sin(i * 1.3);
+      var x = X0 + i * bw + 3;
+      E('rect', {x: x, y: Y(vt), width: bw - 12, height: Y0 - Y(vt), 'class': spike ? 'bx fo' : 'bx ft', style: 'stroke:none;opacity:' + (spike ? 1 : 0.75)}, svg);
+      E('rect', {x: x + bw - 10, y: Y(vp), width: 5, height: Y0 - Y(vp), 'class': 'bx f', style: 'stroke:none;fill:#6F6C66'}, svg);
+    }
+    E('path', {d: 'M' + X0 + ' ' + Y(5) + ' H' + X1, 'class': 'ln w'}, svg);
+    T(svg, X1, Y(5) - 10, '프레임 예산 5 ms', 'tx-b end');
+    E('path', {d: 'M' + X0 + ' ' + Y(4.3) + ' H' + X1, 'class': 'ln o d'}, svg);
+    T(svg, X0 + 10, Y(4.3) - 10, 'WCET 분석값 4.3 ms → 여유 약 14 %', 'tx-s tx-o');
+    T(svg, X0 + 18 * bw - 4, Y(3.3), '← 모드 전환', 'tx-s tx-o');
+    T(svg, X0 + 10, Y0 + 30, '청록: 타깃(PILS) · 회색: PC(SILS) · 교육용 수치', 'tx-s');
+  })();
+
+  /* ---- 그림 5 : 타이밍 다이어그램 ---- */
+  (function(){
+    var svg = document.getElementById('xl-tl'), ovr = document.getElementById('xl-ovr');
+    var X0 = 140, PX = 40.5, MS = 20;
+    function X(ms){ return X0 + ms * PX; }
+    var SA = 92, SB = 132, FA = 212, FB = 252, LG = 360;
+    var stat = E('g', {}, svg);
+    var cursor = E('path', {'class': 'ln o w'}, svg);
+    var clock = T(svg, X0, 312, '', 'tx-b');
+    var lagDot = E('circle', {r: 6, 'class': 'dot'}, svg);
+    var ovrTxt = T(svg, 960, 312, '', 'tx-b tx-o end');
+    var comp = [0.55, 0.6, 0.5, 0.65, 0.58, 0.62, 0.52, 0.6, 0.57, 0.63, 0.55, 0.6, 0.5, 0.62, 0.58, 0.6, 0.55, 0.63, 0.57, 0.6];
+    var starts = [];
+    function draw(){
+      while(stat.firstChild) stat.removeChild(stat.firstChild);
+      var on = ovr.checked;
+      E('path', {d: 'M' + X0 + ' 56 H' + X(MS), 'class': 'axis'}, stat);
+      for(var m = 0; m <= MS; m++){
+        E('path', {d: 'M' + X(m) + ' ' + (m % 5 ? 52 : 46) + ' V56', 'class': 'axis'}, stat);
+        if(m % 5 === 0) T(stat, X(m), 40, m + ' ms', 'tx-s mid');
+      }
+      T(stat, 14, 30, '벽시계', 'tx-s');
+      /* 레인 이름 */
+      T(stat, 14, 106, '실시간', 'tx-b'); T(stat, 14, 126, '시뮬레이터', 'tx-b'); T(stat, 14, 146, '1 ms 스텝', 'tx-s');
+      T(stat, 14, 236, 'FLCC', 'tx-b'); T(stat, 14, 256, '5 ms 프레임', 'tx-s');
+      /* 시뮬레이터 스텝 */
+      starts = [];
+      for(var k = 0; k < MS; k++){
+        var skip = on && k === 11, big = on && k === 10, c = big ? 1.5 : comp[k];
+        E('rect', {x: X(k), y: SA, width: PX, height: SB - SA, 'class': 'bx', style: 'stroke-width:1;fill:none;stroke:rgba(17,17,17,.25)'}, stat);
+        if(skip){ T(stat, X(k + 0.75), SA - 8, '건너뜀', 'tx-s tx-o mid'); continue; }
+        starts.push(k);
+        E('rect', {x: X(k), y: SA + 6, width: c * PX, height: SB - SA - 12, 'class': 'bx fo', style: 'stroke:none;opacity:' + (big ? 1 : 0.5)}, stat);
+      }
+      if(on){
+        E('path', {d: 'M' + X(11) + ' ' + (SA - 4) + ' V' + (SB + 6), 'class': 'ln o'}, stat);
+        T(stat, X(10.6), SB + 24, 'Overrun', 'tx-s tx-o mid');
+      }
+      /* FLCC 프레임 */
+      for(var f = 0; f < 4; f++){
+        var f0 = f * 5;
+        E('rect', {x: X(f0), y: FA, width: 5 * PX, height: FB - FA, 'class': 'bx', style: 'stroke-width:1.5'}, stat);
+        E('rect', {x: X(f0 + 0.3), y: FA + 6, width: 2.5 * PX, height: FB - FA - 12, 'class': 'bx ft', style: 'stroke:none;opacity:.7'}, stat);
+        /* 센서 데이터 래치: 프레임 시작 직전에 끝난 스텝의 결과 */
+        E('path', {d: 'M' + X(f0) + ' ' + (SB + 2) + ' V' + (FA - 4), 'class': 'ln g ar'}, stat);
+        /* 명령 출력 → 다음 시뮬레이터 스텝 */
+        var nxt = 0; for(var j = 0; j < starts.length; j++){ if(starts[j] >= f0 + 2.8){ nxt = starts[j]; break; } }
+        E('path', {d: 'M' + X(f0 + 2.8) + ' ' + (FA - 2) + ' L' + X(nxt) + ' ' + (SB + 4), 'class': 'ln t ar'}, stat);
+      }
+      T(stat, X(0.3), FB + 22, '읽기 → 계산 → 출력', 'tx-s');
+      T(stat, X(5.4), FB + 22, 'I/O 지연 = 출력 후 다음 스텝 반영까지', 'tx-s tx-t');
+      /* 시뮬레이션 시간 − 벽시계 */
+      T(stat, 14, LG - 4, '시뮬레이션', 'tx-b'); T(stat, 14, LG + 16, '− 벽시계', 'tx-b');
+      E('path', {d: 'M' + X0 + ' ' + LG + ' H' + X(MS), 'class': 'axis'}, stat);
+      T(stat, X0 - 8, LG - 14, '0', 'tx-s end');
+      var d = 'M' + X0 + ' ' + LG + ' H' + X(on ? 11 : MS);
+      if(on) d += ' V' + (LG + 40) + ' H' + X(MS);
+      E('path', {d: d, 'class': 'pl o'}, stat);
+      if(on) T(stat, X(11.3), LG + 62, '−1 ms 로 뒤처진 채 계속 — FLCC 는 1 ms 늦은 상태를 읽음', 'tx-s tx-o');
+    }
+    ovr.addEventListener('change', draw); draw();
+    DP.anim(svg, function(t){
+      var on = ovr.checked, w = (t % 9) / 8 * MS; if(w > MS) w = MS;
+      cursor.setAttribute('d', 'M' + X(w) + ' 48 V' + (LG + 46));
+      var lag = on && w >= 11 ? 1 : 0;
+      clock.textContent = '벽시계 ' + w.toFixed(1) + ' ms · 시뮬레이션 ' + (w - lag).toFixed(1) + ' ms';
+      lagDot.setAttribute('cx', X(w)); lagDot.setAttribute('cy', LG + lag * 40);
+      ovrTxt.textContent = on && w > 11 ? '오버런 1 회 기록' : '';
+    }, {speed: 1});
+  })();
+
+  /* ---- 그림 6 : 지연과 폐루프 응답 ---- */
+  (function(){
+    var svg = document.getElementById('xl-dly'), tauIn = document.getElementById('xl-dly-tau');
+    var X0 = 90, X1 = 960, Y0 = 320, H = 260, TEND = 3, VMAX = 1.6;
+    function X(t){ return X0 + t / TEND * (X1 - X0); }
+    function Y(v){ return Y0 - v / VMAX * H; }
+    function sim(tau){
+      var dt = 0.001, b = 10, a = 1, Kp = 3.6, Kd = 0.74, th = 0, q = 0, buf = [], n = Math.round(tau / dt), out = [];
+      for(var k = 0; k <= TEND / dt; k++){
+        var t = k * dt, r = t >= 0.2 ? 1 : 0;
+        buf.push(Kp * (r - th) - Kd * q);
+        var ud = buf.length > n ? buf[buf.length - 1 - n] : 0;
+        if(k % 10 === 0) out.push(th);
+        q += (-a * q + b * ud) * dt; th += q * dt;
+      }
+      return out;
+    }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' V' + (Y0 - H), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y(1) + ' H' + X1, 'class': 'grid'}, svg);
+    T(svg, X0 - 10, Y(1) + 5, '1', 'tx-s end'); T(svg, X0 - 10, Y0 + 5, '0', 'tx-s end');
+    for(var s = 0; s <= 3; s++) T(svg, X(s), Y0 + 26, s + ' s', 'tx-s mid');
+    T(svg, X0 + 10, Y0 - H - 6, '피치 자세 θ / 명령 (정규화)', 'tx-s');
+    var cmd = 'M' + X0 + ' ' + Y0 + ' H' + X(0.2) + ' V' + Y(1) + ' H' + X1;
+    E('path', {d: cmd, 'class': 'ln s'}, svg);
+    var r0 = sim(0), d0 = '';
+    r0.forEach(function(v, i){ d0 += (i ? 'L' : 'M') + X(i * 0.01).toFixed(1) + ' ' + Y(v).toFixed(1); });
+    E('path', {d: d0, 'class': 'pl g'}, svg);
+    var p = E('path', {'class': 'pl o'}, svg);
+    var info = T(svg, 430, Y0 - H - 6, '', 'tx-b');
+    var curTau = -1, cur = null;
+    DP.anim(svg, function(t){
+      var tau = +tauIn.value / 1000;
+      if(tau !== curTau){ curTau = tau; cur = sim(tau); }
+      var tt = t % 5.5, kEnd = Math.min(cur.length - 1, Math.floor(tt / 4 * cur.length));
+      var d = '';
+      for(var k = 0; k <= kEnd; k++) d += (k ? 'L' : 'M') + X(k * 0.01).toFixed(1) + ' ' + Y(Math.min(VMAX, Math.max(-0.1, cur[k]))).toFixed(1);
+      p.setAttribute('d', d);
+      var mx = Math.max.apply(null, cur), m0 = Math.max.apply(null, r0);
+      info.textContent = '지연 ' + Math.round(tau * 1000) + ' ms · 오버슈트 ' + Math.round((mx - 1) * 100) + ' % (기준 ' + Math.round((m0 - 1) * 100) + ' %)';
+    });
+  })();
+
+  /* ---- 그림 7 : 현재 단계 상자 강조 ---- */
+  (function(){
+    var fig = document.getElementById('xl-fig-auto');
+    var boxes = [].slice.call(fig.querySelectorAll('svg rect.bx'));
+    fig.addEventListener('dp:step', function(e){
+      boxes.forEach(function(r, i){ r.setAttribute('class', i + 1 === e.detail ? 'bx o' : 'bx'); r.style.strokeWidth = i + 1 === e.detail ? '3.5' : ''; });
+    });
+  })();
+
+  /* ---- 단계 그림 첫 장면 ---- */
+  ['xl-fig-steps', 'xl-fig-auto'].forEach(function(id){ var f = document.getElementById(id); if(f && f._setStep) f._setStep(1); });
+})();
+</script>
+</body>
+</html>

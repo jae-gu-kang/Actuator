@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>관성센서 오차 모델 — 비행제어 개론 심화</title>
+<meta name="description" content="바이어스 · 스케일 팩터 · 비정렬 · 랜덤워크 · 양자화 · 온도 · g-민감도, 오차 누적과 Allan 분산">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="imu-errors" data-rel="imu,alignment,ins-mech,kalman,ins-gnss">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>관성센서 오차 모델</h1>
+  <p class="lead">자이로와 가속도계의 출력은 언제나 <b>참값 + 오차</b>입니다. 오차에는 여러 종류가 있고, 종류마다 <b>쌓이는 속도</b>도, <b>없애는 방법</b>도 다릅니다. 이 페이지는 사양서에 나오는 °/h, ppm, °/√h 같은 숫자가 무슨 뜻인지, 그 오차가 자세 · 속도 · 위치에 어떻게 커지는지, 그리고 Allan 분산 그래프를 어떻게 읽는지를 차례로 설명합니다.</p>
+</header>
+
+<section id="model">
+  <h2 data-short="오차 모델 한 줄">센서 출력 = 참값 + 여러 오차</h2>
+  <p>관성센서의 오차는 보통 아래 한 줄의 식으로 정리합니다. 자이로를 예로 들면, 센서가 내는 값 <span class="m">ω̃</span> 는 참 각속도 <span class="m">ω</span> 에 여러 항이 더해진 것입니다. 가속도계도 모양이 같습니다(ω 대신 비력 f).</p>
+  <div class="eq c"><span class="row">ω̃ = (1 + <i>S</i>) ω + <i>M</i> ω + <i>b</i> + <i>G</i> <i>f</i> + <i>n</i></span><span class="lb">S: 스케일 팩터 오차 · M: 비정렬 · b: 바이어스 · G: g-민감도 · n: 잡음</span></div>
+  <p>항이 많아 보이지만, 성격에 따라 세 묶음으로 나누면 다루는 방법이 바로 보입니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">결정적 오차</span><h4>잴 수 있고, 변하지 않는 것</h4><p>고정 바이어스, 스케일 팩터, 축 비정렬, 온도 계수, g-민감도.</p><p class="g">→ 출고 전에 <b>공장 보정</b>으로 재서 표로 저장하고 실시간으로 뺍니다.</p></div>
+    <div class="card hl"><span class="no">켤 때마다 바뀌는 오차</span><h4>전원마다 달라지는 바이어스</h4><p>켤 때마다 조금씩 다른 값으로 시작하는 바이어스(turn-on bias).</p><p class="g">→ <a href="alignment.html">초기정렬</a>과 통합항법 <a href="kalman.html">칼만필터</a>가 <b>비행 중에 추정</b>해서 뺍니다.</p></div>
+    <div class="card t"><span class="no">확률적 오차</span><h4>예측할 수 없는 것</h4><p>백색잡음(랜덤워크), 바이어스 불안정도, 양자화.</p><p class="g">→ 뺄 수 있는 값이 아닙니다. 필터로 줄이고, <b>사양으로 관리</b>합니다.</p></div>
+  </div>
+  <p>센서 입력과 출력의 관계를 그래프로 그리면 각 항이 어떤 모양으로 나타나는지 한눈에 보입니다. 아래 단계 버튼을 하나씩 넘겨 보세요.</p>
+
+  <figure class="fig" data-stepper id="fig-io">
+    <svg viewBox="0 0 1000 400" id="io-svg" role="img" aria-label="센서 입출력 특성과 오차 항">
+      <rect class="bx" x="600" y="60" width="360" height="270"/>
+      <g data-s-only="1"><text class="tx-b" x="624" y="104">이상적인 센서</text><text class="tx-m" x="624" y="150">출력 = 입력</text><text class="tx-s" x="624" y="196">기울기 1, 원점을 지나는 직선</text><text class="tx-s" x="624" y="222">이런 센서는 존재하지 않는다</text></g>
+      <g data-s-only="2"><text class="tx-b tx-o" x="624" y="104">① 바이어스</text><text class="tx-m" x="624" y="150">출력 = 입력 + b</text><text class="tx-s" x="624" y="196">입력이 0 인데 출력이 b</text><text class="tx-s" x="624" y="222">적분하면 각도 오차 b·t 로 계속 커짐</text><text class="tx-s" x="624" y="248">단위: 자이로 °/h, 가속도계 µg · mg</text></g>
+      <g data-s-only="3"><text class="tx-b tx-o" x="624" y="104">② 스케일 팩터 오차</text><text class="tx-m" x="624" y="150">출력 = (1 + S)·입력 + b</text><text class="tx-s" x="624" y="196">기울기가 1 이 아님</text><text class="tx-s" x="624" y="222">빠르게 돌수록(입력이 클수록) 오차가 큼</text><text class="tx-s" x="624" y="248">단위: ppm (100만분의 1)</text></g>
+      <g data-s-only="4"><text class="tx-b tx-o" x="624" y="104">③ 비선형 · 비대칭</text><text class="tx-m" x="624" y="150">S 가 입력 크기 · 부호에 따라 다름</text><text class="tx-s" x="624" y="196">+ 방향과 − 방향의 기울기가 다름</text><text class="tx-s" x="624" y="222">진동이 들어오면 평균이 0 이 아니게 됨</text><text class="tx-s" x="624" y="248">(정류 효과 — 바이어스처럼 보임)</text></g>
+      <g data-s-only="5"><text class="tx-b tx-o" x="624" y="104">④ 잡음 · 양자화</text><text class="tx-m" x="624" y="150">+ n,  최소 단위로 끊김</text><text class="tx-s" x="624" y="196">같은 입력에도 출력이 매번 다름(점)</text><text class="tx-s" x="624" y="222">출력이 계단처럼 끊김(LSB, 펄스 단위)</text><text class="tx-s" x="624" y="248">평균을 내면 줄지만 0 은 안 됨</text></g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="이상">기준선입니다. 입력과 출력이 정확히 같습니다. 회색 점선은 다음 단계에서도 비교용으로 남겨 둡니다.</li>
+      <li data-label="바이어스">직선 전체가 위로 평행이동합니다. <b>정지해 있어도 돌고 있다고 말하는 것</b>이 바이어스입니다. 관성항법에서 가장 중요한 오차입니다.</li>
+      <li data-label="스케일 팩터">기울기가 틀어집니다. 정지 상태에서는 드러나지 않고, <b>기동할 때</b> 오차가 됩니다. 전투기처럼 빠르게 도는 기체에서 중요합니다.</li>
+      <li data-label="비선형">기울기가 입력에 따라 달라집니다. 특히 + 와 − 가 다르면(비대칭) 좌우로 흔들리는 진동이 한쪽으로 치우친 평균 출력을 만듭니다.</li>
+      <li data-label="잡음 · 양자화">점은 실제 측정값입니다. 같은 입력에서도 흩어지고(잡음), 정해진 간격으로만 값이 나옵니다(양자화). 잡음은 적분하면 <b>랜덤워크</b>가 됩니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 센서 입출력 특성(가로: 참 입력, 세로: 센서 출력). 오차를 과장해서 그렸습니다. 실제 항법급 센서의 스케일 팩터 오차는 수 ppm 으로, 그림에서는 보이지 않을 만큼 작습니다.</figcaption>
+  </figure>
+  <div class="key">결정적인 것은 <em>공장에서</em>, 켤 때마다 바뀌는 것은 <em>정렬과 필터에서</em> 빼고, 잡음은 <em>사양으로 관리</em>합니다. 오차를 이렇게 나눠 보는 것이 이 페이지 전체의 뼈대입니다.</div>
+</section>
+
+<section id="bias">
+  <h2 data-short="바이어스">바이어스 — 0 이 0 이 아니다</h2>
+  <p>바이어스(bias)는 입력이 0 일 때의 출력입니다. 자이로를 책상에 가만히 두어도(지구 자전을 빼고) 0 이 아닌 값이 나오면 그 값이 바이어스입니다. 그런데 "바이어스 1 °/h" 라고 한 단어로 말해도 실제로는 성격이 다른 <b>세 성분</b>이 섞여 있습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="bias-svg" role="img" aria-label="전원을 세 번 켰을 때 바이어스의 세 성분"></svg>
+    <figcaption><b>그림 2.</b> 같은 자이로를 정지 상태에서 세 번 켰다 껐을 때의 출력(보정 전, 개념도). 전원마다 평균 높이가 다르고(청록 점선), 켜 둔 동안에도 천천히 떠돕니다(주황). 세 번 모두에 공통인 평균(회색 점선)이 고정 성분입니다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>성분</th><th>뜻</th><th>다른 이름</th><th>처리</th></tr></thead>
+    <tbody>
+      <tr><th>① 고정 바이어스</th><td>모든 전원 투입에 공통인 평균값</td><td>bias offset</td><td>공장 보정으로 제거 — 보정 후에는 거의 0</td></tr>
+      <tr class="hot"><th>② 켤 때마다 다른 값</th><td>전원마다 달라지는 시작값의 흩어짐(1σ)</td><td>turn-on bias, 바이어스 반복도(repeatability), run-to-run</td><td>공장에서 못 뺌 → 초기정렬 · 칼만필터가 추정</td></tr>
+      <tr><th>③ 켜 둔 동안 떠도는 값</th><td>한 번 켠 상태에서 천천히 변하는 정도</td><td>바이어스 불안정도(bias instability), in-run 안정도</td><td>필터가 느린 랜덤 상태로 추적 — 일부는 남음</td></tr>
+      <tr><th>④ 온도에 따른 변화</th><td>온도에 따라 달라지는 값</td><td>온도 계수, 온도 감도</td><td>온도 챔버에서 재서 보정 표로 제거</td></tr>
+    </tbody>
+  </table></div>
+  <p>등급을 나눌 때 흔히 인용하는 "바이어스 안정도"는 대개 ③ 입니다(아래 <a href="#allan">Allan 분산</a>의 바닥값). 사양서를 볼 때는 ② 와 ③ 을 꼭 구분해야 합니다. 예를 들어 어떤 MEMS 자이로가 불안정도 1 °/h 라도 반복도가 10 °/h 일 수 있고, 이때 정렬 없이 쓰면 오차는 10 °/h 쪽이 지배합니다.</p>
+  <h3>가속도계 바이어스의 단위</h3>
+  <p>가속도계 바이어스는 중력 가속도 g 를 기준으로 <b>mg</b>(천분의 1 g), <b>µg</b>(백만분의 1 g)로 씁니다. 1 mg ≈ 0.0098 m/s², 100 µg ≈ 0.00098 m/s² 입니다. 작아 보이지만 두 번 적분하면 10 분에 100 m 를 훌쩍 넘습니다(아래 <a href="#prop">오차 누적</a>).</p>
+  <div class="tip"><span class="h">자이로 바이어스의 감</span><p>항법급 0.01 °/h 는 시계 시침(30 °/h)의 3000분의 1, 지구 자전(15.04 °/h)의 약 1500분의 1입니다. 전술급 MEMS 의 1 – 10 °/h 는 지구 자전과 같은 자릿수라서, MEMS 로는 지구 자전을 재서 북쪽을 찾을 수 없습니다(→ <a href="alignment.html">초기정렬</a>).</p></div>
+</section>
+
+<section id="sf">
+  <h2 data-short="스케일 팩터 · 비정렬">스케일 팩터 · 축 비정렬 · 교차축 감도</h2>
+  <h3>스케일 팩터 오차 — ppm</h3>
+  <p>스케일 팩터(scale factor)는 입력과 출력의 비율, 즉 그림 1 의 기울기입니다. 오차는 보통 <b>ppm</b>(parts per million, 백만분의 1)으로 씁니다. 바이어스와 달리 <b>입력이 클 때만</b> 오차가 커집니다.</p>
+  <div class="eq c">오차 = <i>S</i> × 입력 <span class="lb">S = 100 ppm = 10<sup>−4</sup></span></div>
+  <p>예를 들어 롤 자이로의 스케일 팩터 오차가 100 ppm 인데 기체가 200 °/s 로 3 초 동안 롤(600°)을 했다면, 자세 오차는 600° × 10<sup>−4</sup> = <b>0.06°</b> 입니다. 정지해 있거나 순항할 때는 드러나지 않다가 <b>기동할 때마다 조금씩 쌓이므로</b>, 롤을 많이 하는 전투기 · 유도무기에서 중요합니다. 광학 자이로는 수 ppm 이하, MEMS 는 수백 – 수천 ppm 수준입니다.</p>
+  <p>여기에 <b>비선형성</b>(입력 크기에 따라 기울기가 달라짐)과 <b>비대칭성</b>(+ 와 − 방향 기울기가 다름)이 더해집니다. 비대칭이 있으면 평균이 0 인 진동이 들어와도 평균 출력이 0 이 아니게 됩니다 — 진동 환경에서 바이어스가 바뀐 것처럼 보이는 원인 중 하나입니다.</p>
+
+  <h3>축 비정렬과 교차축 감도</h3>
+  <p>세 센서의 감지축이 서로 정확히 직각이 아니거나, IMU 케이스의 기준면과 어긋나 있으면 <b>다른 축의 회전이 섞여 들어옵니다</b>. 수학적으로는 그림 3 처럼 3×3 행렬의 비대각 항으로 표현합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="mis-svg" role="img" aria-label="센서 감지축 비정렬과 오차 행렬"></svg>
+    <figcaption><b>그림 3.</b> 왼쪽: 이상적인 직교축(회색 점선)과 실제 감지축(주황, 각도를 크게 과장). 오른쪽: 오차 행렬 — 대각 항은 스케일 팩터 오차, 비대각 항은 다른 축 입력이 섞이는 비율(비정렬 · 교차축 감도).</figcaption>
+  </figure>
+  <p>각도는 작아도 효과는 큽니다. 피치 자이로가 롤 축 쪽으로 <b>0.1 mrad</b>(약 20 각초) 기울어 있다고 합시다. 기체가 100 °/s 로 롤하면 피치 자이로에 100 × 10<sup>−4</sup> = 0.01 °/s, 즉 <b>36 °/h</b> 의 가짜 피치 각속도가 들어옵니다. 항법급 바이어스(0.01 °/h)의 3600 배입니다. 그래서 고급 IMU 는 비정렬을 수십 µrad 이하로 보정합니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">센서 축 비직교</span><h4>센서끼리 직각이 아님</h4><p>제작 공차로 세 감지축이 90° 에서 조금 벗어남. 공장 보정(회전 시험대)으로 행렬을 재서 뺍니다.</p></div>
+    <div class="card"><span class="no">교차축 감도</span><h4>옆 방향 입력에 반응</h4><p>센서 자체가 감지축과 수직인 입력에도 조금 반응(MEMS 에서 큼). 식의 모양은 비정렬과 같아서 같은 행렬로 함께 보정합니다.</p></div>
+    <div class="card hl"><span class="no">장착오차</span><h4>IMU 와 기체축이 어긋남</h4><p>IMU 를 기체에 달 때 생기는 어긋남. 공장에서는 알 수 없으므로 <b>장착 후 정렬 측정</b>(boresight)으로 잡습니다. 자세 출력을 쓰는 FLCC 에 직접 영향.</p></div>
+  </div>
+  <p>가속도계도 마찬가지입니다. 수평 가속도계가 수직 쪽으로 1 mrad 기울어 있으면 수평 비행 중에도 1 g × 10<sup>−3</sup> = <b>1 mg</b> 가 수평 가속도로 새어 들어옵니다. 1 mg 바이어스와 같은 효과입니다.</p>
+</section>
+
+<section id="noise">
+  <h2 data-short="잡음 · 랜덤워크">잡음과 랜덤워크 — °/√h 의 뜻</h2>
+  <p>자이로 출력에는 매 순간 무작위로 흔들리는 <b>백색잡음</b>이 있습니다. 백색잡음 자체는 평균이 0 이라 괜찮아 보이지만, <b>적분하면 사정이 다릅니다</b>. 매 순간 더해지는 작은 무작위 각도가 서로 상쇄되지 않고 술 취한 사람의 걸음처럼 퍼져 나갑니다. 이것을 <b>각도 랜덤워크</b>(ARW, Angle Random Walk)라고 합니다.</p>
+  <div class="eq c">σ<sub>θ</sub>(<i>t</i>) = <i>N</i> √<i>t</i><span class="lb">N: ARW 계수 [°/√h], t: 시간 [h]</span></div>
+  <p>단위가 °/√h 인 이유가 여기 있습니다. 1 시간 뒤 각도 오차의 표준편차가 <span class="m">N</span> 도, 4 시간 뒤에는 2<span class="m">N</span> 도입니다. 시간에 정비례하는 바이어스와 달리 <b>시간의 제곱근</b>으로 커집니다.</p>
+  <ul>
+    <li>항법급 RLG · FOG: N ≈ 0.001 – 0.005 °/√h → 1 시간 뒤 0.005° 이하</li>
+    <li>전술급 MEMS: N ≈ 0.1 – 0.5 °/√h → 1 시간 뒤 0.1 – 0.5°, 10 분 뒤 0.04 – 0.2°</li>
+  </ul>
+  <p>사양서에 잡음이 <b>잡음 밀도</b> [(°/h)/√Hz] 로 적혀 있으면 <b>60 으로 나누면</b> °/√h 가 됩니다(1 h = 3600 s, √3600 = 60). 예: 6 (°/h)/√Hz → 0.1 °/√h. 가속도계 쪽은 같은 원리로 속도가 퍼지는 <b>속도 랜덤워크</b>(VRW, 단위 m/s/√h)라고 부릅니다.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="acc-svg" role="img" aria-label="자이로 잡음과 바이어스를 적분할 때 각도 오차가 쌓이는 시뮬레이션"></svg>
+    <div class="ctl">
+      <label>자이로 바이어스 b <input type="range" id="ie-b" min="0" max="20" step="0.5" value="8" data-out="#ie-bo" data-fmt="1" data-unit=" °/h"><output id="ie-bo"></output></label>
+      <label>ARW N <input type="range" id="ie-n" min="0" max="1" step="0.05" value="0.4" data-out="#ie-no" data-fmt="2" data-unit=" °/√h"><output id="ie-no"></output></label>
+    </div>
+    <figcaption><b>그림 4.</b> 정지한 자이로 출력(위, 1 초 평균)을 10 분 동안 적분한 각도 오차(아래). 회색 가는 선은 같은 센서를 여섯 번 켰을 때, 주황은 그중 하나. 청록 점선 b·t 는 바이어스 몫, 연한 띠는 ±N√t(1σ). 바이어스를 0 으로 두면 잡음만의 √t 퍼짐이, 잡음을 0 으로 두면 직선만 남습니다.</figcaption>
+  </figure>
+  <div class="key">바이어스는 <em>t 에 비례</em>해서, 잡음은 <em>√t 에 비례</em>해서 각도 오차를 키웁니다. 짧은 시간에는 잡음이, 긴 시간에는 바이어스가 지배합니다. 두 몫이 같아지는 시간은 <span class="m">t = (N/b)²</span> — 예: N = 0.4 °/√h, b = 8 °/h 이면 0.0025 h ≈ 9 초.</div>
+  <h3>양자화</h3>
+  <p>디지털 출력은 정해진 최소 단위로만 나옵니다. RLG 는 펄스 하나가 약 1 – 2 각초에 해당하고, MEMS 는 ADC 의 최소 비트(LSB)가 단위입니다. 양자화 오차는 한 표본에서는 ±반 단위 안이지만 <b>누적되지 않도록</b> 설계합니다 — 각도 증분(Δθ)을 펄스로 세는 방식은 버려지는 나머지가 다음 표본으로 넘어가므로 적분값에는 쌓이지 않습니다. 짧은 시간 평균에서만 잡음처럼 보이며, Allan 그래프에서 기울기 −1 로 나타납니다. 시뮬레이션 센서 모델(장표 P35)의 "양자화"가 바로 이 항입니다.</p>
+</section>
+
+<section id="env">
+  <h2 data-short="온도 · g-민감도">환경에 따라 변하는 오차 — 온도 · g-민감도 · 진동</h2>
+  <h3>온도 의존성</h3>
+  <p>바이어스와 스케일 팩터는 온도에 따라 변합니다. MEMS 는 실리콘 구조의 강성과 공진 주파수가 온도에 민감하고, FOG 는 코일 안 온도 기울기가 시간에 따라 변하면 오차가 생깁니다(→ <a href="imu.html">IMU 등급과 센서 원리</a>). 같은 온도라도 <b>올라갈 때와 내려갈 때 값이 다른</b> 이력(히스테리시스)도 있습니다.</p>
+  <ul>
+    <li><b>온도 보정</b>: 온도 챔버에서 여러 온도(예: −40 ~ +70 °C)로 바이어스 · 스케일 팩터를 재고, 다항식이나 표로 저장합니다. IMU 안의 온도 센서 값으로 실시간 보정합니다.</li>
+    <li><b>워밍업</b>: 켜자마자는 내부 온도가 빠르게 변하고 온도 분포가 고르지 않아 보정 표가 잘 맞지 않습니다. 그래서 정렬 시간 동안 내부 온도가 안정되기를 기다리거나, 히터로 일정 온도를 유지하는 장비도 있습니다.</li>
+  </ul>
+  <h3>g-민감도</h3>
+  <p>자이로인데 <b>가속도에 반응</b>하는 오차입니다. 진동 질량을 쓰는 MEMS 자이로는 가속도가 걸리면 질량이 처지면서 출력이 변합니다. 단위는 (°/h)/g. 예를 들어 g-민감도가 5 (°/h)/g 인 자이로는 9 g 선회에서 45 °/h 의 바이어스가 추가된 것처럼 동작합니다. 가속도 제곱에 비례하는 항(g²-민감도)도 있습니다. 광학 자이로는 움직이는 질량이 없어 이 오차가 매우 작습니다 — 고기동 기체에서 광학 자이로가 유리한 이유 중 하나입니다.</p>
+  <h3>진동 정류</h3>
+  <p>평균이 0 인 진동이라도 센서의 비선형 · 비대칭 때문에 출력 평균이 0 이 아니게 될 수 있습니다(가속도계의 진동 정류 오차, VRE). 그래서 IMU 는 방진 장착대로 기체 진동을 걸러 주고, 사양에 "진동 환경에서의 바이어스 변화"를 따로 적습니다. 장착대 공진은 비행제어 센서 필터 설계와도 연결됩니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>오차</th><th>나타나는 조건</th><th>보정 · 대응</th></tr></thead>
+    <tbody>
+      <tr><td>온도 계수</td><td>온도 변화, 켠 직후</td><td>온도 챔버 시험 → 보정 표, 워밍업, 항온</td></tr>
+      <tr><td>g-민감도</td><td>큰 하중계수 기동, 이착륙 충격</td><td>원심기 · 다위치 시험으로 계수 측정 후 보정</td></tr>
+      <tr><td>진동 정류</td><td>엔진 · 공력 진동</td><td>방진 장착대, 센서 선정, 진동 시험</td></tr>
+      <tr><td>자기장 감도</td><td>강한 자기장 근처(일부 FOG)</td><td>차폐, 장착 위치 선정</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="prop">
+  <h2 data-short="오차 누적">오차가 자세 · 속도 · 위치로 쌓이는 방법</h2>
+  <p>관성항법은 적분입니다. 각속도를 한 번 적분하면 자세, 비력을 한 번 적분하면 속도, 두 번 적분하면 위치입니다. 그래서 같은 크기의 오차라도 <b>몇 번 적분을 거치느냐</b>에 따라 시간에 대해 커지는 모양이 달라집니다.</p>
+  <ul>
+    <li><b>가속도계 바이어스 b<sub>a</sub></b>: 속도 오차 b<sub>a</sub>·t, 위치 오차 ½ b<sub>a</sub> t².</li>
+    <li><b>자이로 바이어스 b<sub>g</sub></b>: 자세(기울기) 오차 b<sub>g</sub>·t. 그런데 기울기가 틀리면 중력 g 가 수평 가속도로 새어 들어옵니다(g × 기울기). 그래서 속도 오차 ½ g b<sub>g</sub> t², 위치 오차 ⅙ g b<sub>g</sub> t³ — <b>적분이 한 번 더</b> 들어갑니다.</li>
+  </ul>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>원인</th><th>자세 오차</th><th>속도 오차</th><th>위치 오차</th></tr></thead>
+    <tbody>
+      <tr><th>가속도계 바이어스 b<sub>a</sub></th><td>—</td><td class="num">b<sub>a</sub> t</td><td class="num">½ b<sub>a</sub> t²</td></tr>
+      <tr class="hot"><th>자이로 바이어스 b<sub>g</sub></th><td class="num">b<sub>g</sub> t</td><td class="num">½ g b<sub>g</sub> t²</td><td class="num">⅙ g b<sub>g</sub> t³</td></tr>
+      <tr><th>자이로 ARW N</th><td class="num">N √t</td><td class="num">∝ t<sup>3/2</sup></td><td class="num">∝ t<sup>5/2</sup></td></tr>
+      <tr><th>가속도계 VRW</th><td>—</td><td class="num">VRW √t</td><td class="num">∝ t<sup>3/2</sup></td></tr>
+    </tbody>
+  </table></div>
+  <h3>숫자를 넣어 보기 (10 분 = 600 s)</h3>
+  <div class="grid2">
+    <div class="card t"><span class="no">항법급</span><h4>b<sub>a</sub> = 100 µg, b<sub>g</sub> = 0.01 °/h</h4>
+      <p>가속도계: 100 µg = 9.8×10<sup>−4</sup> m/s² → 속도 0.59 m/s, 위치 ½ × 9.8×10<sup>−4</sup> × 600² ≈ <b>176 m</b></p>
+      <p>자이로: 0.01 °/h = 4.85×10<sup>−8</sup> rad/s → 기울기 2.9×10<sup>−5</sup> rad(0.0017°), 위치 ⅙ × 9.8 × 4.85×10<sup>−8</sup> × 600³ ≈ <b>17 m</b></p></div>
+    <div class="card hl"><span class="no">전술급 MEMS</span><h4>b<sub>a</sub> = 1 mg, b<sub>g</sub> = 10 °/h</h4>
+      <p>가속도계: 10 배 → 위치 약 <b>1.8 km</b></p>
+      <p>자이로: 1000 배 → 기울기 1.7°, 위치 약 <b>17 km</b></p>
+      <p class="g">GNSS 없이 10 분을 버티기 어려운 이유</p></div>
+  </div>
+  <p>짧은 시간에는 가속도계 바이어스가 크게 보이지만, t³ 으로 커지는 <b>자이로 바이어스가 결국 이깁니다</b>. 장표 P09 에서 "자이로 바이어스가 자세 오차를 만들고, 그 자세로 가속도를 옮기니까 위치 오차가 더 빠르게 커진다"고 한 것이 이 t³ 입니다.</p>
+  <div class="warn"><span class="h">이 식은 10 – 20 분까지만</span><p>위 식은 지구를 평면으로 본 단기 근사입니다. 실제 관성항법에서는 수평 오차가 <b>슐러 진동</b>(주기 84.4 분)으로 묶여 가속도계 바이어스에 의한 위치 오차가 무한히 커지지 않고, 자이로 바이어스에 의한 오차는 t³ 이 아니라 대략 t 에 비례하게 됩니다(0.01 °/h → 약 0.6 nmi/h). 반대로 수직 채널은 발산합니다. 자세한 내용은 <a href="ins-mech.html">관성항법 계산과 오차 전파</a>에서 다룹니다.</p></div>
+</section>
+
+<section id="allan">
+  <h2 data-short="Allan 분산">Allan 분산 — 오차 종류를 한 그래프로 가려내기</h2>
+  <p>정지한 자이로 출력을 몇 시간 기록하면 잡음, 느린 떠돎, 더 느린 드리프트가 모두 섞여 있습니다. 이를 종류별로 가려내는 표준 도구가 <b>Allan 분산</b>입니다. 원래 원자시계의 안정도를 평가하려고 만든 방법이며, 광학 자이로 시험 표준(IEEE Std 952 · 647)에도 들어 있습니다.</p>
+  <h3>계산 방법</h3>
+  <ol>
+    <li>기록을 길이 <span class="m">τ</span> 인 구간으로 나눕니다.</li>
+    <li>구간마다 평균 <span class="m">ȳ<sub>k</sub></span> 을 냅니다.</li>
+    <li><b>이웃한 구간 평균의 차이</b>를 제곱해 평균하고 반으로 나눕니다.</li>
+    <li>τ 를 짧게부터 길게까지 바꿔 가며 반복하고, σ(τ) 를 로그-로그 그래프로 그립니다.</li>
+  </ol>
+  <div class="eq c">σ<sup>2</sup>(τ) = <span class="fr"><span>1</span><span>2</span></span> ⟨ (ȳ<sub><i>k</i>+1</sub> − ȳ<sub><i>k</i></sub>)<sup>2</sup> ⟩<span class="lb">σ(τ): Allan 편차</span></div>
+  <p>직관은 이렇습니다. τ 를 늘리면 평균을 길게 내므로 백색잡음은 줄어듭니다(곡선이 내려감). 하지만 τ 가 너무 길면 그 사이에 바이어스 자체가 움직여서 이웃 구간 평균이 다시 달라집니다(곡선이 올라감). 그 사이의 <b>바닥</b>이 "가장 잘 평균 냈을 때 남는 떠돎" = 바이어스 불안정도입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 610" id="allan-svg" role="img" aria-label="Allan 분산 계산 과정과 로그-로그 곡선"></svg>
+    <div class="ctl">
+      <label>ARW N <input type="range" id="al-n" min="0.02" max="1" step="0.02" value="0.1" data-out="#al-no" data-fmt="2" data-unit=" °/√h"><output id="al-no"></output></label>
+      <label>불안정도 B <input type="range" id="al-b" min="0.1" max="5" step="0.1" value="1" data-out="#al-bo" data-fmt="1" data-unit=" °/h"><output id="al-bo"></output></label>
+      <label>레이트 RW K <input type="range" id="al-k" min="0" max="5" step="0.1" value="1" data-out="#al-ko" data-fmt="1" data-unit=" °/h/√h"><output id="al-ko"></output></label>
+    </div>
+    <figcaption><b>그림 5.</b> 위: 기록을 길이 τ 인 구간으로 나눠 평균(주황 선분)을 내고 이웃끼리 비교하는 과정 — τ 가 길어지면 구간이 넓어진다. 아래: 그 결과인 Allan 편차 곡선(검정)과 각 오차의 점근선. 검은 점이 지금 τ 에서의 값. 조절판으로 각 오차 크기를 바꾸면 곡선의 어느 부분이 움직이는지 보세요.</figcaption>
+  </figure>
+  <h3>그래프 읽는 법</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>기울기</th><th>오차 종류</th><th>읽는 법</th></tr></thead>
+    <tbody>
+      <tr><td class="num">−1</td><td>양자화</td><td>가장 짧은 τ 쪽. 값이 √3·Q/τ</td></tr>
+      <tr class="hot"><td class="num">−½</td><td>각도 랜덤워크(ARW) N</td><td>−½ 직선을 <b>τ = 1 h</b> 까지 연장한 값 [°/h] = N [°/√h]. 또는 τ = 1 s 의 값 [°/h] ÷ 60</td></tr>
+      <tr class="hot"><td class="num">0 (바닥)</td><td>바이어스 불안정도 B</td><td>곡선의 최솟값 ≈ 0.664 B → B ≈ 최솟값 ÷ 0.664</td></tr>
+      <tr><td class="num">+½</td><td>레이트 랜덤워크 K</td><td>+½ 직선을 <b>τ = 3 h</b> 에서 읽은 값 = K</td></tr>
+      <tr><td class="num">+1</td><td>레이트 램프(느린 일정 변화)</td><td>아주 긴 τ. 온도 변화 등이 섞이면 여기로 나타남</td></tr>
+    </tbody>
+  </table></div>
+  <p>예시: τ = 1 s 에서 σ = 6 °/h 이고 그 근처 기울기가 −½ 라면 N = 6 / 60 = <b>0.1 °/√h</b>. 곡선이 τ ≈ 100 – 1000 s 에서 바닥 0.66 °/h 를 찍는다면 B ≈ 0.66 / 0.664 ≈ <b>1 °/h</b> 입니다.</p>
+  <div class="warn"><span class="h">주의</span><p>Allan 그래프는 <b>정지 · 일정 온도</b>에서 잰 결과입니다. 켤 때마다 다른 바이어스(반복도), 스케일 팩터, 온도 · 진동 영향은 들어 있지 않습니다. 또 긴 τ 를 믿으려면 기록 길이가 그 τ 의 수 배 이상이어야 하므로, 바이어스 불안정도와 레이트 랜덤워크를 보려면 보통 수 시간 – 수십 시간을 기록합니다.</p></div>
+</section>
+
+<section id="cal">
+  <h2 data-short="보정과 추정">공장 보정과 비행 중 추정</h2>
+  <p>장표 P08 의 순서 그대로, 오차는 단계별로 걷어 냅니다.</p>
+  <h3>① 공장 보정 — 다위치 시험과 회전 시험대</h3>
+  <p>가속도계는 <b>중력이 가장 정확한 기준 입력</b>입니다. IMU 를 정밀 수평대 위에 놓고 각 축이 위 · 아래를 향하도록 여섯 자세(±x, ±y, ±z)로 돌려 가며 출력을 잽니다. 한 축이 위를 볼 때 +1 g, 아래를 볼 때 −1 g 가 나와야 하므로,</p>
+  <div class="eq c"><i>b</i> = <span class="fr"><span><i>f</i><sub>위</sub> + <i>f</i><sub>아래</sub></span><span>2</span></span>, &nbsp;&nbsp; <i>S</i> = <span class="fr"><span><i>f</i><sub>위</sub> − <i>f</i><sub>아래</sub></span><span>2 <i>g</i></span></span> − 1<span class="lb">바이어스는 합에서, 스케일 팩터는 차에서</span></div>
+  <p>예: z 축이 위를 볼 때 1.000 35 g, 아래를 볼 때 −0.999 85 g 이면 b = (1.000 35 − 0.999 85)/2 = 0.000 25 g = <b>250 µg</b>, S = (1.000 35 + 0.999 85)/2 − 1 = 0.000 10 = <b>100 ppm</b>. 다른 두 축이 이때 읽는 작은 값에서 비정렬도 구합니다.</p>
+  <p>자이로는 <b>회전 시험대</b>(rate table)에서 정확히 아는 속도(예: ±1, ±10, ±100 °/s)로 돌리며 스케일 팩터 · 비정렬을 구하고, 항법급은 정지 상태에서 <b>지구 자전</b>(위도에 따라 정확히 아는 값)을 기준 입력으로 바이어스를 잽니다. 이 전체를 온도 챔버 안에서 여러 온도로 반복해 온도 계수까지 얻습니다. 결과는 IMU 안의 메모리에 저장되어 IMU 처리기가 실시간으로 보정한 값을 내보냅니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="cal-svg" role="img" aria-label="6 위치 시험과 회전 시험대"></svg>
+    <figcaption><b>그림 6.</b> 공장 보정 시험. 왼쪽: 6 위치 시험 — 각 축을 위(+1 g) · 아래(−1 g)로 향하게 놓고 잰다. 오른쪽: 온도 챔버 안의 회전 시험대 — 정해진 속도로 돌려 자이로 스케일 팩터 · 비정렬을, 여러 온도에서 반복해 온도 계수를 얻는다.</figcaption>
+  </figure>
+  <h3>② 장착 후 정렬 측정</h3>
+  <p>IMU 를 기체에 단 뒤 기체 기준선과 IMU 축의 어긋남(장착오차)을 광학 장비 등으로 재서 보정값으로 넣습니다. 이 값이 틀리면 항법은 맞아도 FLCC 가 받는 자세가 기체 기준으로 틀립니다.</p>
+  <h3>③ 비행 중 추정 — 정렬과 칼만필터</h3>
+  <p>켤 때마다 다른 바이어스와 천천히 떠도는 바이어스는 공장에서 뺄 수 없습니다. 이것은 <b>초기정렬</b>(정지 상태에서 일부 추정)과 <b>통합항법 칼만필터</b>(GNSS 와 비교해 계속 추정)가 상태변수로 두고 추정합니다. 필터는 "INS 가 계산한 속도 · 위치"와 "GNSS 가 잰 속도 · 위치"의 차이가 어떤 바이어스 때문인지를 오차 모델(이 페이지의 식)로 역추적합니다(→ <a href="kalman.html">칼만필터</a>, <a href="ins-gnss.html">통합항법</a>).</p>
+  <h3>④ 시뮬레이션 센서 모델 (장표 P35)</h3>
+  <p>HILS · SILS 의 센서 모델은 이 페이지의 오차 모델을 그대로 거꾸로 씁니다. 참값에 바이어스(고정 + 전원마다 무작위 + 랜덤워크), 스케일 팩터, 백색잡음을 더하고, 양자화하고, 지연과 갱신주기를 적용합니다. 시험 목적에 맞게 어느 항까지 넣을지 정하며, 사양서의 ARW · 불안정도 값으로 잡음 크기를 맞춥니다(→ <a href="simulation.html">비행 시뮬레이션 모델</a>).</p>
+  <div class="eq c">ω̃<sub><i>k</i></sub> = 양자화[ (1 + <i>S</i>) ω(<i>t<sub>k</sub></i> − <i>t</i><sub>d</sub>) + <i>b</i><sub>0</sub> + <i>b</i><sub>rw</sub>(<i>t<sub>k</sub></i>) + <i>n<sub>k</sub></i> ]<span class="lb">t<sub>d</sub>: 지연, k: 갱신주기마다</span></div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>사양서에 "바이어스 안정도 1 °/h" 라고 되어 있으면, 켤 때마다 1 °/h 안쪽이라는 뜻인가요?</summary><div><p>아닙니다. 대부분 Allan 곡선의 바닥값, 즉 <b>한 번 켠 상태에서의 떠돎</b>(in-run 불안정도)입니다. 켤 때마다 달라지는 값(반복도, turn-on)은 보통 더 크고 사양서에 따로 적힙니다. 또 "1σ 인지, 몇 초 평균인지, 온도 범위 전체인지"를 확인해야 합니다. 같은 이름이라도 제조사마다 정의가 다를 수 있어 시험 조건을 함께 봅니다.</p></div></details>
+  <details><summary>ARW 0.1 °/√h 이면 실제로 얼마나 틀리나요?</summary><div><p>잡음만 따지면 1 시간 뒤 각도 오차의 표준편차가 0.1°, 15 분 뒤 0.05°(√0.25 = 0.5), 1 분 뒤 약 0.013° 입니다. 잡음 밀도로는 0.1 × 60 = 6 (°/h)/√Hz 입니다. 다만 실제 자세 오차는 바이어스 몫(b·t)이 더해지고, 시간이 길어지면 보통 그쪽이 더 큽니다.</p></div></details>
+  <details><summary>칼만필터가 바이어스를 추정해 준다면, 싼 센서를 써도 되지 않나요?</summary><div><p>GNSS 가 계속 들어오는 동안은 상당 부분 그렇습니다 — 그래서 MEMS + GNSS 조합이 널리 쓰입니다. 하지만 ① 필터가 바이어스를 알아내려면 그 바이어스가 측정에 드러나야 하고(가관측성), 일부 바이어스는 기동을 해야만 드러납니다. ② 추정은 "지금까지의 값"이므로 떠도는 성분(불안정도)이 크면 금방 틀려집니다. ③ GNSS 가 끊기면(재밍 등) 그때부터는 센서 자체 성능으로 버텨야 합니다. 그래서 GNSS 없이 몇 분을 버텨야 하는지가 센서 등급을 정합니다.</p></div></details>
+  <details><summary>잡음은 왜 보정할 수 없나요? 오래 평균하면 되지 않나요?</summary><div><p>잡음은 매 순간 무작위라서 "빼 줄 값"이 정해져 있지 않습니다. 오래 평균하면 줄어드는 것은 맞고, 그것이 바로 Allan 곡선의 −½ 구간입니다. 그런데 평균 시간을 계속 늘리면 그 사이 바이어스가 움직여서 더 이상 줄지 않습니다(바닥). 즉 평균으로 줄일 수 있는 한계가 바이어스 불안정도입니다. 그리고 비행 중에는 신호 자체가 변하므로 오래 평균할 수도 없습니다.</p></div></details>
+  <details><summary>온도 보정을 했는데 왜 워밍업이 필요한가요?</summary><div><p>온도 보정 표는 "IMU 전체가 고르게 그 온도일 때" 잰 값입니다. 켠 직후에는 내부 발열로 부품마다 온도가 다르고 빠르게 변하므로, 온도 센서 한 점의 값으로는 실제 상태를 다 설명하지 못합니다. 온도 변화율에 따른 오차와 이력(히스테리시스)도 있습니다. 그래서 정렬 시간 동안 열적으로 안정되기를 기다리는 것이 정확도에 도움이 됩니다.</p></div></details>
+  <details><summary>시뮬레이션 센서 모델에는 어느 항까지 넣어야 하나요?</summary><div><p>시험 목적에 따라 다릅니다(장표 P35 "충실도 = 목적에 맞게"). 제어법칙 안정성 확인이 목적이면 잡음 · 양자화 · 지연 · 갱신주기가 중요하고, 항법 성능 확인이면 바이어스(전원마다 무작위 + 랜덤워크) · 스케일 팩터 · 비정렬이 중요합니다. 고장관리 시험이면 고장 모드(값 고착, 급변)를 추가합니다. 어느 경우든 사양서 값으로 크기를 맞추고, 가능하면 실제 장비 기록의 Allan 곡선과 모델 출력의 Allan 곡선을 비교해 검증합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  /* 재현 가능한 난수 */
+  function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function gauss(r){ var u = Math.max(1e-12, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  /* ---- 그림 1 : 입출력 특성 단계 ---- */
+  (function(){
+    var svg = document.getElementById('io-svg'), fig = document.getElementById('fig-io');
+    var CX = 300, CY = 200, SX = 230, SY = 120;
+    function X(x){ return CX + x * SX; } function Y(y){ return CY - y * SY; }
+    E('path', {d: 'M' + X(-1.08) + ' ' + CY + ' H' + X(1.08), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + CX + ' 30 V370', 'class': 'axis'}, svg);
+    T(svg, X(1.08), CY + 26, '참 입력 ω', 'tx-s end');
+    T(svg, CX + 10, 44, '센서 출력 ω̃', 'tx-s');
+    var ideal = E('path', {d: 'M' + X(-1) + ' ' + Y(-1) + ' L' + X(1) + ' ' + Y(1), 'class': 'pl g'}, svg);
+    var cur = E('path', {'class': 'pl o'}, svg);
+    var pts = E('g', {}, svg);
+    var bArr = E('path', {'class': 'ln t ar', d: 'M' + (CX - 14) + ' ' + CY + ' V' + (Y(0.2) + 4)}, svg);
+    var bTx = T(svg, CX - 22, Y(0.1) + 6, 'b', 'tx-m tx-t end');
+    var r = rng(7), noise = []; for(var i = 0; i < 41; i++) noise.push(gauss(r));
+    function f(k, x){
+      if(k === 1) return x;
+      if(k === 2) return x + 0.2;
+      if(k === 3) return 1.3 * x + 0.2;
+      return 0.2 + (x > 0 ? 1.3 * x : 1.05 * x) - 0.12 * x * x * x;
+    }
+    fig.addEventListener('dp:step', function(e){
+      var k = e.detail, d = '';
+      for(var i = 0; i <= 80; i++){ var x = -1 + 2 * i / 80; d += (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(f(Math.min(k, 4), x)).toFixed(1); }
+      cur.setAttribute('d', d); cur.style.opacity = k === 1 ? 0 : 1;
+      ideal.setAttribute('class', k === 1 ? 'pl' : 'pl g');
+      bArr.style.opacity = bTx.style.opacity = k >= 2 ? 1 : 0;
+      while(pts.firstChild) pts.removeChild(pts.firstChild);
+      if(k === 5){
+        cur.style.opacity = 0.35;
+        var q = 0.1, sd = '';
+        for(var j = 0; j < 41; j++){
+          var x = -1 + 2 * j / 40, y = Math.round((f(4, x) + 0.07 * noise[j]) / q) * q;
+          E('circle', {cx: X(x), cy: Y(y), r: 4.5, 'class': 'dot k'}, pts);
+        }
+        for(var m = 0; m <= 200; m++){ var xx = -1 + 2 * m / 200, yy = Math.round(f(4, xx) / q) * q; sd += (m ? 'L' : 'M') + X(xx).toFixed(1) + ' ' + Y(yy).toFixed(1); }
+        E('path', {d: sd, 'class': 'ln o th'}, pts);
+      }
+    });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 2 : 바이어스 세 성분 ---- */
+  (function(){
+    var svg = document.getElementById('bias-svg');
+    var Z = 335, FIX = 230, runs = [[100, 360, 36], [390, 650, -32], [680, 940, 14]];
+    E('path', {d: 'M80 110 V' + (Z + 6), 'class': 'axis'}, svg);
+    E('path', {d: 'M80 ' + Z + ' H960', 'class': 'axis'}, svg);
+    T(svg, 72, Z + 5, '0', 'tx-s end');
+    T(svg, 960, Z - 8, '참값 0 (정지)', 'tx-s end');
+    E('path', {d: 'M90 ' + FIX + ' H950', 'class': 'ln g d'}, svg);
+    /* 범례 */
+    var L = [['ln g d', '① 고정 성분 — 모든 전원 투입의 평균 → 공장 보정으로 제거'], ['ln t d', '② 켤 때마다 다른 값(turn-on, 반복도) → 정렬 · 필터가 추정'], ['ln o', '③ 켜 둔 동안 떠도는 값(불안정도) → 필터가 추적, 일부 남음']];
+    L.forEach(function(l, i){ E('path', {d: 'M100 ' + (30 + i * 26) + ' h44', 'class': l[0]}, svg); T(svg, 156, 35 + i * 26, l[1], 'tx-s'); });
+    var r = rng(11);
+    runs.forEach(function(ru, k){
+      var lvl = FIX - ru[2];
+      E('path', {d: 'M' + ru[0] + ' ' + lvl + ' H' + ru[1], 'class': 'ln t d'}, svg);
+      var w = 0, d = '', n = 130;
+      for(var i = 0; i <= n; i++){
+        w += gauss(r) * 2.2; w *= 0.97;
+        var x = ru[0] + (ru[1] - ru[0]) * i / n, y = lvl + w * 1.6 + gauss(r) * 2.5;
+        d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+      }
+      E('path', {d: d, 'class': 'ln o th'}, svg);
+      T(svg, (ru[0] + ru[1]) / 2, Z + 28, '전원 ' + (k + 1), 'tx-b mid');
+      if(k < 2){ T(svg, ru[1] + 15, Z + 28, '꺼짐', 'tx-s mid'); }
+    });
+    /* 반복도 화살표 */
+    E('path', {d: 'M372 ' + FIX + ' V' + (FIX - 34), 'class': 'ln t ar'}, svg);
+    E('path', {d: 'M662 ' + FIX + ' V' + (FIX + 30), 'class': 'ln t ar'}, svg);
+  })();
+
+  /* ---- 그림 3 : 비정렬 ---- */
+  (function(){
+    var svg = document.getElementById('mis-svg');
+    var O = [240, 230];
+    var ideal = [[230, 0, 'x'], [120, -110, 'y'], [0, 120, 'z']];
+    var real = [[226, -38], [100, -128], [26, 118]];
+    ideal.forEach(function(v){ E('path', {d: 'M' + O[0] + ' ' + O[1] + ' l' + v[0] + ' ' + v[1], 'class': 'ln g d ar'}, svg); });
+    real.forEach(function(v, i){ E('path', {d: 'M' + O[0] + ' ' + O[1] + ' l' + v[0] + ' ' + v[1], 'class': 'ln o w ar'}, svg); });
+    T(svg, O[0] + 238, O[1] + 8, 'x 기준', 'tx-s');
+    T(svg, O[0] + 236, O[1] - 44, 'x 센서', 'tx-s tx-o');
+    T(svg, O[0] + 128, O[1] - 112, 'y 기준', 'tx-s');
+    T(svg, O[0] + 60, O[1] - 140, 'y 센서', 'tx-s tx-o');
+    T(svg, O[0] - 64, O[1] + 128, 'z 기준', 'tx-s');
+    T(svg, O[0] + 34, O[1] + 128, 'z 센서', 'tx-s tx-o');
+    E('path', {d: 'M' + (O[0] + 150) + ' ' + O[1] + ' A150 150 0 0 0 ' + (O[0] + 147.4) + ' ' + (O[1] - 25.2), 'class': 'ln o th'}, svg);
+    T(svg, O[0] + 160, O[1] - 6, 'δ', 'tx-m tx-o');
+    T(svg, 60, 40, '실제 감지축 (각도 과장)', 'tx-b');
+    /* 오른쪽 행렬 */
+    var MX = 560;
+    T(svg, MX, 60, '측정 = (I + M) × 참값 + …', 'tx-b');
+    E('path', {d: 'M' + (MX + 20) + ' 90 h-10 v150 h10', 'class': 'ln'}, svg);
+    E('path', {d: 'M' + (MX + 390) + ' 90 h10 v150 h-10', 'class': 'ln'}, svg);
+    var cells = [['S', 'x'], ['m', 'xy'], ['m', 'xz'], ['m', 'yx'], ['S', 'y'], ['m', 'yz'], ['m', 'zx'], ['m', 'zy'], ['S', 'z']];
+    cells.forEach(function(c, i){
+      var rr = Math.floor(i / 3), cc = i % 3, x = MX + 80 + cc * 125, y = 132 + rr * 46;
+      var tx = T(svg, x, y, c[0], 'tx-m mid' + (rr === cc ? ' tx-o' : ' tx-t'));
+      E('tspan', {dy: 6, style: 'font-size:14px'}, tx).textContent = c[1];
+    });
+    T(svg, MX + 10, 290, '주황(대각) : 스케일 팩터 오차', 'tx-s tx-o');
+    T(svg, MX + 10, 314, '청록(비대각) : 비정렬 · 교차축 감도', 'tx-s tx-t');
+    T(svg, MX + 10, 352, '예) m = 0.1 mrad, 롤 100 °/s', 'tx-s');
+    T(svg, MX + 10, 374, '→ 피치 자이로에 가짜 36 °/h', 'tx-b');
+  })();
+
+  /* ---- 그림 4 : 적분 누적 ---- */
+  (function(){
+    var svg = document.getElementById('acc-svg'), sb = document.getElementById('ie-b'), sn = document.getElementById('ie-n');
+    var X0 = 100, X1 = 950, TT = 600, R = 6;
+    function X(t){ return X0 + t / TT * (X1 - X0); }
+    /* 위: 출력 */
+    var RY = 100, RH = 50;
+    function RYf(v){ return RY - Math.max(-1.3, Math.min(1.3, v / 120)) * RH; }
+    E('path', {d: 'M' + X0 + ' ' + RY + ' H' + X1, 'class': 'axis'}, svg);
+    T(svg, X0, 26, '자이로 출력 (정지, 1 초 평균) [°/h]', 'tx-s');
+    T(svg, X0 - 10, RY + 5, '0', 'tx-s end');
+    var rateP = E('path', {'class': 'ln g th'}, svg);
+    var rateB = E('path', {'class': 'ln t d'}, svg);
+    /* 아래: 각도 */
+    var AY0 = 195, AY1 = 425, AMIN = -1.5, AMAX = 4;
+    function AY(a){ return AY1 - (Math.max(AMIN, Math.min(AMAX, a)) - AMIN) / (AMAX - AMIN) * (AY1 - AY0); }
+    for(var a = -1; a <= 4; a++){ E('path', {d: 'M' + X0 + ' ' + AY(a) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, AY(a) + 5, a + '°', 'tx-s end'); }
+    E('path', {d: 'M' + X0 + ' ' + AY(0) + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + AY0 + ' V' + AY1, 'class': 'axis'}, svg);
+    for(var s = 0; s <= 600; s += 100){ T(svg, X(s), AY1 + 24, s + ' s', 'tx-s mid'); }
+    T(svg, X0, AY0 - 14, '적분한 각도 오차 [°]', 'tx-s');
+    var env = E('path', {'class': 'area-t'}, svg);
+    var lines = []; for(var k = 0; k < R; k++) lines.push(E('path', {'class': k === 0 ? 'pl o' : 'ln g th'}, svg));
+    svg.appendChild(lines[0]);
+    var bl = E('path', {'class': 'ln t d'}, svg);
+    var cursor = E('path', {'class': 'ln s'}, svg);
+    var rd = T(svg, 470, 26, '', 'tx-b');
+    var rd2 = T(svg, X1, AY0 - 14, '', 'tx-s end');
+    var r = rng(3), Z = [];
+    for(var k2 = 0; k2 < R; k2++){ var z = []; for(var i = 0; i < TT; i++) z.push(gauss(r)); Z.push(z); }
+    var lastT = 0;
+    function draw(tt){
+      lastT = tt;
+      var b = +sb.value, N = +sn.value, n = Math.floor(Math.min(TT, tt));
+      var sig = N / 60;  /* 1 초당 각도 증분 1σ [°] */
+      for(var k = 0; k < R; k++){
+        var acc = 0, d = 'M' + X0 + ' ' + AY(0);
+        for(var i = 1; i <= n; i++){ acc += sig * Z[k][i - 1]; d += 'L' + X(i).toFixed(1) + ' ' + AY(b * i / 3600 + acc).toFixed(1); }
+        lines[k].setAttribute('d', d);
+      }
+      var rp = '';
+      for(var j = 0; j < n; j++){ rp += (j ? 'L' : 'M') + X(j + 0.5).toFixed(1) + ' ' + RYf(b + 60 * N * Z[0][j]).toFixed(1); }
+      rateP.setAttribute('d', rp);
+      rateB.setAttribute('d', 'M' + X0 + ' ' + RYf(b) + ' H' + X1);
+      bl.setAttribute('d', 'M' + X0 + ' ' + AY(0) + ' L' + X(TT) + ' ' + AY(b * TT / 3600));
+      var up = '', dn = '';
+      for(var m = 0; m <= 60; m++){ var tm = m * 10, c = b * tm / 3600, e = N * Math.sqrt(tm / 3600);
+        up += (m ? 'L' : 'M') + X(tm).toFixed(1) + ' ' + AY(c + e).toFixed(1); dn = 'L' + X(tm).toFixed(1) + ' ' + AY(c - e).toFixed(1) + dn; }
+      env.setAttribute('d', up + dn + 'Z');
+      cursor.setAttribute('d', 'M' + X(n) + ' ' + AY0 + ' V' + AY1);
+      rd.textContent = 't = ' + n + ' s';
+      rd2.textContent = 'b·t = ' + (b * n / 3600).toFixed(2) + '°   ·   N√t = ' + (N * Math.sqrt(n / 3600)).toFixed(2) + '°';
+    }
+    DP.anim(svg, function(t){ var tt = (t * 50) % 760; draw(Math.min(600, tt)); });
+    sb.addEventListener('input', function(){ draw(lastT); });
+    sn.addEventListener('input', function(){ draw(lastT); });
+  })();
+
+  /* ---- 그림 5 : Allan ---- */
+  (function(){
+    var svg = document.getElementById('allan-svg');
+    var sN = document.getElementById('al-n'), sB = document.getElementById('al-b'), sK = document.getElementById('al-k');
+    /* 위: 신호와 구간 평균 */
+    var SX0 = 110, SX1 = 950, SY = 92, NS = 480;
+    T(svg, SX0, 24, '정지 자이로 기록 — 길이 τ 인 구간으로 나눠 평균', 'tx-s');
+    var r = rng(5), sig = [], w = 0;
+    for(var i = 0; i < NS; i++){ w += gauss(r) * 0.08; w *= 0.995; sig.push(gauss(r) * 0.9 + w + 0.6 * Math.sin(i / 70)); }
+    var bands = E('g', {}, svg);
+    var dSig = '';
+    sig.forEach(function(v, i){ dSig += (i ? 'L' : 'M') + (SX0 + (SX1 - SX0) * i / (NS - 1)).toFixed(1) + ' ' + (SY - v * 14).toFixed(1); });
+    E('path', {d: dSig, 'class': 'ln g th'}, svg);
+    var means = E('g', {}, svg);
+    /* 아래: 로그-로그 */
+    var PX0 = 110, PX1 = 950, PY0 = 230, PY1 = 540, LT0 = -1, LT1 = 5, LS0 = -2, LS1 = 2;
+    function PX(tau){ return PX0 + (Math.log10(tau) - LT0) / (LT1 - LT0) * (PX1 - PX0); }
+    function PY(s){ return PY1 - (Math.log10(s) - LS0) / (LS1 - LS0) * (PY1 - PY0); }
+    var clip = E('clipPath', {id: 'al-clip'}, svg); E('rect', {x: PX0, y: PY0, width: PX1 - PX0, height: PY1 - PY0}, clip);
+    for(var e = LT0; e <= LT1; e++){ E('path', {d: 'M' + PX(Math.pow(10, e)) + ' ' + PY0 + ' V' + PY1, 'class': 'grid'}, svg);
+      T(svg, PX(Math.pow(10, e)), PY1 + 24, ['0.1', '1', '10', '100', '1000', '10⁴', '10⁵'][e + 1], 'tx-s mid'); }
+    for(var e2 = LS0; e2 <= LS1; e2++){ E('path', {d: 'M' + PX0 + ' ' + PY(Math.pow(10, e2)) + ' H' + PX1, 'class': 'grid'}, svg);
+      T(svg, PX0 - 10, PY(Math.pow(10, e2)) + 5, ['0.01', '0.1', '1', '10', '100'][e2 + 2], 'tx-s end'); }
+    E('path', {d: 'M' + PX0 + ' ' + PY0 + ' V' + PY1 + ' H' + PX1, 'class': 'axis'}, svg);
+    T(svg, PX1, PY1 + 48, '구간 길이 τ [s]', 'tx-s end');
+    T(svg, PX0, PY0 - 12, 'Allan 편차 σ(τ) [°/h]', 'tx-s');
+    [[3600, '1 h'], [10800, '3 h']].forEach(function(m){ E('path', {d: 'M' + PX(m[0]) + ' ' + PY0 + ' V' + PY1, 'class': 'ln s d'}, svg); T(svg, PX(m[0]) + 4, PY0 + 16, m[1], 'tx-s'); });
+    var G = E('g', {'clip-path': 'url(#al-clip)'}, svg);
+    var lA = E('path', {'class': 'ln o d'}, G), lB = E('path', {'class': 'ln g d'}, G), lK = E('path', {'class': 'ln t d'}, G);
+    var cv = E('path', {'class': 'pl'}, G);
+    var mA = E('circle', {r: 7, 'class': 'dot'}, G), mK = E('circle', {r: 7, 'class': 'dot t'}, G);
+    E('path', {d: 'M110 180 h40', 'class': 'ln o d'}, svg); T(svg, 158, 185, '기울기 −½ : 각도 랜덤워크 N', 'tx-s tx-o');
+    E('path', {d: 'M400 180 h40', 'class': 'ln g d'}, svg); var tB = T(svg, 448, 185, '', 'tx-s');
+    E('path', {d: 'M730 180 h40', 'class': 'ln t d'}, svg); T(svg, 778, 185, '기울기 +½ : 레이트 랜덤워크 K', 'tx-s tx-t');
+    var tAv = T(svg, 0, 0, '', 'tx-b tx-o'), tKv = T(svg, 0, 0, '', 'tx-b tx-t');
+    var pt = E('circle', {r: 8, 'class': 'dot k'}, svg);
+    var rd = T(svg, PX1, PY0 - 12, '', 'tx-b end');
+    function sigma(tau, N, B, K){ var th = tau / 3600; return Math.sqrt(N * N / th + 0.4413 * B * B + K * K * th / 3); }
+    function clampY(y){ return Math.max(PY0 + 16, Math.min(PY1 - 8, y)); }
+    var u = 0;
+    function curve(){
+      var N = +sN.value, B = +sB.value, K = +sK.value, d = '', dA = '', dK = '';
+      for(var i = 0; i <= 120; i++){ var lt = LT0 + (LT1 - LT0) * i / 120, tau = Math.pow(10, lt);
+        d += (i ? 'L' : 'M') + PX(tau).toFixed(1) + ' ' + PY(sigma(tau, N, B, K)).toFixed(1);
+        dA += (i ? 'L' : 'M') + PX(tau).toFixed(1) + ' ' + PY(N / Math.sqrt(tau / 3600)).toFixed(1);
+        dK += (i ? 'L' : 'M') + PX(tau).toFixed(1) + ' ' + PY(Math.max(1e-3, K * Math.sqrt(tau / 3600 / 3))).toFixed(1); }
+      cv.setAttribute('d', d); lA.setAttribute('d', dA); lK.setAttribute('d', K > 0 ? dK : '');
+      var fl = 0.664 * B; lB.setAttribute('d', 'M' + PX0 + ' ' + PY(fl) + ' H' + PX1);
+      mA.setAttribute('cx', PX(3600)); mA.setAttribute('cy', PY(N));
+      mK.setAttribute('cx', PX(10800)); mK.setAttribute('cy', PY(K > 0 ? K : 1e-3)); mK.style.opacity = K > 0 ? 1 : 0;
+      tAv.setAttribute('x', PX(3600) - 16); tAv.setAttribute('y', clampY(PY(N) + 30)); tAv.setAttribute('text-anchor', 'end'); tAv.textContent = 'N = ' + N.toFixed(2) + ' °/√h';
+      tB.textContent = '바닥 ≈ 0.664 B = ' + fl.toFixed(2) + ' °/h : 불안정도';
+      tKv.setAttribute('x', PX(10800) + 14); tKv.setAttribute('y', clampY(PY(K > 0 ? K : 1) + 28)); tKv.textContent = K > 0 ? 'K = ' + K.toFixed(1) : '';
+    }
+    function draw(){
+      var N = +sN.value, B = +sB.value, K = +sK.value;
+      var lt = LT0 + (LT1 - LT0) * u, tau = Math.pow(10, lt), s = sigma(tau, N, B, K);
+      pt.setAttribute('cx', PX(tau)); pt.setAttribute('cy', Math.max(PY0, Math.min(PY1, PY(s))));
+      rd.textContent = 'τ = ' + (tau < 10 ? tau.toFixed(1) : tau < 3600 ? tau.toFixed(0) : (tau / 3600).toFixed(1) + ' h').replace(/(\d)$/, '$1 s') + '  →  σ = ' + s.toFixed(2) + ' °/h';
+      var M = Math.max(2, Math.round(120 * Math.pow(60, -u)));
+      while(bands.firstChild) bands.removeChild(bands.firstChild);
+      while(means.firstChild) means.removeChild(means.firstChild);
+      var L = Math.floor(NS / M), W = (SX1 - SX0) / M;
+      for(var c = 0; c < M; c++){
+        if(c % 2 === 0) E('rect', {x: SX0 + c * W, y: 40, width: W, height: 104, 'class': 'bx soft'}, bands);
+        var sm = 0; for(var j = c * L; j < (c + 1) * L; j++) sm += sig[j]; sm /= L;
+        E('path', {d: 'M' + (SX0 + c * W).toFixed(1) + ' ' + (SY - sm * 14).toFixed(1) + ' h' + W.toFixed(1), 'class': 'ln o w'}, means);
+      }
+    }
+    curve();
+    [sN, sB, sK].forEach(function(s){ s.addEventListener('input', function(){ curve(); draw(); }); });
+    DP.anim(svg, function(t){ var ph = (t / 9) % 2; u = ph < 1 ? ph : 2 - ph; draw(); });
+  })();
+
+  /* ---- 그림 6 : 공장 보정 ---- */
+  (function(){
+    var svg = document.getElementById('cal-svg');
+    T(svg, 40, 36, '6 위치 시험 (가속도계)', 'tx-b');
+    var lab = [['+x', '위'], ['−x', '위'], ['+y', '위'], ['−y', '위'], ['+z', '위'], ['−z', '위']];
+    lab.forEach(function(l, i){
+      var cx = 90 + (i % 3) * 140, cy = 110 + Math.floor(i / 3) * 140;
+      E('rect', {x: cx - 34, y: cy - 30, width: 68, height: 60, rx: 4, 'class': 'bx'}, svg);
+      E('path', {d: 'M' + cx + ' ' + (cy + 18) + ' V' + (cy - 46), 'class': 'ln o w ar'}, svg);
+      T(svg, cx + 10, cy + 10, l[0], 'tx-b');
+      E('rect', {x: cx - 52, y: cy + 30, width: 104, height: 8, 'class': 'bx soft'}, svg);
+      T(svg, cx, cy + 60, l[0] + ' 축이 위', 'tx-s mid');
+    });
+    T(svg, 40, 376, '합 → 바이어스,  차 → 스케일 팩터,  다른 축 값 → 비정렬', 'tx-s');
+    /* 회전 시험대 */
+    var RX = 760;
+    E('rect', {x: 540, y: 30, width: 430, height: 340, rx: 6, 'class': 'bx d'}, svg);
+    T(svg, 556, 58, '온도 챔버 (−40 ~ +70 °C)', 'tx-s');
+    E('path', {d: 'M' + RX + ' 360 V260', 'class': 'ln w'}, svg);
+    E('rect', {x: RX - 70, y: 320, width: 140, height: 40, 'class': 'bx f'}, svg);
+    T(svg, RX, 346, '구동 · 각도 측정', 'tx-s tx-w mid');
+    E('ellipse', {cx: RX, cy: 250, rx: 150, ry: 36, 'class': 'bx'}, svg);
+    E('rect', {x: RX - 45, y: 178, width: 90, height: 62, rx: 4, 'class': 'bx t'}, svg);
+    T(svg, RX, 215, 'IMU', 'tx-b mid');
+    E('path', {d: 'M' + RX + ' 176 V92', 'class': 'ln g d'}, svg);
+    E('path', {d: 'M' + (RX - 190) + ' 262 A 200 50 0 0 0 ' + (RX + 190) + ' 262', 'class': 'ln o ar'}, svg);
+    T(svg, RX + 30, 100, '회전축', 'tx-s');
+    T(svg, RX + 150, 304, '정확한 Ω', 'tx-b tx-o');
+    T(svg, RX - 200, 140, '±1, ±10, ±100 °/s …', 'tx-s');
+  })();
+})();
+</script>
+</body>
+</html>

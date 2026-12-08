@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>안정 미분계수의 종류와 뜻 — 비행제어 개론 심화</title>
+<meta name="description" content="Cmα · Cmq · Cnβ · Clβ · Clp · Cnr · 조종 미분계수의 뜻과 부호, 운동 모드와의 관계">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="derivatives" data-rel="eom,trim-lin,gain-sched,sas-cas">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>안정 미분계수의 종류와 뜻</h1>
+  <p class="lead">공기력과 모멘트는 받음각 · 옆미끄럼각 · 각속도 · 조종면 각도에 따라 바뀝니다. 그 <b>"바뀌는 정도(기울기)"</b>에 이름을 붙인 것이 안정 미분계수입니다. C<sub>mα</sub>, C<sub>nβ</sub>, C<sub>lp</sub> 같은 기호 몇 개만 읽을 줄 알면, 항공기가 <b>왜 스스로 안정한지, 어떤 모드가 왜 약한지, 제어로 무엇을 보강해야 하는지</b>를 한 줄로 설명할 수 있습니다.</p>
+</header>
+
+<section id="what">
+  <h2 data-short="미분계수란">미분계수란 — 트림점에서의 기울기</h2>
+  <p>장표 P21 에서 "밀면 되돌아오려 한다(정적 안정)"는 그림을 보았습니다. 이 말을 숫자로 바꾸려면 <b>"받음각이 1° 늘면 피칭 모멘트가 얼마나, 어느 방향으로 바뀌는가"</b>를 알아야 합니다. 그 답이 미분계수입니다.</p>
+  <p>공기력 계수(C<sub>L</sub>, C<sub>m</sub> …)는 여러 변수의 함수입니다. 비행 중 실제 값은 기준 상태(트림) 근처에서 조금씩 흔들리므로, 함수를 트림점에서 <b>테일러 1차 근사</b>로 펼쳐 씁니다.</p>
+  <div class="eq c">C<sub>m</sub> ≈ C<sub>m0</sub> + <span class="o">C<sub>mα</sub></span> Δα + <span class="o">C<sub>mq</sub></span> <span class="fr"><span><i>q</i> <i>c̄</i></span><span>2<i>V</i></span></span> + <span class="o">C<sub>mδe</sub></span> Δδ<sub>e</sub> + …<span class="lb">주황 = 미분계수(기울기)</span></div>
+  <h3>표기 읽는 법</h3>
+  <div class="grid3">
+    <div class="card hl"><span class="no">첫 글자 아래첨자</span><h4>무엇이 바뀌나</h4><p>C<sub><b>m</b>α</sub> 의 <b>m</b> = 피칭 모멘트. L 양력, D 항력, Y 옆힘, <b>l</b> 롤 모멘트, <b>n</b> 요 모멘트, X · Z 동체축 힘.</p></div>
+    <div class="card t"><span class="no">둘째 아래첨자</span><h4>무엇에 대해</h4><p>C<sub>m<b>α</b></sub> 의 <b>α</b> = 받음각에 대해. β 옆미끄럼, p · q · r 각속도, u 속도, δe · δa · δr 조종면.</p></div>
+    <div class="card"><span class="no">뜻</span><h4>편미분</h4><p>C<sub>mα</sub> = ∂C<sub>m</sub>/∂α. 다른 변수는 트림값에 고정하고 α 만 조금 바꿨을 때의 기울기. 단위는 /rad (자료에 따라 /deg).</p></div>
+  </div>
+  <p>상태변수(α, β, p, q, r, u)에 대한 기울기를 <b>안정 미분계수</b>, 조종면(δe, δa, δr)에 대한 기울기를 <b>조종 미분계수</b>라고 나눠 부르기도 합니다. 둘을 합쳐 공력 미분계수라고도 합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="dv-slope" role="img" aria-label="양력 계수와 피칭 모멘트 계수 곡선과 트림점 접선"></svg>
+    <div class="ctl">
+      <label>기준 받음각 α₀ <input type="range" id="dv-a0" min="-4" max="17" step="0.5" value="1.5" data-out="#dv-a0o" data-fmt="1" data-unit="°"><output id="dv-a0o"></output></label>
+      <span class="g">접선의 기울기 = 그 점에서의 미분계수 · 실속 근처에서는 기울기 자체가 바뀐다</span>
+    </div>
+    <figcaption><b>그림 1.</b> 교육용 기준 항공기의 C<sub>L</sub>(α) · C<sub>m</sub>(α) 곡선(실선)과 기준점 접선(주황). 직선 구간에서는 C<sub>Lα</sub> ≈ 5.0 /rad, C<sub>mα</sub> ≈ −0.8 /rad 로 일정하지만, 실속에 가까워지면 C<sub>Lα</sub> 는 0 으로 떨어지고 C<sub>m</sub> 곡선은 위로 휘어 C<sub>mα</sub> 가 양수(피치업)로 돌아선다.</figcaption>
+  </figure>
+  <div class="key">미분계수는 <em>트림점에서 그은 접선의 기울기</em>입니다. 그래서 비행조건(트림점)이 바뀌면 미분계수도 바뀝니다.</div>
+</section>
+
+<section id="dim">
+  <h2 data-short="무차원 · 차원">무차원 계수와 차원 미분계수</h2>
+  <p>미분계수는 두 가지 모양으로 씁니다. 공력 자료(풍동 · CFD)는 <b>무차원 계수</b>로, 운동방정식과 상태공간 행렬은 <b>차원 미분계수</b>로 씁니다. 둘 사이는 동압 q̄ = ½ρV², 날개면적 S, 기준길이(c̄ 또는 b), 질량 · 관성모멘트로 이어집니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">무차원 · C<sub>mα</sub></span><h4>형상의 성질</h4><p>속도 · 고도 · 크기와 거의 무관. 축소 모형 풍동시험 결과를 실기체에 그대로 쓸 수 있습니다. 마하수 · 받음각에 따라서만 변합니다.</p></div>
+    <div class="card hl"><span class="no">차원 · M<sub>α</sub></span><h4>운동의 성질</h4><p>"받음각 1 rad 에 생기는 피치 각가속도 [1/s²]". 동압에 비례하므로 같은 기체도 빠를수록 훨씬 커집니다. 상태공간 A 행렬의 원소입니다.</p></div>
+  </div>
+  <div class="eq c">
+    <span class="row"><i>M</i><sub>α</sub> = <span class="fr"><span><i>q̄ S c̄</i></span><span><i>I</i><sub>yy</sub></span></span> C<sub>mα</sub>,&nbsp;&nbsp; <i>M</i><sub>q</sub> = <span class="fr"><span><i>q̄ S c̄</i></span><span><i>I</i><sub>yy</sub></span></span> <span class="fr"><span><i>c̄</i></span><span>2<i>V</i></span></span> C<sub>mq</sub>,&nbsp;&nbsp; <i>M</i><sub>δe</sub> = <span class="fr"><span><i>q̄ S c̄</i></span><span><i>I</i><sub>yy</sub></span></span> C<sub>mδe</sub></span>
+    <span class="row"><i>Z</i><sub>α</sub> = −<span class="fr"><span><i>q̄ S</i></span><span><i>m</i></span></span> (C<sub>Lα</sub> + C<sub>D</sub>),&nbsp;&nbsp; <i>L</i><sub>β</sub> = <span class="fr"><span><i>q̄ S b</i></span><span><i>I</i><sub>xx</sub></span></span> C<sub>lβ</sub>,&nbsp;&nbsp; <i>N</i><sub>β</sub> = <span class="fr"><span><i>q̄ S b</i></span><span><i>I</i><sub>zz</sub></span></span> C<sub>nβ</sub></span>
+  </div>
+  <p>각속도 미분계수에는 <b>c̄/2V</b>(횡방향은 b/2V)가 하나 더 붙습니다. 각속도 q 를 무차원으로 만든 q̂ = q c̄/2V("꼬리가 위아래로 움직이는 속도 ÷ 비행속도"에 해당)에 대한 기울기로 정의하기 때문입니다.</p>
+  <h3>숫자로 한 번 — 교육용 기준 항공기, V = 100 m/s</h3>
+  <p>m = 6000 kg, S = 30 m², c̄ = 2.5 m, I<sub>yy</sub> = 40 000 kg·m², ρ = 1.0 kg/m³ 이면 q̄ = ½ × 1.0 × 100² = 5000 Pa 이고 q̄Sc̄/I<sub>yy</sub> = 5000 × 30 × 2.5 / 40 000 = <b>9.375 /s²</b> 입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>무차원 계수</th><th class="num">값</th><th>환산</th><th class="num">차원 미분계수</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><th>C<sub>mα</sub></th><td class="num">−0.8 /rad</td><td>9.375 × (−0.8)</td><td class="num">M<sub>α</sub> = −7.5 /s²</td><td>받음각 1° 에 피치 각가속도 −0.13 rad/s²</td></tr>
+      <tr><th>C<sub>mq</sub></th><td class="num">−15</td><td>9.375 × (2.5/200) × (−15)</td><td class="num">M<sub>q</sub> = −1.76 /s</td><td>피치 각속도에 비례한 제동</td></tr>
+      <tr><th>C<sub>mδe</sub></th><td class="num">−1.5 /rad</td><td>9.375 × (−1.5)</td><td class="num">M<sub>δe</sub> = −14.1 /s²</td><td>승강타 1° 에 −0.25 rad/s²</td></tr>
+      <tr><th>C<sub>Lα</sub></th><td class="num">5.0 /rad</td><td>−(5000 × 30 / 6000) × (5.0 + 0.04)</td><td class="num">Z<sub>α</sub> = −125.9 m/s²</td><td>받음각이 늘면 위로(−Z) 가속</td></tr>
+    </tbody>
+  </table></div>
+  <p>같은 기체가 V = 60 m/s 로 날면 q̄ = 1800 Pa 로 줄어 M<sub>α</sub> = −2.7 /s² 가 됩니다. C<sub>mα</sub> 는 그대로인데 "복원하는 힘"은 1/3 이 된 것입니다. 저속에서 기체가 굼뜨게 느껴지는 이유이고, 제어 게인을 속도(동압)에 따라 바꿔야 하는 이유입니다(→ <a href="gain-sched.html">게인 스케줄링</a>).</p>
+  <div class="tip"><span class="h">기호 주의</span><p>대문자 <b>L</b> 은 양력과 롤 모멘트에 모두 씁니다. 계수에서는 양력이 C<sub>L</sub>(대문자), 롤 모멘트가 C<sub>l</sub>(소문자)로 구분됩니다. 차원 미분계수 L<sub>β</sub>, L<sub>p</sub> 는 롤 모멘트 쪽입니다.</p></div>
+</section>
+
+<section id="long">
+  <h2 data-short="종방향 계수">종방향 미분계수 — 양력 · 피치</h2>
+  <h3>C<sub>Lα</sub> — 양력 기울기</h3>
+  <p>받음각 1 rad 당 양력계수 증가량입니다. 얇은 2차원 날개의 이론값은 <b>2π /rad (≈ 0.11 /deg)</b>입니다. 실제 날개는 끝에서 공기가 아래에서 위로 돌아 넘어가(날개끝 와류) 유효 받음각이 줄기 때문에 이보다 작고, 가로세로비(종횡비) A 가 작을수록 더 작아집니다.</p>
+  <div class="eq c">C<sub>Lα</sub> ≈ <span class="fr"><span><i>a</i><sub>0</sub></span><span>1 + <i>a</i><sub>0</sub> / (π <i>e A</i>)</span></span><span class="lb">a₀ = 2π, e ≈ 0.9 (날개 효율)</span></div>
+  <p>A = 8 이면 2π / (1 + 2π/(π × 0.9 × 8)) ≈ <b>4.9 /rad</b> — 기준 항공기의 5.0 이 이 정도입니다. A = 3 인 삼각날개 전투기는 3 /rad 안팎으로 작습니다. C<sub>Lα</sub> 는 단주기 감쇠(Z<sub>α</sub>)와 돌풍 민감도에 들어갑니다.</p>
+
+  <h3>C<sub>mα</sub> — 정적 세로 안정</h3>
+  <p>받음각이 늘었을 때 기수를 <b>내리는</b> 모멘트가 생기면(C<sub>mα</sub> &lt; 0) 받음각이 원래대로 돌아가려 합니다. 이것이 정적 세로 안정입니다. 부호를 정하는 것은 <b>무게중심(cg)과 중립점(neutral point)의 앞뒤 관계</b>입니다.</p>
+  <ul>
+    <li><b>중립점</b>: 받음각이 바뀔 때 늘어나는 양력(ΔL, 날개 + 꼬리 합)이 작용하는 점. 기체 형상이 정합니다.</li>
+    <li>cg 가 중립점보다 <b>앞</b>이면 ΔL 이 cg 뒤에서 위로 밀어 기수를 내림 → 복원 → 안정.</li>
+    <li>cg 가 중립점보다 <b>뒤</b>이면 ΔL 이 기수를 더 들어 올림 → 발산 → 불안정.</li>
+  </ul>
+  <div class="eq c">C<sub>mα</sub> = C<sub>Lα</sub> (<i>h</i><sub>cg</sub> − <i>h</i><sub>np</sub>) = −C<sub>Lα</sub> · <i>K</i><sub>n</sub><span class="lb">h: 평균공력시위(MAC) 앞전부터의 위치 ÷ c̄, K<sub>n</sub> = 정적 여유</span></div>
+  <p>기준 항공기는 h<sub>np</sub> = 0.41, h<sub>cg</sub> = 0.25 → 정적 여유 0.16(16 % MAC) → C<sub>mα</sub> = 5.0 × (−0.16) = −0.8 /rad 입니다. 연료를 쓰거나 화물을 옮겨 cg 가 뒤로 가면 여유가 줄고, 아래 그림처럼 중립점을 넘으면 부호가 바뀝니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="dv-cg" role="img" aria-label="무게중심 위치에 따라 받음각 교란이 복원되거나 발산하는 움직임"></svg>
+    <div class="ctl">
+      <label>무게중심 h<sub>cg</sub> <input type="range" id="dv-h" min="0.10" max="0.55" step="0.01" value="0.25" data-out="#dv-ho" data-fmt="2" data-unit=" c̄"><output id="dv-ho"></output></label>
+      <span class="g">중립점 0.41 c̄ · 0.41 을 넘기면 C<sub>mα</sub> &gt; 0</span>
+    </div>
+    <figcaption><b>그림 2.</b> 풍동 안에서 무게중심 축에 꽂아 둔 모형에 받음각 +8° 교란을 준다(경로각 고정, 피치만 자유 — 개념 모델 α̈ = M<sub>α</sub>α + M<sub>q</sub>α̇). 검은 원 = cg, 청록 삼각형 = 중립점, 주황 화살표 = 받음각 증가로 생긴 양력 증가분 ΔL. cg 를 뒤로 옮기면 복원이 느려지다가(진동 주기가 길어짐) 중립점을 넘는 순간 발산한다.</figcaption>
+  </figure>
+  <div class="warn"><span class="h">완화 안정성(RSS)</span><p>현대 전투기는 일부러 cg 를 중립점 근처나 뒤에 둡니다(C<sub>mα</sub> ≈ 0 또는 양수). 꼬리가 기수를 누르는 하향력(트림 항력)이 줄고 기동성이 좋아지지만, 그림 2 의 발산을 <b>비행제어가 수십 ms 단위로 계속 잡아 줘야</b> 합니다. 이런 기체에서 비행제어 고장은 곧 조종 불능이므로 다중 이중화가 필수입니다(→ <a href="redundancy.html">이중화 · 고장관리</a>).</p></div>
+
+  <h3>C<sub>mq</sub> · C<sub>mα̇</sub> — 피치 감쇠</h3>
+  <p>기수가 위로 돌면(q &gt; 0) 꼬리는 아래로 움직이고, 꼬리가 보는 받음각이 커져 위로 힘이 생깁니다. 이 힘은 기수를 다시 내려 <b>회전을 막는 제동</b>이 됩니다. 그래서 C<sub>mq</sub> 는 음수이고 대부분 수평꼬리가 만듭니다(기준 항공기 −15). 꼬리가 길고 클수록 큽니다.</p>
+  <p>C<sub>mα̇</sub> 는 <b>내리흐름 지연</b> 효과입니다. 주날개가 만든 내리흐름(downwash)이 꼬리까지 흘러가는 데 시간(꼬리 거리 ÷ 속도)이 걸리므로, 꼬리는 "조금 전 받음각"에 맞는 내리흐름을 봅니다. 받음각이 늘고 있을 때(α̇ &gt; 0) 꼬리의 내리흐름은 아직 작아 꼬리 받음각이 더 커 보이고, 기수 내림 모멘트가 생깁니다. 역시 음수이며 C<sub>mq</sub> 와 더해져 <b>단주기 감쇠</b>를 만듭니다.</p>
+
+  <h3>C<sub>mδe</sub> — 승강타 조종력</h3>
+  <p>승강타 뒷전을 내리면(δe &gt; 0) 꼬리 양력이 늘어 기수가 내려갑니다. 그래서 C<sub>mδe</sub> &lt; 0 입니다(기준 항공기 −1.5 /rad). 크기가 클수록 같은 타각으로 큰 피치 모멘트 — "조종 권한(control power)"입니다. 같은 승강타가 양력도 조금 바꾸는 것이 C<sub>Lδe</sub>(기준 0.4 /rad)입니다. 기수를 들려고 승강타를 올리면 꼬리 양력이 먼저 줄어 기체가 순간 살짝 가라앉는 현상(비최소위상 응답)이 이 항에서 나옵니다.</p>
+
+  <h3>속도 미분계수와 그 밖의 항</h3>
+  <ul>
+    <li><b>C<sub>Du</sub></b>: 속도에 따른 항력계수 변화. 저속에서는 거의 0, 천음속에서 항력 급증으로 커집니다. 장주기(퓨고이드) 감쇠에 들어갑니다.</li>
+    <li><b>C<sub>mu</sub></b>: 속도에 따른 피칭 모멘트 변화. 천음속에서 음수가 되면 속도가 붙을수록 기수가 숙여지는 <b>마하 턱(Mach tuck)</b>이 생깁니다.</li>
+    <li><b>C<sub>Lq</sub></b>: 피치 각속도에 따른 양력(주로 꼬리, 양수). 크기가 작아 단순 모델에서는 흔히 0 으로 둡니다.</li>
+  </ul>
+</section>
+
+<section id="lat">
+  <h2 data-short="횡방향 계수">횡 · 방향 미분계수 — 옆미끄럼 · 롤 · 요</h2>
+  <p>횡방향(롤 · 요 · 옆힘)은 세 축이 서로 얽혀 있어 미분계수가 더 많습니다. 출발점은 <b>옆미끄럼각 β</b>(상대풍이 기수 오른쪽에서 불어오면 양수)입니다.</p>
+
+  <h3>C<sub>nβ</sub> — 방향 안정(풍향계 효과)</h3>
+  <p>상대풍이 오른쪽에서 오면(β &gt; 0) 수직꼬리는 오른쪽에서 바람을 맞아 꼬리가 왼쪽으로 밀리고, 기수는 <b>오른쪽, 즉 바람 쪽</b>으로 돕니다. 요 모멘트가 양수이므로 <b>C<sub>nβ</sub> &gt; 0 이 안정</b>입니다. 지붕 위 풍향계가 항상 바람을 향하는 것과 같습니다. 반대로 동체 앞부분은 옆바람을 받으면 기수를 바람 반대쪽으로 돌리려 해 불안정 기여를 합니다. 수직꼬리가 이를 이겨야 합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="dv-vane" role="img" aria-label="수직꼬리가 옆미끄럼을 줄이는 풍향계 효과 움직임"></svg>
+    <div class="ctl">
+      <label>수직꼬리 크기 <input type="range" id="dv-fin" min="0" max="1.5" step="0.05" value="1" data-out="#dv-fino" data-fmt="2" data-unit=" ×"><output id="dv-fino"></output></label>
+      <span class="g">0 이면 동체의 불안정 기여만 남는다</span>
+    </div>
+    <figcaption><b>그림 3.</b> 위에서 본 모습. 비행경로(점선)는 위쪽으로 고정, 처음에 기수가 왼쪽으로 15° 틀어진 상태(β = +15°)에서 출발한다. 주황 화살표 = 수직꼬리 옆힘. C<sub>nβ</sub> 가 기수를 바람 쪽으로 돌리고, C<sub>nr</sub>(요 감쇠)가 흔들림을 줄인다. 꼬리를 줄이면 진동이 느려지고, 일정 크기 아래에서는 기수가 바람에서 멀어진다.</figcaption>
+  </figure>
+
+  <h3>C<sub>lβ</sub> — 상반각 효과</h3>
+  <p>옆미끄럼이 생겼을 때 <b>바람이 오는 쪽 날개를 들어 올리는</b> 롤 모멘트가 생기면 안정입니다. β &gt; 0(오른쪽에서 바람)이면 왼쪽으로 롤하는 모멘트(음수)가 필요하므로 <b>C<sub>lβ</sub> &lt; 0 이 안정</b>입니다. 기울어진 기체는 아래쪽 날개 방향으로 미끄러지므로, 결과적으로 "기울면 다시 수평으로 세우는" 효과가 됩니다.</p>
+  <ul>
+    <li><b>상반각(dihedral)</b>: 날개가 V 자로 위로 꺾여 있으면, 옆바람이 앞서가는 날개에는 아래에서 위로 불어 받음각을 키우고 반대쪽 날개는 줄입니다. 대략 Δα ≈ β · Γ.</li>
+    <li><b>후퇴각</b>: 바람 쪽 날개는 날개 앞전에 수직인 속도 성분이 커져 양력이 늘어납니다. 후퇴익은 상반각 없이도 큰 C<sub>lβ</sub> 를 가지며, 양력계수(받음각)가 클수록 더 커집니다.</li>
+    <li><b>고익(high wing)</b>: 동체를 돌아 흐르는 옆바람이 바람 쪽 고익의 아래를 밀어 올려 상반각 효과를 더합니다. 저익은 반대.</li>
+    <li><b>수직꼬리</b>: 꼬리 옆힘이 롤 축보다 위에서 작용해 같은 방향으로 기여합니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="dv-dih" role="img" aria-label="상반각 날개가 옆미끄럼 시 롤 복원 모멘트를 받는 정면도 움직임"></svg>
+    <div class="ctl">
+      <label>상반각 Γ <input type="range" id="dv-gam" min="-4" max="10" step="0.5" value="5" data-out="#dv-gamo" data-fmt="1" data-unit="°"><output id="dv-gamo"></output></label>
+      <span class="g">음수 = 하반각(anhedral)</span>
+    </div>
+    <figcaption><b>그림 4.</b> 뒤에서 본 모습. 오른쪽 날개가 25° 내려간 상태에서 출발한다. 기체가 아래쪽(오른쪽)으로 미끄러져 오른쪽에서 상대풍(청록)이 들어오고, 상반각 때문에 아래쪽 날개의 받음각이 커져 양력(주황)이 더 커진다 → 수평으로 되돌리는 롤 모멘트. 개념 모델: 옆미끄럼이 경사각에 비례해 생긴다고 단순화(β ≈ 0.5 φ), φ̈ = L<sub>β</sub>β + L<sub>p</sub>φ̇.</figcaption>
+  </figure>
+  <p>C<sub>lβ</sub> 는 크면 좋은 것만은 아닙니다. 너무 크면 옆미끄럼마다 롤이 크게 섞여 더치롤이 롤 위주의 흔들림이 되고 감쇠가 나빠집니다. 고익 · 후퇴익을 함께 쓰는 대형 수송기(C-17, An-124 등)가 오히려 <b>하반각</b>을 주는 이유입니다.</p>
+
+  <h3>나머지 횡방향 계수</h3>
+  <div class="grid2">
+    <div class="card"><span class="no">C<sub>yβ</sub> · 옆힘</span><h4>옆미끄럼 → 옆힘 (음수)</h4><p>동체 옆면과 수직꼬리가 바람 반대쪽으로 미는 힘. 옆미끄럼을 줄이는 방향이며, 더치롤 감쇠와 옆 가속도 응답에 들어갑니다.</p></div>
+    <div class="card"><span class="no">C<sub>lp</sub> · 롤 감쇠</span><h4>롤 각속도 → 반대 롤 (음수)</h4><p>오른쪽으로 롤하면 내려가는 오른 날개의 받음각이 커지고 올라가는 왼 날개는 작아져 회전을 막습니다. 주날개가 대부분. 롤 모드의 시정수를 정합니다.</p></div>
+    <div class="card"><span class="no">C<sub>nr</sub> · 요 감쇠</span><h4>요 각속도 → 반대 요 (음수)</h4><p>기수가 오른쪽으로 돌면 수직꼬리는 왼쪽으로 쓸려 옆받음각이 생기고 회전을 막습니다. 수직꼬리가 대부분. 더치롤 감쇠의 핵심입니다.</p></div>
+    <div class="card"><span class="no">C<sub>lr</sub> · C<sub>np</sub> · 교차</span><h4>요 → 롤, 롤 → 요</h4><p>C<sub>lr</sub> &gt; 0: 오른쪽으로 요하면 바깥(왼) 날개가 빨라져 양력이 늘고 오른쪽으로 롤. C<sub>np</sub> &lt; 0(대개): 오른쪽 롤 중 내려가는 날개의 양력이 앞으로 기울어 기수를 왼쪽으로. 둘 다 양력계수에 비례합니다.</p></div>
+  </div>
+
+  <h3>횡방향 조종 미분계수 — 보조익 · 방향타</h3>
+  <p>부호는 조종면 부호 정의에 따라 교재마다 다릅니다. 여기서는 <b>오른쪽 롤을 만드는 보조익 방향을 δa 양(+)</b>, <b>방향타 뒷전 왼쪽(기수 왼쪽)을 δr 양(+)</b>으로 둡니다.</p>
+  <ul>
+    <li><b>C<sub>lδa</sub></b> (양수): 보조익의 롤 조종력. 좌우 날개 양력 차이로 롤 모멘트를 만듭니다.</li>
+    <li><b>C<sub>nδa</sub></b> (대개 음수) — <b>역요(adverse yaw)</b>: 오른쪽으로 롤하려고 왼 보조익을 내리면 왼 날개의 양력과 함께 <b>유도항력</b>도 늘어, 왼 날개가 뒤로 끌리며 기수가 <b>롤 반대 방향(왼쪽)</b>으로 돕니다. 롤 중 C<sub>np</sub> 도 같은 방향을 더합니다. 대책: 차동 보조익, 프리즈(Frise) 보조익, 스포일러(순요 방향), 그리고 FLCC 의 <b>보조익-방향타 연동(ARI)</b>.</li>
+    <li><b>C<sub>nδr</sub></b> (음수): 방향타의 요 조종력.</li>
+    <li><b>C<sub>lδr</sub></b> (양수): 방향타 옆힘이 롤 축보다 위에서 작용해 생기는 부수 롤. 방향타를 왼쪽 요로 차면 기체가 순간 오른쪽으로 롤하려 합니다.</li>
+  </ul>
+  <div class="tip"><span class="h">장표 P20 의 "주로"</span><p>"승강타는 주로 피치, 보조익은 주로 롤" 에서 "주로"의 정체가 바로 C<sub>nδa</sub>, C<sub>lδr</sub>, C<sub>Lδe</sub> 같은 <b>교차 조종 미분계수</b>입니다. 제어법칙은 이 결합을 알고 다른 조종면으로 상쇄합니다.</p></div>
+</section>
+
+<section id="table">
+  <h2 data-short="계수 한눈에">주요 미분계수 한눈에 보기</h2>
+  <p>"안정한 부호"는 정의가 위와 같을 때입니다. 대표 범위는 일반 고정익의 감을 잡기 위한 교육용 값입니다(/rad, 각속도 계수는 무차원 각속도 기준).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>기호</th><th>뜻</th><th>안정한 부호</th><th class="num">대표 범위</th><th>주된 기여 부품</th><th>관련 운동 모드</th></tr></thead>
+    <tbody>
+      <tr><th>C<sub>Lα</sub></th><td>양력 기울기</td><td>+</td><td class="num">3 – 6</td><td>주날개(종횡비)</td><td>단주기 감쇠, 돌풍 응답</td></tr>
+      <tr class="hot"><th>C<sub>mα</sub></th><td>정적 세로 안정</td><td>− (음수)</td><td class="num">−0.3 – −1.5</td><td>cg 와 중립점 위치, 수평꼬리</td><td>단주기 주파수</td></tr>
+      <tr class="hot"><th>C<sub>mq</sub></th><td>피치 감쇠</td><td>−</td><td class="num">−5 – −30</td><td>수평꼬리(꼬리 거리²)</td><td>단주기 감쇠</td></tr>
+      <tr><th>C<sub>mα̇</sub></th><td>내리흐름 지연</td><td>−</td><td class="num">−2 – −10</td><td>주날개 → 수평꼬리 흐름</td><td>단주기 감쇠</td></tr>
+      <tr><th>C<sub>mδe</sub></th><td>승강타 조종력</td><td>− (정의상)</td><td class="num">−0.5 – −2</td><td>승강타(꼬리 면적 · 거리)</td><td>피치 조종</td></tr>
+      <tr><th>C<sub>Du</sub></th><td>속도에 따른 항력</td><td>+ 또는 0</td><td class="num">0 (저속)</td><td>압축성(천음속)</td><td>장주기 감쇠</td></tr>
+      <tr><th>C<sub>yβ</sub></th><td>옆미끄럼 옆힘</td><td>−</td><td class="num">−0.3 – −1</td><td>동체, 수직꼬리</td><td>더치롤 감쇠</td></tr>
+      <tr class="hot"><th>C<sub>lβ</sub></th><td>상반각 효과</td><td>−</td><td class="num">−0.05 – −0.2</td><td>상반각, 후퇴각, 고익, 수직꼬리</td><td>나선, 더치롤 롤 성분</td></tr>
+      <tr class="hot"><th>C<sub>nβ</sub></th><td>방향 안정(풍향계)</td><td>+</td><td class="num">0.05 – 0.2</td><td>수직꼬리(동체는 −)</td><td>더치롤 주파수</td></tr>
+      <tr class="hot"><th>C<sub>lp</sub></th><td>롤 감쇠</td><td>−</td><td class="num">−0.3 – −0.6</td><td>주날개</td><td>롤 감쇠 모드</td></tr>
+      <tr class="hot"><th>C<sub>nr</sub></th><td>요 감쇠</td><td>−</td><td class="num">−0.1 – −0.3</td><td>수직꼬리</td><td>더치롤 감쇠, 나선</td></tr>
+      <tr><th>C<sub>lr</sub></th><td>요 → 롤 교차</td><td>(대개 +)</td><td class="num">0.05 – 0.2</td><td>주날개(∝ C<sub>L</sub>)</td><td>나선</td></tr>
+      <tr><th>C<sub>np</sub></th><td>롤 → 요 교차</td><td>(대개 −)</td><td class="num">−0.02 – −0.1</td><td>주날개(∝ C<sub>L</sub>), 꼬리</td><td>더치롤, 선회 협조</td></tr>
+      <tr><th>C<sub>lδa</sub></th><td>보조익 롤 조종력</td><td>+ (정의상)</td><td class="num">0.1 – 0.3</td><td>보조익, 스포일러</td><td>롤 조종</td></tr>
+      <tr><th>C<sub>nδa</sub></th><td>역요</td><td>(대개 −)</td><td class="num">−0.0 – −0.03</td><td>보조익 유도항력</td><td>선회 진입 협조</td></tr>
+      <tr><th>C<sub>nδr</sub></th><td>방향타 요 조종력</td><td>− (정의상)</td><td class="num">−0.05 – −0.15</td><td>방향타</td><td>요 조종, 측풍 착륙</td></tr>
+      <tr><th>C<sub>lδr</sub></th><td>방향타 부수 롤</td><td>+ (정의상)</td><td class="num">0.005 – 0.03</td><td>방향타(롤 축 위 높이)</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="modes">
+  <h2 data-short="모드와의 연결">어떤 계수가 어떤 모드를 좌우하나</h2>
+  <p>운동 모드(장표 P22)는 미분계수들이 모여 만든 고유값입니다. 근사식을 보면 어떤 계수가 주파수를, 어떤 계수가 감쇠를 쥐고 있는지 바로 보입니다. 모드 자체의 움직임은 <a href="modes.html">항공기 운동 모드</a>에서 다룹니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="dv-map" role="img" aria-label="미분계수와 운동 모드의 연결 지도"></svg>
+    <figcaption><b>그림 5.</b> 미분계수 → 운동 모드 지도. 주황 선 = 주파수 · 안정 여부를 정함, 청록 선 = 감쇠를 정함, 회색 점선 = 부수적 영향.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>모드</th><th>근사식(정성적)</th><th>기준 항공기</th></tr></thead>
+    <tbody>
+      <tr><th>단주기</th><td>ω<sub>n</sub>² ≈ Z<sub>w</sub>M<sub>q</sub> − U<sub>0</sub>M<sub>w</sub>, &nbsp;2ζω<sub>n</sub> ≈ −(Z<sub>w</sub> + M<sub>q</sub> + M<sub>α̇</sub>)</td><td class="num">ω<sub>n</sub> 3.1 rad/s, ζ 0.48</td></tr>
+      <tr><th>장주기</th><td>ω ≈ √2 g/V, 감쇠 ∝ 항력/양력(C<sub>D</sub>/C<sub>L</sub>)</td><td class="num">주기 약 50 s, ζ 0.07</td></tr>
+      <tr><th>롤 감쇠</th><td>λ ≈ L<sub>p</sub> (시정수 τ ≈ −1/L<sub>p</sub>)</td><td class="num">τ ≈ 0.5 s</td></tr>
+      <tr><th>더치롤</th><td>ω<sub>n</sub>² ≈ N<sub>β</sub> (+ …), 감쇠 ≈ −(N<sub>r</sub> + Y<sub>β</sub>/V)</td><td class="num">ω<sub>n</sub> 1.5 rad/s, ζ 0.13</td></tr>
+      <tr class="hot"><th>나선</th><td>안정 조건 L<sub>β</sub>N<sub>r</sub> − N<sub>β</sub>L<sub>r</sub> &gt; 0</td><td class="num">1.4 − 1.6 &lt; 0 → 약간 불안정</td></tr>
+    </tbody>
+  </table></div>
+  <h3>설계의 줄다리기 — 나선과 더치롤</h3>
+  <p>나선 조건을 보면 <b>상반각 효과(L<sub>β</sub>)와 요 감쇠(N<sub>r</sub>)</b>는 나선을 안정하게, <b>방향 안정(N<sub>β</sub>)</b>은 오히려 불안정하게 만듭니다. 수직꼬리를 키워 N<sub>β</sub> 를 늘리면 더치롤은 좋아지지만 나선은 나빠지고, 상반각을 키워 L<sub>β</sub> 를 늘리면 나선은 좋아지지만 더치롤의 롤 섞임이 커집니다. 형상만으로 둘 다 만족시키기 어려워서, 많은 항공기는 나선을 약간 불안정하게 두고(조종사가 쉽게 잡을 수 있을 만큼 느리면 허용) 더치롤은 <b>요댐퍼</b>(r 되먹임 → 방향타)로 보강합니다(→ <a href="sas-cas.html">SAS · CAS</a>).</p>
+  <div class="key">비행제어의 증강 계통은 사실상 <em>부족한 미분계수를 되먹임으로 더해 주는 장치</em>입니다. 피치 댐퍼 = 인공 C<sub>mq</sub>, 요댐퍼 = 인공 C<sub>nr</sub>, 받음각 되먹임 = 인공 C<sub>mα</sub>.</div>
+</section>
+
+<section id="obtain">
+  <h2 data-short="얻는 방법">미분계수를 얻는 방법</h2>
+  <p>개발 단계에 따라 쓰는 방법이 달라지고, 뒤 단계로 갈수록 실제에 가까워집니다. 보통 여러 출처를 합쳐 <b>공력 데이터베이스</b>(마하 · 받음각 · 옆미끄럼 · 조종면 각도를 축으로 하는 표)를 만들고, 시뮬레이션 모델(→ <a href="simulation.html">비행 시뮬레이션 모델</a>)이 이 표를 보간해 씁니다.</p>
+  <div class="grid4">
+    <div class="card"><span class="no">개념설계</span><h4>경험식 · DATCOM</h4><p>미 공군 USAF Stability and Control DATCOM 같은 반경험식 모음. 형상 치수만으로 몇 분 안에 계산. 정확도는 수십 % 수준.</p></div>
+    <div class="card"><span class="no">기본설계</span><h4>CFD</h4><p>전산유체해석. 정적 계수는 잘 맞고, 각속도 계수(C<sub>mq</sub> 등)는 강제 진동 · 회전 해석이 필요해 비용이 큼. 실속 · 와류 영역은 불확실.</p></div>
+    <div class="card hl"><span class="no">상세설계</span><h4>풍동시험</h4><p>축소 모형으로 힘 · 모멘트를 직접 측정. 받음각 · 옆미끄럼 스윕으로 정적 계수, 강제진동 · 회전 장치로 동적 계수. 축척 · 지지대 간섭 보정 필요.</p></div>
+    <div class="card t"><span class="no">비행시험</span><h4>시스템 식별</h4><p>더블릿 · 3-2-1-1 · 주파수 스윕 입력과 응답 데이터로 계수를 역추정해 데이터베이스를 갱신(→ <a href="flight-test.html">지상시험과 비행시험</a>).</p></div>
+  </div>
+  <p>각 값에는 <b>불확실성 범위</b>가 함께 붙습니다. 제어법칙은 예를 들어 "C<sub>mα</sub> ±20 %, C<sub>nβ</sub> ±30 %" 처럼 미분계수를 흔든 모델에서도 안정 여유가 남는지 확인합니다(강건성 해석). 비행시험으로 불확실성이 줄어들면 그만큼 여유를 덜어낼 수 있습니다.</p>
+</section>
+
+<section id="vary">
+  <h2 data-short="변하는 이유">마하 · 받음각에 따라 변하는 이유</h2>
+  <p>미분계수는 상수가 아닙니다. 그림 1 처럼 받음각에 따라, 그리고 아래 그림처럼 마하수에 따라 변합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 450" id="dv-mach" role="img" aria-label="마하수에 따른 양력 기울기와 공력중심 위치 변화"></svg>
+    <div class="ctl">
+      <label>마하수 M <input type="range" id="dv-m" min="0.1" max="2" step="0.05" value="0.3" data-out="#dv-mo" data-fmt="2"><output id="dv-mo"></output></label>
+      <span class="g">고도 일정(ρ = 1.0)이면 q̄ ∝ M² — 차원 미분계수는 더 크게 변한다</span>
+    </div>
+    <figcaption><b>그림 6.</b> 종횡비 8 날개의 C<sub>Lα</sub>(검정, 아음속은 DATCOM 형태 식, 초음속은 4/√(M²−1) 근사)와 공력중심 위치(청록, 개념). 천음속(회색 구간)은 충격파 때문에 식이 맞지 않아 풍동 · CFD 자료로 채운다. 공력중심이 뒤로 가면 정적 여유가 커져 C<sub>mα</sub> 가 더 음수가 된다.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card"><span class="no">마하수</span><h4>압축성</h4><ul><li>아음속: 압축성 때문에 C<sub>Lα</sub> 가 대략 1/√(1−M²) 비율로 커짐</li><li>천음속: 충격파 · 박리로 계수가 급변(마하 턱, 승강타 효율 저하)</li><li>초음속: 공력중심이 25 % → 50 % 부근으로 이동 → 세로 안정 급증, 같은 승강타로 들 수 있는 받음각 감소</li><li>초음속에서 수직꼬리 C<sub>Lα</sub> 감소 → C<sub>nβ</sub> 감소</li></ul></div>
+    <div class="card"><span class="no">받음각</span><h4>흐름 박리 · 와류</h4><ul><li>실속 근처 C<sub>Lα</sub> → 0, 이후 음수</li><li>날개 끝 박리 · 와류로 C<sub>mα</sub> 가 양수로 바뀌는 피치업</li><li>고받음각에서 수직꼬리가 동체 후류에 묻혀 C<sub>nβ</sub> 감소, C<sub>lβ</sub> 변화 → 기수 이탈(departure)</li><li>보조익 역효과, C<sub>lp</sub> 가 양수가 되는 날개 롤 흔들림(wing rock)</li></ul></div>
+  </div>
+  <p>여기에 동압이 곱해지므로, 같은 C<sub>mδe</sub> 라도 저속 · 고고도에서는 M<sub>δe</sub> 가 작고 고속 · 저고도에서는 수십 배 커집니다. 한 세트의 게인으로는 모든 조건에서 같은 응답을 낼 수 없어서 <b>동압 · 마하 · 받음각을 기준으로 게인을 바꿉니다</b>(→ <a href="gain-sched.html">게인 스케줄링</a>). 각 조건에서 미분계수를 뽑아 선형 모델을 만드는 과정은 <a href="trim-lin.html">트림 · 선형화</a>에서 다룹니다.</p>
+  <div class="warn"><span class="h">주의</span><p>미분계수 표현은 <b>작은 섭동</b> 가정입니다. 실속 · 스핀 · 큰 옆미끄럼처럼 계수가 비선형으로 급변하는 영역에서는 "기울기 하나"로 대표할 수 없고, 비선형 공력 데이터베이스와 비선형 시뮬레이션으로 봐야 합니다.</p></div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>C<sub>mα</sub> 가 음수면 무조건 안정한 항공기인가요?</summary><div><p>정적으로만 안정합니다. C<sub>mα</sub> &lt; 0 은 "밀면 되돌아오려 한다"는 뜻이고, 되돌아오며 진동이 줄어드는지는 C<sub>mq</sub>, C<sub>mα̇</sub>, C<sub>Lα</sub> 가 정하는 감쇠에 달려 있습니다(장표 P21 의 정적 ≠ 동적). 또 종방향만 본 이야기이므로 횡방향(C<sub>nβ</sub>, C<sub>lβ</sub>)은 따로 봐야 합니다.</p></div></details>
+  <details><summary>정적 여유는 클수록 좋은가요?</summary><div><p>아닙니다. 여유가 크면 안정하지만 기수를 들기가 무거워 큰 승강타 각도와 꼬리 하향력(트림 항력)이 필요합니다. 착륙 시 기수를 들 승강타 권한이 모자랄 수도 있습니다. 그래서 cg 는 앞쪽 한계(조종 권한)와 뒤쪽 한계(안정 여유) 사이에서 관리하며, 일반 수송기의 정적 여유는 대략 5 – 20 % MAC 범위입니다. 비행제어가 안정을 맡는 기체는 0 또는 음수까지 씁니다.</p></div></details>
+  <details><summary>무차원 계수와 차원 미분계수 중 어느 것을 봐야 하나요?</summary><div><p>형상의 특성(설계가 잘 되었나)은 무차원 계수로, 실제 운동(이 비행조건에서 얼마나 빠르게 반응하나)은 차원 미분계수로 봅니다. 제어 설계에 들어가는 A · B 행렬 원소는 차원 미분계수이며, 같은 무차원 계수라도 동압과 관성에 따라 몇 배씩 달라집니다.</p></div></details>
+  <details><summary>역요는 제어법칙에서 어떻게 처리하나요?</summary><div><p>대표적인 것이 보조익-방향타 연동(ARI)입니다. 보조익 명령에 비례해 방향타를 같은 방향으로 조금 넣어 역요를 상쇄합니다. 여기에 요댐퍼와 옆미끄럼(또는 옆 가속도) 되먹임으로 선회 협조(옆미끄럼 0)를 유지합니다. 스포일러로 롤을 만드는 기체는 스포일러가 내려간 쪽 항력을 늘려 오히려 순방향 요를 만들기도 합니다.</p></div></details>
+  <details><summary>풍동 값과 비행시험 값이 다르면 어느 것을 믿나요?</summary><div><p>원칙적으로는 실제 기체에서 얻은 비행시험 식별 값이 우선이지만, 식별 값에도 계측 · 입력 설계에 따른 불확실성이 있습니다. 차이가 나면 계측 오차 · 탄성 변형 · 축척 효과 · 모델 구조 중 무엇 때문인지 원인을 따지고, 공력 데이터베이스를 갱신한 뒤 제어법칙의 안정 여유를 다시 확인합니다(장표 P42 의 "결과를 모델 · 설계로 되돌림").</p></div></details>
+  <details><summary>C<sub>mq</sub> 같은 동적 계수는 정적 계수보다 덜 중요한가요?</summary><div><p>정적 계수가 안정 여부를 정한다면 동적 계수는 감쇠, 즉 "얼마나 깔끔하게 멈추는가"를 정합니다. 조종사가 느끼는 비행 품질은 감쇠에 민감합니다. 다만 동적 계수는 측정이 어렵고 불확실성이 커서, 제어법칙이 되먹임(피치 · 요 댐퍼)으로 감쇠를 보강해 이 불확실성에 덜 민감하게 만드는 경우가 많습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D2R = Math.PI / 180;
+
+  /* ---- 그림 1 : C_L(α) · C_m(α) 와 접선 ---- */
+  (function(){
+    var svg = document.getElementById('dv-slope'), sl = document.getElementById('dv-a0');
+    function CL(a){ var x = Math.max(0, a - 0.16); return 0.25 + 5 * a - 40 * x * x; }
+    function CM(a){ var x = Math.max(0, a - 0.17); return 0.04 - 0.8 * a + 6 * x * x; }
+    var A0 = -6, A1 = 20;
+    function panel(px, title, f, ylo, yhi, yticks){
+      var W = 400, H = 260, Y0 = 90;
+      function X(d){ return px + (d - A0) / (A1 - A0) * W; }
+      function Y(v){ return Y0 + H - (v - ylo) / (yhi - ylo) * H; }
+      T(svg, px, 40, title, 'tx-b');
+      yticks.forEach(function(v){ E('path', {d: 'M' + px + ' ' + Y(v) + ' H' + (px + W), 'class': 'grid'}, svg); T(svg, px - 8, Y(v) + 5, String(v), 'tx-s end'); });
+      [-5, 0, 5, 10, 15, 20].forEach(function(d){ E('path', {d: 'M' + X(d) + ' ' + (Y0 + H) + ' v6', 'class': 'axis'}, svg); T(svg, X(d), Y0 + H + 24, d + '°', 'tx-s mid'); });
+      E('path', {d: 'M' + px + ' ' + Y0 + ' V' + (Y0 + H) + ' H' + (px + W), 'class': 'axis'}, svg);
+      if(ylo < 0 && yhi > 0) E('path', {d: 'M' + px + ' ' + Y(0) + ' H' + (px + W), 'class': 'ln g th'}, svg);
+      var d = '';
+      for(var i = 0; i <= 200; i++){ var dg = A0 + (A1 - A0) * i / 200; d += (i ? 'L' : 'M') + X(dg).toFixed(1) + ' ' + Y(f(dg * D2R)).toFixed(1); }
+      E('path', {d: d, 'class': 'pl'}, svg);
+      var clip = E('clipPath', {id: 'dv-clip-' + px}, svg); E('rect', {x: px, y: Y0, width: W, height: H}, clip);
+      var tan = E('path', {'class': 'pl o', 'clip-path': 'url(#dv-clip-' + px + ')'}, svg);
+      var dot = E('circle', {r: 7, 'class': 'dot'}, svg);
+      var lab = T(svg, px + W, 66, '', 'tx-b tx-o end');
+      return function(dg){
+        var a = dg * D2R, h = 1e-4, s = (f(a + h) - f(a - h)) / (2 * h), v = f(a);
+        var a1 = (A0 - 2) * D2R, a2 = (A1 + 2) * D2R;
+        tan.setAttribute('d', 'M' + X(A0 - 2) + ' ' + Y(v + s * (a1 - a)) + ' L' + X(A1 + 2) + ' ' + Y(v + s * (a2 - a)));
+        dot.setAttribute('cx', X(dg)); dot.setAttribute('cy', Y(v));
+        return s;
+      };
+    }
+    var p1 = panel(80, 'C_L — 양력계수', CL, -0.2, 1.6, [0, 0.4, 0.8, 1.2, 1.6]);
+    var p2 = panel(570, 'C_m — 피칭 모멘트 계수', CM, -0.16, 0.12, [-0.15, -0.1, -0.05, 0, 0.05, 0.1]);
+    var l1 = svg.querySelectorAll('text.tx-o')[0], l2 = svg.querySelectorAll('text.tx-o')[1];
+    T(svg, 500, 400, '받음각 α', 'tx-s mid');
+    function up(){
+      var dg = +sl.value, s1 = p1(dg), s2 = p2(dg);
+      l1.textContent = 'C_Lα = ' + s1.toFixed(2) + ' /rad';
+      l2.textContent = 'C_mα = ' + (s2 >= 0 ? '+' : '') + s2.toFixed(2) + ' /rad' + (s2 > 0 ? ' (피치업)' : '');
+    }
+    sl.addEventListener('input', up); up();
+  })();
+
+  /* 측면 기체 모양 (원점 = MAC 앞전 기준점, 기수 +x) */
+  function sideShip(g){
+    E('path', {d: 'M175 0 C160 -14 120 -19 80 -19 L-150 -11 L-200 -7 L-200 5 L-150 9 L80 17 C125 17 160 12 175 0 Z', 'class': 'bx'}, g);
+    E('path', {d: 'M-145 -11 L-185 -70 L-205 -70 L-200 -7 Z', 'class': 'bx'}, g);
+    E('path', {d: 'M-215 -1 H-150', 'class': 'ln w'}, g);
+    E('path', {d: 'M60 3 C50 -3 0 -5 -45 2', 'class': 'ln w'}, g);
+    E('path', {d: 'M130 -10 C140 -9 150 -6 156 -2', 'class': 'ln g th'}, g);
+  }
+
+  /* ---- 그림 2 : cg 위치와 C_mα ---- */
+  (function(){
+    var svg = document.getElementById('dv-cg'), sl = document.getElementById('dv-h');
+    var CX = 280, CY = 210, LE = 60, CH = 110, HN = 0.41;
+    function xOf(h){ return LE - CH * h; }
+    E('path', {d: 'M30 ' + CY + ' H530', 'class': 'ln s d'}, svg);
+    var wind = E('g', {}, svg);
+    for(var k = 0; k < 3; k++){ E('path', {d: 'M' + (30 + k * 80) + ' 372 h55', 'class': 'ln g ar th'}, wind); }
+    T(svg, 30, 404, '상대풍 →', 'tx-s');
+    var g = E('g', {}, svg);
+    sideShip(g);
+    E('path', {d: 'M' + xOf(0) + ' 46 V58 M' + xOf(1) + ' 46 V58 M' + xOf(0) + ' 52 H' + xOf(1), 'class': 'ln g th'}, g);
+    T(g, xOf(1) - 8, 58, 'MAC', 'tx-s end');
+    var np = E('path', {d: 'M' + xOf(HN) + ' 20 l-9 16 h18 z', 'class': 'bx ft'}, g);
+    var dL = E('path', {'class': 'ln o ar w'}, g);
+    var cg = E('g', {}, g);
+    E('circle', {r: 11, 'class': 'bx f'}, cg); E('circle', {r: 4, 'class': 'dot'}, cg);
+    var aTxt = T(svg, 40, 40, '', 'tx-l');
+    var mTxt = T(svg, 40, 66, '', 'tx-s');
+    T(svg, 395, 316, '● cg', 'tx-s'); T(svg, 395, 338, '▲ 중립점', 'tx-s tx-t');
+    /* 그래프 */
+    var GX = 580, GW = 390, GY = 210, GH = 150, TMAX = 7;
+    T(svg, GX, 40, '받음각 교란 Δα(t)', 'tx-b');
+    E('path', {d: 'M' + GX + ' ' + (GY - GH) + ' V' + (GY + GH) + ' M' + GX + ' ' + GY + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    [-20, -10, 10, 20].forEach(function(v){ var y = GY - v / 25 * GH; E('path', {d: 'M' + GX + ' ' + y + ' H' + (GX + GW), 'class': 'grid'}, svg); T(svg, GX - 8, y + 5, v + '°', 'tx-s end'); });
+    T(svg, GX - 8, GY + 5, '0', 'tx-s end');
+    T(svg, GX + GW, GY + GH + 30, '시간 7 s', 'tx-s end');
+    var pl = E('path', {'class': 'pl o'}, svg);
+    var stT = T(svg, GX + GW, 72, '', 'tx-b end');
+    var st = null, cyc = -1;
+    function params(){
+      var h = +sl.value, cma = 5.0 * (h - HN);
+      return {h: h, cma: cma, Ma: 9.375 * cma, Mq: -1.758};
+    }
+    function draw(){
+      var P = params();
+      cg.setAttribute('transform', 'translate(' + xOf(P.h) + ' 0)');
+      g.setAttribute('transform', 'translate(' + CX + ' ' + CY + ') rotate(' + (-st.a / D2R) + ') translate(' + (-xOf(P.h)) + ' 0)');
+      var len = Math.max(-90, Math.min(90, st.a / D2R * 6));
+      dL.setAttribute('d', len >= 0 ? 'M' + xOf(HN) + ' -24 v' + (-len) : 'M' + xOf(HN) + ' ' + (-24 + len) + ' v' + (-len));
+      dL.style.opacity = Math.abs(len) > 8 ? 1 : 0;
+      aTxt.textContent = 'C_mα = ' + (P.cma >= 0 ? '+' : '') + P.cma.toFixed(2) + ' /rad';
+      mTxt.textContent = '정적 여유 ' + ((HN - P.h) * 100).toFixed(0) + ' % MAC · M_α = ' + P.Ma.toFixed(1) + ' /s²';
+      stT.textContent = P.cma < -0.02 ? '안정 — 복원' : P.cma > 0.02 ? '불안정 — 발산' : '중립 — 그 자리에 머묾';
+      stT.setAttribute('class', 'tx-b end ' + (P.cma > 0.02 ? 'tx-o' : P.cma < -0.02 ? 'tx-t' : ''));
+      var d = '';
+      st.hist.forEach(function(p, i){ d += (i ? 'L' : 'M') + (GX + p[0] / TMAX * GW).toFixed(1) + ' ' + (GY - Math.max(-25, Math.min(25, p[1] / D2R)) / 25 * GH).toFixed(1); });
+      pl.setAttribute('d', d);
+    }
+    function reset(){ st = {a: 8 * D2R, q: 0, tc: 0, hist: [], dead: false}; }
+    var an = DP.anim(svg, function(t, dt){
+      var c = Math.floor(t / TMAX);
+      if(c !== cyc || !st){ cyc = c; reset(); }
+      var P = params(), n = 10, h = dt / n;
+      for(var i = 0; i < n && !st.dead; i++){
+        var qd = P.Ma * st.a + P.Mq * st.q;
+        st.q += qd * h; st.a += st.q * h;
+        if(Math.abs(st.a) > 30 * D2R){ st.a = Math.sign(st.a) * 30 * D2R; st.dead = true; }
+      }
+      st.tc = t - c * TMAX;
+      st.hist.push([st.tc, st.a]);
+      draw();
+    });
+    sl.addEventListener('input', function(){ cyc = -1; an.reset(); });
+  })();
+
+  /* ---- 그림 3 : 풍향계 효과 (위에서 본 모습) ---- */
+  (function(){
+    var svg = document.getElementById('dv-vane'), sl = document.getElementById('dv-fin');
+    var CX = 250, CY = 225;
+    var streams = E('g', {}, svg);
+    var sl_ = [];
+    for(var k = 0; k < 7; k++){ sl_.push(E('path', {d: 'M' + (70 + k * 60) + ' 30 V410', 'class': 'ln s', style: 'stroke-dasharray:14 22'}, streams)); }
+    E('path', {d: 'M' + CX + ' 400 V40', 'class': 'ln g d'}, svg);
+    E('path', {d: 'M' + (CX + 160) + ' 110 V50', 'class': 'ln t ar w'}, svg);
+    T(svg, CX + 172, 70, '비행경로 V', 'tx-s tx-t');
+    T(svg, 40, 30, '상대풍 ↓', 'tx-s');
+    var g = E('g', {}, svg);
+    E('path', {d: 'M0 -150 C9 -140 11 -120 11 -95 L8 125 L-8 125 L-11 -95 C-11 -120 -9 -140 0 -150 Z', 'class': 'bx'}, g);
+    E('path', {d: 'M10 -40 L175 5 L175 25 L10 5 Z M-10 -40 L-175 5 L-175 25 L-10 5 Z', 'class': 'bx'}, g);
+    E('path', {d: 'M7 92 L62 112 L62 124 L7 116 Z M-7 92 L-62 112 L-62 124 L-7 116 Z', 'class': 'bx'}, g);
+    var fin = E('path', {d: 'M0 85 V132', 'class': 'ln o w', style: 'stroke-width:6'}, g);
+    var fF = E('path', {'class': 'ln o ar w'}, g);
+    E('circle', {r: 7, 'class': 'dot k'}, g);
+    var bTxt = T(svg, 470, 300, '', 'tx-l');
+    var nTxt = T(svg, 470, 330, '', 'tx-s');
+    var sTxt = T(svg, 470, 356, '', 'tx-b');
+    /* 그래프 */
+    var GX = 560, GW = 410, GY = 160, GH = 100, TMAX = 10;
+    T(svg, GX, 36, '옆미끄럼각 β(t)', 'tx-b');
+    E('path', {d: 'M' + GX + ' ' + (GY - GH) + ' V' + (GY + GH) + ' M' + GX + ' ' + GY + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    [-15, 15].forEach(function(v){ var y = GY - v / 20 * GH; E('path', {d: 'M' + GX + ' ' + y + ' H' + (GX + GW), 'class': 'grid'}, svg); T(svg, GX - 8, y + 5, (v > 0 ? '+' : '') + v + '°', 'tx-s end'); });
+    T(svg, GX - 8, GY + 5, '0', 'tx-s end');
+    T(svg, GX + GW, GY + GH + 24, '10 s', 'tx-s end');
+    var pl = E('path', {'class': 'pl o'}, svg);
+    var st = null, cyc = -1;
+    function P(){ var s = +sl.value; return {s: s, Nb: -0.6 + 2.6 * s, Nr: -0.05 - 0.30 * s}; }
+    var an = DP.anim(svg, function(t, dt){
+      var c = Math.floor(t / TMAX);
+      if(c !== cyc || !st){ cyc = c; st = {psi: -15 * D2R, r: 0, hist: [], dead: false}; }
+      var p = P(), n = 10, h = dt / n;
+      for(var i = 0; i < n && !st.dead; i++){
+        var beta = -st.psi;
+        st.r += (p.Nb * beta + p.Nr * st.r) * h; st.psi += st.r * h;
+        if(Math.abs(st.psi) > 60 * D2R){ st.psi = Math.sign(st.psi) * 60 * D2R; st.dead = true; }
+      }
+      var beta = -st.psi;
+      g.setAttribute('transform', 'translate(' + CX + ' ' + CY + ') rotate(' + (st.psi / D2R) + ')');
+      var F = Math.max(-80, Math.min(80, -beta / D2R * 4 * Math.max(p.s, 0.05)));
+      fF.setAttribute('d', 'M0 110 h' + F);
+      fF.style.opacity = Math.abs(F) > 6 ? 1 : 0;
+      fin.style.opacity = p.s > 0.02 ? 1 : 0.15;
+      streams.querySelectorAll('path').forEach(function(e){ e.style.strokeDashoffset = (-t * 90).toFixed(1); });
+      st.hist.push([t - c * TMAX, beta]);
+      var d = '';
+      st.hist.forEach(function(q, i){ d += (i ? 'L' : 'M') + (GX + q[0] / TMAX * GW).toFixed(1) + ' ' + (GY - Math.max(-20, Math.min(20, q[1] / D2R)) / 20 * GH).toFixed(1); });
+      pl.setAttribute('d', d);
+      var cnb = p.Nb / 2.0 * 0.1;
+      bTxt.textContent = 'β = ' + (beta / D2R).toFixed(1) + '°';
+      nTxt.textContent = 'C_nβ ≈ ' + (cnb >= 0 ? '+' : '') + cnb.toFixed(3) + ' /rad (동체 − , 꼬리 +)';
+      sTxt.textContent = p.Nb > 0.02 ? '기수가 바람 쪽으로 — 방향 안정' : '기수가 바람에서 멀어짐 — 방향 불안정';
+      sTxt.setAttribute('class', 'tx-b ' + (p.Nb > 0.02 ? 'tx-t' : 'tx-o'));
+    });
+    sl.addEventListener('input', function(){ cyc = -1; an.reset(); });
+  })();
+
+  /* ---- 그림 4 : 상반각 효과 (뒤에서 본 모습) ---- */
+  (function(){
+    var svg = document.getElementById('dv-dih'), sl = document.getElementById('dv-gam');
+    var CX = 270, CY = 190;
+    E('path', {d: 'M20 360 H520', 'class': 'ln g'}, svg);
+    T(svg, 520, 352, '수평선', 'tx-s end');
+    var g = E('g', {}, svg);
+    var wR = E('path', {'class': 'ln w', style: 'stroke-width:6'}, g), wL = E('path', {'class': 'ln w', style: 'stroke-width:6'}, g);
+    E('path', {d: 'M0 -22 V-95', 'class': 'ln w', style: 'stroke-width:6'}, g);
+    E('path', {d: 'M-60 -8 H60', 'class': 'ln th'}, g);
+    E('circle', {r: 24, 'class': 'bx'}, g);
+    var LR = E('path', {'class': 'ln o ar w'}, g), LL = E('path', {'class': 'ln o ar w'}, g);
+    var tR = T(g, 0, 0, '', 'tx-s tx-o mid'), tL = T(g, 0, 0, '', 'tx-s tx-o mid');
+    T(g, 150, 46, '오른 날개', 'tx-s mid'); T(g, -150, 46, '왼 날개', 'tx-s mid');
+    var windG = E('g', {}, svg), winds = [];
+    for(var k = 0; k < 2; k++) winds.push(E('path', {'class': 'ln t ar w'}, windG));
+    var wT = T(svg, 540, 76, '', 'tx-s tx-t end');
+    var pT = T(svg, 20, 396, '', 'tx-l');
+    var mT = T(svg, 130, 396, '', 'tx-s');
+    /* 그래프 */
+    var GX = 590, GW = 380, GY = 200, GH = 140, TMAX = 7;
+    T(svg, GX, 40, '경사각 φ(t)', 'tx-b');
+    E('path', {d: 'M' + GX + ' ' + (GY - GH) + ' V' + (GY + GH) + ' M' + GX + ' ' + GY + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    [-40, -20, 20, 40].forEach(function(v){ var y = GY - v / 50 * GH; E('path', {d: 'M' + GX + ' ' + y + ' H' + (GX + GW), 'class': 'grid'}, svg); T(svg, GX - 8, y + 5, v + '°', 'tx-s end'); });
+    T(svg, GX - 8, GY + 5, '0', 'tx-s end');
+    T(svg, GX + GW, GY + GH + 28, '7 s', 'tx-s end');
+    var pl = E('path', {'class': 'pl o'}, svg);
+    var st = null, cyc = -1;
+    var an = DP.anim(svg, function(t, dt){
+      var G = +sl.value, Lb = -0.8 * G, Lp = -2.0;
+      var c = Math.floor(t / TMAX);
+      if(c !== cyc || !st){ cyc = c; st = {phi: 25 * D2R, p: 0, hist: [], dead: false}; }
+      var n = 10, h = dt / n;
+      for(var i = 0; i < n && !st.dead; i++){
+        var b = 0.5 * st.phi;
+        st.p += (Lb * b + Lp * st.p) * h; st.phi += st.p * h;
+        if(Math.abs(st.phi) > 45 * D2R){ st.phi = Math.sign(st.phi) * 45 * D2R; st.dead = true; }
+      }
+      var beta = 0.5 * st.phi, gr = G * D2R, span = 190;
+      var tipY = -span * Math.tan(gr);
+      wR.setAttribute('d', 'M20 0 L' + span + ' ' + tipY);
+      wL.setAttribute('d', 'M-20 0 L' + (-span) + ' ' + tipY);
+      var dA = beta / D2R * G * 0.6;    /* 앞서가는(오른) 날개 받음각 증가, 그림용 배율 */
+      var lr = Math.max(20, 60 + dA * 1.6), ll = Math.max(20, 60 - dA * 1.6);
+      var mx = span * 0.6, my = tipY * 0.6;
+      LR.setAttribute('d', 'M' + mx + ' ' + my + ' v' + (-lr)); LL.setAttribute('d', 'M' + (-mx) + ' ' + my + ' v' + (-ll));
+      tR.setAttribute('x', mx + 34); tR.setAttribute('y', my - lr / 2); tR.textContent = dA > 0 ? 'L+' : 'L−';
+      tL.setAttribute('x', -mx - 34); tL.setAttribute('y', my - ll / 2); tL.textContent = dA > 0 ? 'L−' : 'L+';
+      tR.style.opacity = tL.style.opacity = Math.abs(dA) > 1 ? 1 : 0;
+      g.setAttribute('transform', 'translate(' + CX + ' ' + CY + ') rotate(' + (st.phi / D2R) + ')');
+      var wl = Math.abs(beta / D2R) < 0.7 ? 0 : Math.min(100, 36 + Math.abs(beta / D2R) * 5), sgn = beta >= 0 ? -1 : 1;
+      winds.forEach(function(w, i){
+        var y = [100, 290][i], x0 = beta >= 0 ? 545 : 20;
+        w.setAttribute('d', 'M' + x0 + ' ' + y + ' h' + (sgn * wl));
+        w.style.opacity = wl > 8 ? 1 : 0;
+      });
+      wT.setAttribute('x', beta >= 0 ? 545 : 20); wT.setAttribute('class', 'tx-s tx-t ' + (beta >= 0 ? 'end' : ''));
+      wT.textContent = wl > 8 ? '옆미끄럼 상대풍 β = ' + (beta / D2R).toFixed(0) + '°' : '';
+      pT.textContent = 'φ = ' + (st.phi / D2R).toFixed(1) + '°';
+      mT.textContent = (G > 0.2 ? '상반각 — C_lβ < 0, 복원' : G < -0.2 ? '하반각 — C_lβ > 0, 더 기욺' : 'Γ = 0 — 복원 모멘트 없음');
+      st.hist.push([t - c * TMAX, st.phi]);
+      var d = '';
+      st.hist.forEach(function(q, i){ d += (i ? 'L' : 'M') + (GX + q[0] / TMAX * GW).toFixed(1) + ' ' + (GY - Math.max(-50, Math.min(50, q[1] / D2R)) / 50 * GH).toFixed(1); });
+      pl.setAttribute('d', d);
+    });
+    sl.addEventListener('input', function(){ cyc = -1; an.reset(); });
+  })();
+
+  /* ---- 그림 5 : 계수 → 모드 지도 ---- */
+  (function(){
+    var svg = document.getElementById('dv-map');
+    var L = [['C_mα', '정적 세로 안정'], ['C_mq + C_mα̇', '피치 감쇠'], ['C_Lα', '양력 기울기'], ['C_D · C_Du', '항력'], ['C_lp', '롤 감쇠'],
+             ['C_nβ', '방향 안정'], ['C_nr', '요 감쇠'], ['C_lβ', '상반각 효과'], ['C_lr', '요 → 롤']];
+    var R = [['단주기', '종 · 빠름'], ['장주기', '종 · 느림'], ['롤 감쇠', '횡 · 빠름'], ['더치롤', '횡 · 진동'], ['나선', '횡 · 아주 느림']];
+    var ly = function(i){ return 40 + i * 44; }, ry = function(i){ return [50, 140, 220, 300, 390][i]; };
+    var links = [[0, 0, 'o'], [1, 0, 't'], [2, 0, 't'], [3, 1, 't'], [2, 1, 'g'], [4, 2, 'o'], [5, 3, 'o'], [6, 3, 't'], [7, 3, 'g'], [7, 4, 'o'], [6, 4, 'o'], [5, 4, 'g'], [8, 4, 'g']];
+    links.forEach(function(k){
+      var y1 = ly(k[0]) + 17, y2 = ry(k[1]) + 22;
+      E('path', {d: 'M330 ' + y1 + ' C 480 ' + y1 + ' 520 ' + y2 + ' 670 ' + y2, 'class': 'ln ' + (k[2] === 'g' ? 'g d' : k[2] + ' w')}, svg);
+    });
+    L.forEach(function(r, i){
+      E('rect', {x: 60, y: ly(i), width: 270, height: 34, rx: 4, 'class': 'bx'}, svg);
+      T(svg, 74, ly(i) + 23, r[0], 'tx-b');
+      T(svg, 316, ly(i) + 23, r[1], 'tx-s end');
+    });
+    R.forEach(function(r, i){
+      E('rect', {x: 670, y: ry(i), width: 260, height: 44, rx: 4, 'class': 'bx ' + (i < 2 ? 'o' : 't')}, svg);
+      T(svg, 688, ry(i) + 29, r[0], 'tx-b');
+      T(svg, 914, ry(i) + 29, r[1], 'tx-s end');
+    });
+    T(svg, 60, 450, '주황 = 주파수 · 안정 여부', 'tx-s tx-o');
+    T(svg, 300, 450, '청록 = 감쇠', 'tx-s tx-t');
+    T(svg, 440, 450, '점선 = 부수적 영향', 'tx-s');
+    T(svg, 930, 450, '나선: L_β·N_r 대 N_β·L_r 의 균형', 'tx-s end');
+  })();
+
+  /* ---- 그림 6 : 마하수에 따른 변화 ---- */
+  (function(){
+    var svg = document.getElementById('dv-mach'), sl = document.getElementById('dv-m');
+    var X0 = 90, W = 780, Y0 = 60, H = 280, AR = 8;
+    function X(m){ return X0 + m / 2 * W; }
+    function Y(c){ return Y0 + H - c / 8 * H; }
+    function Yac(x){ return Y0 + H - (x - 0.2) / 0.4 * H; }
+    function cla(m){
+      if(m <= 0.85){ var b = Math.sqrt(1 - m * m); return 2 * Math.PI * AR / (2 + Math.sqrt(AR * AR * b * b + 4)); }
+      if(m >= 1.2) return 4 / Math.sqrt(m * m - 1);
+      return null;
+    }
+    function xac(m){ if(m <= 0.8) return 0.25; if(m >= 1.3) return 0.25 + 0.25 * Math.min(1, 0.6 + (m - 1.3) * 0.6); var f = (m - 0.8) / 0.5; return 0.25 + 0.15 * (f * f * (3 - 2 * f)); }
+    E('rect', {x: X(0.85), y: Y0, width: X(1.2) - X(0.85), height: H, 'class': 'bx soft'}, svg);
+    T(svg, (X(0.85) + X(1.2)) / 2, Y0 + H - 12, '천음속', 'tx-s mid');
+    [0, 2, 4, 6, 8].forEach(function(v){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + (X0 + W), 'class': 'grid'}, svg); T(svg, X0 - 10, Y(v) + 5, String(v), 'tx-s end'); });
+    [0.2, 0.3, 0.4, 0.5, 0.6].forEach(function(v){ T(svg, X0 + W + 10, Yac(v) + 5, v.toFixed(1), 'tx-s tx-t'); });
+    [0, 0.5, 1, 1.5, 2].forEach(function(m){ E('path', {d: 'M' + X(m) + ' ' + (Y0 + H) + ' v6', 'class': 'axis'}, svg); T(svg, X(m), Y0 + H + 26, m.toFixed(1), 'tx-s mid'); });
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' V' + (Y0 + H) + ' H' + (X0 + W) + ' V' + Y0, 'class': 'axis'}, svg);
+    T(svg, X0, Y0 - 22, 'C_Lα [/rad]', 'tx-b');
+    T(svg, X0 + W, Y0 - 22, '공력중심 x_ac / c̄', 'tx-b tx-t end');
+    T(svg, X0 + W / 2, Y0 + H + 52, '마하수 M', 'tx-s mid');
+    var d1 = '', d2 = '', d3 = '';
+    for(var i = 0; i <= 200; i++){
+      var m = 2 * i / 200, c = cla(m);
+      if(m <= 0.85) d1 += (d1 ? 'L' : 'M') + X(m).toFixed(1) + ' ' + Y(c).toFixed(1);
+      else if(m >= 1.2) d2 += (d2 ? 'L' : 'M') + X(m).toFixed(1) + ' ' + Y(Math.min(8, c)).toFixed(1);
+      d3 += (i ? 'L' : 'M') + X(m).toFixed(1) + ' ' + Yac(xac(m)).toFixed(1);
+    }
+    E('path', {d: d1, 'class': 'pl'}, svg); E('path', {d: d2, 'class': 'pl'}, svg);
+    E('path', {d: 'M' + X(0.85) + ' ' + Y(cla(0.85)) + ' C' + X(0.95) + ' ' + Y(7.8) + ' ' + X(1.1) + ' ' + Y(7.2) + ' ' + X(1.2) + ' ' + Y(cla(1.2)), 'class': 'pl g'}, svg);
+    E('path', {d: d3, 'class': 'pl t'}, svg);
+    var vl = E('path', {'class': 'ln o d'}, svg);
+    var dot = E('circle', {r: 7, 'class': 'dot'}, svg), dot2 = E('circle', {r: 7, 'class': 'dot t'}, svg);
+    var info = T(svg, X0, Y0 + H + 86, '', 'tx-b tx-o');
+    function up(){
+      var m = +sl.value, c = cla(m), xa = xac(m);
+      vl.setAttribute('d', 'M' + X(m) + ' ' + Y0 + ' V' + (Y0 + H));
+      if(c !== null){ dot.setAttribute('cx', X(m)); dot.setAttribute('cy', Y(Math.min(8, c))); dot.style.opacity = 1; } else dot.style.opacity = 0;
+      dot2.setAttribute('cx', X(m)); dot2.setAttribute('cy', Yac(xa));
+      var qrel = (m / 0.3) * (m / 0.3);
+      info.textContent = (c !== null ? 'C_Lα ≈ ' + c.toFixed(2) + ' /rad' : 'C_Lα : 식이 맞지 않는 구간') + ' · x_ac ≈ ' + xa.toFixed(2) + ' c̄ · q̄ = M 0.3 의 ' + qrel.toFixed(1) + ' 배';
+    }
+    sl.addEventListener('input', up); up();
+  })();
+})();
+</script>
+</body>
+</html>

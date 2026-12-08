@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>증강 계통: 댐퍼 · SAS · CAS — 비행제어 개론 심화</title>
+<meta name="description" content="피치 · 요 댐퍼, 안정성 증강(SAS), 조종성 증강(CAS), C*, 엔벨로프 보호, 모드 전환 과도">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="sas-cas" data-rel="derivatives,modes,pid,gain-sched,frequency,redundancy">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>증강 계통: 댐퍼 · SAS · CAS</h1>
+  <p class="lead">항공기는 원래 가진 성질만으로는 <b>잘 가라앉지 않거나</b>, 일부러 <b>불안정하게</b> 설계되기도 합니다. 증강 계통은 센서로 기체 운동을 재서 조종면을 조금씩 더 움직여 그 성질을 바꿉니다. 이 페이지는 가장 단순한 <b>댐퍼</b>에서 시작해 <b>안정성 증강(SAS)</b>, <b>조종성 증강(CAS)</b>, C*, 보호 기능, 자동비행과의 관계까지 차례로 쌓아 올립니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 증강이 필요한가">왜 증강이 필요한가</h2>
+  <p>항공기의 운동 성질 — 흔들렸을 때 얼마나 빨리 가라앉는지(감쇠), 원래 자세로 돌아오려는 힘이 있는지(정적 안정성) — 은 <b>형상과 비행조건</b>이 정합니다(→ <a href="modes.html">항공기 운동 모드</a>, <a href="derivatives.html">안정 미분계수</a>). 그런데 이 기본 성질이 늘 만족스럽지는 않습니다. 이유는 크게 세 가지입니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">이유 1</span><h4>감쇠 부족</h4><p>고고도 · 고속에서는 공기가 희박해 공력 감쇠가 약해집니다. 후퇴익 제트기의 <b>더치롤</b>(옆으로 흔들리며 기수가 좌우로 도는 진동)이 대표적이고, 피치 <b>단주기</b> 진동도 감쇠가 부족해질 수 있습니다.</p></div>
+    <div class="card"><span class="no">이유 2</span><h4>조건마다 다른 성질</h4><p>같은 기체라도 저속 · 고속, 저고도 · 고고도에서 응답이 크게 다릅니다. 조종사는 어느 조건에서나 <b>비슷한 손맛</b>을 원합니다(→ <a href="gain-sched.html">게인 스케줄링</a>).</p></div>
+    <div class="card hl"><span class="no">이유 3</span><h4>일부러 불안정하게</h4><p><b>완화 정안정성</b>(RSS, Relaxed Static Stability) 설계는 무게중심을 뒤로 옮겨 정적 안정을 줄이거나 없앱니다. 성능은 좋아지지만 <b>컴퓨터 없이는 날 수 없습니다</b>.</p></div>
+  </div>
+
+  <h3>정적 안정성과 완화 정안정성</h3>
+  <p>받음각 α 가 돌풍으로 조금 커졌을 때, 기수를 <b>다시 내리는</b> 피칭 모멘트가 생기면 정적으로 안정합니다. 이 성질은 무게중심(CG)이 공력 중립점(NP, 양력 증가분이 작용하는 점) <b>앞에</b> 있을 때 생깁니다. 둘 사이 거리가 정적 여유(static margin)이고, 미분계수로는 <span class="m">C<sub>mα</sub> &lt; 0</span> 입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="sc-rss" role="img" aria-label="무게중심과 중립점 위치, 피칭 모멘트 기울기 비교"></svg>
+    <figcaption><b>그림 1.</b> 왼쪽: 정안정 기체는 무게중심(검정)이 중립점(청록) 앞에 있고, 완화 정안정 기체는 뒤에 있다. 오른쪽: 받음각에 따른 피칭 모멘트 계수. 기울기가 음(검정)이면 α 가 커질 때 기수를 내리는 모멘트가 생겨 되돌아오고, 양(주황)이면 더 벌어진다.</figcaption>
+  </figure>
+  <p>정적 안정을 줄이면 무엇이 좋을까요? 정안정 기체는 수평꼬리가 기수를 들기 위해 <b>아래로 미는 힘</b>(음의 양력)을 계속 내야 합니다. 그만큼 주날개가 더 많은 양력을 만들어야 하고 항력(트림 항력)이 늘어납니다. CG 를 뒤로 옮기면 꼬리 부담이 줄거나 위로 미는 힘으로 바뀌어 <b>항력 감소, 꼬리 소형화, 기동성 향상</b>을 얻습니다. 대표적인 예가 F-16 으로, 아음속에서 피치가 정적으로 불안정하게 설계된 것으로 알려져 있습니다.</p>
+  <div class="warn"><span class="h">대가</span><p>불안정한 기체는 사람이 직접 조종면을 움직여서는 따라잡기 어려운 속도로 벌어집니다(아래 예에서 1.2 초마다 두 배). 그래서 증강 계통이 <b>항상, 전 권한으로</b> 작동해야 하고, 고장 나면 곧바로 기체를 잃습니다. 이것이 RSS 기체에 <b>FBW(Fly-By-Wire)와 다중 이중화</b>가 필수인 이유입니다(→ <a href="redundancy.html">이중화 · 고장관리</a>).</p></div>
+</section>
+
+<section id="pitch-damper">
+  <h2 data-short="피치 댐퍼">피치 댐퍼 — 피치 각속도 q 를 되먹임</h2>
+  <p>가장 단순한 증강은 <b>댐퍼</b>(damper)입니다. 자이로로 피치 각속도 q 를 재고, 그 값에 비례해 승강타를 움직입니다. 기수가 빠르게 올라가는 중이면 승강타가 기수를 내리는 쪽으로, 내려가는 중이면 올리는 쪽으로 — <b>움직임에 거스르는 힘</b>을 더하는 것이니 자동차 쇼크업소버와 같은 역할입니다.</p>
+  <div class="eq c">δ<sub>e</sub> = <i>K</i><sub>q</sub> · <i>q</i><span class="lb">승강타 아래로(+) → 기수 내림 모멘트</span></div>
+
+  <h3>단주기 운동의 2상태 모델</h3>
+  <p>피치 단주기 운동은 받음각 α 와 피치 각속도 q 두 상태로 근사합니다(속도 일정 가정, → <a href="trim-lin.html">트림 · 선형화</a>). 교과서형 근사식은 다음과 같습니다.</p>
+  <div class="eq c">
+    <span class="row">α̇ = <i>Z</i><sub>α</sub> α + <i>q</i></span>
+    <span class="row"><i>q̇</i> = <i>M</i><sub>α</sub> α + <i>M</i><sub>q</sub> <i>q</i> + <i>M</i><sub>δ</sub> δ<sub>e</sub></span>
+    <span class="lb" style="margin-left:0">Z<sub>α</sub>: 양력에 의한 α 감쇠 · M<sub>α</sub>: 정적 안정(C<sub>mα</sub>) · M<sub>q</sub>: 피치 감쇠(C<sub>mq</sub>) · M<sub>δ</sub>: 승강타 효과</span>
+  </div>
+  <p>여기에 δ<sub>e</sub> = K<sub>q</sub> q 를 넣으면 q̇ 식의 q 항이 <span class="m">(M<sub>q</sub> + M<sub>δ</sub> K<sub>q</sub>) q</span> 가 됩니다. M<sub>δ</sub> 는 음수(승강타 아래로 → 기수 내림)이므로 <b>M<sub>q</sub> 가 더 큰 음수</b>가 됩니다. 즉 댐퍼는 공력 피치 감쇠 미분계수 <span class="m">C<sub>mq</sub></span> 를 <em>인공적으로 키우는 것</em>과 같습니다. 기체를 바꾸지 않고 꼬리날개를 키운 효과를 소프트웨어로 얻는 셈입니다.</p>
+
+  <h3>고유값으로 보기 — 숫자 한 번</h3>
+  <p>2×2 계의 특성방정식은 다음과 같고, 여기서 고유진동수 ω<sub>n</sub> 과 감쇠비 ζ 가 바로 나옵니다.</p>
+  <div class="eq c"><i>s</i><sup>2</sup> − (<i>Z</i><sub>α</sub> + <i>M</i><sub>q</sub>) <i>s</i> + (<i>Z</i><sub>α</sub><i>M</i><sub>q</sub> − <i>M</i><sub>α</sub>) = 0 &nbsp;⇒&nbsp; ω<sub>n</sub><sup>2</sup> = <i>Z</i><sub>α</sub><i>M</i><sub>q</sub> − <i>M</i><sub>α</sub>, &nbsp; 2ζω<sub>n</sub> = −(<i>Z</i><sub>α</sub> + <i>M</i><sub>q</sub>)</div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>교육용 값</th><th>Z<sub>α</sub></th><th>M<sub>α</sub></th><th>M<sub>q</sub> (실효)</th><th>ω<sub>n</sub></th><th>ζ</th></tr></thead>
+    <tbody>
+      <tr><th>기본 기체 (K<sub>q</sub> = 0)</th><td class="num">−0.8 /s</td><td class="num">−8 /s²</td><td class="num">−0.5 /s</td><td class="num">√8.4 = 2.90 rad/s</td><td class="num">1.3 / 5.80 = 0.22</td></tr>
+      <tr class="hot"><th>댐퍼 켬 (K<sub>q</sub> = 0.3, M<sub>δ</sub> = −10)</th><td class="num">−0.8 /s</td><td class="num">−8 /s²</td><td class="num">−0.5 − 3 = −3.5 /s</td><td class="num">√10.8 = 3.29 rad/s</td><td class="num">4.3 / 6.57 = 0.65</td></tr>
+    </tbody>
+  </table></div>
+  <p>감쇠비가 0.22 → 0.65 로 세 배 가까이 커졌습니다. 비행성 기준(예: MIL-F-8785C)에서 단주기 감쇠비는 대표적으로 <b>0.35 – 1.3</b> 정도를 좋은 범위(Level 1)로 봅니다. 기본 기체는 기준 밖, 댐퍼를 켜면 기준 안으로 들어옵니다.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="sc-damp" role="img" aria-label="돌풍을 맞은 두 항공기 — 댐퍼 끔과 켬의 피치 응답 비교"></svg>
+    <figcaption><b>그림 2.</b> 같은 돌풍(위쪽 화살표)이 받음각을 3° 올렸을 때. 왼쪽(회색)은 댐퍼 끔, 오른쪽(주황)은 댐퍼 켬(K<sub>q</sub> = 0.3). 기체 기울기는 받음각을 4배 과장해 그렸다. 아래 그래프는 받음각 α(t) — 댐퍼 끔은 여러 번 출렁이고, 켬은 한 번 넘친 뒤 가라앉는다.</figcaption>
+  </figure>
+
+  <h3>근궤적 — 게인을 올리면 극점이 어디로 가는가</h3>
+  <p>K<sub>q</sub> 를 0 부터 키우면서 두 고유값(극점)을 복소평면에 찍으면 하나의 궤적이 됩니다. 이것이 <b>근궤적</b>(root locus)입니다. 극점이 왼쪽으로 갈수록 빨리 가라앉고, 실수축에서 멀수록(위아래로) 빨리 진동합니다. 원점에서 그은 직선과 이루는 각이 감쇠비를 정합니다(ζ = cos 각).</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="sc-rl" role="img" aria-label="단주기 극점의 근궤적과 시간 응답"></svg>
+    <div class="ctl">
+      <label><span>피치 댐퍼 K<sub>q</sub></span> <input type="range" id="sc-kq" min="0" max="0.6" step="0.01" value="0.3" data-out="#sc-kqo" data-fmt="2"><output id="sc-kqo"></output></label>
+      <label><span>α 되먹임 K<sub>α</sub></span> <input type="range" id="sc-ka" min="0" max="1" step="0.02" value="0" data-out="#sc-kao" data-fmt="2"><output id="sc-kao"></output></label>
+      <label>기본 기체 <select id="sc-air"><option value="-8">정안정 (M<sub>α</sub> = −8)</option><option value="1.5">완화 정안정 (M<sub>α</sub> = +1.5)</option></select></label>
+    </div>
+    <figcaption><b>그림 3.</b> 왼쪽: 복소평면. 회색 × 는 증강 없는 기체, 주황 × 는 현재 게인의 극점, 청록 선은 K<sub>q</sub> 를 0 → 0.6 으로 올릴 때의 궤적, 회색 점선은 ζ = 0.35 경계. 오른쪽: 돌풍으로 α 가 2° 된 뒤의 응답(회색 점선 = 증강 없음). 「완화 정안정」을 고르면 극점 하나가 오른쪽(불안정)에 있다 — K<sub>α</sub> 를 올려 왼쪽으로 끌어와 보자.</figcaption>
+  </figure>
+  <div class="key">댐퍼는 극점을 <em>왼쪽으로</em> 끌어 감쇠를 늘립니다. α 되먹임은 극점을 <em>실수축에서 위아래로 벌려</em> 복원력(진동수)을 늘립니다. 둘을 합치면 극점을 원하는 곳에 둘 수 있습니다.</div>
+  <div class="tip"><span class="h">게인은 끝없이 올릴 수 없다</span><p>이 2상태 모델에서는 K<sub>q</sub> 를 키울수록 계속 좋아 보입니다. 실제로는 작동기 대역폭 · 속도 제한, 센서 필터와 계산 지연, 기체 <b>구조 진동 모드</b>(자이로가 날개 · 동체 굽힘을 같이 잼)가 있어 고주파에서 위상이 크게 늦어집니다. 게인이 크면 그 대역에서 안정 여유가 사라집니다(→ <a href="frequency.html">주파수영역 해석</a>). 그래서 댐퍼 게인의 상한은 대개 이 「모델에 없는 것들」이 정합니다.</p></div>
+  <p>하나 더 — 순수한 q 댐퍼는 <b>정상 기동도 방해</b>합니다. 조종사가 일정하게 당겨 원을 그리며 올라가는(pull-up) 동안에도 q 는 0 이 아니므로, 댐퍼는 계속 기수를 내리려 합니다. 조종사는 그만큼 더 당겨야 합니다. 피치축에서는 이것을 CAS 의 명령 경로로 해결하고(4절), 요축에서는 다음 절의 와시아웃 필터로 해결합니다.</p>
+</section>
+
+<section id="yaw-damper">
+  <h2 data-short="요 댐퍼 · 와시아웃">요 댐퍼와 와시아웃 필터</h2>
+  <p>장표 P26 의 SAS 예가 <b>요댐퍼</b>입니다. 후퇴익 제트 수송기의 더치롤은 고고도에서 감쇠가 매우 약해, 승객이 불편할 정도로 오래 흔들립니다. 요댐퍼는 요 각속도 r 을 재서 방향타를 거꾸로 움직여 이 진동을 죽입니다. 원리는 피치 댐퍼와 같습니다 — <span class="m">C<sub>nr</sub></span>(요 감쇠 미분계수)를 인공적으로 키웁니다.</p>
+  <h3>그런데 선회 중에는 r 이 계속 있다</h3>
+  <p>정상 선회(일정한 경사각으로 도는 비행)에서는 기수 방향이 계속 바뀌므로 <b>r 이 0 이 아닌 일정한 값</b>입니다. 경사각 φ, 속도 V 로 정상 선회하면</p>
+  <div class="eq c"><i>r</i> ≈ <span class="fr"><span><i>g</i> tan φ</span><span><i>V</i></span></span> &nbsp;—&nbsp; φ = 30°, V = 100 m/s 이면 r = 9.81 × 0.577 / 100 = 0.057 rad/s ≈ <b>3.2 °/s</b></div>
+  <p>r 을 그대로 되먹이면(K<sub>r</sub> = 1 °/(°/s) 라고 하면) 방향타가 선회 내내 <b>3.2° 반대로</b> 꺾여 있습니다. 조종사가 선회하려 할 때마다 요댐퍼가 방해하는 것입니다. 해결책은 r 에서 <b>천천히 변하는 성분을 걸러 내는</b> 고역 통과 필터, 즉 <b>와시아웃(washout) 필터</b>입니다.</p>
+  <div class="eq c"><i>r</i><sub>wo</sub> = <span class="fr"><span>τ<i>s</i></span><span>τ<i>s</i> + 1</span></span> <i>r</i><span class="lb">τ 보다 빠른 변화(더치롤)는 통과, 느린 변화(선회)는 씻겨 나감</span></div>
+  <p>더치롤 주기는 대개 수 초, 선회는 수십 초 이상 지속되므로 시간 척도가 다릅니다. τ 를 그 사이(교육용 예: 1 – 4 초)로 잡으면 진동만 남고 선회 성분은 τ 의 몇 배 시간 안에 0 으로 씻겨 나갑니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 500" id="sc-wo" role="img" aria-label="와시아웃 필터가 정상 선회 요 각속도를 걸러 내는 그래프"></svg>
+    <div class="ctl">
+      <label>와시아웃 시상수 τ <input type="range" id="sc-tau" min="0.5" max="8" step="0.1" value="2" data-out="#sc-tauo" data-fmt="1" data-unit=" s"><output id="sc-tauo"></output></label>
+      <span class="g">τ 가 크면 선회 성분이 늦게 씻기고, 너무 작으면 더치롤까지 깎인다</span>
+    </div>
+    <figcaption><b>그림 4.</b> 위: 측정된 요 각속도 r(검정) = 선회 성분(회색 점선, 4 초에 진입 · 16 초에 탈출) + 더치롤 진동(진입 · 탈출 · 10 초 돌풍 때 생김). 아래: 방향타 명령. 와시아웃이 없으면(회색) 선회 내내 −3.2° 를 유지해 선회를 방해하고, 와시아웃을 거치면(주황) 진동에만 반응한다. 측정 r 은 고정된 예시 신호로, 명령의 차이만 비교한 개념 그림이다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">요댐퍼의 다른 역할</span><p>실제 요댐퍼에는 선회 협조(turn coordination) 기능이 함께 들어가는 경우가 많습니다. 경사 · 측면 가속도 신호를 써서 선회 중 옆미끄럼(β)이 생기지 않게 방향타를 보탭니다. 와시아웃이 「방해하지 않기」라면 선회 협조는 「적극적으로 돕기」입니다.</p></div>
+</section>
+
+<section id="sas">
+  <h2 data-short="SAS · 권한 제한">SAS — 안정성 증강과 권한 제한</h2>
+  <p>장표 P26 의 정의대로 <b>SAS(Stability Augmentation System, 안정성 증강)</b>는 기체가 원래 가진 운동의 <b>안정성과 감쇠</b>를 키우는 것이 목적입니다. 조종사 명령에 어떻게 반응하느냐보다, <b>외란을 받았을 때</b> 기체가 어떻게 돌아오느냐를 다룹니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">감쇠 보강</span><h4>댐퍼 (q · p · r 되먹임)</h4><p>각속도를 되먹여 C<sub>mq</sub> · C<sub>lp</sub> · C<sub>nr</sub> 을 키운 효과. 단주기 · 롤 · 더치롤 진동을 가라앉힙니다.</p></div>
+    <div class="card hl"><span class="no">정적 안정 보강</span><h4>α · β 되먹임</h4><p>받음각 α(또는 하중배수)를 되먹이면 실효 M<sub>α</sub> = M<sub>α</sub> + M<sub>δ</sub>K<sub>α</sub> 로 C<sub>mα</sub> 를 키운 효과 — 중립점을 뒤로 옮긴 것과 같습니다. β 되먹임은 방향 안정(C<sub>nβ</sub>)을 보강합니다.</p></div>
+  </div>
+  <p>그림 3 에서 「완화 정안정」을 골라 보면 숫자로 확인됩니다. M<sub>α</sub> = +1.5 이면 특성방정식이 s² + 1.3 s − 1.1 = 0 이 되어 근이 <b>+0.58</b> 과 −1.88 입니다. 양의 근은 e<sup>0.58t</sup> 로 커지는 운동, 즉 ln 2 / 0.58 ≈ <b>1.2 초마다 두 배</b>입니다. K<sub>α</sub> = 0.5 를 넣으면 실효 M<sub>α</sub> = 1.5 − 5 = −3.5 가 되어 ω<sub>n</sub> ≈ 1.97 rad/s, ζ ≈ 0.33 의 안정한 진동으로 바뀝니다. 여기에 댐퍼를 더하면 감쇠까지 맞출 수 있습니다.</p>
+
+  <h3>권한 제한 — 고장 나도 위험하지 않게</h3>
+  <p>초기의 SAS 는 기계식 조종 계통(조종간 → 케이블 · 로드 → 유압 작동기)에 <b>덧붙인</b> 장치였습니다. 이때 핵심 설계 사상이 <b>권한 제한</b>(limited authority)입니다. SAS 작동기가 움직일 수 있는 범위를 조종면 전체 행정의 일부로 제한해 두면, SAS 가 고장 나 한쪽 끝으로 붙어 버려도(hardover) 조종사가 기계 계통으로 이겨 낼 수 있습니다. 대신 큰 안정성 보강은 할 수 없습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 330" id="sc-sp" role="img" aria-label="직렬 SAS 작동기와 병렬 작동기 배치 비교"></svg>
+    <figcaption><b>그림 5.</b> 기계식 조종 계통에 증강 작동기를 다는 두 방법. 직렬(왼쪽)은 로드 중간에 늘고 줄어드는 작동기를 넣어 조종간은 그대로 두고 조종면만 움직인다 — 빠르고 작은 댐퍼 명령에 알맞다. 병렬(오른쪽)은 작동기가 링크 전체를 밀어 조종간도 함께 움직인다 — 자동조종 서보, 트림에 흔하다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>직렬(series) 작동기</th><th>병렬(parallel) 작동기</th></tr></thead>
+    <tbody>
+      <tr><th>조종간 움직임</th><td>없음 — 조종사가 느끼지 못함</td><td>함께 움직임 — 조종사가 보고 느낌</td></tr>
+      <tr><th>권한</th><td>작게 제한(행정의 일부)</td><td>클 수 있으나 조종사가 힘으로 이길 수 있게(클러치 · 힘 제한)</td></tr>
+      <tr><th>대표 용도</th><td>댐퍼 · SAS (빠르고 작은 보정)</td><td>자동조종 서보, 트림</td></tr>
+      <tr><th>고장 시</th><td>제한된 조종면 변위 — 조종사가 보정</td><td>조종간이 움직이므로 알아차리기 쉬움</td></tr>
+    </tbody>
+  </table></div>
+  <p>RSS 기체에서는 이 사상이 통하지 않습니다. 안정성 자체를 SAS 가 만들어 내므로 <b>전 권한</b>이 필요하고, 그러면 고장이 곧 사고입니다. 그래서 기계 계통 대신 <b>전기 신호로 조종면을 움직이는 FBW</b>로 가면서, 센서 · 컴퓨터 · 작동기를 3중 · 4중으로 두고 감시하는 쪽으로 해결했습니다. 현대 FBW 기체에서는 「SAS 장치」가 따로 있기보다 제어법칙 안에 안정성 증강 기능이 녹아 있습니다.</p>
+</section>
+
+<section id="cas">
+  <h2 data-short="CAS · 모델 추종">CAS — 조종 입력을 명령으로 해석</h2>
+  <p><b>CAS(Control Augmentation System, 조종성 증강)</b>는 장표 P26 의 말대로 <b>명령에 대한 응답 특성</b>을 다듬습니다. SAS 와의 결정적 차이는 <b>조종간 입력의 의미가 바뀐다</b>는 점입니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">기계식 · SAS</span><h4>조종간 = 조종면 각도</h4><p>조종간을 1 cm 당기면 승강타가 몇 도 움직입니다. 그 결과 기체가 어떻게 움직이는지는 비행조건 따라 제각각입니다.</p></div>
+    <div class="card t"><span class="no">CAS</span><h4>조종간 = 운동 명령</h4><p>조종간을 당기면 「피치 각속도 5 °/s 로」 또는 「하중배수 +1 g 더」 라는 <b>명령</b>이 됩니다. 컴퓨터가 그 운동이 나오도록 조종면을 알아서 움직입니다.</p></div>
+  </div>
+  <p>CAS 의 구조는 다음 네 부분으로 나눠 보면 이해하기 쉽습니다.</p>
+  <ol>
+    <li><b>명령 해석</b>: 조종간 힘(또는 변위)을 명령 단위(°/s, g)로 바꿉니다. 중앙 근처의 무감대(dead zone), 비선형 기울기(작은 입력은 섬세하게, 큰 입력은 크게)가 여기 들어갑니다.</li>
+    <li><b>명령 모델 · 전방 경로 필터</b>: 「이 명령에 이렇게 반응하면 좋겠다」는 <b>원하는 응답</b>을 만드는 필터입니다. 계단 입력을 부드러운 곡선으로 바꿉니다(명령 형상, command shaping).</li>
+    <li><b>되먹임 제어기</b>: 원하는 응답과 실제 응답(센서 q · n<sub>z</sub>)의 차이로 조종면을 움직입니다. 보통 비례 + 적분(→ <a href="pid.html">PID 심화</a>), 여기에 앞에서 본 댐퍼 · α 되먹임이 안쪽 루프로 들어갑니다.</li>
+    <li><b>앞먹임(feedforward)</b>: 원하는 응답을 내는 데 필요한 조종면 각도를 미리 계산해 더하면, 되먹임은 남은 차이만 처리해 추종이 빨라집니다.</li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 560" id="sc-cas" role="img" aria-label="조종간 입력이 CAS 명령 모델을 거쳐 기체 응답이 되는 흐름"></svg>
+    <figcaption><b>그림 6.</b> 위: CAS 신호 흐름. 아래: 조종간을 당겨 q 명령 5 °/s 를 낸 결과. 검은 선 = 명령(계단), 청록 점선 = 명령 모델이 만든 원하는 응답, 주황 = CAS 가 있는 기체의 실제 q, 회색 = 조종간이 승강타를 직접 움직이는 기본 기체(같은 정상값이 되도록 맞춤). 기본 기체는 크게 넘치고 출렁이지만, CAS 기체는 원하는 응답을 따라간다.</figcaption>
+  </figure>
+  <h3>모델 추종 — 「원하는 항공기」를 흉내 내기</h3>
+  <p>명령 모델을 쓰는 방식을 <b>모델 추종</b>(model following)이라고 합니다. 설계자는 비행성 기준을 만족하는 「이상적인 항공기」의 응답(예: ω<sub>n</sub>, ζ 가 정해진 2차 응답)을 모델로 두고, 실제 기체가 그 모델을 따라가게 합니다. 실제 기체의 성질이 비행조건마다 달라도 조종사는 <b>항상 같은 모델의 응답</b>을 느낍니다. 비행조건에 따른 차이는 되먹임 게인과 앞먹임이 흡수합니다(→ <a href="gain-sched.html">게인 스케줄링</a>).</p>
+  <div class="tip"><span class="h">적분이 주는 성질</span><p>n<sub>z</sub> 또는 C* 명령에 적분 제어를 쓰면, 조종간을 놓았을 때(명령 = 0) 컴퓨터가 「추가 하중배수 0」을 계속 유지합니다. 즉 속도가 바뀌어도 기체가 <b>현재 비행경로를 유지</b>하려 하고, 조종사가 트림을 계속 만지지 않아도 됩니다. 기계식 기체의 「속도가 변하면 기수가 오르내리는」 성질과는 다른 손맛이라, 조종사 교육에서 따로 다룹니다.</p></div>
+</section>
+
+<section id="cstar">
+  <h2 data-short="C* 개념">C* — 저속에서는 q, 고속에서는 n<sub>z</sub></h2>
+  <p>피치축 CAS 는 무엇을 명령으로 삼아야 할까요? 조종사가 느끼는 단서는 속도에 따라 다릅니다.</p>
+  <ul>
+    <li><b>저속</b>(착륙 접근 등): 큰 피치 각속도에도 하중배수는 거의 안 생깁니다. 조종사는 기수가 <b>얼마나 빨리 도는지</b>(q, 창밖 풍경)를 봅니다.</li>
+    <li><b>고속</b>: 작은 피치 각속도에도 큰 하중배수가 생깁니다. 조종사는 몸이 눌리는 <b>g</b>(n<sub>z</sub>)를 느낍니다.</li>
+  </ul>
+  <p>정상 당김(pull-up)에서 둘의 관계는 <span class="m">Δn<sub>z</sub> = V q / g</span> 입니다. 같은 1 g 를 더 당겨도 V = 100 m/s 에서는 q = 9.81/100 = 0.098 rad/s(5.6 °/s), V = 250 m/s 에서는 0.039 rad/s(2.2 °/s)입니다. 그래서 두 신호를 섞은 <b>C*</b>(「씨 스타」)가 제안되었습니다(1960년대 Boeing 연구로 알려져 있음).</p>
+  <div class="eq c"><i>C</i>* = <i>n</i><sub>z</sub> + <span class="fr"><span><i>V</i><sub>co</sub></span><span><i>g</i></span></span> <i>q</i><span class="lb">V<sub>co</sub>: 교차 속도 — 흔히 약 400 ft/s(≈ 122 m/s) 를 씀</span></div>
+  <p>정상 당김에서 C* = (q/g)(V + V<sub>co</sub>) 이므로 n<sub>z</sub> 의 몫은 <span class="m">V / (V + V<sub>co</sub>)</span> 입니다. 속도가 교차 속도 V<sub>co</sub> 보다 느리면 q 가, 빠르면 n<sub>z</sub> 가 C* 의 대부분을 차지합니다. 한 가지 명령 변수로 저속 · 고속 모두 조종사 감각에 맞추려는 아이디어입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="sc-cs" role="img" aria-label="속도에 따른 C* 의 하중배수 몫과 피치 각속도 몫"></svg>
+    <div class="ctl">
+      <label>비행 속도 V <input type="range" id="sc-v" min="50" max="300" step="5" value="100" data-out="#sc-vo" data-fmt="0" data-unit=" m/s"><output id="sc-vo"></output></label>
+    </div>
+    <figcaption><b>그림 7.</b> 왼쪽: 정상 당김에서 C* 가운데 n<sub>z</sub> 몫(주황)과 q 몫(청록). V<sub>co</sub> = 122 m/s 에서 반반. 오른쪽: 하중배수를 1 g 더 당길 때 필요한 q 와 C* 구성.</figcaption>
+  </figure>
+  <p>C* 는 또한 <b>응답 평가 기준</b>으로도 쓰였습니다. 조종간 계단 입력에 대한 C* 시간 응답이 정해진 상 · 하한 띠(C* envelope) 안에 들어오면 좋은 조종성으로 봅니다. 현대 민항 FBW 의 피치 정상 법칙이 C* 계열로 설명되는 경우가 많고, 군용기는 저속에서 q, 고속에서 n<sub>z</sub> 명령으로 섞는 방식(블렌딩)을 쓰기도 합니다. 정확한 혼합 방식은 체계마다 다릅니다.</p>
+</section>
+
+<section id="protect">
+  <h2 data-short="보호 기능">보호 기능 — 엔벨로프 보호</h2>
+  <p>조종 입력이 「명령」이 되면, 컴퓨터는 그 명령이 위험한지 판단해 <b>잘라낼 수 있습니다</b>. 이것이 엔벨로프 보호(envelope protection)입니다. 기계식 기체에서는 조종사가 한계를 지켜야 했지만, FBW 에서는 제어법칙이 한계를 지킵니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>보호 대상</th><th>막으려는 것</th><th>방법(개념)</th></tr></thead>
+    <tbody>
+      <tr><th>받음각(α) 제한</th><td>실속 · 이탈(departure)</td><td>α 가 한계에 가까워지면 명령을 α 명령으로 바꾸고 최대값에서 자름. 조종간을 끝까지 당겨도 α<sub>max</sub> 까지만.</td></tr>
+      <tr><th>하중배수(n<sub>z</sub>) 제한</th><td>구조 과하중</td><td>n<sub>z</sub> 명령을 구조 한계 안으로 제한(형상 · 무게에 따라 다름)</td></tr>
+      <tr><th>자세 제한</th><td>과도한 피치 · 경사</td><td>피치각 · 경사각이 한계에 가까우면 명령 게인을 줄이거나 되돌림</td></tr>
+      <tr><th>속도 보호</th><td>과속 · 저속</td><td>과속 시 기수를 드는 명령 추가, 저속 시 α 보호와 연동</td></tr>
+    </tbody>
+  </table></div>
+  <p>공개 자료로 널리 알려진 민항기 예를 들면, 정상 상태에서 하중배수를 대략 +2.5 g / −1 g(깨끗한 형상), 피치각을 +30° / −15° 근처, 경사각을 67° 근처로 제한하는 설계가 있습니다. 전투기는 α 제한과 +9 g 수준의 하중 제한이 대표적입니다. 이 숫자들은 감을 잡기 위한 예이며 체계 · 형상마다 다릅니다.</p>
+  <div class="warn"><span class="h">보호도 센서를 믿는다</span><p>α 보호는 α 센서가 맞을 때만 옳게 동작합니다. 센서가 얼거나 고장 나서 틀린 값을 내면, 보호 기능이 오히려 기수를 내리는 등 엉뚱하게 동작할 수 있습니다. 그래서 보호 기능은 센서 감시 · 투표(→ <a href="redundancy.html">이중화 · 고장관리</a>)와 함께 설계되고, 센서가 믿을 수 없으면 보호를 끄는 <b>대체 법칙</b>(alternate / direct law)으로 내려갑니다.</p></div>
+  <p>설계 철학도 갈립니다. 조종사가 어떤 입력을 해도 한계를 넘지 못하게 하는 <b>하드 보호</b>와, 한계에 가까워지면 조종간을 무겁게 해 경고하되 더 큰 힘으로 넘을 수 있게 하는 <b>소프트 보호</b>가 있습니다. 어느 쪽이 맞느냐는 오래된 논쟁이며 제작사마다 선택이 다릅니다.</p>
+</section>
+
+<section id="autopilot">
+  <h2 data-short="Autopilot · 모드 전환">Autopilot 과의 관계, 모드 전환 과도</h2>
+  <p>장표 P25 의 다중 루프와 P27 의 Autopilot 을 증강 계통에 이어 붙이면 다음과 같은 계층이 됩니다.</p>
+  <div class="eq c" style="font-size:22px;font-family:var(--sans)">Autopilot 모드(고도 · 속도 · 방위) → <b>CAS</b>(q · n<sub>z</sub> · C* 명령 추종) → <b>SAS · 댐퍼</b>(감쇠 · 안정) → 작동기</div>
+  <p>Autopilot 은 「고도 유지」 같은 목표를 받아 <b>외부 루프</b>로서 CAS 가 따를 수 있는 운동 명령(예: n<sub>z</sub> 또는 피치각 명령)을 냅니다. 조종사가 조종간으로 내던 명령을 Autopilot 이 대신 내는 셈입니다. CAS 가 비행조건마다 비슷한 응답을 만들어 주므로, Autopilot 외부 루프는 그만큼 단순해집니다. 모드 관리와 제어법칙의 경계는 체계마다 다릅니다.</p>
+  <h3>모드가 바뀌는 순간 — 명령의 연속성</h3>
+  <p>장표 P27 에서 본 것처럼 모드가 바뀌는 순간 명령이 <b>툭 튀면</b>, 그 계단이 그대로 조종면 계단이 되어 기체가 덜컥 움직입니다. 같은 문제가 Autopilot 연결 · 해제, 법칙 전환(정상 → 대체 법칙), 형상 변경에 따른 게인 전환에서도 생깁니다. 대표적인 해결책은 두 가지입니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">방법 1</span><h4>초기화(동기화)</h4><p>새 모드의 적분기 등 내부 상태를, 전환 순간 출력이 이전 출력과 같도록 미리 맞춥니다. 대기 중인 모드가 현재 출력을 계속 따라가게(tracking) 해 두기도 합니다.</p></div>
+    <div class="card"><span class="no">방법 2</span><h4>트랜션트 페이드</h4><p>전환 뒤 일정 시간 T<sub>f</sub> 동안 두 출력을 섞습니다. u = (1 − w) u<sub>이전</sub> + w u<sub>새</sub>, w 는 0 → 1 로 증가. 계단이 경사로가 됩니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 370" id="sc-fade" role="img" aria-label="모드 전환 시 명령 계단과 페이드 비교"></svg>
+    <div class="ctl">
+      <label><span>페이드 시간 T<sub>f</sub></span> <input type="range" id="sc-tf" min="0" max="2.5" step="0.1" value="1" data-out="#sc-tfo" data-fmt="1" data-unit=" s"><output id="sc-tfo"></output></label>
+      <span class="g">0 이면 그대로 계단 — 페이드가 너무 길면 새 모드의 반응이 늦어진다</span>
+    </div>
+    <figcaption><b>그림 8.</b> 2 초에 모드 전환. 회색 = 이전 모드 출력, 청록 점선 = 새 모드 출력, 회색 굵은 선 = 그냥 바꿨을 때(계단), 주황 = 페이드를 거친 실제 명령. 아래 막대는 명령 변화율 — 계단은 순간적으로 무한대에 가깝다.</figcaption>
+  </figure>
+  <p>페이드 시간이 너무 짧으면 과도가 남고, 너무 길면 새 모드가 원하는 동작(예: 급한 회피 기동)을 늦게 냅니다. 보통 1 초 안팎의 교육용 값으로 감을 잡고, 실제 값은 기체 응답과 비행시험으로 정합니다. 전환 과정도 각 모드와 별도로 검증해야 한다는 점은 장표 P30 의 게인 전환과 같습니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>SAS 와 CAS 는 실제로 별도의 장치인가요?</summary><div><p>초기 기계식 항공기에서는 SAS 가 별도 상자 · 별도 작동기로 붙는 경우가 많았습니다. 현대 FBW 에서는 하나의 비행제어컴퓨터(FLCC) 안의 제어법칙에 두 기능이 함께 녹아 있습니다. 예를 들어 q 되먹임은 감쇠를 키우는 SAS 기능이면서 동시에 q 명령을 추종하는 CAS 루프의 일부입니다. 그래서 장표에서도 「목적으로 구분하되 통합 설계되기도 한다」고 했습니다.</p></div></details>
+  <details><summary>댐퍼 게인을 크게 할수록 좋은 것 아닌가요?</summary><div><p>단순 모델에서는 그렇게 보이지만, 실제로는 작동기 속도 제한 · 대역폭, 센서 필터와 계산 지연, 구조 진동 모드 때문에 상한이 있습니다. 게인이 크면 고주파 위상 여유가 줄어 진동이 생기고, 구조 모드와 결합하면(구조 결합) 날개 · 동체가 흔들릴 수 있습니다. 또 감쇠가 지나치면 응답이 굼떠 조종성이 나빠집니다. 감쇠비 0.35 – 1.3 같은 「적당한 범위」가 있는 이유입니다.</p></div></details>
+  <details><summary>요댐퍼가 고장 나면 비행할 수 없나요?</summary><div><p>기본 기체가 안정하다면 더치롤이 약하게 감쇠할 뿐 비행은 가능합니다. 다만 고고도에서 흔들림이 심해 승객 · 조종사에게 부담이 되므로, 요댐퍼 없이 운항할 때 고도 · 속도를 제한하는 절차를 두는 경우가 있습니다. 중요도가 높은 기체는 요댐퍼를 이중으로 둡니다. RSS 처럼 증강이 안정성 자체를 만드는 경우는 이야기가 다르며, 그때는 다중 이중화가 필수입니다.</p></div></details>
+  <details><summary>왜 위험하게 정적으로 불안정한 비행기를 만드나요?</summary><div><p>성능 때문입니다. 꼬리가 기수를 들기 위해 아래로 누르는 힘(트림 손실)이 줄어 항력이 줄고, 꼬리를 작게 만들 수 있으며, 같은 조종면으로 더 빨리 자세를 바꿀 수 있습니다. 대신 컴퓨터가 매 순간 안정을 만들어야 하므로 FBW, 다중 이중화, 엄격한 개발 · 검증(장표 Part 3)이 따라옵니다. 민항기도 정적 여유를 줄여 연료를 아끼는 방향으로 증강 계통을 활용합니다.</p></div></details>
+  <details><summary>피치 CAS 는 q 명령과 n<sub>z</sub> 명령 중 무엇을 쓰나요?</summary><div><p>체계마다 다릅니다. 저속 · 착륙에서는 q(또는 피치 자세) 명령이 조종사에게 자연스럽고, 고속에서는 n<sub>z</sub> 명령이 구조 한계 관리에도 유리합니다. 그래서 C* 처럼 둘을 섞거나, 속도에 따라 비중을 바꾸어 섞는(블렌딩) 방식을 많이 씁니다. 착륙 직전 플레어 구간에서는 별도 법칙으로 바꾸는 경우도 있습니다.</p></div></details>
+  <details><summary>증강 게인은 비행조건이 바뀌어도 그대로인가요?</summary><div><p>대개 바뀝니다. 승강타 효과 M<sub>δ</sub> 가 동압에 비례하므로, 같은 K<sub>q</sub> 라도 고속에서는 감쇠가 과하고 저속에서는 부족해집니다. 그래서 동압 · 마하 등에 따라 게인을 바꾸는 게인 스케줄링을 함께 씁니다(→ <a href="gain-sched.html">게인 스케줄링</a>).</p></div></details>
+  <details><summary>조종사가 보호 기능을 이길 수 있나요?</summary><div><p>설계 철학에 따라 다릅니다. 하드 보호는 어떤 입력에도 한계를 넘지 못하게 하고, 소프트 보호는 조종간을 무겁게 하는 등 경고하되 큰 힘으로는 넘을 수 있게 합니다. 또 센서 고장 등으로 보호를 믿을 수 없으면 보호가 없는 대체 법칙으로 내려가며, 이때는 조종사가 한계를 직접 지켜야 합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  var D2R = Math.PI / 180;
+
+  /* 공통 그래프 도우미 */
+  function Plot(svg, o){
+    var p = {};
+    p.sx = function(v){ return o.x[0] + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * (o.x[1] - o.x[0]); };
+    p.sy = function(v){ return o.y[1] - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * (o.y[1] - o.y[0]); };
+    (o.yt || []).forEach(function(v){
+      E('path', {d: 'M' + o.x[0] + ' ' + p.sy(v) + ' H' + o.x[1], 'class': v === 0 ? 'ln s' : 'grid'}, svg);
+      T(svg, o.x[0] - 8, p.sy(v) + 5, (o.fy || String)(v), 'tx-s end');
+    });
+    (o.xt || []).forEach(function(v, i, a){
+      E('path', {d: 'M' + p.sx(v) + ' ' + o.y[0] + ' V' + o.y[1], 'class': 'grid'}, svg);
+      if(i < a.length - 1 || !o.xl) T(svg, p.sx(v), o.y[1] + 22, (o.fx || String)(v), 'tx-s mid');
+    });
+    E('path', {d: 'M' + o.x[0] + ' ' + o.y[0] + ' V' + o.y[1] + ' H' + o.x[1], 'class': 'axis'}, svg);
+    if(o.xl) T(svg, o.x[1], o.y[1] + 22, o.xl, 'tx-s end');
+    if(o.yl) T(svg, o.x[0], o.y[0] - 10, o.yl, 'tx-s');
+    var cp = E('clipPath', {id: o.id + '-clip'}, svg);
+    E('rect', {x: o.x[0], y: o.y[0] - 2, width: o.x[1] - o.x[0], height: o.y[1] - o.y[0] + 4}, cp);
+    p.g = E('g', {'clip-path': 'url(#' + o.id + '-clip)'}, svg);
+    p.d = function(arr){
+      var s = '';
+      arr.forEach(function(q, i){ var y = Math.max(-1e4, Math.min(1e4, p.sy(q[1]))); s += (i ? 'L' : 'M') + p.sx(q[0]).toFixed(1) + ' ' + y.toFixed(1); });
+      return s;
+    };
+    p.line = function(arr, cls, at){ return E('path', Object.assign({d: p.d(arr), 'class': cls}, at || {}), p.g); };
+    return p;
+  }
+
+  /* 교과서형 단주기 2상태 모델 (교육용 대표값) */
+  var ZA = -0.8, MQ = -0.5, MD = -10;
+  function spSim(Ma, Kq, Ka, a0, Tend, dt){
+    var Mq = MQ + MD * Kq, Mae = Ma + MD * Ka;
+    function f(s){ return [ZA * s[0] + s[1], Mae * s[0] + Mq * s[1]]; }
+    var s = [a0, 0], out = [[0, a0]];
+    for(var t = dt; t <= Tend + 1e-9; t += dt){
+      var k1 = f(s), k2 = f([s[0] + k1[0] * dt / 2, s[1] + k1[1] * dt / 2]);
+      var k3 = f([s[0] + k2[0] * dt / 2, s[1] + k2[1] * dt / 2]), k4 = f([s[0] + k3[0] * dt, s[1] + k3[1] * dt]);
+      s = [s[0] + dt / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), s[1] + dt / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])];
+      out.push([t, s[0], s[1]]);
+    }
+    return out;
+  }
+  function eig(Ma, Kq, Ka){
+    var Mq = MQ + MD * Kq, Mae = Ma + MD * Ka;
+    var tr = ZA + Mq, det = ZA * Mq - Mae, disc = tr * tr - 4 * det;
+    if(disc < 0) return {c: true, re: tr / 2, im: Math.sqrt(-disc) / 2, wn: Math.sqrt(det), z: -tr / (2 * Math.sqrt(det))};
+    var r1 = (tr + Math.sqrt(disc)) / 2, r2 = (tr - Math.sqrt(disc)) / 2;
+    return {c: false, r1: r1, r2: r2, det: det};
+  }
+
+  /* 항공기 옆모습 (기수 오른쪽, 원점 = 무게중심 근처) */
+  function plane(parent, cls){
+    var g = E('g', {}, parent);
+    E('path', {d: 'M-108 -3 Q-70 -15 55 -13 Q98 -11 114 0 Q98 9 55 10 L-85 9 Q-108 6 -108 -3 Z', 'class': cls || 'bx'}, g);
+    E('path', {d: 'M-98 -8 L-116 -46 L-96 -46 L-70 -12 Z', 'class': cls || 'bx'}, g);
+    E('path', {d: 'M-120 -2 H-84', 'class': 'ln w'}, g);
+    E('path', {d: 'M-20 3 H34', 'class': 'ln w'}, g);
+    E('path', {d: 'M70 -9 Q84 -9 92 -4', 'class': 'ln th'}, g);
+    return g;
+  }
+
+  /* ---- 그림 1 : CG · NP 와 Cm-α ---- */
+  (function(){
+    var svg = document.getElementById('sc-rss');
+    [[0, '정안정 — CG 가 NP 앞', -38], [1, '완화 정안정 — CG 가 NP 뒤', 22]].forEach(function(c){
+      var y0 = 132 + c[0] * 172;
+      T(svg, 30, y0 - 86, c[1], 'tx-b');
+      var g = plane(svg); g.setAttribute('transform', 'translate(250 ' + y0 + ') scale(1.45)');
+      var cgx = 250 + c[2], npx = 250;
+      E('circle', {cx: cgx, cy: y0 + 40, r: 9, 'class': 'dot k'}, svg);
+      E('path', {d: 'M' + npx + ' ' + (y0 + 30) + ' l9 16 h-18 z', 'class': 'dot t'}, svg);
+      E('path', {d: 'M' + cgx + ' ' + (y0 + 8) + ' V' + (y0 + 30), 'class': 'ln th'}, svg);
+      E('path', {d: 'M' + npx + ' ' + (y0 + 8) + ' V' + (y0 + 30), 'class': 'ln t th'}, svg);
+      T(svg, cgx + (c[0] ? 18 : -18), y0 + 50, 'CG', 'tx-s' + (c[0] ? '' : ' end'));
+      T(svg, npx + (c[0] ? -18 : 18), y0 + 50, 'NP', 'tx-s tx-t' + (c[0] ? ' end' : ''));
+    });
+    /* 오른쪽 그래프 */
+    var X0 = 560, X1 = 960, YM = 200, H = 150;
+    E('path', {d: 'M' + X0 + ' ' + YM + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + ((X0 + X1) / 2) + ' ' + (YM - H) + ' V' + (YM + H), 'class': 'axis'}, svg);
+    T(svg, X1, YM + 26, '받음각 변화 Δα', 'tx-s end');
+    T(svg, (X0 + X1) / 2 + 10, YM - H + 4, '피칭 모멘트 C_m', 'tx-s');
+    var cx = (X0 + X1) / 2;
+    E('path', {d: 'M' + (cx - 180) + ' ' + (YM - 110) + ' L' + (cx + 180) + ' ' + (YM + 110), 'class': 'pl'}, svg);
+    E('path', {d: 'M' + (cx - 190) + ' ' + YM + ' L' + (cx + 190) + ' ' + YM, 'class': 'pl g'}, svg);
+    E('path', {d: 'M' + (cx - 180) + ' ' + (YM + 60) + ' L' + (cx + 180) + ' ' + (YM - 60), 'class': 'pl o'}, svg);
+    T(svg, cx - 170, YM - 124, 'C_mα < 0 : 되돌아옴', 'tx-s tx-b');
+    T(svg, cx + 180, YM - 74, 'C_mα > 0 : 벌어짐', 'tx-s tx-o end');
+    T(svg, X0, YM - 12, '중립(0)', 'tx-s');
+    T(svg, X1, YM + 178, '정안정: Δα > 0 이면 C_m < 0 (기수 내림)', 'tx-s end');
+  })();
+
+  /* ---- 그림 2 : 댐퍼 끔 / 켬 (움직임) ---- */
+  (function(){
+    var svg = document.getElementById('sc-damp');
+    var PER = 7, DT = 0.01, TG = 0.5, A0 = 3;
+    function mk(Kq){
+      var r = spSim(-8, Kq, 0, A0, PER - TG, DT);
+      return r.map(function(p){ return [p[0] + TG, p[1]]; });
+    }
+    var off = mk(0), on = mk(0.3);
+    var panes = [[250, '댐퍼 끔', 'bx', off, 'pl g'], [750, '댐퍼 켬 (K_q = 0.3)', 'bx o', on, 'pl o']];
+    var icons = [], gusts = [];
+    panes.forEach(function(p){
+      E('path', {d: 'M' + (p[0] - 200) + ' 120 H' + (p[0] + 200), 'class': 'ln s d'}, svg);
+      T(svg, p[0] + 200, 146, '비행 방향 →', 'tx-s end');
+      T(svg, p[0], 36, p[1], 'tx-b mid' + (p[2] === 'bx o' ? ' tx-o' : ''));
+      var g = E('g', {}, svg); var ic = plane(g, p[2]); icons.push(g);
+      var gu = E('g', {}, svg);
+      [-60, 0, 60].forEach(function(dx){ E('path', {d: 'M' + (p[0] + dx) + ' 205 V170', 'class': 'ln t ar'}, gu); });
+      T(gu, p[0] + 80, 200, '돌풍', 'tx-s tx-t');
+      gusts.push(gu);
+    });
+    var pl = Plot(svg, {id: 'sc-damp', x: [90, 960], y: [240, 405], xr: [0, PER], yr: [-2, 3.5], xt: [0, 1, 2, 3, 4, 5, 6, 7], yt: [-2, 0, 2], xl: '시간 7 s', fx: function(v){ return v + ''; }, yl: '받음각 변화 α [°]'});
+    var lOff = pl.line([], 'pl g'), lOn = pl.line([], 'pl o');
+    var cur = E('path', {'class': 'ln s'}, svg);
+    T(svg, 960, 262, '회색: 끔 · 주황: 켬', 'tx-s end');
+    DP.anim(svg, function(t){
+      var tt = t % PER, n = Math.floor(Math.max(0, tt - TG) / DT);
+      var a = [tt < TG ? 0 : off[Math.min(n, off.length - 1)][1], tt < TG ? 0 : on[Math.min(n, on.length - 1)][1]];
+      icons.forEach(function(g, i){ g.setAttribute('transform', 'translate(' + panes[i][0] + ' 120) rotate(' + (-a[i] * 4) + ')'); });
+      gusts.forEach(function(g){ g.style.opacity = (tt > TG - 0.3 && tt < TG + 0.6) ? 1 : 0; });
+      var head = [[0, 0], [TG, 0]];
+      lOff.setAttribute('d', pl.d(tt < TG ? [[0, 0], [tt, 0]] : head.concat(off.slice(0, n + 1))));
+      lOn.setAttribute('d', pl.d(tt < TG ? [[0, 0], [tt, 0]] : head.concat(on.slice(0, n + 1))));
+      cur.setAttribute('d', 'M' + pl.sx(tt) + ' 240 V405');
+    });
+  })();
+
+  /* ---- 그림 3 : 근궤적 + 시간 응답 ---- */
+  (function(){
+    var svg = document.getElementById('sc-rl');
+    var kq = document.getElementById('sc-kq'), ka = document.getElementById('sc-ka'), air = document.getElementById('sc-air');
+    var RX = [40, 470], RY = [40, 420], re0 = -7, re1 = 2, imM = 4.2;
+    function px(re){ return RX[0] + (re - re0) / (re1 - re0) * (RX[1] - RX[0]); }
+    function py(im){ return (RY[0] + RY[1]) / 2 - im / imM * (RY[1] - RY[0]) / 2; }
+    E('rect', {x: RX[0], y: RY[0], width: RX[1] - RX[0], height: RY[1] - RY[0], 'class': 'bx', style: 'fill:#fff8'}, svg);
+    E('rect', {x: px(0), y: RY[0], width: RX[1] - px(0), height: RY[1] - RY[0], 'class': 'area-o'}, svg);
+    T(svg, RX[1] - 8, RY[1] - 12, '불안정 영역', 'tx-s tx-o end');
+    E('path', {d: 'M' + RX[0] + ' ' + py(0) + ' H' + RX[1], 'class': 'axis'}, svg);
+    E('path', {d: 'M' + px(0) + ' ' + RY[0] + ' V' + RY[1], 'class': 'axis'}, svg);
+    for(var v = -6; v <= 1; v++) if(v){ E('path', {d: 'M' + px(v) + ' ' + (py(0) - 4) + ' v8', 'class': 'axis'}, svg); T(svg, px(v), py(0) + 22, String(v), 'tx-s mid'); }
+    [-3, -2, -1, 1, 2, 3].forEach(function(v){ if(Math.abs(v) < imM){ E('path', {d: 'M' + (px(0) - 4) + ' ' + py(v) + ' h8', 'class': 'axis'}, svg); T(svg, px(0) + 10, py(v) + 5, v + 'j', 'tx-s'); } });
+    T(svg, RX[0] + 8, RY[0] + 22, '복소평면 (s)', 'tx-b');
+    T(svg, RX[0] + 8, py(0) - 8, '실수부 (감쇠)', 'tx-s');
+    /* ζ = 0.35 선 */
+    var th = Math.acos(0.35), L = 7;
+    var cp = E('clipPath', {id: 'sc-rl-c'}, svg); E('rect', {x: RX[0], y: RY[0], width: RX[1] - RX[0], height: RY[1] - RY[0]}, cp);
+    var gl = E('g', {'clip-path': 'url(#sc-rl-c)'}, svg);
+    E('path', {d: 'M' + px(0) + ' ' + py(0) + ' L' + px(-L * Math.cos(th)) + ' ' + py(L * Math.sin(th)), 'class': 'ln g d'}, gl);
+    E('path', {d: 'M' + px(0) + ' ' + py(0) + ' L' + px(-L * Math.cos(th)) + ' ' + py(-L * Math.sin(th)), 'class': 'ln g d'}, gl);
+    T(svg, px(-4.3 * 0.35) - 12, py(4.3 * Math.sin(th)) + 5, 'ζ = 0.35', 'tx-s end');
+    var locU = E('path', {'class': 'ln t'}, gl), locL = E('path', {'class': 'ln t'}, gl);
+    function cross(g, cls){ var c = E('g', {}, g); E('path', {d: 'M-9 -9 L9 9 M-9 9 L9 -9', 'class': cls, style: 'stroke-width:3.5'}, c); return c; }
+    var x0 = [cross(gl, 'ln g'), cross(gl, 'ln g')], x1 = [cross(gl, 'ln o'), cross(gl, 'ln o')];
+    /* 오른쪽 시간 응답 */
+    var pl = Plot(svg, {id: 'sc-rl-t', x: [560, 965], y: [50, 300], xr: [0, 8], yr: [-1.5, 3], xt: [0, 2, 4, 6, 8], yt: [-1, 0, 1, 2, 3], xl: '시간 8 s', yl: '받음각 변화 α [°] (돌풍 2°)'});
+    var lb = pl.line([], 'pl g'), lc = pl.line([], 'pl o');
+    var r1 = T(svg, 560, 350, '', 'tx-b'), r2 = T(svg, 560, 380, '', 'tx-s'), r3 = T(svg, 560, 406, '', 'tx-s');
+    function put(c, re, im){ c.setAttribute('transform', 'translate(' + px(re) + ' ' + py(im) + ')'); }
+    function poles(e){ return e.c ? [[e.re, e.im], [e.re, -e.im]] : [[e.r1, 0], [e.r2, 0]]; }
+    function draw(){
+      var Ma = +air.value, Kq = +kq.value, Ka = +ka.value;
+      var u = '', l = '';
+      for(var k = 0; k <= 120; k++){
+        var e = eig(Ma, k * 0.005, Ka), P = poles(e);
+        u += (k ? 'L' : 'M') + px(P[0][0]).toFixed(1) + ' ' + py(P[0][1]).toFixed(1);
+        l += (k ? 'L' : 'M') + px(P[1][0]).toFixed(1) + ' ' + py(P[1][1]).toFixed(1);
+      }
+      locU.setAttribute('d', u); locL.setAttribute('d', l);
+      var P0 = poles(eig(Ma, 0, 0)), e1 = eig(Ma, Kq, Ka), P1 = poles(e1);
+      put(x0[0], P0[0][0], P0[0][1]); put(x0[1], P0[1][0], P0[1][1]);
+      put(x1[0], P1[0][0], P1[0][1]); put(x1[1], P1[1][0], P1[1][1]);
+      lb.setAttribute('d', pl.d(spSim(Ma, 0, 0, 2, 8, 0.02)));
+      lc.setAttribute('d', pl.d(spSim(Ma, Kq, Ka, 2, 8, 0.02)));
+      if(e1.c){
+        r1.textContent = '극점 ' + e1.re.toFixed(2) + ' ± ' + e1.im.toFixed(2) + 'j';
+        r2.textContent = 'ω_n = ' + e1.wn.toFixed(2) + ' rad/s · ζ = ' + e1.z.toFixed(2) + (e1.z >= 0.35 ? '  (0.35 이상)' : '  (0.35 미만 — 출렁임)');
+        r1.setAttribute('class', 'tx-b');
+      } else if(e1.r1 > 0){
+        r1.textContent = '불안정 — 극점 +' + e1.r1.toFixed(2) + ' , ' + e1.r2.toFixed(2);
+        r2.textContent = '배가 시간 ln2 / ' + e1.r1.toFixed(2) + ' = ' + (Math.LN2 / e1.r1).toFixed(2) + ' s';
+        r1.setAttribute('class', 'tx-b tx-o');
+      } else {
+        r1.textContent = '극점 ' + e1.r1.toFixed(2) + ' , ' + e1.r2.toFixed(2) + ' (실수)';
+        r2.textContent = '진동 없이 가라앉음 (과감쇠)';
+        r1.setAttribute('class', 'tx-b');
+      }
+      r3.textContent = '실효 M_q = ' + (MQ + MD * Kq).toFixed(1) + ' /s · 실효 M_α = ' + (Ma + MD * Ka).toFixed(1) + ' /s²';
+    }
+    [kq, ka].forEach(function(i){ i.addEventListener('input', draw); }); air.addEventListener('change', draw); draw();
+  })();
+
+  /* ---- 그림 4 : 와시아웃 (움직임) ---- */
+  (function(){
+    var svg = document.getElementById('sc-wo'), tau = document.getElementById('sc-tau');
+    var TE = 24, DT = 0.02;
+    /* 블록도 */
+    E('rect', {x: 30, y: 20, width: 120, height: 50, 'class': 'bx'}, svg); T(svg, 90, 51, '자이로 r', 'tx-b mid');
+    E('rect', {x: 210, y: 14, width: 210, height: 62, 'class': 'bx o'}, svg); T(svg, 315, 40, '와시아웃', 'tx-b mid'); T(svg, 315, 63, 'τs / (τs + 1)', 'tx-m mid', {style: 'font-size:17px'});
+    E('rect', {x: 480, y: 20, width: 100, height: 50, 'class': 'bx'}, svg); T(svg, 530, 51, '−K_r', 'tx-b mid');
+    E('rect', {x: 640, y: 20, width: 160, height: 50, 'class': 'bx'}, svg); T(svg, 720, 51, '방향타 명령', 'tx-b mid');
+    E('path', {d: 'M150 45 H208', 'class': 'ln ar'}, svg); E('path', {d: 'M420 45 H478', 'class': 'ln ar'}, svg); E('path', {d: 'M580 45 H638', 'class': 'ln ar'}, svg);
+    function rTurn(t){ return t < 4 ? 0 : t < 5 ? 3.2 * (t - 4) : t < 16 ? 3.2 : t < 17 ? 3.2 * (17 - t) : 0; }
+    function dr(t, t0, A){ return t < t0 ? 0 : A * Math.exp(-0.18 * (t - t0)) * Math.sin(2.1 * (t - t0)); }
+    var sig = [];
+    for(var t = 0; t <= TE + 1e-9; t += DT){ sig.push([t, rTurn(t) + dr(t, 4.3, 1.1) + dr(t, 10, 0.8) + dr(t, 16.3, -1.1), rTurn(t)]); }
+    var p1 = Plot(svg, {id: 'sc-wo1', x: [90, 960], y: [120, 270], xr: [0, TE], yr: [-1.5, 5], xt: [0, 4, 8, 12, 16, 20, 24], yt: [0, 2, 4], xl: '24 s', yl: '측정 요 각속도 r [°/s]'});
+    var p2 = Plot(svg, {id: 'sc-wo2', x: [90, 960], y: [330, 470], xr: [0, TE], yr: [-5, 4.5], xt: [0, 4, 8, 12, 16, 20, 24], yt: [-4, -2, 0, 2, 4], xl: '24 s', yl: '방향타 명령 δr [°]  (K_r = 1)'});
+    p1.line(sig.map(function(s){ return [s[0], s[2]]; }), 'pl g');
+    var lr = p1.line([], 'pl'), lno = p2.line([], 'pl g', {style: 'stroke-dasharray:none;stroke-width:3.5;opacity:.7'}), lwo = p2.line([], 'pl o');
+    var cur = [E('path', {'class': 'ln s'}, svg), E('path', {'class': 'ln s'}, svg)];
+    T(svg, p1.sx(10.5), p1.sy(4.75), '선회 성분 3.2 °/s', 'tx-s mid');
+    T(svg, p2.sx(23.8), p2.sy(-2.2), '회색 — 와시아웃 없음: 선회를 방해', 'tx-s end');
+    T(svg, p2.sx(23.8), p2.sy(-3.7), '주황 — 와시아웃: 진동에만 반응', 'tx-s tx-o end');
+    var wo = [];
+    function filt(){
+      var tc = +tau.value, x = 0; wo = [];
+      sig.forEach(function(s){ wo.push(s[1] - x); x += (s[1] - x) / tc * DT; });
+    }
+    tau.addEventListener('input', filt); filt();
+    DP.anim(svg, function(t){
+      var tt = Math.min(t % (TE + 3), TE), n = Math.floor(tt / DT);
+      var a = sig.slice(0, n + 1);
+      lr.setAttribute('d', p1.d(a.map(function(s){ return [s[0], s[1]]; })));
+      lno.setAttribute('d', p2.d(a.map(function(s){ return [s[0], -s[1]]; })));
+      lwo.setAttribute('d', p2.d(a.map(function(s, i){ return [s[0], -wo[i]]; })));
+      cur[0].setAttribute('d', 'M' + p1.sx(tt) + ' 120 V270'); cur[1].setAttribute('d', 'M' + p1.sx(tt) + ' 330 V470');
+    }, {speed: 2.2});
+  })();
+
+  /* ---- 그림 5 : 직렬 · 병렬 작동기 ---- */
+  (function(){
+    var svg = document.getElementById('sc-sp');
+    [[0, '직렬 (series) — 조종간 고정'], [500, '병렬 (parallel) — 조종간도 움직임']].forEach(function(c){
+      var o = c[0], g = E('g', {transform: 'translate(' + o + ' 0)'}, svg);
+      T(g, 30, 36, c[1], 'tx-b');
+      /* 조종간 */
+      E('circle', {cx: 70, cy: 240, r: 8, 'class': 'dot k'}, g);
+      E('path', {d: 'M70 240 L70 110', 'class': 'ln w'}, g); E('circle', {cx: 70, cy: 104, r: 12, 'class': 'bx'}, g);
+      T(g, 70, 278, '조종간', 'tx-s mid');
+      E('path', {d: 'M50 250 H90', 'class': 'ln g'}, g);
+      /* 조종면 */
+      E('circle', {cx: 410, cy: 230, r: 7, 'class': 'dot k'}, g);
+      E('path', {d: 'M410 230 V180', 'class': 'ln w'}, g);
+      E('path', {d: 'M410 230 L470 252 L410 240 Z', 'class': 'bx f'}, g);
+      T(g, 430, 278, '조종면', 'tx-s mid');
+      if(o === 0){
+        E('path', {d: 'M70 180 H190', 'class': 'ln w'}, g);
+        E('rect', {x: 190, y: 164, width: 110, height: 32, 'class': 'bx fo'}, g);
+        T(g, 245, 186, 'SAS', 'tx-b tx-w mid');
+        E('path', {d: 'M300 180 H410', 'class': 'ln w'}, g);
+        T(g, 245, 150, '늘고 줄어드는 작동기', 'tx-s mid');
+        E('path', {d: 'M200 214 H290', 'class': 'ln o ar'}, g); E('path', {d: 'M290 214 H200', 'class': 'ln o ar'}, g);
+        T(g, 245, 236, '± 제한된 행정', 'tx-s tx-o mid');
+        T(g, 140, 310, '조종면만 움직인다 · 권한을 작게 제한', 'tx-s');
+      } else {
+        E('path', {d: 'M70 180 H410', 'class': 'ln w'}, g);
+        E('path', {d: 'M250 180 V214', 'class': 'ln w'}, g);
+        E('rect', {x: 195, y: 214, width: 110, height: 32, 'class': 'bx fo'}, g);
+        T(g, 250, 236, 'AP 서보', 'tx-b tx-w mid');
+        E('path', {d: 'M250 246 V262 M225 262 H275 M232 270 H268 M240 278 H260', 'class': 'ln'}, g);
+        E('path', {d: 'M300 160 H360', 'class': 'ln o ar'}, g);
+        E('path', {d: 'M115 160 H75', 'class': 'ln o ar'}, g);
+        T(g, 140, 150, '링크 전체가 움직임', 'tx-s tx-o');
+        T(g, 140, 310, '조종간도 따라 움직인다 · 힘으로 이길 수 있게', 'tx-s');
+      }
+    });
+    E('path', {d: 'M500 20 V310', 'class': 'ln s'}, svg);
+  })();
+
+  /* ---- 그림 6 : CAS 흐름 (움직임) ---- */
+  (function(){
+    var svg0 = document.getElementById('sc-cas'), svg = E('g', {transform: 'translate(0 46)'}, svg0);
+    var B = [
+      [20, 100, '조종간', '당김'],
+      [150, 120, '명령 해석', '힘 → q 명령'],
+      [300, 140, '명령 모델', '원하는 응답'],
+      [540, 110, '제어기', 'PI + 앞먹임'],
+      [680, 100, '작동기', ''],
+      [810, 160, '기체', '단주기 운동']
+    ];
+    B.forEach(function(b, i){
+      E('rect', {x: b[0], y: 40, width: b[1], height: 62, 'class': i === 2 ? 'bx t' : i === 3 ? 'bx o' : 'bx'}, svg);
+      T(svg, b[0] + b[1] / 2, b[3] ? 66 : 77, b[2], 'tx-b mid');
+      if(b[3]) T(svg, b[0] + b[1] / 2, 90, b[3], 'tx-s mid');
+    });
+    E('circle', {cx: 490, cy: 71, r: 17, 'class': 'bx'}, svg); T(svg, 490, 77, 'Σ', 'tx-b mid');
+    E('rect', {x: 610, y: 140, width: 150, height: 46, 'class': 'bx'}, svg); T(svg, 685, 169, '센서 q · n_z', 'tx-b mid');
+    var segs = [
+      'M120 71 H148', 'M270 71 H298', 'M440 71 H471', 'M507 71 H538', 'M650 71 H678', 'M780 71 H808',
+      'M890 102 V163 H762', 'M608 163 H490 V90'
+    ];
+    var paths = segs.map(function(d, i){ return E('path', {d: d, 'class': i >= 6 ? 'ln t ar' : 'ln ar'}, svg); });
+    T(svg, 455, 62, 'q_m', 'tx-s tx-t mid'); T(svg, 522, 62, 'e', 'tx-s mid'); T(svg, 795, 62, 'δ_e', 'tx-s mid');
+    T(svg, 478, 120, '−', 'tx-b end'); T(svg, 560, 156, '실제 q', 'tx-s tx-t mid');
+    var dots = paths.map(function(p, i){ return E('circle', {r: 6, 'class': i >= 6 ? 'dot t' : 'dot'}, svg); });
+    /* 계산 */
+    var DT = 0.005, TE = 8, Ma = -8, wm = 2.5, zm = 0.9, Kp = 2, Ki = 6, Kff = -1.05;
+    var a = 0, q = 0, xi = 0, qm = 0, qmd = 0, a2 = 0, q2 = 0, R = [];
+    for(var k = 0; k * DT <= TE + 1e-9; k++){
+      var t = k * DT, qc = t >= 1 ? 5 : 0;
+      if(k % 4 === 0) R.push([t, qc, qm, q, q2]);
+      var qmdd = wm * wm * (qc - qm) - 2 * zm * wm * qmd, e = qm - q;
+      var d = -(Kp * e + Ki * xi);
+      var d2 = Kff * qc;
+      var ad = ZA * a + q, qd = Ma * a + MQ * q + MD * d;
+      var ad2 = ZA * a2 + q2, qd2 = Ma * a2 + MQ * q2 + MD * d2;
+      a += ad * DT; q += qd * DT; xi += e * DT; qm += qmd * DT; qmd += qmdd * DT; a2 += ad2 * DT; q2 += qd2 * DT;
+    }
+    var pl = Plot(svg0, {id: 'sc-cas-p', x: [90, 960], y: [290, 520], xr: [0, TE], yr: [-2, 19], xt: [0, 1, 2, 3, 4, 5, 6, 7, 8], yt: [0, 5, 10, 15], xl: '시간 8 s', yl: '피치 각속도 q [°/s]'});
+    var L = [pl.line([], 'pl', {style: 'stroke-width:1.8'}), pl.line([], 'pl t', {style: 'stroke-dasharray:7 5'}), pl.line([], 'pl o'), pl.line([], 'pl g', {style: 'stroke-dasharray:none;opacity:.75'})];
+    var cur = E('path', {'class': 'ln s'}, svg0);
+    var lg = [['검정: 명령 q_c', ''], ['청록 점선: 명령 모델', 'tx-t'], ['주황: CAS 기체', 'tx-o'], ['회색: 기본 기체', '']];
+    lg.forEach(function(l, i){ T(svg0, 955, 312 + i * 22, l[0], 'tx-s end ' + l[1]); });
+    DP.anim(svg0, function(t){
+      paths.forEach(function(p, i){
+        var len = p.getTotalLength(), u = ((t * 0.9 + i * 0.13) % 1) * len, pt = p.getPointAtLength(u);
+        dots[i].setAttribute('cx', pt.x); dots[i].setAttribute('cy', pt.y);
+      });
+      var tt = Math.min(t % (TE + 2.5), TE), n = Math.floor(tt / (DT * 4));
+      var s = R.slice(0, n + 1);
+      for(var j = 0; j < 4; j++) L[j].setAttribute('d', pl.d(s.map(function(r){ return [r[0], r[j + 1]]; })));
+      cur.setAttribute('d', 'M' + pl.sx(tt) + ' 290 V520');
+    });
+  })();
+
+  /* ---- 그림 7 : C* (조절판) ---- */
+  (function(){
+    var svg = document.getElementById('sc-cs'), vin = document.getElementById('sc-v');
+    var VCO = 122, G = 9.81;
+    var pl = Plot(svg, {id: 'sc-cs-p', x: [90, 540], y: [50, 310], xr: [50, 300], yr: [0, 100], xt: [50, 100, 150, 200, 250, 300], yt: [0, 25, 50, 75, 100], xl: 'V [m/s]', fy: function(v){ return v + '%'; }, yl: 'C* 안에서의 몫 (정상 당김)'});
+    var nz = [], qq = [];
+    for(var v = 50; v <= 300; v += 5){ nz.push([v, 100 * v / (v + VCO)]); qq.push([v, 100 * VCO / (v + VCO)]); }
+    pl.line(nz, 'pl o'); pl.line(qq, 'pl t');
+    E('path', {d: 'M' + pl.sx(VCO) + ' 50 V310', 'class': 'ln g d'}, svg);
+    T(svg, pl.sx(VCO) + 6, 300, 'V_co', 'tx-s');
+    T(svg, pl.sx(290), pl.sy(100 * 290 / (290 + VCO)) - 12, 'n_z 몫', 'tx-s tx-o end');
+    T(svg, pl.sx(290), pl.sy(100 * VCO / (290 + VCO)) + 24, 'q 몫', 'tx-s tx-t end');
+    var dA = E('circle', {r: 8, 'class': 'dot'}, svg), dB = E('circle', {r: 8, 'class': 'dot t'}, svg), vl = E('path', {'class': 'ln s'}, svg);
+    /* 오른쪽 */
+    var X0 = 620, W = 340;
+    T(svg, X0, 60, '하중배수 1 g 더 당기기', 'tx-b');
+    var t1 = T(svg, X0, 98, '', 'tx-s'), t2 = T(svg, X0, 124, '', 'tx-s');
+    var bA = E('rect', {x: X0, y: 160, height: 46, 'class': 'bx fo'}, svg), bB = E('rect', {y: 160, height: 46, 'class': 'bx ft'}, svg);
+    var tA = T(svg, X0, 236, '', 'tx-s tx-o'), tB = T(svg, X0 + W, 258, '', 'tx-s tx-t end');
+    var t3 = T(svg, X0, 300, '', 'tx-b');
+    T(svg, X0, 330, '저속 → q 가 주도 · 고속 → n_z 가 주도', 'tx-s');
+    function up(){
+      var V = +vin.value, q = G / V, qt = VCO / G * q, cs = 1 + qt;
+      dA.setAttribute('cx', pl.sx(V)); dA.setAttribute('cy', pl.sy(100 * V / (V + VCO)));
+      dB.setAttribute('cx', pl.sx(V)); dB.setAttribute('cy', pl.sy(100 * VCO / (V + VCO)));
+      vl.setAttribute('d', 'M' + pl.sx(V) + ' 50 V310');
+      t1.textContent = '필요한 q = g / V = ' + q.toFixed(3) + ' rad/s (' + (q / Math.PI * 180).toFixed(1) + ' °/s)';
+      t2.textContent = '(V_co / g)·q = ' + qt.toFixed(2) + '  →  C* = 1 + ' + qt.toFixed(2) + ' = ' + cs.toFixed(2);
+      var wA = W / cs;
+      bA.setAttribute('width', wA); bB.setAttribute('x', X0 + wA); bB.setAttribute('width', W - wA);
+      tA.textContent = 'n_z 몫 ' + (100 / cs).toFixed(0) + '%'; tB.textContent = 'q 몫 ' + (100 * qt / cs).toFixed(0) + '%';
+      t3.textContent = V < VCO ? 'V < V_co : q 가 더 크게 기여' : 'V ≥ V_co : n_z 가 더 크게 기여';
+    }
+    vin.addEventListener('input', up); up();
+  })();
+
+  /* ---- 그림 8 : 트랜션트 페이드 (조절판) ---- */
+  (function(){
+    var svg = document.getElementById('sc-fade'), tf = document.getElementById('sc-tf');
+    var TS = 2, TE = 6, DT = 0.01;
+    var pl = Plot(svg, {id: 'sc-fade-p', x: [90, 960], y: [40, 230], xr: [0, TE], yr: [0, 6], xt: [0, 1, 2, 3, 4, 5, 6], yt: [0, 2, 4, 6], xl: '시간 6 s', yl: '명령 (예: 승강타 명령 [°])'});
+    function old(t){ return 2 + 0.3 * Math.sin(1.2 * t); }
+    function nw(t){ return 4.6 - 0.15 * t; }
+    var o = [], n = [], j = [];
+    for(var t = 0; t <= TE + 1e-9; t += DT){ o.push([t, old(t)]); n.push([t, nw(t)]); j.push([t, t < TS ? old(t) : nw(t)]); }
+    pl.line(o, 'pl g', {style: 'stroke-dasharray:none;opacity:.6'});
+    pl.line(n, 'pl t', {style: 'stroke-dasharray:7 5;opacity:.8'});
+    pl.line(j, 'pl g', {style: 'stroke-width:4;opacity:.55'});
+    var lf = pl.line([], 'pl o', {style: 'stroke-width:3.5'});
+    E('path', {d: 'M' + pl.sx(TS) + ' 40 V230', 'class': 'ln d'}, svg);
+    T(svg, pl.sx(TS) + 8, 58, '모드 전환', 'tx-s');
+    T(svg, pl.sx(0.2), pl.sy(old(0.2)) + 30, '이전 모드', 'tx-s');
+    T(svg, pl.sx(5.95), pl.sy(nw(5.95)) - 12, '새 모드', 'tx-s tx-t end');
+    /* 변화율 막대 */
+    T(svg, 90, 296, '명령 변화율 최대값', 'tx-b');
+    T(svg, 90, 328, '계단', 'tx-s'); E('rect', {x: 260, y: 314, width: 600, height: 18, 'class': 'bx', style: 'fill:rgba(17,17,17,.35);stroke:none'}, svg);
+    T(svg, 870, 328, '≈ 무한대', 'tx-s');
+    T(svg, 90, 358, '페이드', 'tx-s tx-o'); var bf = E('rect', {x: 260, y: 344, height: 18, 'class': 'bx fo'}, svg);
+    var tv = T(svg, 870, 358, '', 'tx-s tx-o');
+    function up(){
+      var F = +tf.value, f = [], mx = 0, prev = null;
+      for(var t = 0; t <= TE + 1e-9; t += DT){
+        var w = t < TS ? 0 : F <= 0 ? 1 : Math.min(1, (t - TS) / F);
+        var u = (1 - w) * old(t) + w * nw(t);
+        if(prev !== null) mx = Math.max(mx, Math.abs(u - prev) / DT);
+        prev = u; f.push([t, u]);
+      }
+      lf.setAttribute('d', pl.d(f));
+      var big = F <= 0;
+      bf.setAttribute('width', big ? 600 : Math.min(600, mx / 6 * 600));
+      tv.textContent = big ? '≈ 무한대' : mx.toFixed(1) + ' °/s';
+    }
+    tf.addEventListener('input', up); up();
+  })();
+})();
+</script>
+</body>
+</html>

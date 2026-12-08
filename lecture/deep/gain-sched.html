@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>게인 스케줄링 — 비행제어 개론 심화</title>
+<meta name="description" content="비행영역 · 동압 스케줄 · 설계점 격자 · 보간 · 전환 과도 · 검증">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="gain-sched" data-rel="trim-lin,derivatives,pitot-static,adc,sas-cas,frequency,pid,simulation">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>게인 스케줄링</h1>
+  <p class="lead">같은 항공기라도 <b>느리고 낮게</b> 날 때와 <b>빠르게</b> 날 때는 조종면 1° 가 만드는 힘이 열 배 가까이 다릅니다. 게인 하나로는 비행영역 전체에서 같은 응답을 낼 수 없습니다. 그래서 비행영역 안 여러 <b>운용점</b>에서 게인을 따로 설계하고, 비행 중에는 지금의 동압 · 마하 · 고도를 보고 <b>표에서 게인을 꺼내 보간</b>해 씁니다. 이 페이지는 그 과정을 처음부터 끝까지 따라갑니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 필요한가">왜 필요한가 — 같은 조종면, 다른 효과</h2>
+  <p>승강타(엘리베이터)를 5° 내렸을 때 생기는 피치 모멘트는 다음 식으로 계산합니다.</p>
+  <div class="eq c"><i>M</i><sub>δ</sub> = <span class="o"><i>q̄</i></span> <i>S</i> <i>c̄</i> <i>C</i><sub><i>m</i>δ<sub>e</sub></sub> δ<sub><i>e</i></sub> &nbsp;,&nbsp; <span class="o"><i>q̄</i> = ½ ρ <i>V</i><sup>2</sup></span><span class="lb">S: 날개 면적, c̄: 평균 공력 시위, C<sub>mδe</sub>: 승강타 조종 미분계수</span></div>
+  <p>날개 면적 S 와 시위 c̄ 는 고정이고, 조종 미분계수 C<sub>mδe</sub> 도 아음속에서는 크게 변하지 않습니다. 결국 모멘트를 좌우하는 것은 <b>동압 q̄</b>(공기가 부딪쳐 오는 압력)입니다. 숫자를 넣어 보겠습니다(교육용: S = 30 m², c̄ = 3 m, C<sub>mδe</sub> = −1.0 /rad, δ<sub>e</sub> = 5° = 0.087 rad).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>비행조건</th><th>밀도 ρ</th><th>속도 V</th><th>동압 q̄</th><th>피치 모멘트</th><th>상대 크기</th></tr></thead>
+    <tbody>
+      <tr><th>해면 · 접근 속도</th><td class="num">1.225 kg/m³</td><td class="num">70 m/s</td><td class="num">3.0 kPa</td><td class="num">23.6 kN·m</td><td class="num">× 1</td></tr>
+      <tr><th>고도 10 km · 순항</th><td class="num">0.413 kg/m³</td><td class="num">210 m/s</td><td class="num">9.1 kPa</td><td class="num">71.6 kN·m</td><td class="num">× 3</td></tr>
+      <tr class="hot"><th>해면 · 고속</th><td class="num">1.225 kg/m³</td><td class="num">210 m/s</td><td class="num">27.0 kPa</td><td class="num">212 kN·m</td><td class="num">× 9</td></tr>
+    </tbody>
+  </table></div>
+  <p>같은 조종면 5° 인데 모멘트가 <b>9 배</b> 차이 납니다. 같은 210 m/s 라도 고도 10 km 에서는 공기가 해면의 3분의 1 밖에 안 되므로 효과도 3분의 1 입니다. 속도는 제곱으로, 밀도는 그대로 들어가기 때문입니다.</p>
+  <p>변하는 것은 조종 효과만이 아닙니다. 기체의 <b>자연 운동</b>을 정하는 안정 미분계수(→ <a href="derivatives.html">안정 미분계수</a>)도 비행조건에 따라 바뀝니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>변하는 것</th><th>무엇에 따라</th><th>경향 (교과서적 · 정성적)</th></tr></thead>
+    <tbody>
+      <tr><th>조종 효과 M<sub>δ</sub></th><td>동압 q̄</td><td>q̄ 에 비례. 천음속 · 초음속에서는 C<sub>mδe</sub> 자체도 줄어든다</td></tr>
+      <tr><th>정적 안정성 C<sub>mα</sub></th><td>마하, 무게중심</td><td>천음속에서 공력 중심이 뒤로 이동 → 더 안정(기수가 무거워짐). 무게중심이 뒤로 가면 덜 안정</td></tr>
+      <tr><th>피치 감쇠 M<sub>q</sub></th><td>동압, 속도</td><td>q̄ / V 에 비례 — 고고도에서는 공기가 희박해 감쇠가 약하다</td></tr>
+      <tr><th>단주기 고유진동수 ω<sub>n</sub></th><td>동압</td><td>대략 √q̄ 에 비례 — 고속일수록 빠르게 출렁인다</td></tr>
+    </tbody>
+  </table></div>
+  <div class="key">조종 효과와 기체 동역학이 비행조건마다 다르므로, <em>게인 하나로는</em> 저속에서 굼뜨거나 고속에서 출렁입니다. 운용조건에 맞게 게인을 바꿔 쓰는 것이 <em>Gain Scheduling</em> 입니다.</div>
+</section>
+
+<section id="envelope">
+  <h2 data-short="비행영역">비행영역 — 속도 · 고도 선도</h2>
+  <p>항공기가 안전하게 날 수 있는 속도와 고도의 범위를 <b>비행영역</b>(flight envelope)이라고 합니다. 보통 가로축에 속도, 세로축에 고도를 놓고 네 가지 경계로 둘러쌉니다.</p>
+  <div class="grid4">
+    <div class="card"><span class="no">왼쪽</span><h4>실속 한계</h4><p>이보다 느리면 양력이 무게를 받치지 못합니다. 등가대기속도(EAS)가 거의 일정하므로, 높이 올라갈수록 <b>진대기속도로는 빨라집니다</b>.</p></div>
+    <div class="card"><span class="no">오른쪽 아래</span><h4>최대 동압</h4><p>구조가 견딜 수 있는 공기력의 한계입니다. 낮은 고도에서 고속 한계를 정합니다(q̄<sub>max</sub>).</p></div>
+    <div class="card"><span class="no">오른쪽 위</span><h4>최대 마하</h4><p>압축성 효과(충격파, 버핏, 조종 효과 저하)가 시작되는 한계입니다. 높은 고도에서 고속 한계를 정합니다.</p></div>
+    <div class="card"><span class="no">위</span><h4>상승 한도</h4><p>공기가 희박해 더 올라갈 수 없는 고도입니다. 실속 한계와 고속 한계가 점점 좁혀집니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 520" id="gs-env" role="img" aria-label="속도-고도 비행영역과 등동압선, 움직이는 비행점"></svg>
+    <figcaption><b>그림 1.</b> 개념적인 비행영역(교육용, 실제 체계 값 아님). 청록 점선은 동압이 같은 선(등동압선). 주황 점이 이륙 → 상승 → 순항 → 강하 → 접근 경로를 돌며, 오른쪽에 그 순간의 동압 · 마하와 <b>같은 조종면이 만드는 모멘트</b>, <b>같은 응답에 필요한 게인</b>을 보여 줍니다.</figcaption>
+  </figure>
+  <p>그림의 등동압선을 보면, 같은 동압을 유지하려면 높이 올라갈수록 더 빨리 날아야 합니다. 밀도는 표준대기(ISA) 식으로 계산했습니다(대류권, 11 km 아래).</p>
+  <div class="eq c"><span class="row"><i>T</i> = 288.15 − 0.0065 <i>h</i> &nbsp; [K], &nbsp; <i>p</i> = 101 325 (<i>T</i> / 288.15)<sup>5.256</sup> &nbsp; [Pa]</span><span class="row">ρ = <span class="fr"><span><i>p</i></span><span><i>R T</i></span></span>, &nbsp; <i>R</i> = 287.05 J/(kg·K), &nbsp; <i>a</i> = √(1.4 <i>R T</i>)<span class="lb">a: 음속 — 마하 M = V / a</span></span></div>
+  <p>예를 들어 고도 10 km 에서 T = 223.15 K, p ≈ 26.5 kPa, ρ ≈ 0.413 kg/m³ 로 해면(1.225)의 약 3분의 1 입니다. 기압고도 · 속도의 계산은 <a href="pitot-static.html">피토 · 정압 공식</a>에서 자세히 다룹니다.</p>
+  <div class="tip"><span class="h">동압은 마하로도 쓸 수 있다</span><p>ρ = p/(RT), a² = γRT 를 대입하면 <span class="m">q̄ = ½ρV² = (γ/2) p M² = 0.7 p M²</span> 입니다. 대기자료컴퓨터(ADC)는 정압 p 와 마하 M 을 직접 알기 때문에 이 식으로 동압을 바로 계산할 수 있습니다(→ <a href="adc.html">ADC 계산</a>).</p></div>
+</section>
+
+<section id="points">
+  <h2 data-short="설계점 격자">운용점 격자와 점별 설계</h2>
+  <p>제어법칙 설계 도구(근궤적, Bode, 극배치 등)는 대부분 <b>선형</b> 모델을 전제로 합니다. 그런데 항공기는 비선형입니다. 그래서 비행영역 안에 <b>설계점</b>(운용점)을 격자로 찍고, 각 점마다 다음 네 단계를 반복합니다.</p>
+  <ol>
+    <li><b>트림</b>: 그 속도 · 고도에서 힘과 모멘트가 평형이 되는 받음각, 조종면 각도, 추력을 찾습니다.</li>
+    <li><b>선형화</b>: 트림 근처의 작은 섭동에 대해 상태공간 모델 ẋ = A x + B u 를 얻습니다(→ <a href="trim-lin.html">트림 · 선형화</a>).</li>
+    <li><b>게인 설계</b>: 그 A, B 에 대해 원하는 응답(단주기 감쇠, 대역폭, 조종 특성)이 나오도록 게인을 정합니다.</li>
+    <li><b>여유 확인</b>: 이득 여유 · 위상 여유가 요구 수준을 넘는지 봅니다(→ <a href="frequency.html">주파수영역 해석</a>).</li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 520" id="gs-pts" role="img" aria-label="비행영역 위에 설계점이 하나씩 찍히고 각 점에서 설계하는 움직임"></svg>
+    <figcaption><b>그림 2.</b> 설계점 격자. 점이 하나씩 찍힐 때마다 오른쪽에서 트림 → 선형화 → 게인 설계 → 여유 확인이 진행됩니다. 단주기 고유진동수는 동압이 클수록 커지고, 감쇠는 고도가 높을수록 약해집니다(교육용 근사식). 결과는 점마다 서로 다른 선형 모델과 게인 한 벌입니다.</figcaption>
+  </figure>
+  <p>설계점은 몇 개나 될까요? 체계와 요구에 따라 다르지만 속도 · 고도 축만으로 수십 개, 무게 · 무게중심 · 형상(플랩, 착륙장치)까지 곱하면 <b>수백 개 이상</b>이 되기도 합니다. 설계점이 많을수록 점 사이 보간이 정확해지지만, 설계 · 검증 부담이 그만큼 커집니다. 그래서 설계점은 <b>동역학이 빠르게 변하는 곳</b>(저속 대받음각, 천음속)에 촘촘히, 완만한 곳에는 성기게 둡니다.</p>
+</section>
+
+<section id="vars">
+  <h2 data-short="스케줄 변수">스케줄 변수 — 무엇을 보고 게인을 바꾸나</h2>
+  <p>게인 표를 찾아볼 때 쓰는 "주소"를 <b>스케줄 변수</b>라고 합니다. 좋은 스케줄 변수는 ① 동역학 변화를 잘 설명하고, ② 신뢰성 있게 측정되며, ③ 천천히 변합니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>스케줄 변수</th><th>무엇을 설명하나</th><th>어디서 오나</th><th>주의</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>동압 q̄</th><td>조종 효과 · 공력 크기 전체</td><td>ADC (전압 − 정압, 또는 0.7 p M²)</td><td>가장 기본. 지상 · 저속에서는 0 에 가까워 1/q̄ 이 발산 → 하한 필요</td></tr>
+      <tr><th>마하 M</th><td>압축성 효과 · 공력 중심 이동</td><td>ADC</td><td>천음속에서 미분계수가 빠르게 변함 — 격자를 촘촘히</td></tr>
+      <tr><th>고도 (기압고도)</th><td>밀도 · 감쇠 (q̄ 와 M 이 있으면 일부 중복)</td><td>ADC</td><td>q̄ · M 과 함께 쓰면 2차원 이상의 표</td></tr>
+      <tr><th>무게 · 무게중심</th><td>관성 · 정적 안정 여유</td><td>연료량 계산, 탑재 정보</td><td>직접 재기 어렵다 — 추정값 · 범주로 사용</td></tr>
+      <tr><th>형상 (플랩 · 착륙장치)</th><td>공력 계수 자체의 변화</td><td>위치 센서 · 스위치</td><td>이산값 → 전환 시 게인 점프(뒤의 「전환 과도」)</td></tr>
+      <tr><th>받음각 α</th><td>대받음각 비선형 · 실속 근처</td><td>받음각 센서</td><td>빠르게 변하는 <b>상태</b>라 신중해야 함(뒤의 「빠른 변화」)</td></tr>
+    </tbody>
+  </table></div>
+  <p>실무에서는 <b>q̄ 와 마하</b>(또는 마하와 고도)의 2차원 표가 가장 흔하고, 형상별로 표를 따로 두는 경우가 많습니다. 어느 변수를 쓰든 그 값은 ADC · 센서에서 오므로, 측정값의 신뢰성과 측정 후 경과시간(데이터 최신성)이 곧 게인의 신뢰성이 됩니다.</p>
+</section>
+
+<section id="invq">
+  <h2 data-short="1/q̄ 스케줄">가장 단순한 스케줄 — 게인 ∝ 1/q̄</h2>
+  <p>조종 효과가 q̄ 에 비례한다면, 게인을 <b>q̄ 에 반비례</b>하게 바꾸면 둘의 곱(루프 이득)이 일정해집니다. 가장 단순하고 오래된 스케줄 방식입니다.</p>
+  <div class="eq c"><i>K</i>(<i>q̄</i>) = <i>K</i><sub>d</sub> · <span class="fr"><span><i>q̄</i><sub>d</sub></span><span><i>q̄</i></span></span> &nbsp; ⇒ &nbsp; <i>K</i>(<i>q̄</i>) · <i>M</i><sub>δ</sub>(<i>q̄</i>) = <i>K</i><sub>d</sub> · <i>M</i><sub>δ</sub>(<i>q̄</i><sub>d</sub>) = 일정<span class="lb">d: 설계점 (design)</span></div>
+  <p><b>예시 계산.</b> 설계점 q̄<sub>d</sub> = 8 kPa 에서 피치 각속도 게인을 K<sub>d</sub> = 0.5 (°/(°/s)) 로 정했다고 합시다.</p>
+  <ul>
+    <li>접근 속도 q̄ = 3 kPa → K = 0.5 × 8/3 = <b>1.33</b> (조종 효과가 약하니 크게)</li>
+    <li>고속 q̄ = 24 kPa → K = 0.5 × 8/24 = <b>0.17</b> (조종 효과가 강하니 작게)</li>
+    <li>지상 활주 q̄ = 0.2 kPa → K = 20 — 말이 안 되는 값입니다. 그래서 <b>상한 · 하한</b>(예: q̄ 를 2 kPa 아래로는 2 kPa 로 본다)을 둡니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="gs-fix" role="img" aria-label="고정 게인과 스케줄 게인의 계단 응답 비교"></svg>
+    <div class="ctl">
+      <label>현재 동압 q̄ <input type="range" id="gs-fq" min="2" max="32" step="0.5" value="24" data-out="#gs-fqo" data-fmt="1" data-unit=" kPa"><output id="gs-fqo"></output></label>
+      <span class="g">설계점 q̄<sub>d</sub> = 8 kPa · 2 kPa 쪽은 굼뜨고, 32 kPa 쪽은 출렁인다</span>
+    </div>
+    <figcaption><b>그림 3.</b> 교육용 2차 플랜트(조종 효과 ∝ q̄) + 작동기 지연에 비례 제어를 붙인 계단 응답. 회색 점선은 설계점 응답, 청록은 게인을 설계점 값으로 <b>고정</b>했을 때, 주황은 게인을 <b>1/q̄ 로 스케줄</b>했을 때입니다. 이 단순 모델에서는 조종 효과만 q̄ 에 따라 변하므로 스케줄 응답이 설계점 응답과 겹칩니다.</figcaption>
+  </figure>
+  <div class="warn"><span class="h">실제로는 1/q̄ 만으로 부족하다</span><p>실제 항공기에서는 조종 효과뿐 아니라 감쇠(M<sub>q</sub>), 정적 안정성(M<sub>α</sub>), 단주기 진동수가 함께 변하고, 그 변화가 q̄ 에 정확히 비례하지도 않습니다. 그래서 실제 스케줄은 1/q̄ 보다 완만하거나(예: q̄<sup>−0.6</sup> 꼴) 마하에 따라 따로 꺾입니다. 1/q̄ 는 "왜 스케줄이 필요한가"를 보여 주는 출발점입니다.</p></div>
+</section>
+
+<section id="interp">
+  <h2 data-short="보간">게인 표와 보간 — 1D · 2D</h2>
+  <p>설계점에서 구한 게인은 <b>표</b>(look-up table)로 FLCC 에 저장됩니다. 비행 중 지금의 비행점은 거의 항상 설계점 <b>사이</b>에 있으므로 주변 설계점의 게인을 섞어 씁니다. 이것이 <b>보간</b>입니다.</p>
+  <h3>1차원 선형 보간</h3>
+  <p>스케줄 변수가 하나(예: q̄)일 때, 비행점 x 가 두 설계점 x<sub>1</sub>, x<sub>2</sub> 사이에 있으면 거리에 비례해 섞습니다.</p>
+  <div class="eq c"><i>K</i>(<i>x</i>) = (1 − ξ) <i>K</i><sub>1</sub> + ξ <i>K</i><sub>2</sub>, &nbsp; ξ = <span class="fr"><span><i>x</i> − <i>x</i><sub>1</sub></span><span><i>x</i><sub>2</sub> − <i>x</i><sub>1</sub></span></span><span class="lb">ξ: 0 이면 점 1, 1 이면 점 2</span></div>
+  <h3>2차원 이중선형 보간</h3>
+  <p>스케줄 변수가 둘(마하 M, 고도 h)이면 비행점을 둘러싼 <b>네 설계점</b>을 씁니다. 가로 방향으로 한 번, 세로 방향으로 한 번 선형 보간한 것과 같고, 네 가중치의 합은 항상 1 입니다.</p>
+  <div class="eq c"><i>K</i> = (1−ξ)(1−η) <i>K</i><sub>11</sub> + ξ(1−η) <i>K</i><sub>21</sub> + (1−ξ)η <i>K</i><sub>12</sub> + ξη <i>K</i><sub>22</sub><span class="lb">ξ = (M − M₁)/(M₂ − M₁), η = (h − h₁)/(h₂ − h₁)</span></div>
+  <p>아래는 교육용 게인 표입니다. 표 값은 K = 0.9 × (10 kPa / q̄)<sup>0.6</sup> 로 만들었습니다(q̄ = 0.7 p M²). 표의 범위는 보통 비행영역보다 조금 넓게 잡아, 경계 근처에서도 표 바깥으로 나가지 않게 합니다.</p>
+  <div class="tbl-wrap"><table class="tbl" id="gs-tab">
+    <thead><tr><th>고도 \ 마하</th><th class="num">0.3</th><th class="num">0.5</th><th class="num">0.7</th><th class="num">0.9</th></tr></thead>
+    <tbody>
+      <tr><th>9 km</th><td class="num">2.41</td><td class="num">1.31</td><td class="num">0.87</td><td class="num">0.64</td></tr>
+      <tr><th>6 km</th><td class="num">1.86</td><td class="num">1.01</td><td class="num">0.67</td><td class="num">0.50</td></tr>
+      <tr><th>3 km</th><td class="num">1.47</td><td class="num">0.80</td><td class="num">0.53</td><td class="num">0.39</td></tr>
+      <tr><th>0 km</th><td class="num">1.18</td><td class="num">0.64</td><td class="num">0.43</td><td class="num">0.32</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>예시 계산.</b> 비행점 M = 0.6, h = 4.5 km 는 M 0.5 – 0.7, h 3 – 6 km 칸의 정가운데입니다. ξ = 0.5, η = 0.5 이므로 네 가중치가 모두 0.25 이고, K = 0.25 × (0.80 + 0.53 + 1.01 + 0.67) = <b>0.75</b> 입니다. 표를 만든 식으로 직접 계산하면 약 0.72 이므로, 보간 오차는 약 5 % 입니다. 아래 그림에서 비행점을 끌어 보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="gs-bil" role="img" aria-label="이중선형 보간 — 비행점 주변 네 설계점의 가중치" style="touch-action:none"></svg>
+    <div class="ctl">
+      <label>마하 M <input type="range" id="gs-bm" min="0.3" max="0.9" step="0.01" value="0.6" data-out="#gs-bmo" data-fmt="2"><output id="gs-bmo"></output></label>
+      <label>고도 h <input type="range" id="gs-bh" min="0" max="9" step="0.1" value="4.5" data-out="#gs-bho" data-fmt="1" data-unit=" km"><output id="gs-bho"></output></label>
+      <span class="g">주황 점을 직접 끌어도 됩니다</span>
+    </div>
+    <figcaption><b>그림 4.</b> 2차원 게인 표(점 = 설계점, 숫자 = 그 점의 게인, 칸의 주황 농도 = 게인 크기). 비행점(주황)을 둘러싼 네 설계점과의 선 굵기 · 원 크기가 가중치입니다. 비행점이 한 설계점에 가까울수록 그 점의 게인을 많이 씁니다. 오른쪽에 가중치와 보간 결과, 표를 만든 식으로 직접 계산한 값을 비교합니다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">FLCC 안에서는</span><p>보간은 매 프레임 계산합니다. ① 각 축에서 비행점이 몇 번째 칸에 있는지 찾고(구간 탐색), ② ξ, η 를 구하고, ③ 네 값을 섞습니다. 표 범위를 벗어나면 외삽하지 않고 <b>가장자리 값으로 고정</b>(clamp)하는 것이 일반적입니다 — 외삽은 예측할 수 없는 게인을 만들 수 있기 때문입니다.</p></div>
+</section>
+
+<section id="grid">
+  <h2 data-short="격자 간격">격자 간격과 보간 오차</h2>
+  <p>설계점 사이에서는 보간된 게인이 "그 점에서 설계했다면 나왔을 게인"과 다릅니다. 1/q̄ 처럼 <b>휘어진 곡선</b>을 직선으로 이으면 그 사이에서는 늘 곡선보다 위에 있게 되고, 그만큼 <b>루프 이득이 커집니다</b>. 루프 이득이 커지면 이득 여유가 줄어듭니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="gs-grid" role="img" aria-label="설계점 개수와 간격에 따른 보간 게인 오차"></svg>
+    <div class="ctl">
+      <label>설계점 개수 <input type="range" id="gs-gn" min="2" max="7" step="1" value="3" data-out="#gs-gno" data-fmt="0" data-unit=" 개"><output id="gs-gno"></output></label>
+      <label><input type="checkbox" id="gs-geo"> 등비 간격 (2, 4, 8 … 처럼 비율로)</label>
+    </div>
+    <figcaption><b>그림 5.</b> 위: 이상적인 게인 K ∝ 1/q̄(회색 점선)과 설계점(검정 점)을 직선으로 이은 보간 게인(주황). 아래: 보간 때문에 생긴 루프 이득 오차(dB). 주황 점선은 대표적 이득 여유 요구 수준 6 dB — 보간 오차가 이것을 다 잡아먹으면 설계점에서 확보한 여유가 사라집니다.</figcaption>
+  </figure>
+  <p>그림에서 두 가지를 확인할 수 있습니다.</p>
+  <ul>
+    <li><b>점을 늘리면</b> 오차가 줄어듭니다. 등간격 3 개에서 오차가 수 dB 이던 것이 6 – 7 개에서는 크게 줄어듭니다.</li>
+    <li><b>등비 간격</b>(q̄ 가 2 배씩 커지도록)이 같은 개수로 훨씬 고르게 정확합니다. 게인이 크게 휘는 저동압 쪽에 점이 몰리기 때문입니다. 실제 표의 축이 "로그처럼" 촘촘해지는 이유입니다.</li>
+  </ul>
+  <p>다른 방법으로는 표에 게인 대신 <b>q̄ × K</b>(정규화 게인)를 저장해 두고 꺼낸 뒤 q̄ 로 나누는 방식도 있습니다. 변화가 큰 부분을 식으로 처리하고 표는 완만한 나머지만 담당하게 하는 것입니다.</p>
+</section>
+
+<section id="pitfalls">
+  <h2 data-short="측정 오차 · 빠른 변화">스케줄 변수가 틀리거나 빠르게 변할 때</h2>
+  <h3>측정 오차의 영향</h3>
+  <p>게인은 스케줄 변수의 <b>측정값</b>으로 고릅니다. q̄ 가 10 % 크게 측정되면 1/q̄ 스케줄의 게인은 약 10 % 작아지고, 루프 이득이 약 0.9 dB 줄어듭니다. 이 정도는 여유 안에서 흡수됩니다. 문제는 <b>크게 틀릴 때</b>입니다.</p>
+  <ul>
+    <li><b>피토관 결빙 · 막힘</b>: 전압이 갇히면 고도 변화에 따라 속도 · q̄ 가 엉뚱하게 바뀝니다. 실제로는 고속인데 저속으로 읽으면 게인이 커져 <b>출렁이거나 불안정</b>해질 수 있습니다.</li>
+    <li><b>ADC 고장</b>: 대기자료가 무효로 판정되면 스케줄 표를 쓸 수 없습니다.</li>
+  </ul>
+  <p>그래서 대기자료는 보통 여러 채널(다중 ADC · 다중 프로브)로 재고 중간값 투표와 비교감시를 거칩니다(→ <a href="redundancy.html">이중화 · 고장관리</a>). 그래도 대기자료를 모두 잃으면 미리 정해 둔 <b>고정 게인(기본 게인, 백업 게인)</b>으로 전환합니다. 이 게인은 비행영역 전체에서 안정을 잃지 않도록 보수적으로 고르므로, 조종 특성은 나빠지지만(어떤 조건에서는 굼뜨고 어떤 조건에서는 예민) 안전하게 귀환할 수 있게 합니다. 이때 조종사에게 제어법칙이 저하 상태임을 알립니다.</p>
+  <h3>빠르게 변하면 안 되는 이유</h3>
+  <p>게인 스케줄링은 "비행점이 <b>천천히</b> 움직이므로, 매 순간 그 점에서 설계한 선형 제어기를 쓰면 된다"는 가정 위에 서 있습니다(동결 파라미터 가정). 스케줄 변수가 폐루프 응답보다 빠르게 변하면 이 가정이 깨집니다.</p>
+  <ul>
+    <li>각 설계점에서 안정해도 <b>그 사이를 빠르게 오가는 시스템</b>은 불안정할 수 있습니다 — 고정된 선형 시스템들의 안정성은 시간에 따라 바뀌는 시스템의 안정성을 보장하지 않습니다.</li>
+    <li>받음각 α 처럼 <b>빠르게 변하는 상태</b>로 스케줄하면, 게인이 상태에 따라 바뀌므로 결국 숨은 비선형 되먹임이 생깁니다. 선형 해석에 보이지 않는 결합이 생길 수 있습니다.</li>
+    <li>스케줄 변수에 잡음이 많으면(돌풍에 흔들리는 q̄) 게인도 흔들립니다. 저역통과 필터로 걸러 쓰되, 필터 지연이 급가속 · 급강하에서 게인을 늦게 따라가게 만든다는 점을 함께 따집니다.</li>
+  </ul>
+  <div class="key">경험칙: 스케줄 변수는 <em>폐루프 응답보다 충분히 느리게</em> 변해야 합니다. q̄ · 마하 · 고도 · 무게는 대개 그렇고, α 같은 빠른 상태는 신중히 다룹니다.</div>
+</section>
+
+<section id="transition">
+  <h2 data-short="전환 과도">전환 과도와 페이드</h2>
+  <p>형상이 바뀌면(플랩 전개, 착륙장치 내림) 공력이 달라지므로 다른 게인 표로 넘어갑니다. 비행 중 모드가 바뀔 때도 마찬가지입니다. 이때 게인을 <b>순간적으로 바꾸면</b>, 같은 오차 · 같은 되먹임 신호에 곱해지는 값이 갑자기 달라지므로 <b>조종면 명령이 툭 튑니다</b>. 조종사는 기수가 덜컥 움직이는 것을 느끼고, 구조와 작동기에도 충격이 갑니다.</p>
+  <p>해결책은 두 게인(또는 두 제어법칙의 출력)을 일정 시간에 걸쳐 <b>서서히 섞는 것</b>, 즉 <b>페이드</b>(fader, transient fade)입니다.</p>
+  <div class="eq c"><i>K</i>(<i>t</i>) = (1 − λ(<i>t</i>)) <i>K</i><sub>이전</sub> + λ(<i>t</i>) <i>K</i><sub>새</sub>, &nbsp; λ(<i>t</i>) = min(1, (<i>t</i> − <i>t</i><sub>0</sub>) / <i>T</i><sub>f</sub>)<span class="lb">T<sub>f</sub>: 페이드 시간 (보통 수백 ms – 수 초)</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="gs-fade" role="img" aria-label="형상 전환 시 게인 점프와 페이드 비교 움직임"></svg>
+    <div class="ctl">
+      <label><span>페이드 시간 T<sub>f</sub></span> <input type="range" id="gs-tf" min="0" max="3" step="0.1" value="1.5" data-out="#gs-tfo" data-fmt="1" data-unit=" s"><output id="gs-tfo"></output></label>
+      <span class="g">0 으로 하면 즉시 전환(점프)과 같아진다</span>
+    </div>
+    <figcaption><b>그림 6.</b> t = 3 s 에 플랩이 전개되어 게인 표가 바뀐다(교육용). 위: 게인. 아래: 같은 되먹임 신호에 게인을 곱한 조종면 명령. 회색은 즉시 전환 — 명령이 계단처럼 튄다. 주황은 페이드 — 같은 최종값으로 매끄럽게 넘어간다.</figcaption>
+  </figure>
+  <ul>
+    <li>플랩처럼 <b>연속 위치를 잴 수 있는</b> 형상은 위치 자체를 스케줄 변수로 써서(플랩 0°, 10°, 20° … 사이 보간) 점프를 아예 없애기도 합니다.</li>
+    <li>모드 전환에서는 게인 페이드와 함께 <b>적분기 초기화</b>(새 법칙의 적분기를 지금 조종면 위치에 맞춰 시작)를 합니다. 장표 P27 의 "명령 연속성"과 같은 이야기입니다(→ <a href="sas-cas.html">SAS · CAS</a>, <a href="pid.html">PID 심화</a>).</li>
+    <li>페이드가 너무 길면 그동안 "어중간한 게인"으로 날게 되므로, 페이드 중간 상태도 안정 여유를 확인합니다.</li>
+  </ul>
+</section>
+
+<section id="verify">
+  <h2 data-short="검증">검증 — 설계점 사이 · 경계 · 전환까지</h2>
+  <p>장표 P30 의 마지막 문장처럼, <b>각 운용점이 안정하다고 전환하는 과정까지 안정하다는 보장은 없습니다</b>. 그래서 게인 스케줄 검증은 설계점만 보지 않습니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">1 · 비설계점 해석</span><h4>설계점 사이에서도 여유 확인</h4><p>설계점 격자보다 촘촘한 점(예: 격자 칸의 가운데)에서 보간된 게인으로 선형 해석을 다시 합니다. 그림 5 의 보간 오차가 여기서 드러납니다.</p></div>
+    <div class="card"><span class="no">2 · 경계</span><h4>비행영역 가장자리</h4><p>실속 근처, 최대 동압, 최대 마하, 상승 한도 — 동역학이 가장 극단적인 곳입니다. 표의 가장자리 고정(clamp)이 제대로 동작하는지도 봅니다.</p></div>
+    <div class="card"><span class="no">3 · 전환 · 시간변화</span><h4>빠른 기동 중 비선형 시뮬레이션</h4><p>급강하 가속, 급선회, 형상 전환, 모드 전환을 6자유도 비선형 시뮬레이션으로 돌려 실제 시간에 따라 게인이 변하는 상황을 확인합니다(→ <a href="simulation.html">시뮬레이션 모델</a>).</p></div>
+    <div class="card t"><span class="no">4 · 몬테카를로</span><h4>불확실성을 흔들어 보기</h4><p>공력 계수 · 무게중심 · 센서 오차(특히 스케줄 변수 측정 오차)를 분포에 따라 수백 – 수천 번 바꿔 실행하고, 여유와 응답 지표의 분포를 봅니다.</p></div>
+  </div>
+  <p>그 다음 MILS · SILS · HILS 에서 같은 시나리오를 반복하고, 비행시험에서는 비행영역을 안쪽부터 조금씩 넓혀 가며(비행영역 확장) 각 점의 응답을 확인합니다(→ <a href="xils.html">XILS 상세</a>, <a href="flight-test.html">지상 · 비행시험</a>).</p>
+</section>
+
+<section id="alt">
+  <h2 data-short="대안">다른 방법들 — NDI · LPV · 적응제어</h2>
+  <p>게인 스케줄링은 수십 년간 비행제어의 표준이었고 지금도 가장 널리 쓰입니다. 설계점마다 익숙한 선형 도구를 그대로 쓸 수 있고, 결과가 표로 남아 검증 · 인증하기 쉽기 때문입니다. 단점(설계점이 많다, 점 사이 · 전환을 따로 검증해야 한다)을 줄이려는 대안이 있습니다. 이름과 개념만 소개합니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>방법</th><th>한 줄 개념</th><th>대가</th></tr></thead>
+    <tbody>
+      <tr><th>동적 역변환 (NDI)</th><td>기체 모델(공력 DB)로 비선형 동역학을 매 순간 계산해 <b>상쇄</b>하고, 원하는 단순한 동역학(예: 1차 응답)을 덧씌운다 — 스케줄을 모델이 대신한다</td><td>모델 정확도에 의존, 모델 오차에 대한 강인성 보강 필요</td></tr>
+      <tr><th>LPV 제어</th><td>스케줄 변수를 파라미터로 가진 선형 모델 <b>전체</b>에 대해 한 번에 설계해, 파라미터가 변하는 동안의 안정성까지 수학적으로 보장한다</td><td>설계가 복잡하고 보수적일 수 있음</td></tr>
+      <tr><th>적응제어</th><td>비행 중 모델이나 게인을 <b>온라인으로 추정 · 조정</b>한다</td><td>검증 · 인증이 어려워 주로 연구 · 손상 대응용</td></tr>
+    </tbody>
+  </table></div>
+  <p>NDI 를 쓰더라도 바깥 루프 게인이나 필터는 여전히 비행조건에 따라 조정하는 경우가 많아, 스케줄링 개념 자체는 남습니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>속도만 보고 게인을 바꾸면 안 되나요? 왜 동압인가요?</summary><div><p>조종 효과를 정하는 것은 속도가 아니라 <b>동압 ½ρV²</b> 입니다. 같은 진대기속도라도 고도 10 km 에서는 밀도가 3분의 1 이라 조종 효과도 3분의 1 입니다. 속도만 보면 고도가 바뀔 때 게인이 틀립니다. 동압(또는 등가대기속도, EAS)을 쓰면 고도 영향이 자동으로 들어갑니다. 압축성 효과는 동압으로 설명되지 않으므로 마하를 두 번째 변수로 함께 씁니다.</p></div></details>
+  <details><summary>설계점에서 정한 게인이 그 사이 지점에서도 안정하다는 걸 어떻게 아나요?</summary><div><p>자동으로 보장되지 않습니다. 그래서 설계점보다 촘촘한 비설계점에서 보간된 게인으로 안정 여유를 다시 계산하고, 경계와 전환은 비선형 시뮬레이션으로 확인합니다. 보간 오차가 크면 설계점을 추가하거나 표의 축 간격을 바꿉니다. LPV 같은 방법은 이 보장을 설계 단계에서 수학적으로 얻으려는 시도입니다.</p></div></details>
+  <details><summary>ADC 가 고장 나면 게인은 어떻게 되나요?</summary><div><p>먼저 다중 ADC 의 투표 · 감시로 고장 채널을 걸러 냅니다. 대기자료를 모두 잃으면 미리 정해 둔 고정 게인(기본 게인)으로 전환합니다. 이 게인은 비행영역 전체에서 안정을 유지하도록 보수적으로 골라 둔 값이라 조종 특성은 나빠지지만, 안전하게 착륙할 수 있도록 합니다. 체계에 따라 제어법칙 자체가 단순한 저하 모드로 바뀌고 조종사에게 경고가 갑니다.</p></div></details>
+  <details><summary>게인 표는 몇 차원까지 쓰나요? 표가 너무 커지지 않나요?</summary><div><p>보통 2 – 3 차원(q̄ · 마하 · 형상, 또는 마하 · 고도 · 형상)을 많이 쓰고, 무게 · 무게중심 같은 변수는 범주(가벼움/무거움)로 나누거나 보정 항으로 처리합니다. 차원이 하나 늘 때마다 설계점 수가 곱으로 늘어나므로, 동역학에 큰 영향을 주는 변수만 축으로 삼습니다. 메모리보다는 <b>설계 · 검증 부담</b>이 실제 제약입니다.</p></div></details>
+  <details><summary>스케줄 변수에 필터를 걸면 안 되나요? 돌풍 때 게인이 흔들릴 텐데요.</summary><div><p>걸 수 있고 흔히 겁니다. 다만 필터는 지연을 만들어, 급가속이나 급강하처럼 q̄ 가 빠르게 바뀌는 상황에서 게인이 늦게 따라갑니다. 고속 쪽으로 빠르게 갈 때 게인이 늦게 줄어들면 일시적으로 루프 이득이 커집니다. 그래서 필터 시정수와 최대 가속 상황을 함께 놓고 여유를 확인합니다.</p></div></details>
+  <details><summary>플랩을 내릴 때 기수가 덜컥하는 것은 게인 전환 때문인가요?</summary><div><p>원인은 여럿일 수 있습니다. 플랩 자체가 피치 모멘트와 양력을 바꾸는 공력 효과가 가장 크고, 이는 제어법칙의 트림 보상으로 처리합니다. 여기에 게인 표가 순간적으로 바뀌면 명령 점프가 더해집니다. 그래서 플랩 위치를 연속 스케줄 변수로 쓰거나 페이드를 넣어 게인 쪽 원인을 없앱니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+
+  /* ---- 공통: 표준대기 · 동압 · 비행영역 ---- */
+  function isa(h){
+    var Tk, p;
+    if(h <= 11000){ Tk = 288.15 - 0.0065 * h; p = 101325 * Math.pow(Tk / 288.15, 5.2559); }
+    else { Tk = 216.65; p = 22632 * Math.exp(-(h - 11000) / 6341.6); }
+    return {T: Tk, p: p, rho: p / (287.05 * Tk), a: Math.sqrt(1.4 * 287.05 * Tk)};
+  }
+  var QMAX = 30000, MMAX = 0.8, HCEIL = 10000;
+  function vmin(h){ return 62 * Math.sqrt(1.225 / isa(h).rho); }
+  function vmax(h){ var s = isa(h); return Math.min(Math.sqrt(2 * QMAX / s.rho), MMAX * s.a); }
+  function qbar(v, h){ return 0.5 * isa(h).rho * v * v; }
+  function mk(box, xr, yr){
+    var P = {
+      sx: function(x){ return box[0] + (x - xr[0]) / (xr[1] - xr[0]) * (box[2] - box[0]); },
+      sy: function(y){ return box[3] - (y - yr[0]) / (yr[1] - yr[0]) * (box[3] - box[1]); },
+      box: box
+    };
+    P.d = function(pts){ return pts.map(function(p, i){ return (i ? 'L' : 'M') + P.sx(p[0]).toFixed(1) + ' ' + P.sy(p[1]).toFixed(1); }).join(''); };
+    return P;
+  }
+  function frame(svg, P, xt, yt, fx, fy, xl, yl){
+    var b = P.box;
+    xt.forEach(function(v){ E('path', {d: 'M' + P.sx(v) + ' ' + b[1] + ' V' + b[3], 'class': 'grid'}, svg); T(svg, P.sx(v), b[3] + 22, fx(v), 'tx-s mid'); });
+    yt.forEach(function(v){ E('path', {d: 'M' + b[0] + ' ' + P.sy(v) + ' H' + b[2], 'class': 'grid'}, svg); T(svg, b[0] - 8, P.sy(v) + 5, fy(v), 'tx-s end'); });
+    E('path', {d: 'M' + b[0] + ' ' + b[1] + ' V' + b[3] + ' H' + b[2], 'class': 'axis'}, svg);
+    if(xl) T(svg, b[2], b[3] + 46, xl, 'tx-s end');
+    if(yl) T(svg, b[0], b[1] - 12, yl, 'tx-s');
+  }
+  function envPts(){
+    var env = [], h;
+    for(h = 0; h <= HCEIL; h += 250) env.push([vmin(h), h]);
+    for(h = HCEIL; h >= 0; h -= 250) env.push([vmax(h), h]);
+    return env;
+  }
+  function drawEnv(svg, P, labels){
+    frame(svg, P, [50, 100, 150, 200, 250, 300], [0, 2000, 4000, 6000, 8000, 10000, 12000],
+      function(v){ return v + ''; }, function(v){ return (v / 1000) + ' km'; }, '진대기속도 V [m/s]', '고도 h');
+    E('path', {d: P.d(envPts()) + 'Z', 'class': 'bx soft'}, svg);
+    E('path', {d: P.d(envPts()) + 'Z', 'class': 'ln w', style: 'fill:none'}, svg);
+    if(!labels) return;
+    [3, 6, 12, 24].forEach(function(q){
+      var pts = [];
+      for(var hh = 0; hh <= 12000; hh += 200){ var v = Math.sqrt(2 * q * 1000 / isa(hh).rho); if(v <= 300) pts.push([v, hh]); }
+      E('path', {d: P.d(pts), 'class': 'ln t d th', style: 'stroke-width:1.8'}, svg);
+      var e = pts[pts.length - 1];
+      if(e[1] >= 11999) T(svg, P.sx(e[0]), P.box[1] - 8, q + ' kPa', 'tx-s tx-t mid');
+      else T(svg, P.sx(e[0]) - 6, P.sy(e[1]) - 8, q + ' kPa', 'tx-s tx-t end');
+    });
+    T(svg, P.box[0] + 12, P.box[1] + 22, '청록 점선 = 등동압선 q̄', 'tx-s tx-t');
+    T(svg, P.sx(vmin(7000)) - 12, P.sy(7000), '실속 한계', 'tx-b end');
+    T(svg, P.sx(vmin(7000)) - 12, P.sy(7000) + 19, '(최소 속도)', 'tx-s end');
+    T(svg, P.sx(165), P.sy(HCEIL) - 10, '상승 한도', 'tx-b mid');
+    T(svg, P.sx(vmax(1200)) + 10, P.sy(1200), '최대 동압', 'tx-b');
+    T(svg, P.sx(vmax(1200)) + 10, P.sy(1200) + 19, '(구조 한계)', 'tx-s');
+    T(svg, P.sx(vmax(6500)) + 10, P.sy(6500), '최대 마하', 'tx-b');
+    T(svg, P.sx(vmax(6500)) + 10, P.sy(6500) + 19, 'M ' + MMAX, 'tx-s');
+  }
+  function catmull(W, u){
+    var n = W.length, s = u * n, i = Math.floor(s) % n, f = s - Math.floor(s);
+    var p0 = W[(i - 1 + n) % n], p1 = W[i], p2 = W[(i + 1) % n], p3 = W[(i + 2) % n];
+    return [0, 1].map(function(k){
+      return 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * f + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * f * f + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * f * f * f);
+    });
+  }
+
+  /* ---- 그림 1 : 비행영역 + 움직이는 비행점 ---- */
+  (function(){
+    var svg = document.getElementById('gs-env');
+    var P = mk([90, 40, 690, 460], [40, 300], [0, 12000]);
+    drawEnv(svg, P, true);
+    var W = [[78, 300], [130, 2000], [185, 6000], [205, 9000], [232, 9200], [246, 6000], [214, 2000], [190, 500], [120, 700]];
+    var trk = []; for(var u = 0; u <= 1.0001; u += 0.005) trk.push(catmull(W, u));
+    E('path', {d: P.d(trk), 'class': 'ln g d th'}, svg);
+    var dot = E('circle', {r: 11, 'class': 'dot', style: 'stroke:#F4F1E8;stroke-width:3'}, svg);
+    var X = 725;
+    E('rect', {x: 712, y: 58, width: 278, height: 438, 'class': 'bx'}, svg);
+    T(svg, X, 88, '현재 비행점', 'tx-b');
+    var rV = T(svg, X, 120, '', 'tx-s'), rH = T(svg, X, 144, '', 'tx-s'), rR = T(svg, X, 168, '', 'tx-s'), rM = T(svg, X, 192, '', 'tx-s');
+    var rQ = T(svg, X, 232, '', 'tx-l tx-o');
+    T(svg, X, 272, '같은 δe 5° 가 만드는 피치 모멘트', 'tx-s');
+    E('rect', {x: X, y: 284, width: 250, height: 22, 'class': 'bx'}, svg);
+    var bM = E('rect', {x: X, y: 284, width: 0, height: 22, 'class': 'bx fo'}, svg);
+    var rMm = T(svg, X, 328, '', 'tx-b tx-o');
+    T(svg, X, 368, '같은 응답에 필요한 게인 (∝ 1/q̄)', 'tx-s');
+    E('rect', {x: X, y: 380, width: 250, height: 22, 'class': 'bx'}, svg);
+    var bK = E('rect', {x: X, y: 380, width: 0, height: 22, 'class': 'bx ft'}, svg);
+    var rK = T(svg, X, 424, '', 'tx-b tx-t');
+    T(svg, X, 462, '기준: q̄ = 3 kPa 일 때 1', 'tx-s');
+    T(svg, X, 484, '(해면 · 접근 속도 70 m/s)', 'tx-s');
+    DP.anim(svg, function(t){
+      var p = catmull(W, (t / 24) % 1), s = isa(p[1]), q = qbar(p[0], p[1]);
+      dot.setAttribute('cx', P.sx(p[0])); dot.setAttribute('cy', P.sy(p[1]));
+      rV.textContent = '속도 V = ' + p[0].toFixed(0) + ' m/s';
+      rH.textContent = '고도 h = ' + (p[1] / 1000).toFixed(1) + ' km';
+      rR.textContent = '밀도 ρ = ' + s.rho.toFixed(3) + ' kg/m³';
+      rM.textContent = '마하 M = ' + (p[0] / s.a).toFixed(2);
+      rQ.textContent = '동압 q̄ = ' + (q / 1000).toFixed(1) + ' kPa';
+      var m = q / 3000;
+      bM.setAttribute('width', Math.min(250, q / QMAX * 250));
+      rMm.textContent = '× ' + m.toFixed(1);
+      bK.setAttribute('width', Math.min(250, 250 / Math.max(1, m)));
+      rK.textContent = '× ' + (1 / m).toFixed(2);
+    });
+  })();
+
+  /* ---- 그림 2 : 설계점 격자 ---- */
+  (function(){
+    var svg = document.getElementById('gs-pts');
+    var P = mk([90, 40, 690, 460], [40, 300], [0, 12000]);
+    drawEnv(svg, P, false);
+    var pts = [];
+    [500, 3000, 5500, 8000, 9700].forEach(function(h){ [0.1, 0.37, 0.64, 0.9].forEach(function(f){ pts.push([vmin(h) + (vmax(h) - vmin(h)) * f, h]); }); });
+    var g = E('g', {}, svg);
+    var dots = pts.map(function(p){ return E('circle', {cx: P.sx(p[0]), cy: P.sy(p[1]), r: 7, 'class': 'dot k', style: 'opacity:0'}, g); });
+    var ring = E('circle', {r: 16, 'class': 'ln o w', style: 'fill:none'}, svg);
+    var X = 725;
+    E('rect', {x: 712, y: 58, width: 278, height: 438, 'class': 'bx'}, svg);
+    var h1 = T(svg, X, 88, '', 'tx-b'), h2 = T(svg, X, 114, '', 'tx-s'), h3 = T(svg, X, 138, '', 'tx-s');
+    var steps = ['1  트림', '2  선형화', '3  게인 설계', '4  여유 확인'], bx = [], tv = [];
+    steps.forEach(function(s, i){
+      var y = 156 + i * 72;
+      bx.push(E('rect', {x: X, y: y, width: 252, height: 60, rx: 4, 'class': 'bx'}, svg));
+      T(svg, X + 12, y + 24, s, 'tx-b');
+      tv.push(T(svg, X + 12, y + 47, '', 'tx-s'));
+    });
+    var fin = T(svg, 390, 500, '', 'tx-b tx-o mid');
+    var N = pts.length, PER = 1.0, HOLD = 4;
+    DP.anim(svg, function(t){
+      var c = t % (N * PER + HOLD), k = Math.floor(c / PER), sub = (c - k * PER) / PER;
+      dots.forEach(function(d, i){ d.style.opacity = i < k || (i === k && k < N) ? 1 : 0; d.setAttribute('class', i === k ? 'dot' : 'dot k'); });
+      if(k >= N){
+        ring.style.opacity = 0;
+        h1.textContent = '격자 완성 — 설계점 ' + N + ' 개'; h2.textContent = '= 선형 모델 ' + N + ' 개'; h3.textContent = '= 게인 ' + N + ' 벌 → 표로 저장';
+        bx.forEach(function(b){ b.setAttribute('class', 'bx'); }); tv.forEach(function(x){ x.textContent = ''; });
+        fin.textContent = '비행 중에는 이 점들 사이를 보간한다';
+        return;
+      }
+      fin.textContent = '';
+      var p = pts[k], s = isa(p[1]), q = qbar(p[0], p[1]) / 1000, M = p[0] / s.a;
+      ring.style.opacity = 1; ring.setAttribute('cx', P.sx(p[0])); ring.setAttribute('cy', P.sy(p[1]));
+      h1.textContent = '설계점 ' + (k + 1) + ' / ' + N;
+      h2.textContent = 'V ' + p[0].toFixed(0) + ' m/s · h ' + (p[1] / 1000).toFixed(1) + ' km';
+      h3.textContent = 'q̄ ' + q.toFixed(1) + ' kPa · M ' + M.toFixed(2);
+      var alpha = 3000 / (q * 1000) / 5 * 180 / Math.PI;
+      var wn = 0.9 * Math.sqrt(q), z = 0.45 * Math.sqrt(s.rho / 1.225);
+      var K = 0.5 * 8 / Math.max(2, q);
+      var vals = ['트림 받음각 α ≈ ' + alpha.toFixed(1) + '°', '단주기 ωn ' + wn.toFixed(1) + ' rad/s · ζ ' + z.toFixed(2), '피치 각속도 게인 K ≈ ' + K.toFixed(2), '이득 · 위상 여유 요구 확인'];
+      var st = Math.floor(sub * 4.5);
+      bx.forEach(function(b, i){ b.setAttribute('class', i < st ? 'bx' : i === st ? 'bx o' : 'bx'); b.style.opacity = i <= st ? 1 : 0.35; });
+      tv.forEach(function(x, i){ x.textContent = i <= st ? vals[i] : ''; });
+    });
+  })();
+
+  /* ---- 그림 3 : 고정 게인 vs 스케줄 게인 ---- */
+  (function(){
+    var svg = document.getElementById('gs-fix'), sq = document.getElementById('gs-fq');
+    var P = mk([80, 40, 660, 350], [0, 5], [0, 1.6]);
+    frame(svg, P, [0, 1, 2, 3, 4, 5], [0, 0.5, 1, 1.5], function(v){ return v + ' s'; }, function(v){ return v.toFixed(1); }, '시간', '응답 (계단 명령 = 1)');
+    E('path', {d: P.d([[0, 0], [0.2, 0], [0.2, 1], [5, 1]]), 'class': 'ln g th'}, svg);
+    var QD = 8, A = 2.8, TAU = 0.08;
+    function sim(K, q){
+      var b = 4 * q / QD, y = 0, yd = 0, d = 0, dt = 0.002, out = [], mx = 0, tr = null;
+      for(var k = 0; k <= 2500; k++){
+        var t = k * dt, r = t >= 0.2 ? 1 : 0, u = K * (r - y);
+        if(k % 10 === 0) out.push([t, Math.max(-0.1, Math.min(1.7, y))]);
+        if(y > mx) mx = y; if(tr === null && y >= 0.9) tr = t - 0.2;
+        var ydd = -A * yd + b * d; d += (u - d) / TAU * dt; yd += ydd * dt; y += yd * dt;
+      }
+      return {pts: out, os: Math.max(0, mx - 1) * 100, tr: tr};
+    }
+    var des = sim(1, QD);
+    E('path', {d: P.d(des.pts), 'class': 'pl g'}, svg);
+    var lf = E('path', {'class': 'pl t'}, svg), ls = E('path', {'class': 'pl o', style: 'stroke-width:4'}, svg);
+    var X = 690;
+    E('rect', {x: 680, y: 36, width: 310, height: 330, 'class': 'bx'}, svg);
+    T(svg, X, 66, '설계점 q̄d = 8 kPa (회색 점선)', 'tx-s');
+    var q1 = T(svg, X, 100, '', 'tx-b');
+    T(svg, X, 138, '고정 게인 K = 1.00', 'tx-b tx-t');
+    var f1 = T(svg, X, 162, '', 'tx-s'), f2 = T(svg, X, 184, '', 'tx-s');
+    var s0 = T(svg, X, 224, '', 'tx-b tx-o');
+    var s1 = T(svg, X, 248, '', 'tx-s'), s2 = T(svg, X, 270, '', 'tx-s');
+    T(svg, X, 312, '루프 이득 K × 조종 효과', 'tx-s');
+    var lg = T(svg, X, 336, '', 'tx-s');
+    function fmt(r){ return r.tr === null ? '도달 못함' : r.tr.toFixed(2) + ' s'; }
+    function up(){
+      var q = +sq.value, f = sim(1, q), Ks = QD / q, s = sim(Ks, q);
+      lf.setAttribute('d', P.d(f.pts)); ls.setAttribute('d', P.d(s.pts));
+      q1.textContent = '현재 q̄ = ' + q.toFixed(1) + ' kPa  (× ' + (q / QD).toFixed(2) + ')';
+      f1.textContent = '오버슈트 ' + f.os.toFixed(0) + ' %';
+      f2.textContent = '상승시간(90 %) ' + fmt(f);
+      s0.textContent = '스케줄 게인 K = 8/q̄ = ' + Ks.toFixed(2);
+      s1.textContent = '오버슈트 ' + s.os.toFixed(0) + ' %';
+      s2.textContent = '상승시간(90 %) ' + fmt(s);
+      lg.textContent = '고정 ' + (20 * Math.log10(q / QD)).toFixed(1) + ' dB · 스케줄 0.0 dB (설계점 대비)';
+    }
+    sq.addEventListener('input', up); up();
+  })();
+
+  /* ---- 그림 4 : 이중선형 보간 ---- */
+  (function(){
+    var svg = document.getElementById('gs-bil'), sm = document.getElementById('gs-bm'), sh = document.getElementById('gs-bh');
+    var Ms = [0.3, 0.5, 0.7, 0.9], Hs = [0, 3, 6, 9];
+    var KT = [[1.18, 0.64, 0.43, 0.32], [1.47, 0.80, 0.53, 0.39], [1.86, 1.01, 0.67, 0.50], [2.41, 1.31, 0.87, 0.64]]; /* KT[고도][마하] */
+    var P = mk([110, 50, 560, 410], [0.3, 0.9], [0, 9]);
+    for(var j = 0; j < 3; j++) for(var i = 0; i < 3; i++){
+      var kav = (KT[j][i] + KT[j][i + 1] + KT[j + 1][i] + KT[j + 1][i + 1]) / 4;
+      E('rect', {x: P.sx(Ms[i]), y: P.sy(Hs[j + 1]), width: P.sx(Ms[i + 1]) - P.sx(Ms[i]), height: P.sy(Hs[j]) - P.sy(Hs[j + 1]), style: 'fill:rgba(255,77,0,' + (0.04 + 0.16 * kav / 2.4).toFixed(3) + ');stroke:rgba(17,17,17,.25);stroke-width:1.5'}, svg);
+    }
+    Ms.forEach(function(m){ T(svg, P.sx(m), 434, 'M ' + m, 'tx-s mid'); });
+    Hs.forEach(function(h){ T(svg, 100, P.sy(h) + 5, h + ' km', 'tx-s end'); });
+    T(svg, 560, 460, '마하 M', 'tx-s end'); T(svg, 20, 28, '고도 h', 'tx-s');
+    E('path', {d: 'M110 50 V410 H560', 'class': 'axis'}, svg);
+    var lines = [0, 1, 2, 3].map(function(){ return E('path', {'class': 'ln t'}, svg); });
+    var circ = [0, 1, 2, 3].map(function(){ return E('circle', {r: 6, 'class': 'dot t', style: 'opacity:.75'}, svg); });
+    for(var jj = 0; jj < 4; jj++) for(var ii = 0; ii < 4; ii++){
+      E('circle', {cx: P.sx(Ms[ii]), cy: P.sy(Hs[jj]), r: 5, 'class': 'dot k'}, svg);
+      T(svg, P.sx(Ms[ii]) + 9, P.sy(Hs[jj]) - 9, KT[jj][ii].toFixed(2), 'tx-s tx-b', {style: 'fill:#111'});
+    }
+    var pt = E('circle', {r: 12, 'class': 'dot', style: 'stroke:#F4F1E8;stroke-width:3;cursor:grab'}, svg);
+    var X = 632;
+    E('rect', {x: 618, y: 36, width: 372, height: 400, 'class': 'bx'}, svg);
+    var r0 = T(svg, X, 66, '', 'tx-b'), r1 = T(svg, X, 94, '', 'tx-s');
+    var rows = [0, 1, 2, 3].map(function(k){
+      var y = 132 + k * 44;
+      return {t: T(svg, X, y, '', 'tx-s', {style: 'fill:#111'}), b: E('rect', {x: 880, y: y - 15, width: 0, height: 18, 'class': 'bx ft'}, svg)};
+    });
+    var rk = T(svg, X, 330, '', 'tx-l tx-o'), rd = T(svg, X, 362, '', 'tx-s'), re = T(svg, X, 386, '', 'tx-s');
+    T(svg, X, 418, '네 가중치의 합 = 1', 'tx-s');
+    function exact(M, h){ var q = 0.7 * isa(h * 1000).p * M * M / 1000; return 0.9 * Math.pow(10 / q, 0.6); }
+    function up(){
+      var M = +sm.value, h = +sh.value;
+      var i = Math.min(2, Math.floor((M - 0.3) / 0.2 + 1e-9)), j = Math.min(2, Math.floor(h / 3 + 1e-9));
+      var xi = (M - Ms[i]) / 0.2, eta = (h - Hs[j]) / 3;
+      var c = [[i, j, (1 - xi) * (1 - eta)], [i + 1, j, xi * (1 - eta)], [i, j + 1, (1 - xi) * eta], [i + 1, j + 1, xi * eta]];
+      var K = 0, px = P.sx(M), py = P.sy(h);
+      pt.setAttribute('cx', px); pt.setAttribute('cy', py);
+      c.forEach(function(e, k){
+        var kv = KT[e[1]][e[0]]; K += e[2] * kv;
+        var cx = P.sx(Ms[e[0]]), cy = P.sy(Hs[e[1]]);
+        lines[k].setAttribute('d', 'M' + px + ' ' + py + ' L' + cx + ' ' + cy);
+        lines[k].style.strokeWidth = (1 + 7 * e[2]).toFixed(1); lines[k].style.opacity = 0.25 + 0.75 * e[2];
+        circ[k].setAttribute('cx', cx); circ[k].setAttribute('cy', cy); circ[k].setAttribute('r', (6 + 16 * e[2]).toFixed(1));
+        rows[k].t.textContent = '(M ' + Ms[e[0]] + ', ' + Hs[e[1]] + ' km)  ' + kv.toFixed(2) + ' × ' + e[2].toFixed(2);
+        rows[k].b.setAttribute('width', (100 * e[2]).toFixed(1));
+      });
+      r0.textContent = '비행점  M ' + M.toFixed(2) + ' · h ' + h.toFixed(1) + ' km';
+      r1.textContent = 'ξ = ' + xi.toFixed(2) + ',  η = ' + eta.toFixed(2) + '   (칸 안 상대 위치)';
+      var ex = exact(M, h);
+      rk.textContent = '보간 게인 K = ' + K.toFixed(2);
+      rd.textContent = '표를 만든 식으로 직접 계산: ' + ex.toFixed(2);
+      re.textContent = '보간 오차 ' + ((K / ex - 1) * 100).toFixed(1) + ' %  (격자가 성글수록 커짐)';
+    }
+    sm.addEventListener('input', up); sh.addEventListener('input', up);
+    var drag = false;
+    function move(ev){
+      var m = svg.getScreenCTM(); if(!m) return;
+      var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; p = p.matrixTransform(m.inverse());
+      var M = 0.3 + (p.x - 110) / 450 * 0.6, h = (410 - p.y) / 360 * 9;
+      sm.value = Math.max(0.3, Math.min(0.9, M)).toFixed(2); sh.value = Math.max(0, Math.min(9, h)).toFixed(1);
+      sm.dispatchEvent(new Event('input')); sh.dispatchEvent(new Event('input'));
+    }
+    svg.addEventListener('pointerdown', function(ev){
+      var m = svg.getScreenCTM(); if(!m) return;
+      var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; p = p.matrixTransform(m.inverse());
+      if(p.x < 100 || p.x > 570 || p.y < 40 || p.y > 420) return;
+      drag = true; try { svg.setPointerCapture(ev.pointerId); } catch(e){} move(ev); ev.preventDefault();
+    });
+    svg.addEventListener('pointermove', function(ev){ if(drag) move(ev); });
+    svg.addEventListener('pointerup', function(){ drag = false; });
+    svg.addEventListener('pointercancel', function(){ drag = false; });
+    up();
+  })();
+
+  /* ---- 그림 5 : 격자 간격과 보간 오차 ---- */
+  (function(){
+    var svg = document.getElementById('gs-grid'), sn = document.getElementById('gs-gn'), cg = document.getElementById('gs-geo');
+    var QL = 2, QH = 40;
+    function Kid(q){ return 4 / q; }
+    var A = mk([90, 40, 940, 220], [QL, QH], [0, 2.2]);
+    var B = mk([90, 290, 940, 420], [QL, QH], [0, 12]);
+    frame(svg, A, [2, 5, 10, 20, 30, 40], [0, 1, 2], function(){ return ''; }, function(v){ return v.toFixed(1); }, null, '게인 K');
+    frame(svg, B, [2, 5, 10, 20, 30, 40], [0, 6, 12], function(v){ return v + ''; }, function(v){ return v + ' dB'; }, '동압 q̄ [kPa]', '루프 이득 오차');
+    var ideal = []; for(var q = QL; q <= QH + 1e-9; q += 0.2) ideal.push([q, Kid(q)]);
+    E('path', {d: A.d(ideal), 'class': 'pl g'}, svg);
+    E('path', {d: B.d([[QL, 6], [QH, 6]]), 'class': 'ln o d'}, svg);
+    T(svg, 930, B.sy(6) - 8, '6 dB', 'tx-s tx-o end');
+    var pk = E('path', {'class': 'pl o'}, svg), pe = E('path', {'class': 'pl o'}, svg), area = E('path', {'class': 'area-o'}, svg);
+    var gd = E('g', {}, svg);
+    var info = T(svg, 930, 70, '', 'tx-b end');
+    function up(){
+      var n = +sn.value, geo = cg.checked, nodes = [];
+      for(var k = 0; k < n; k++) nodes.push(geo ? QL * Math.pow(QH / QL, k / (n - 1)) : QL + (QH - QL) * k / (n - 1));
+      function Ki(q){
+        for(var k = 0; k < n - 1; k++) if(q <= nodes[k + 1] + 1e-9){ var f = (q - nodes[k]) / (nodes[k + 1] - nodes[k]); return (1 - f) * Kid(nodes[k]) + f * Kid(nodes[k + 1]); }
+        return Kid(QH);
+      }
+      var a = [], e = [], mx = 0, mq = 0;
+      for(var q = QL; q <= QH + 1e-9; q += 0.1){
+        var ki = Ki(q), db = 20 * Math.log10(ki / Kid(q));
+        a.push([q, Math.min(2.2, ki)]); e.push([q, Math.min(12, db)]);
+        if(db > mx){ mx = db; mq = q; }
+      }
+      pk.setAttribute('d', A.d(a)); pe.setAttribute('d', B.d(e));
+      area.setAttribute('d', B.d(e) + 'L' + B.sx(QH) + ' ' + B.sy(0) + ' L' + B.sx(QL) + ' ' + B.sy(0) + 'Z');
+      while(gd.firstChild) gd.removeChild(gd.firstChild);
+      nodes.forEach(function(q){ E('circle', {cx: A.sx(q), cy: A.sy(Math.min(2.2, Kid(q))), r: 7, 'class': 'dot k'}, gd); });
+      info.textContent = '최대 오차 ' + mx.toFixed(1) + ' dB  (q̄ ≈ ' + mq.toFixed(1) + ' kPa 부근)';
+    }
+    sn.addEventListener('input', up); cg.addEventListener('change', up); up();
+  })();
+
+  /* ---- 그림 6 : 전환 과도와 페이드 ---- */
+  (function(){
+    var svg = document.getElementById('gs-fade'), sf = document.getElementById('gs-tf');
+    var TS = 3, K1 = 1.0, K2 = 0.55, TEND = 10;
+    var A = mk([90, 40, 940, 170], [0, TEND], [0.4, 1.1]);
+    var B = mk([90, 240, 940, 390], [0, TEND], [0, 3]);
+    frame(svg, A, [0, 2, 4, 6, 8, 10], [0.5, 1.0], function(){ return ''; }, function(v){ return v.toFixed(1); }, null, '게인 K');
+    frame(svg, B, [0, 2, 4, 6, 8, 10], [0, 1, 2, 3], function(v){ return v + ' s'; }, function(v){ return v + '°'; }, '시간', '조종면 명령 δ');
+    E('path', {d: 'M' + A.sx(TS) + ' 40 V390', 'class': 'ln d'}, svg);
+    T(svg, A.sx(TS) + 8, 58, '플랩 전개 → 게인 표 전환', 'tx-s');
+    function x(t){ return 2.2 + 0.4 * Math.sin(1.3 * t); }
+    function lam(t, tf){ return t < TS ? 0 : tf <= 0 ? 1 : Math.min(1, (t - TS) / tf); }
+    var kj = E('path', {'class': 'pl g'}, svg), kf = E('path', {'class': 'pl o'}, svg);
+    var dj = E('path', {'class': 'pl g'}, svg), df = E('path', {'class': 'pl o'}, svg);
+    var cur = E('path', {'class': 'ln s'}, svg);
+    var rj = T(svg, 930, 268, '', 'tx-s end'), rf = T(svg, 930, 292, '', 'tx-b tx-o end');
+    T(svg, 930, 110, '회색: 즉시 전환 · 주황: 페이드', 'tx-s end');
+    DP.anim(svg, function(t){
+      var tf = +sf.value, tt = Math.min(TEND, t % (TEND + 2));
+      var a = [], b = [], c = [], d = [], maxj = 0, maxf = 0, prevJ = null, prevF = null, dt = 0.02;
+      for(var s = 0; s <= tt + 1e-9; s += dt){
+        var kJ = s < TS ? K1 : K2, kF = K1 + (K2 - K1) * lam(s, tf);
+        a.push([s, kJ]); b.push([s, kF]); c.push([s, kJ * x(s)]); d.push([s, kF * x(s)]);
+        if(prevJ !== null){ maxj = Math.max(maxj, Math.abs(kJ * x(s) - prevJ) / dt); maxf = Math.max(maxf, Math.abs(kF * x(s) - prevF) / dt); }
+        prevJ = kJ * x(s); prevF = kF * x(s);
+      }
+      kj.setAttribute('d', A.d(a)); kf.setAttribute('d', A.d(b)); dj.setAttribute('d', B.d(c)); df.setAttribute('d', B.d(d));
+      cur.setAttribute('d', 'M' + A.sx(tt) + ' 40 V390');
+      if(tt > TS + 0.05){
+        rj.textContent = '즉시 전환: 명령 점프 ' + ((K1 - K2) * x(TS)).toFixed(2) + '° (한 프레임)';
+        rf.textContent = '페이드: 최대 변화율 ' + maxf.toFixed(1) + ' °/s';
+      } else { rj.textContent = ''; rf.textContent = ''; }
+    });
+  })();
+})();
+</script>
+</body>
+</html>

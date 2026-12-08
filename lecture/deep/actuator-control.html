@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>작동기 캐스케이드 제어 — 비행제어 개론 심화</title>
+<meta name="description" content="전류 → 속도 → 위치 루프, PID, 포화 · 속도제한 · 백래시">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="actuator-control" data-rel="pid,frequency,redundancy">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>작동기 캐스케이드 제어</h1>
+  <p class="lead">장표 P13 의 "작동기 내부 위치제어 루프"는 사실 <b>루프 하나가 아니라 셋</b>입니다. 전기모터 작동기(EMA)는 가장 안쪽에서 <b>전류</b>를, 그 바깥에서 <b>속도</b>를, 가장 바깥에서 <b>위치</b>를 제어합니다. 이렇게 루프를 겹겹이 감싸는 구조를 <b>캐스케이드(cascade) 제어</b>라고 합니다. 이 페이지는 왜 이렇게 나누는지, 각 루프가 무엇을 맡는지, 그리고 전류 제한 · 속도 제한 · 백래시 같은 현실의 한계가 응답을 어떻게 바꾸는지를 시뮬레이션으로 보여 줍니다.</p>
+</header>
+
+<section id="where">
+  <h2 data-short="작동기 제어기의 위치">작동기 제어기는 어디에 있나</h2>
+  <p>FLCC 는 "승강타 5° 로 가라"는 <b>위치 명령</b>만 냅니다. 모터에 전압을 얼마나 걸지는 FLCC 가 정하지 않습니다. 그 일은 작동기 바로 옆(또는 안)에 있는 <b>작동기 제어기</b>가 합니다. 체계에 따라 ACU(Actuator Control Unit), 서보 제어기, 작동기 전자부 등 이름이 다르지만 역할은 같습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" data-smil role="img" aria-label="FLCC 에서 조종면까지 신호 흐름과 센서 위치">
+      <rect class="bx" x="20" y="150" width="110" height="64"/><text class="tx-b mid" x="75" y="188">FLCC</text>
+      <rect class="bx o" x="180" y="40" width="340" height="250" rx="4"/>
+      <text class="tx-b tx-o" x="194" y="66">작동기 제어기 (ACU)</text>
+      <rect class="bx" x="196" y="86" width="96" height="56"/><text class="tx-s mid" x="244" y="111">위치</text><text class="tx-s mid" x="244" y="130">루프</text>
+      <rect class="bx" x="304" y="86" width="96" height="56"/><text class="tx-s mid" x="352" y="111">속도</text><text class="tx-s mid" x="352" y="130">루프</text>
+      <rect class="bx" x="412" y="86" width="96" height="56"/><text class="tx-s mid" x="460" y="111">전류</text><text class="tx-s mid" x="460" y="130">루프</text>
+      <path class="ln ar" d="M292 114 H302"/><path class="ln ar" d="M400 114 H410"/>
+      <rect class="bx f" x="300" y="190" width="208" height="56"/><text class="tx-b tx-w mid" x="404" y="217">인버터 (전력단)</text><text class="tx-s tx-w mid" x="404" y="237">PWM 으로 전압을 만든다</text>
+      <path class="ln ar" d="M460 142 V188"/>
+      <rect class="bx" x="560" y="180" width="100" height="76" rx="30"/><text class="tx-b mid" x="610" y="224">모터</text>
+      <path class="ln ar" d="M508 218 H558"/>
+      <rect class="bx" x="700" y="180" width="130" height="76"/><text class="tx-b mid" x="765" y="212">감속기 ·</text><text class="tx-b mid" x="765" y="236">볼스크류</text>
+      <path class="ln w" d="M660 218 H700"/>
+      <rect class="bx t" x="870" y="180" width="110" height="76"/><text class="tx-b mid" x="925" y="224">조종면</text>
+      <path class="ln w" d="M830 218 H870"/>
+      <!-- 명령 -->
+      <path id="ac1-cmd" class="ln ar" d="M130 170 H160 V114 H194"/>
+      <text class="tx-s" x="20" y="136">위치 명령 (버스)</text>
+      <!-- 피드백 -->
+      <path id="ac1-fb1" class="ln t ar" d="M610 256 V316 H460 V292"/>
+      <text class="tx-s tx-t" x="540" y="336">레졸버: 모터각 → 속도</text>
+      <path id="ac1-fb2" class="ln t ar" d="M925 256 V360 H244 V292"/>
+      <text class="tx-s tx-t" x="740" y="352">LVDT: 램 · 조종면 위치</text>
+      <path class="ln t ar" d="M534 218 V114 H510"/>
+      <text class="tx-s tx-t" x="540" y="160">전류센서</text>
+      <!-- 상태 보고 -->
+      <path id="ac1-st" class="ln g ar" d="M180 262 H75 V216" />
+      <text class="tx-s" x="20" y="290">위치 · 상태 · 고장 정보</text>
+      <circle r="7" class="dot"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#ac1-cmd"/></animateMotion></circle>
+      <circle r="7" class="dot t"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#ac1-fb1"/></animateMotion></circle>
+      <circle r="7" class="dot t"><animateMotion dur="3.2s" repeatCount="indefinite"><mpath href="#ac1-fb2"/></animateMotion></circle>
+    </svg>
+    <figcaption><b>그림 1.</b> 신호 흐름. FLCC 는 위치 명령만 보내고, 세 루프는 작동기 제어기 안에서 돈다. 피드백 센서도 세 종류 — 전류센서(전류 루프), 모터 축의 레졸버(속도 루프), 램 · 조종면의 LVDT(위치 루프). 작동기는 위치와 상태 · 고장 정보를 FLCC 로 돌려준다.</figcaption>
+  </figure>
+  <p>이렇게 나누는 이유는 <b>속도</b> 때문입니다. FLCC 의 제어주기는 보통 수십 – 수백 Hz 인데, 모터 전류는 1 ms 안쪽에서 변합니다. 전류를 FLCC 가 직접 제어하려면 버스 지연과 주기 때문에 도저히 따라갈 수 없습니다. 그래서 빠른 루프는 작동기 가까이에서, 수십 kHz 의 PWM 과 맞물려 돌게 하고, FLCC 는 느린 "어디로 가라"만 맡습니다(→ <a href="realtime.html">실시간 처리와 지터</a>).</p>
+  <div class="tip"><span class="h">작동기 구조는 별도 페이지</span><p>유압 서보밸브 · EHA · EMA 의 하드웨어 차이, LVDT · 레졸버의 원리는 <a href="actuator-types.html">작동기의 종류와 구조</a>에서 다룹니다. 이 페이지는 <b>제어 구조</b>에 집중합니다.</p></div>
+</section>
+
+<section id="cascade">
+  <h2 data-short="캐스케이드 구조">캐스케이드 구조 — 안쪽부터 하나씩</h2>
+  <p>캐스케이드 제어는 "바깥 루프의 출력이 안쪽 루프의 명령"이 되는 구조입니다. 위치 제어기는 "이만큼 빠르게 움직여라"(속도 명령)를 내고, 속도 제어기는 "이만큼 힘을 내라"(전류 명령 = 토크 명령)를 내고, 전류 제어기가 실제 전압을 만듭니다. 아래 그림을 안쪽 루프부터 한 단계씩 넘겨 보세요.</p>
+  <figure class="fig" data-stepper id="ac-casc">
+    <svg viewBox="0 0 1000 420" role="img" aria-label="EMA 캐스케이드 블록도와 유압 작동기 대응">
+      <g data-s-only="1,2,3">
+        <!-- 공통 플랜트 -->
+        <text class="tx-s mid" x="650" y="108">모터 권선</text>
+        <rect class="bx" x="600" y="122" width="100" height="56"/><text class="tx-m mid" x="650" y="157">1/(Ls+R)</text>
+        <text class="tx-s mid" x="785" y="108">기계</text>
+        <rect class="bx" x="740" y="122" width="90" height="56"/><text class="tx-m mid" x="785" y="157">K<tspan dy="5" font-size="14">t</tspan><tspan dy="-5">/(Js)</tspan></text>
+        <rect class="bx" x="870" y="122" width="60" height="56"/><text class="tx-m mid" x="900" y="157">1/s</text>
+        <path class="ln ar" d="M700 150 H738"/><text class="tx-m" x="708" y="140">i</text>
+        <path class="ln ar" d="M830 150 H868"/><text class="tx-m" x="840" y="140">ω</text>
+        <path class="ln ar" d="M930 150 H985"/><text class="tx-m" x="950" y="140">θ</text>
+        <!-- 전류 루프 -->
+        <g class="ac-l1">
+          <circle class="bx" cx="445" cy="150" r="16"/><text class="tx-b mid" x="445" y="156">Σ</text>
+          <rect class="bx o" x="480" y="122" width="80" height="56"/><text class="tx-b mid" x="520" y="148">전류</text><text class="tx-b mid" x="520" y="168">PI</text>
+          <path class="ln ar" d="M461 150 H478"/>
+          <path class="ln ar" d="M560 150 H598"/><text class="tx-m" x="572" y="140">V</text>
+          <path class="ln o ar" d="M720 150 V232 H445 V168"/>
+          <text class="tx-s tx-o" x="540" y="252">전류센서 · ≈ 1 kHz</text>
+          <text class="tx-s" x="452" y="190">−</text>
+        </g>
+        <g data-s-only="1">
+          <path class="ln ar" d="M360 150 H427"/><text class="tx-m" x="372" y="140">i*</text>
+          <text class="tx-s" x="330" y="104">전류 명령 = 토크 명령</text>
+        </g>
+        <!-- 속도 루프 -->
+        <g data-s="2">
+          <circle class="bx" cx="265" cy="150" r="16"/><text class="tx-b mid" x="265" y="156">Σ</text>
+          <rect class="bx t" x="300" y="122" width="80" height="56"/><text class="tx-b mid" x="340" y="148">속도</text><text class="tx-b mid" x="340" y="168">PI</text>
+          <path class="ln ar" d="M281 150 H298"/>
+          <path class="ln ar" d="M380 150 H427"/><text class="tx-m" x="388" y="140">i*</text>
+          <text class="tx-s tx-o mid" x="405" y="116">±i<tspan dy="4" font-size="11">max</tspan></text>
+          <path class="ln t ar" d="M850 150 V290 H265 V168"/>
+          <text class="tx-s tx-t" x="540" y="310">레졸버(속도) · ≈ 100 Hz</text>
+          <text class="tx-s" x="272" y="190">−</text>
+        </g>
+        <g data-s-only="2">
+          <path class="ln ar" d="M180 150 H247"/><text class="tx-m" x="192" y="140">ω*</text>
+        </g>
+        <!-- 위치 루프 -->
+        <g data-s="3">
+          <circle class="bx" cx="85" cy="150" r="16"/><text class="tx-b mid" x="85" y="156">Σ</text>
+          <rect class="bx" x="120" y="122" width="80" height="56"/><text class="tx-b mid" x="160" y="148">위치</text><text class="tx-b mid" x="160" y="168">P</text>
+          <path class="ln ar" d="M101 150 H118"/>
+          <path class="ln ar" d="M200 150 H247"/><text class="tx-m" x="208" y="140">ω*</text>
+          <text class="tx-s tx-o mid" x="225" y="116">±ω<tspan dy="4" font-size="11">max</tspan></text>
+          <path class="ln ar" d="M965 150 V350 H85 V168"/>
+          <text class="tx-s" x="540" y="370">LVDT(위치) · ≈ 20 Hz</text>
+          <path class="ln ar" d="M20 150 H67"/><text class="tx-m" x="22" y="140">θ*</text>
+          <text class="tx-s" x="92" y="190">−</text>
+        </g>
+        <text class="tx-s" x="20" y="404" data-s-only="3">대역폭은 교육용 대표값 — 안쪽이 바깥보다 5 – 10배 빠르다</text>
+      </g>
+      <!-- 4 유압 -->
+      <g data-s-only="4">
+        <path class="ln ar" d="M20 150 H67"/><text class="tx-m" x="22" y="140">θ*</text>
+        <circle class="bx" cx="85" cy="150" r="16"/><text class="tx-b mid" x="85" y="156">Σ</text>
+        <rect class="bx" x="120" y="122" width="100" height="56"/><text class="tx-b mid" x="170" y="148">위치</text><text class="tx-b mid" x="170" y="168">제어기</text>
+        <path class="ln ar" d="M101 150 H118"/>
+        <path class="ln ar" d="M220 150 H272"/><text class="tx-m" x="230" y="140">x*</text>
+        <circle class="bx" cx="290" cy="150" r="16"/><text class="tx-b mid" x="290" y="156">Σ</text>
+        <rect class="bx o" x="325" y="122" width="100" height="56"/><text class="tx-b mid" x="375" y="148">스풀</text><text class="tx-b mid" x="375" y="168">제어기</text>
+        <path class="ln ar" d="M306 150 H323"/>
+        <path class="ln ar" d="M425 150 H463"/>
+        <rect class="bx" x="465" y="122" width="150" height="56"/><text class="tx-b mid" x="540" y="148">밸브 구동부</text><text class="tx-s mid" x="540" y="168">토크모터 · 스풀</text>
+        <path class="ln ar" d="M615 150 H663"/><text class="tx-m" x="628" y="140">x</text>
+        <rect class="bx" x="665" y="122" width="120" height="56"/><text class="tx-b mid" x="725" y="148">유량 Q</text><text class="tx-s mid" x="725" y="168">∝ 스풀 열림</text>
+        <path class="ln ar" d="M785 150 H823"/>
+        <rect class="bx t" x="825" y="122" width="100" height="56"/><text class="tx-b mid" x="875" y="148">램</text><text class="tx-m mid" x="875" y="170">Q/(As)</text>
+        <path class="ln ar" d="M925 150 H985"/><text class="tx-m" x="950" y="140">θ</text>
+        <path class="ln o ar" d="M640 150 V240 H290 V168"/>
+        <text class="tx-s tx-o" x="330" y="262">스풀 LVDT — 안쪽 루프 (빠름)</text>
+        <path class="ln ar" d="M965 150 V330 H85 V168"/>
+        <text class="tx-s" x="330" y="352">램 LVDT — 바깥 위치 루프</text>
+        <text class="tx-s" x="20" y="404">램 속도는 유량에 비례 → 램 자체가 적분기. 스풀 위치가 사실상 "속도 명령" 역할을 한다.</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="전류 루프"><b>가장 안쪽: 전류 루프.</b> 모터 토크는 전류에 비례합니다(T = K<sub>t</sub>·i). 그런데 권선에는 인덕턴스 L 이 있어 전압을 걸어도 전류가 L/R 시정수만큼 늦게 오릅니다. 전류 PI 가 이 지연을 이겨 내 "명령한 전류 = 실제 전류"가 되게 합니다. 바깥에서 보면 이 루프는 <b>원하는 토크를 즉시 내는 이상적인 토크원</b>처럼 보입니다.</li>
+      <li data-label="속도 루프"><b>그 바깥: 속도 루프.</b> 토크원을 얻었으니 남은 플랜트는 "토크 → 가속 → 속도"인 관성(K<sub>t</sub>/Js)뿐입니다. 속도 PI 는 마찰과 공력 부하 같은 외란을 이겨 내며 명령한 속도를 냅니다. 이 루프의 출력(전류 명령)을 <em>±i<sub>max</sub> 로 자르면 곧 토크 제한</em>입니다.</li>
+      <li data-label="위치 루프"><b>가장 바깥: 위치 루프.</b> 속도가 명령대로 나온다면, 위치는 속도의 적분일 뿐입니다. 위치 오차에 비례해 속도를 명령하면(P 제어) 오차가 지수적으로 줄어듭니다. 위치 제어기 출력을 <em>±ω<sub>max</sub> 로 자르면 곧 속도 제한</em>(장표 P14 의 레이트 리밋)입니다.</li>
+      <li data-label="유압의 대응"><b>유압 작동기도 같은 생각입니다.</b> 서보밸브 스풀이 열린 만큼 유량이 흐르고, 유량이 램 속도가 됩니다. 그래서 스풀 위치를 빠른 안쪽 루프(스풀 LVDT, 직접구동밸브 DDV 의 경우)로 잡고, 바깥에서 램 위치 루프를 닫습니다. EMA 의 "속도 + 전류" 두 루프가 유압에서는 "스풀 위치" 루프 하나로 대응됩니다. 2단 노즐-플래퍼 서보밸브는 스풀 피드백을 내부 기계적 스프링으로 닫기도 합니다.</li>
+    </ol>
+    <figcaption><b>그림 2.</b> EMA 캐스케이드 블록도. 주황 = 전류, 청록 = 속도, 검정 = 위치 피드백. 4단계는 유압 작동기의 대응 구조.</figcaption>
+  </figure>
+  <div class="key">캐스케이드의 핵심은 <em>안쪽 루프가 바깥 루프의 플랜트를 단순하게 만들어 준다</em>는 것입니다. 전류 루프 덕분에 모터는 "토크원"이 되고, 속도 루프 덕분에 위치 루프가 보는 플랜트는 "적분기 하나"가 됩니다.</div>
+</section>
+
+<section id="bandwidth">
+  <h2 data-short="대역폭 분리">왜 안쪽 루프가 빨라야 하나 — 대역폭 분리</h2>
+  <p>바깥 루프를 설계할 때 우리는 안쪽 루프를 "명령을 즉시, 정확히 따라가는 장치"로 가정했습니다. 이 가정이 성립하려면 <b>바깥 루프가 관심 있는 주파수에서 안쪽 루프가 거의 이득 1, 위상 0</b> 이어야 합니다. 그래서 안쪽 루프 대역폭을 바깥보다 통상 <b>5 – 10배</b> 높게 잡습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="ac-bw" role="img" aria-label="세 루프와 비행제어 루프의 대역폭 비교 (로그 주파수)"></svg>
+    <figcaption><b>그림 3.</b> 세 루프의 폐루프 이득(교육용 1차 근사, 로그 주파수). 각 곡선이 −3 dB 로 꺾이는 점이 대역폭. 안쪽 루프는 바깥 루프의 대역폭에서 거의 평평(이득 1)하다. 회색 띠는 비행제어 루프가 관심 있는 대역(대략 0.5 – 3 Hz).</figcaption>
+  </figure>
+  <h3>예시 계산 — 분리가 부족하면</h3>
+  <p>속도 루프를 대역폭 ω<sub>v</sub> 의 1차 지연으로, 위치 루프를 이득 K<sub>p</sub> 의 P 제어로 보면 위치 루프의 폐루프 특성방정식은 다음과 같습니다.</p>
+  <div class="eq c">s<sup>2</sup> + ω<sub>v</sub> s + ω<sub>v</sub> K<sub>p</sub> = 0 &nbsp;⇒&nbsp; ζ = <span class="fr"><span>1</span><span>2</span></span>√(ω<sub>v</sub> / K<sub>p</sub>)<span class="lb">ζ: 감쇠비</span></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>속도 / 위치 대역폭 비</th><th>감쇠비 ζ</th><th>계단응답 모양</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1 : 1</td><td class="num">0.50</td><td>오버슈트 약 16%, 흔들림</td></tr>
+      <tr><td class="num">2 : 1</td><td class="num">0.71</td><td>오버슈트 약 4%</td></tr>
+      <tr class="hot"><td class="num">5 : 1</td><td class="num">1.12</td><td>오버슈트 없음 — 위치 루프가 "적분기" 가정대로 동작</td></tr>
+      <tr><td class="num">10 : 1</td><td class="num">1.58</td><td>충분한 분리</td></tr>
+    </tbody>
+  </table></div>
+  <p>숫자로 감을 잡아 봅시다(교육용). 전류 루프 1 kHz, 속도 루프 100 Hz, 위치 루프 20 Hz 이면 비가 각각 10배, 5배입니다. 전류 루프가 1 kHz 이려면 그보다 훨씬 빠른 PWM(수십 kHz)과 전류 샘플링(10 kHz 이상)이 필요합니다. <b>가장 바깥 루프의 대역폭은 결국 가장 안쪽 하드웨어(PWM, 센서, 계산 속도)가 정해 준다</b>는 뜻입니다.</p>
+  <div class="warn"><span class="h">위치 루프 대역폭과 P14 의 ωa</span><p>위의 20 Hz 는 작은 신호에서 위치 루프의 설계 교차 주파수(교육용)입니다. 실제 조종면 작동기 전체의 응답은 부하 관성 · 구조 강성 · 속도 제한 때문에 이보다 낮은 경우가 많고, 수 Hz – 수십 Hz 로 체계마다 크게 다릅니다. 장표 P14 의 ω<sub>a</sub> = 18 rad/s(약 3 Hz)도 작동기 전체를 1차 지연으로 근사한 교육용 값입니다.</p></div>
+</section>
+
+<section id="roles">
+  <h2 data-short="루프별 PID 역할">각 루프의 PI · PID 역할</h2>
+  <p>세 루프는 모두 PID 계열 제어기지만, <b>쓰는 항과 그 이유</b>가 다릅니다. PID 자체의 이산 구현 · 튜닝은 <a href="pid.html">PID 제어 심화</a>를 참고하세요.</p>
+  <div class="grid3">
+    <div class="card hl"><span class="no">전류 루프</span><h4>PI — 전기 시정수 극복</h4><p>권선은 1/(Ls+R) 인 1차 지연입니다. PI 의 영점을 이 극점에 맞추면(K<sub>i</sub>/K<sub>p</sub> = R/L) 지연이 상쇄되고, 폐루프가 대역폭 ω<sub>c</sub> 의 깨끗한 1차 응답이 됩니다.</p><p>역기전력(K<sub>e</sub>·ω)은 천천히 변하는 외란이라 적분이 흡수합니다.</p><p><b>전류 제한 = 토크 제한</b> — 모터 · 인버터 보호.</p></div>
+    <div class="card t"><span class="no">속도 루프</span><h4>PI — 마찰 · 부하 억제</h4><p>플랜트는 관성(적분기)입니다. P 만으로는 일정한 부하 토크(공력 힌지 모멘트, 쿨롱 마찰)가 있으면 속도 오차가 남습니다. 적분항이 그 부하만큼의 전류를 스스로 찾아 냅니다.</p><p>출력 제한 ±i<sub>max</sub> 이 곧 <b>가속 제한</b>입니다.</p></div>
+    <div class="card"><span class="no">위치 루프</span><h4>P (또는 PI)</h4><p>플랜트가 적분기(1/s)이므로 P 만으로도 계단 명령에 정상상태 오차가 0 입니다(형식 1 시스템). 부하는 안쪽 속도 루프가 이미 막아 줍니다.</p><p>미분항이 없어도 됩니다 — <b>속도 루프의 속도 피드백이 감쇠(D 역할)</b>를 대신하기 때문입니다.</p></div>
+  </div>
+  <h3>전류 루프 게인 정하기 — 예시</h3>
+  <p>권선 저항 R = 1 Ω, 인덕턴스 L = 1 mH(시정수 1 ms), 목표 대역폭 1 kHz(ω<sub>c</sub> = 6283 rad/s) 라고 하면(교육용):</p>
+  <div class="eq c">K<sub>p</sub> = L ω<sub>c</sub> = 6.3 V/A, &nbsp; K<sub>i</sub> = R ω<sub>c</sub> = 6283 V/(A·s) &nbsp;⇒&nbsp; <span class="fr"><span>i</span><span>i*</span></span> = <span class="fr"><span>ω<sub>c</sub></span><span>s + ω<sub>c</sub></span></span><span class="lb">극-영점 상쇄</span></div>
+  <p>P 제어만 쓰면 정상상태에서 R·i 만큼의 전압을 만들 오차가 늘 남고, 역기전력이 변할 때마다 전류가 틀어집니다. 실제 EMA(영구자석 동기모터)는 이 전류 루프를 회전자 좌표(d-q 축)에서 두 개 돌리는 <b>벡터 제어(FOC)</b>를 쓰지만, 생각의 틀은 같습니다.</p>
+  <h3>위치 루프에 D 가 없는 이유</h3>
+  <p>단일 루프 PID 에서 D 항은 "위치의 미분 = 속도"에 비례하는 감쇠를 줍니다. 캐스케이드에서는 속도를 <b>레졸버로 직접 재서</b> 속도 루프에 넣으므로, 같은 감쇠를 위치 미분(잡음이 큰)으로 만들 필요가 없습니다. 위치 루프에 I 를 넣는 경우는 위치센서와 모터 사이의 탄성 · 백래시로 남는 작은 오차를 없애고 싶을 때인데, 아래에서 보듯 <b>백래시와 적분이 만나면 리밋 사이클</b>이 생기기 쉬워 조심해서 씁니다.</p>
+</section>
+
+<section id="sim">
+  <h2 data-short="시뮬레이션">시뮬레이션 — 계단 명령에 대한 세 신호</h2>
+  <p>아래는 단순한 모터 + 감속기(백래시 포함) + 조종면(공력 스프링) 모델에 세 루프를 붙인 교육용 시뮬레이션입니다. 명령은 0.05 s 에 10° 계단, 0.4 s 에 0° 복귀, 0.7 s 에 0.5° 작은 계단입니다. 위에서부터 <b>위치 · 속도 · 전류</b>가 동시에 그려집니다. 오른쪽 위 작은 창은 마지막 작은 계단을 확대한 것입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 670" id="ac-sim" role="img" aria-label="작동기 캐스케이드 제어 시뮬레이션 — 위치 · 속도 · 전류 그래프"></svg>
+    <div class="ctl">
+      <label>구조 <select id="ac-mode"><option value="cascade" selected>캐스케이드 (위치 → 속도 → 전류)</option><option value="single">단일 루프 PID (위치 → 전압)</option></select></label>
+      <label>위치 게인 <input type="range" id="ac-fp" min="5" max="60" step="1" value="20" data-out="#ac-fpo" data-unit=" Hz"><output id="ac-fpo"></output></label>
+      <label>속도 게인 <input type="range" id="ac-fv" min="20" max="200" step="5" value="100" data-out="#ac-fvo" data-unit=" Hz"><output id="ac-fvo"></output></label>
+      <label>전류 제한 <input type="range" id="ac-il" min="2" max="20" step="0.5" value="10" data-out="#ac-ilo" data-fmt="1" data-unit=" A"><output id="ac-ilo"></output></label>
+      <label>백래시 <input type="range" id="ac-bl" min="0" max="1" step="0.05" value="0" data-out="#ac-blo" data-fmt="2" data-unit="°"><output id="ac-blo"></output></label>
+      <label><input type="checkbox" id="ac-aw" checked> 안티와인드업</label>
+      <label><input type="checkbox" id="ac-ms"> 위치센서를 모터 축에</label>
+    </div>
+    <figcaption><b>그림 4.</b> 검정 실선 = 명령, 주황 = 조종면 위치(위) · 모터 속도(가운데) · 모터 전류(아래). 주황 점선 = 속도 제한 ±80 °/s, 전류 제한 ±i<sub>max</sub>. 게인은 교차 주파수(Hz)로 표시. 모델 · 수치는 모두 교육용이며 실제 작동기 값이 아니다.</figcaption>
+  </figure>
+  <h3>해 볼 것</h3>
+  <ol>
+    <li><b>기본값</b>: 10° 계단에서 전류가 제한값에 붙어 가속(사다리꼴의 왼쪽 경사) → 속도가 80 °/s 에 붙어 등속 → 반대 방향 전류로 감속. 위치는 거의 오버슈트 없이 들어갑니다.</li>
+    <li><b>전류 제한을 4 A 로</b>: 가속 · 감속이 느려집니다. 위치 P 루프는 "오차가 줄면 속도를 줄인다"만 알기 때문에, 감속할 힘이 부족하면 <b>오버슈트</b>가 생깁니다. 이 상태에서 <b>안티와인드업을 끄면</b> 속도 PI 의 적분이 포화 동안 계속 쌓여 큰 오버슈트와 흔들림이 납니다.</li>
+    <li><b>속도 게인을 20 Hz, 위치 게인을 60 Hz 로</b>(분리 역전): 작은 계단에서 진동이 납니다. 대역폭 분리의 의미입니다.</li>
+    <li><b>백래시 0.6°</b>: 목표 근처에서 조종면이 멈추지 못하고 작게 계속 흔들리며, 전류가 ±제한 사이를 오갑니다 — <b>리밋 사이클</b>. 이때 <b>위치센서를 모터 축에</b> 두면 흔들림은 사라지지만, 조종면은 틈 안 어딘가에 서서 오차가 남습니다. 장표 P13 의 "위치센서가 어디를 재는가"가 이것입니다.</li>
+    <li><b>단일 루프 PID</b>: 응답은 빨라 보이지만 전류가 제한선을 크게 넘고(수십 A), 속도도 80 °/s 를 넘습니다. 단일 루프에는 <b>전류 · 속도를 직접 자를 자리가 없기</b> 때문입니다.</li>
+  </ol>
+</section>
+
+<section id="limits">
+  <h2 data-short="포화 · 제한 · 와인드업">포화와 제한 — 전류 제한, 속도 제한, 와인드업</h2>
+  <p>캐스케이드의 또 하나의 큰 장점은 <b>물리량마다 제한을 걸 자리가 자연스럽게 생긴다</b>는 것입니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">속도 루프 출력</span><h4>전류 제한 → 토크 · 가속 제한</h4><p>i* 를 ±i<sub>max</sub> 로 자르면 모터 토크가 K<sub>t</sub>·i<sub>max</sub> 를 넘지 않습니다. 조종면 환산 최대 가속은 a<sub>max</sub> = (K<sub>t</sub>·N·i<sub>max</sub> − 부하) / J 입니다. 모터 · 인버터 과열 보호, 기계 구조(링크 · 힌지)에 가는 힘 제한도 이 값으로 합니다.</p></div>
+    <div class="card t"><span class="no">위치 루프 출력</span><h4>속도 제한 → 레이트 리밋</h4><p>ω* 를 ±ω<sub>max</sub> 로 자르면 장표 P14 의 <b>속도 제한</b>이 됩니다. 큰 명령에서 응답이 직선(일정 기울기)이 되는 구간입니다. 유압에서는 밸브 최대 유량, EMA 에서는 모터 최대 회전수 · 전원 전압이 물리적 상한을 정합니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="ac-trap" role="img" aria-label="전류 제한과 속도 제한이 만드는 사다리꼴 속도 프로파일"></svg>
+    <figcaption><b>그림 5.</b> 큰 계단 명령에 대한 이상적인 응답(교육용, 가속을 과장). 전류가 제한값에 붙어 있는 동안 속도는 일정한 기울기로 오르고(가속 제한), 속도가 제한값에 닿으면 위치는 직선으로 움직인다(레이트 리밋). 감속 구간은 반대 방향 전류.</figcaption>
+  </figure>
+  <h3>예시 계산 — 감속이 늦으면 오버슈트</h3>
+  <p>속도 80 °/s 로 움직이다가 가속 한계 a = 4000 °/s² 로 멈추려면 감속 거리 v²/(2a) = 80²/8000 = <b>0.8°</b> 가 필요합니다. 그런데 위치 P 루프(K<sub>p</sub> = 2π·20 ≈ 126 /s)는 오차가 v/K<sub>p</sub> = 80/126 ≈ <b>0.64°</b> 가 되어서야 속도를 줄이기 시작합니다. 0.64 &lt; 0.8 이므로 약간의 오버슈트가 납니다. 전류 제한을 줄이면(a 감소) 차이가 더 커집니다. 그래서 큰 오차에서는 속도 명령을 √(2a|e|) 로 제한하는 <b>비선형(제곱근) 위치 루프</b>를 쓰기도 합니다 — 가진 감속 능력 안에서 가장 빨리 멈추는 곡선입니다.</p>
+  <h3>적분 와인드업과 안티와인드업</h3>
+  <p>속도 PI 의 출력이 ±i<sub>max</sub> 에 잘려 있는 동안에도, 적분기는 "아직 속도가 모자라다"며 오차를 계속 쌓습니다. 포화가 풀릴 때쯤 적분기에는 엄청난 값이 쌓여 있고, 이것을 다 토해 낼 때까지 반대로 지나칩니다. 이것이 <b>적분 와인드업</b>입니다.</p>
+  <ul>
+    <li><b>조건부 적분(클램핑)</b>: 출력이 포화돼 있고 오차가 포화를 더 깊게 하는 방향이면 적분을 멈춥니다. 그림 4 의 시뮬레이션이 이 방식입니다.</li>
+    <li><b>역계산(back-calculation)</b>: (포화 후 출력 − 포화 전 출력)을 이득 K<sub>aw</sub> 로 적분기에 되먹여 적분값을 끌어내립니다.</li>
+    <li><b>캐스케이드 전체에서</b>: 바깥 루프에 적분이 있다면, 안쪽이 포화됐다는 정보를 바깥에도 알려야 합니다(바깥 적분 정지). 루프가 겹칠수록 "누가 포화를 알고 있나"를 설계에서 챙겨야 합니다.</li>
+  </ul>
+  <div class="tip"><span class="h">FLCC 쪽 와인드업과도 연결</span><p>작동기가 속도 제한에 걸려 있으면 FLCC 의 제어법칙 적분기도 와인드업될 수 있습니다. 그래서 작동기 위치(또는 제한 상태)를 FLCC 로 되돌려 보내고, 제어법칙도 작동기 모델의 제한을 알고 적분을 관리합니다(→ <a href="pid.html">PID 제어 심화</a>).</p></div>
+</section>
+
+<section id="nonlin">
+  <h2 data-short="백래시 · 마찰 · 데드존">백래시 · 마찰 · 데드존과 리밋 사이클</h2>
+  <p>선형 해석에서는 안정한 루프도, 작은 비선형 때문에 <b>멈추지 못하고 일정한 진폭으로 계속 흔들리는</b> 경우가 있습니다. 이 지속 진동을 <b>리밋 사이클(limit cycle)</b>이라고 합니다. 조종면에서는 작은 진폭의 떨림(버즈)으로 나타나 마모와 피로를 키우고, 비행제어 센서에도 잡음으로 들어옵니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 360" id="ac-bl-svg" role="img" aria-label="백래시 움직임과 입출력 이력 곡선"></svg>
+    <div class="ctl">
+      <label>백래시(틈) <input type="range" id="ac-blg" min="0" max="1" step="0.05" value="0.5" data-out="#ac-blgo" data-fmt="2"><output id="ac-blgo"></output></label>
+      <span class="g">틈이 0 이면 출력 = 입력(대각선)</span>
+    </div>
+    <figcaption><b>그림 6.</b> 왼쪽: 모터 쪽 갈퀴(검정)가 좌우로 움직여도, 조종면 쪽 핀(주황)은 갈퀴 벽에 닿을 때만 따라간다. 오른쪽: 모터 위치(가로) 대 조종면 위치(세로). 방향이 바뀔 때마다 틈만큼 출력이 멈추는 <b>이력(hysteresis)</b> 곡선 — 이 평행사변형의 너비가 백래시.</figcaption>
+  </figure>
+  <div class="grid3">
+    <div class="card"><span class="no">백래시</span><h4>기어 · 링크의 틈</h4><p>방향이 바뀌는 순간 틈만큼은 조종면이 안 움직입니다. 위치센서가 조종면 쪽에 있으면 루프가 틈을 "보고" 메우려다 리밋 사이클이 생기기 쉽습니다. 모터 쪽에 있으면 진동은 없지만 틈만큼의 위치 오차가 보이지 않습니다.</p></div>
+    <div class="card"><span class="no">마찰</span><h4>정지마찰 · 쿨롱마찰</h4><p>정지마찰이 운동마찰보다 크면(stick-slip) 멈췄다가 튀어 나가기를 반복합니다. 속도 PI 의 적분은 마찰을 이기는 데 필요하지만, 정지 → 미끄러짐 전환과 만나면 진동의 원인이 됩니다.</p></div>
+    <div class="card"><span class="no">데드존</span><h4>입력이 작으면 출력 0</h4><p>유압 밸브 스풀의 겹침(overlap), 모터 드라이버의 최소 전압 등. 작은 오차에 반응하지 않다가, 적분이 쌓여 문턱을 넘으면 한 번에 움직입니다 — 역시 리밋 사이클의 재료.</p></div>
+  </div>
+  <h3>왜 리밋 사이클이 생기나 — 직관</h3>
+  <p>위치 오차가 작게 남아 있으면 제어기는 모터를 움직입니다. 그러나 틈을 지나는 동안 조종면은 그대로이니 오차가 줄지 않고, 모터는 계속 가속합니다. 틈 끝에 닿는 순간 조종면은 이미 붙은 속도로 밀려 반대쪽으로 지나치고, 같은 일이 반대 방향으로 반복됩니다. 비선형 요소의 "등가 이득"이 진폭에 따라 달라지는 <b>기술함수(describing function)</b> 해석으로 진폭과 주파수를 예측할 수 있습니다.</p>
+  <h3>대책</h3>
+  <ul>
+    <li><b>하드웨어</b>: 백래시를 줄이는 기어 · 볼스크류 예압(preload), 강성 높은 링크.</li>
+    <li><b>공력 예압</b>: 비행 중에는 힌지 모멘트가 조종면을 한쪽으로 밀어 틈이 한쪽에 붙어 있는 경우가 많습니다. 그래서 지상(무부하)에서는 보이던 떨림이 비행 중에는 사라지기도 하고, 거꾸로 힌지 모멘트가 0 을 지나는 자세에서만 나타나기도 합니다.</li>
+    <li><b>제어</b>: 위치 루프 게인을 낮추거나, 작은 오차에서 적분을 멈추는 데드밴드, 위치 루프 I 항 배제, 모터 쪽 · 조종면 쪽 센서를 섞어 쓰는 방식(이중 피드백).</li>
+  </ul>
+</section>
+
+<section id="freq">
+  <h2 data-short="주파수 응답 · 측정">주파수 응답과 대역폭 측정 — 사인 스윕</h2>
+  <p>작동기 성능을 숫자 하나로 말할 때 가장 많이 쓰는 것이 <b>대역폭</b>입니다. 측정은 <b>사인 스윕</b>으로 합니다. 작은 진폭의 사인 명령을 주파수를 천천히 올리며 주고, 각 주파수에서 출력/입력 진폭비(이득)와 시간 어긋남(위상)을 잽니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 540" id="ac-sweep" role="img" aria-label="사인 스윕으로 보드선도를 그리는 움직임"></svg>
+    <figcaption><b>그림 7.</b> 위: 현재 주파수에서 명령(검정)과 응답(주황)의 두 주기 — 주파수가 오를수록 작아지고 늦어진다. 아래: 지금까지 잰 이득(dB)과 위상(°)이 보드선도로 쌓인다. 주황 점선 = −3 dB, 청록 점선 = −90°. 모델은 교육용 2차 지연 + 짧은 시간 지연.</figcaption>
+  </figure>
+  <ul>
+    <li><b>−3 dB 대역폭</b>: 이득이 0.707 배로 떨어지는 주파수.</li>
+    <li><b>−90° 위상 주파수</b>: 위상이 90° 늦어지는 주파수. 비행제어 관점에서는 이득보다 <b>위상</b>이 더 중요해서 이 값을 따로 요구하기도 합니다.</li>
+    <li><b>진폭을 작게</b>: 속도 제한에 걸리지 않는 진폭이어야 선형 응답을 잴 수 있습니다. 사인 A·sin(2πft) 의 최대 속도는 2πf·A 입니다. 속도 제한 60 °/s, 2 Hz 이면 A ≤ 60/(2π·2) ≈ <b>4.8°</b>. 그보다 크게 흔들면 응답이 삼각파로 찌그러집니다(장표 P14 의 아래 그래프).</li>
+    <li><b>부하 조건</b>: 무부하 시험대와 공력 부하를 모사하는 부하 시험대의 결과가 다릅니다(장표 P14 의 4번). 부하 · 온도 · 공급 압력 · 전압 조건을 함께 기록합니다.</li>
+  </ul>
+  <h3>비행제어 루프에 미치는 영향 — 위상 지연</h3>
+  <p>작동기를 대역폭 ω<sub>a</sub> 의 1차 지연으로 보면, 주파수 ω 에서 위상 지연은 다음과 같습니다.</p>
+  <div class="eq c">φ = arctan(ω / ω<sub>a</sub>) &nbsp;≈&nbsp; ω / ω<sub>a</sub> &nbsp;[rad]<span class="lb">ω ≪ ω<sub>a</sub> 이면 시간 지연 1/ω<sub>a</sub> 와 같은 효과</span></div>
+  <p>비행제어 루프의 교차 주파수가 1 Hz(6.28 rad/s) 근처라고 합시다(교육용).</p>
+  <ul>
+    <li>장표 P14 의 ω<sub>a</sub> = 18 rad/s: φ = arctan(6.28/18) ≈ <b>19°</b></li>
+    <li>ω<sub>a</sub> = 2π·20 ≈ 126 rad/s: φ = arctan(6.28/126) ≈ <b>3°</b></li>
+  </ul>
+  <p>비행제어 설계에서 위상 여유 45° 를 목표로 했다면, 느린 작동기 하나가 그중 19° 를 먹어 버립니다. 센서 필터 · 계산 지연 · 샘플링 지연도 같은 위상 여유를 나눠 쓰므로, 작동기 위상 지연은 <b>제어법칙 설계 모델에 반드시 들어가야 하는 항목</b>입니다. 큰 명령에서 속도 제한에 걸리면 위상 지연이 갑자기 더 커지며, 조종사 유발 진동(PIO)의 원인이 되기도 합니다(→ <a href="frequency.html">주파수영역 해석</a>).</p>
+</section>
+
+<section id="monitor">
+  <h2 data-short="고장 감시">고장 감시 — 추종 오차와 모델 비교</h2>
+  <p>작동기는 비행 안전에 직결되므로, 제어와 함께 <b>스스로 잘 움직이고 있는지</b> 계속 감시합니다. 대표 방법은 "명령을 받았으면 지금쯤 여기 있어야 한다"는 <b>모델</b>과 실제 측정을 비교하는 것입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 410" id="ac-mon" role="img" aria-label="모델 비교 감시 블록도와 고착 고장 검출 예"></svg>
+    <figcaption><b>그림 8.</b> 위: 모델 비교 감시. 명령을 작동기 모델(1차 지연 + 속도 제한)에 통과시킨 "예상 위치"와 LVDT 로 잰 "측정 위치"의 차이가 문턱을 일정 시간 넘으면 고장으로 판정한다. 아래: 0.5 s 에 조종면이 고착(jam)된 예 — 같은 자리를 유지하는 동안에는 드러나지 않다가, 0.7 s 에 명령이 바뀌자 드러난다. 명령만 비교하면(회색) 정상 기동 중에도 큰 오차가 생기지만, 모델과 비교하면(주황) 고장일 때만 문턱을 넘는다. 수치는 교육용.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>감시 항목</th><th>보는 것</th><th>잡는 고장 예</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>위치 추종 오차</th><td>모델 예상 위치 − 측정 위치, 문턱 + 지속시간</td><td>고착(jam), 구동부 단선, 느려짐</td></tr>
+      <tr><th>전류 감시</th><td>예상 부하 대비 전류, 과전류</td><td>기계 걸림, 모터 권선 단락</td></tr>
+      <tr><th>센서 유효성</th><td>LVDT 두 코일 전압 합(일정해야 함), 레졸버 sin²+cos² = 1</td><td>센서 단선 · 단락</td></tr>
+      <tr><th>채널 간 비교</th><td>이중 작동기 · 이중 센서의 값 차이</td><td>한 채널의 오동작(힘 싸움)</td></tr>
+      <tr><th>온도 · 전원</th><td>모터 · 인버터 온도, 공급 전압 · 유압</td><td>과열, 전원 저하</td></tr>
+    </tbody>
+  </table></div>
+  <p>문턱과 지속시간은 <b>오경보</b>(정상인데 고장 판정)와 <b>미검출</b>(고장인데 못 잡음)의 균형으로 정합니다. 모델이 정확할수록 문턱을 좁힐 수 있습니다. 검출된 고장은 FLCC 로 보고되고, 이중화 구성에 따라 해당 채널을 끊고 남은 채널로 재구성합니다(→ <a href="redundancy.html">이중화 · 감시 · 고장관리</a>).</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>위치 루프 하나로 PID 를 잘 튜닝하면 되지, 왜 굳이 세 개로 나누나요?</summary><div><p>세 가지 이유입니다. 첫째, <b>제한을 걸 자리</b>가 생깁니다 — 전류(토크)와 속도를 직접 자를 수 있어 모터 · 구조를 보호하고 레이트 리밋을 정확히 지킵니다. 둘째, <b>외란을 가까운 곳에서</b> 막습니다 — 전원 전압 변동은 전류 루프가, 마찰 · 부하는 속도 루프가 바깥까지 오기 전에 처리합니다. 셋째, <b>튜닝이 단순</b>해집니다 — 안쪽부터 하나씩, 각각 1차 시스템처럼 맞추면 됩니다. 그림 4 에서 단일 루프 PID 를 고르면 전류가 제한을 크게 넘는 것을 볼 수 있습니다.</p></div></details>
+  <details><summary>작동기 대역폭이 높을수록 무조건 좋은가요?</summary><div><p>아닙니다. 대역폭을 올리면 비행제어 위상 여유에는 유리하지만, 전력 · 발열이 커지고, 센서 잡음이 조종면 떨림으로 더 많이 전달되며, <b>기체 구조 모드</b>(날개 · 동체 굽힘)를 가진할 위험이 커집니다. 그래서 비행제어 쪽 요구(필요 위상)와 구조 · 전력 제약 사이에서 정합니다. 구조모드와의 결합은 지상 구조결합 시험으로 확인합니다(→ <a href="flight-test.html">지상시험과 비행시험</a>).</p></div></details>
+  <details><summary>위치센서는 모터 쪽과 조종면 쪽 중 어디에 다는 게 맞나요?</summary><div><p>정답은 체계마다 다릅니다. 조종면(또는 램) 쪽은 실제 출력을 재므로 정확하지만, 사이의 백래시 · 탄성이 루프 안에 들어와 리밋 사이클과 공진에 취약합니다. 모터 쪽은 루프가 안정하지만 틈 · 탄성에 의한 오차가 안 보입니다. 그래서 속도 루프는 모터 쪽 레졸버로, 위치 루프는 램 쪽 LVDT 로 닫는 구성이 흔하고, 두 신호를 비교해 감시에도 씁니다.</p></div></details>
+  <details><summary>FLCC 가 보내는 명령에도 속도 제한을 걸어야 하나요?</summary><div><p>작동기는 물리적으로 속도 제한을 갖고 있으므로, 제어법칙이 그 사실을 모르면 적분 와인드업이나 예상보다 큰 위상 지연이 생깁니다. 그래서 제어법칙 안에 작동기 한계를 반영한 명령 제한 · 와인드업 방지를 두고, 설계 · 검증 모델에 작동기 모델(속도 · 위치 제한 포함)을 넣습니다. 반대로 FLCC 쪽 제한이 작동기 실제 한계보다 지나치게 작으면 성능을 스스로 깎게 됩니다.</p></div></details>
+  <details><summary>유압 작동기에도 전류 루프가 있나요?</summary><div><p>서보밸브를 움직이는 <b>토크모터 코일</b>의 전류를 제어하는 루프가 있습니다. 다만 조종면을 움직이는 힘은 유압이 내므로, EMA 처럼 "전류 = 조종면 토크"가 아닙니다. 유압에서 토크(힘) 제한은 공급 압력과 램 면적이 정하고, 속도 제한은 밸브 최대 유량이 정합니다. 그림 2 의 4단계처럼 "스풀 위치 루프 + 램 위치 루프" 구조로 보면 됩니다.</p></div></details>
+  <details><summary>적분 와인드업은 작동기 안에서만 신경 쓰면 되나요?</summary><div><p>아닙니다. 와인드업은 "포화된 것을 모르는 적분기"가 있는 모든 곳에서 생깁니다. 작동기 속도 루프, 작동기 위치 루프(I 를 쓴다면), 그리고 FLCC 의 제어법칙 적분기까지 — 작동기가 제한에 걸린 상태를 위쪽 루프가 알 수 있게 하는 것이 설계 요점입니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function clamp(x, a, b){ return x < a ? a : x > b ? b : x; }
+  function lin(d0, d1, r0, r1){ return function(v){ return r0 + (v - d0) / (d1 - d0) * (r1 - r0); }; }
+  function pathOf(pts, X, Y, n){
+    var s = '', m = n === undefined ? pts.length : Math.min(n, pts.length);
+    for(var i = 0; i < m; i++) s += (i ? 'L' : 'M') + X(pts[i][0]).toFixed(1) + ' ' + Y(pts[i][1]).toFixed(1);
+    return s;
+  }
+
+  /* ---- 그림 2 : 단계 그림 첫 장면 ---- */
+  (function(){ var f = document.getElementById('ac-casc'); f._setStep(1); })();
+
+  /* ---- 그림 3 : 대역폭 ---- */
+  (function(){
+    var svg = document.getElementById('ac-bw');
+    var X0 = 90, X1 = 960, Y0 = 50, Y1 = 300, f0 = -1, f1 = 4, d0 = -30, d1 = 5;
+    var X = function(f){ return X0 + (Math.log10(f) - f0) / (f1 - f0) * (X1 - X0); };
+    var Y = lin(d1, d0, Y0, Y1);
+    E('rect', {x: X(0.5), y: Y0, width: X(3) - X(0.5), height: Y1 - Y0, 'class': 'bx soft'}, svg);
+    T(svg, (X(0.5) + X(3)) / 2, Y1 - 12, '비행제어 대역', 'tx-s mid');
+    for(var e = f0; e <= f1; e++){
+      E('path', {d: 'M' + X(Math.pow(10, e)) + ' ' + Y0 + ' V' + Y1, 'class': 'grid'}, svg);
+      T(svg, X(Math.pow(10, e)), Y1 + 24, Math.pow(10, e) >= 1 ? String(Math.pow(10, e)) : '0.1', 'tx-s mid');
+    }
+    T(svg, X1, Y1 + 50, '주파수 [Hz]', 'tx-s end');
+    [0, -10, -20, -30].forEach(function(d){
+      E('path', {d: 'M' + X0 + ' ' + Y(d) + ' H' + X1, 'class': 'grid'}, svg);
+      T(svg, X0 - 10, Y(d) + 5, d + ' dB', 'tx-s end');
+    });
+    E('path', {d: 'M' + X0 + ' ' + Y(-3) + ' H' + X1, 'class': 'ln g d th'}, svg);
+    T(svg, X0 + 6, Y(-3) + 18, '−3 dB', 'tx-s');
+    var loops = [[20, 'pl', '위치 20 Hz', -15, 1], [100, 'pl t', '속도 100 Hz', -15, 1], [1000, 'pl o', '전류 1 kHz', -10, -1]];
+    loops.forEach(function(L){
+      var d = '';
+      for(var i = 0; i <= 300; i++){
+        var lf = f0 + (f1 - f0) * i / 300, f = Math.pow(10, lf), m = -10 * Math.log10(1 + Math.pow(f / L[0], 2));
+        if(m < d0) break;
+        d += (i ? 'L' : 'M') + X(f).toFixed(1) + ' ' + Y(m).toFixed(1);
+      }
+      E('path', {d: d, 'class': L[1]}, svg);
+      E('circle', {cx: X(L[0]), cy: Y(-3), r: 6, 'class': L[1] === 'pl' ? 'dot k' : L[1] === 'pl t' ? 'dot t' : 'dot'}, svg);
+      var fl = L[0] * Math.sqrt(Math.pow(10, -L[3] / 10) - 1);
+      T(svg, X(fl) + 12 * L[4], Y(L[3]) + 5, L[2], (L[4] < 0 ? 'end ' : '') + 'tx-b ' + (L[1] === 'pl t' ? 'tx-t' : L[1] === 'pl o' ? 'tx-o' : ''));
+    });
+    /* 배율 표시 */
+    function ratio(a, b, y, s){
+      E('path', {d: 'M' + X(a) + ' ' + y + ' H' + X(b), 'class': 'ln g ar'}, svg);
+      T(svg, (X(a) + X(b)) / 2, y - 8, s, 'tx-s mid');
+    }
+    ratio(20, 100, Y(3), '× 5');
+    ratio(100, 1000, Y(3), '× 10');
+    T(svg, X0, 30, '폐루프 이득 |명령 → 출력|', 'tx-s');
+  })();
+
+  /* ---- 그림 4 : 캐스케이드 시뮬레이션 ---- */
+  (function(){
+    var svg = document.getElementById('ac-sim');
+    var ui = {mode: document.getElementById('ac-mode'), fp: document.getElementById('ac-fp'), fv: document.getElementById('ac-fv'),
+      il: document.getElementById('ac-il'), bl: document.getElementById('ac-bl'), aw: document.getElementById('ac-aw'), ms: document.getElementById('ac-ms')};
+    var TEND = 1.0, RL = 80;
+    function cmdAt(t){ return t < 0.05 ? 0 : t < 0.4 ? 10 : t < 0.7 ? 0 : 0.5; }
+    function simulate(o){
+      var dt = 1e-5, n = Math.round(TEND / dt);
+      var KtJ = 800, Ks = 3.0e6, Cs = 250, Ka = 30, Cl = 6, Fc = 150, R = 1, L = 0.001, Ke = 0.2, Vmax = 48;
+      var wc = 2 * Math.PI * 1000, Kpi = L * wc, Kii = R * wc;
+      var wv = 2 * Math.PI * o.fv, Kpv = wv / (KtJ / 2), Kiv = Kpv * wv / 5;
+      var Kpp = 2 * Math.PI * o.fp, b = o.bl / 2;
+      var tm = R / (Ke * KtJ / 2), Kp1 = Kpp * Ke, Kd1 = Kp1 * tm, Ki1 = Kp1 * Kpp / 8;
+      var thm = 0, wm = 0, thl = 0, wl = 0, i = 0, Ii = 0, Iv = 0, Ip = 0, dfil = 0, prev = 0;
+      var out = [];
+      for(var k = 0; k <= n; k++){
+        var t = k * dt, cmd = cmdAt(t), meas = o.ms ? thm : thl, V, e = cmd - meas;
+        if(o.mode === 'cascade'){
+          var wcmd = clamp(Kpp * e, -RL, RL), ev = wcmd - wm, iu = Kpv * ev + Iv, ic = clamp(iu, -o.il, o.il);
+          if(!o.aw || iu === ic || (ev > 0) !== (iu > 0)) Iv += Kiv * ev * dt;
+          var ei = ic - i, vu = Kpi * ei + Ii;
+          V = clamp(vu, -Vmax, Vmax);
+          if(vu === V) Ii += Kii * ei * dt;
+        } else {
+          var dm = (meas - prev) / dt; prev = meas;
+          dfil += (dm - dfil) * Math.min(1, dt * 2000);
+          var vu1 = Kp1 * e - Kd1 * dfil + Ip;
+          V = clamp(vu1, -Vmax, Vmax);
+          if(!o.aw || vu1 === V) Ip += Ki1 * e * dt;
+        }
+        i += (V - R * i - Ke * wm) / L * dt;
+        var d = thm - thl, dz = d > b ? d - b : d < -b ? d + b : 0, Tl = 0;
+        if(dz !== 0){ Tl = Ks * dz + Cs * (wm - wl); if((Tl > 0) !== (dz > 0)) Tl = 0; }
+        var am = KtJ * i - Tl - Fc * Math.tanh(wm / 0.3), al = Tl - Ka * thl - Cl * wl;
+        wm += am * dt; thm += wm * dt; wl += al * dt; thl += wl * dt;
+        if(k % 50 === 0) out.push([t, thl, wm, i, cmd]);
+      }
+      return out;
+    }
+    var X0 = 90, X1 = 960, X = lin(0, TEND, X0, X1);
+    var rows = [{y0: 60, y1: 220, name: '조종면 위치 θ [°]'}, {y0: 268, y1: 408, name: '모터 속도 ω [°/s] (조종면 환산)'}, {y0: 456, y1: 596, name: '모터 전류 i [A]'}];
+    rows.forEach(function(r){
+      r.g = E('g', {}, svg);
+      E('rect', {x: X0, y: r.y0, width: X1 - X0, height: r.y1 - r.y0, 'class': 'bx', style: 'fill:none;stroke:rgba(17,17,17,.25);stroke-width:1'}, svg);
+      T(svg, X0 + 4, r.y0 - 10, r.name, 'tx-s');
+    });
+    for(var tt = 0; tt <= TEND + 1e-9; tt += 0.1){
+      var xx = X(tt);
+      E('path', {d: 'M' + xx + ' 596 v6', 'class': 'axis'}, svg);
+      T(svg, xx, 620, tt.toFixed(1), 'tx-s mid');
+    }
+    T(svg, X1, 642, '시간 [s]', 'tx-s end');
+    var cmdP = E('path', {'class': 'pl', style: 'stroke-width:2'}, svg);
+    var posP = E('path', {'class': 'pl o'}, svg), velP = E('path', {'class': 'pl o'}, svg), curP = E('path', {'class': 'pl o'}, svg);
+    var limV = [E('path', {'class': 'ln o d th'}, svg), E('path', {'class': 'ln o d th'}, svg)], limVT = T(svg, X1 - 6, 0, '', 'tx-s tx-o end');
+    var limI = [E('path', {'class': 'ln o d th'}, svg), E('path', {'class': 'ln o d th'}, svg)], limIT = T(svg, X1 - 6, 0, '', 'tx-s tx-o end');
+    /* 확대 창 */
+    var IX0 = 650, IX1 = 950, IY0 = 72, IY1 = 162, IT0 = 0.66, IT1 = 1.0, IV0 = -0.6, IV1 = 1.2;
+    var IX = lin(IT0, IT1, IX0, IX1), IY = lin(IV1, IV0, IY0, IY1);
+    E('rect', {x: IX0 - 6, y: IY0 - 4, width: IX1 - IX0 + 12, height: IY1 - IY0 + 8, 'class': 'bx', style: 'fill:#fff'}, svg);
+    T(svg, IX0, IY1 + 22, '확대: 0.66 – 1.0 s, −0.6 – 1.2°', 'tx-s');
+    E('path', {d: 'M' + IX0 + ' ' + IY(0) + ' H' + IX1, 'class': 'grid'}, svg);
+    var clip = E('clipPath', {id: 'ac-sim-clip'}, svg); E('rect', {x: IX0 - 4, y: IY0 - 2, width: IX1 - IX0 + 8, height: IY1 - IY0 + 4}, clip);
+    var ig = E('g', {'clip-path': 'url(#ac-sim-clip)'}, svg);
+    var icmd = E('path', {'class': 'pl', style: 'stroke-width:1.6'}, ig), ipos = E('path', {'class': 'pl o', style: 'stroke-width:2'}, ig);
+    var cur = E('path', {'class': 'ln g d th'}, svg);
+    var info = T(svg, X0, 664, '', 'tx-b');
+    var data = null, Ys = null, tau = 0, axG = E('g', {}, svg);
+    function nice(v, s){ return Math.ceil(v / s) * s; }
+    function setup(){
+      var o = {mode: ui.mode.value, fp: +ui.fp.value, fv: +ui.fv.value, il: +ui.il.value, bl: +ui.bl.value, aw: ui.aw.checked, ms: ui.ms.checked};
+      ui.fv.disabled = o.mode !== 'cascade'; ui.ms.disabled = false;
+      data = simulate(o);
+      var pmax = 12, pmin = -2, wmx = 100, imx = 12, os = 0, pw = 0, pi = 0;
+      data.forEach(function(r){
+        pmax = Math.max(pmax, r[1] + 0.5); pmin = Math.min(pmin, r[1] - 0.5);
+        wmx = Math.max(wmx, Math.abs(r[2]) * 1.08); imx = Math.max(imx, Math.abs(r[3]) * 1.08, o.il * 1.15);
+        if(r[0] < 0.4){ os = Math.max(os, r[1] - 10); }
+        pw = Math.max(pw, Math.abs(r[2])); pi = Math.max(pi, Math.abs(r[3]));
+      });
+      pmax = nice(pmax, 2); pmin = -nice(-pmin, 2); wmx = nice(wmx, 50); imx = nice(imx, 5);
+      Ys = [lin(pmax, pmin, rows[0].y0, rows[0].y1), lin(wmx, -wmx, rows[1].y0, rows[1].y1), lin(imx, -imx, rows[2].y0, rows[2].y1)];
+      while(axG.firstChild) axG.removeChild(axG.firstChild);
+      function stp(m){ var c = [1, 2, 5, 10, 20, 25, 50, 100, 200]; for(var q = 0; q < c.length; q++) if(m / c[q] <= 3.01) return c[q]; return 500; }
+      var ticks = [[pmin, pmax, pmax - pmin > 16 ? 5 : 2], [-wmx, wmx, stp(wmx)], [-imx, imx, stp(imx)]];
+      ticks.forEach(function(tk, k){
+        for(var v = Math.ceil(tk[0] / tk[2]) * tk[2]; v <= tk[1] + 1e-9; v += tk[2]){
+          var y = Ys[k](v);
+          E('path', {d: 'M' + X0 + ' ' + y + ' H' + X1, 'class': 'grid'}, axG);
+          T(axG, X0 - 8, y + 5, String(Math.round(v)), 'tx-s end');
+        }
+      });
+      limV[0].setAttribute('d', 'M' + X0 + ' ' + Ys[1](RL) + ' H' + X1); limV[1].setAttribute('d', 'M' + X0 + ' ' + Ys[1](-RL) + ' H' + X1);
+      limVT.setAttribute('y', Ys[1](RL) - 6); limVT.textContent = o.mode === 'cascade' ? '속도 제한 ±80 °/s' : '속도 제한 ±80 °/s (단일 루프는 자를 곳이 없음)';
+      limI[0].setAttribute('d', 'M' + X0 + ' ' + Ys[2](o.il) + ' H' + X1); limI[1].setAttribute('d', 'M' + X0 + ' ' + Ys[2](-o.il) + ' H' + X1);
+      limIT.setAttribute('y', Ys[2](o.il) - 6); limIT.textContent = o.mode === 'cascade' ? '전류 제한 ±' + o.il + ' A' : '전류 제한 ±' + o.il + ' A (지키지 못함)';
+      cmdP.setAttribute('d', pathOf(data.map(function(r){ return [r[0], r[4]]; }), X, Ys[0]));
+      icmd.setAttribute('d', pathOf(data.filter(function(r){ return r[0] >= IT0 - 0.01; }).map(function(r){ return [r[0], r[4]]; }), IX, IY));
+      var tail = data.filter(function(r){ return r[0] > 0.85; }).map(function(r){ return r[1]; });
+      var lc = Math.max.apply(null, tail) - Math.min.apply(null, tail);
+      info.textContent = '10° 계단 오버슈트 ' + os.toFixed(2) + '°  ·  최대 속도 ' + pw.toFixed(0) + ' °/s  ·  최대 전류 ' + pi.toFixed(1) + ' A  ·  끝부분 흔들림 폭 ' + lc.toFixed(2) + '°';
+      tau = 0;
+    }
+    function draw(n){
+      var sl = data.slice(0, n);
+      posP.setAttribute('d', pathOf(sl.map(function(r){ return [r[0], r[1]]; }), X, Ys[0]));
+      velP.setAttribute('d', pathOf(sl.map(function(r){ return [r[0], r[2]]; }), X, Ys[1]));
+      curP.setAttribute('d', pathOf(sl.map(function(r){ return [r[0], r[3]]; }), X, Ys[2]));
+      ipos.setAttribute('d', pathOf(sl.filter(function(r){ return r[0] >= IT0 - 0.01; }).map(function(r){ return [r[0], r[1]]; }), IX, IY));
+      var tc = sl.length ? sl[sl.length - 1][0] : 0;
+      cur.setAttribute('d', 'M' + X(tc) + ' ' + rows[0].y0 + ' V' + rows[2].y1);
+    }
+    setup();
+    var SHOW = 4.0, HOLD = 1.6;
+    DP.anim(svg, function(t, dt){
+      tau += dt;
+      if(t === 0) tau = 0;
+      if(tau > SHOW + HOLD) tau = 0;
+      var frac = Math.min(1, tau / SHOW);
+      draw(Math.max(1, Math.round(frac * data.length)));
+    });
+    ['mode', 'fp', 'fv', 'il', 'bl', 'aw', 'ms'].forEach(function(k){
+      ui[k].addEventListener(ui[k].type === 'range' ? 'input' : 'change', function(){ setup(); draw(1); });
+    });
+  })();
+
+  /* ---- 그림 5 : 사다리꼴 프로파일 ---- */
+  (function(){
+    var svg = document.getElementById('ac-trap');
+    var a = 1600, v = 80, D = 10, ta = v / a, da = v * v / (2 * a), tc = (D - 2 * da) / v, t0 = 0.03, TE = 0.26;
+    var X0 = 120, X1 = 960, X = lin(0, TE, X0, X1);
+    function prof(t){
+      var s = t - t0;
+      if(s < 0) return [0, 0, 0];
+      if(s < ta) return [1, a * s, 0.5 * a * s * s];
+      if(s < ta + tc) return [0.08, v, da + v * (s - ta)];
+      if(s < 2 * ta + tc){ var u = s - ta - tc; return [-1, v - a * u, da + v * tc + v * u - 0.5 * a * u * u]; }
+      return [0.04, 0, D];
+    }
+    var rows = [[40, 120, '전류 i (= 토크)', -1.2, 1.2], [170, 270, '속도 ω', -10, 100], [320, 420, '위치 θ', -1, 11]];
+    var Ys = rows.map(function(r){ return lin(r[4], r[3], r[0], r[1]); });
+    rows.forEach(function(r, k){
+      E('path', {d: 'M' + X0 + ' ' + Ys[k](0) + ' H' + X1, 'class': 'axis'}, svg);
+      E('path', {d: 'M' + X0 + ' ' + r[0] + ' V' + r[1], 'class': 'axis'}, svg);
+      T(svg, X0 - 12, (r[0] + r[1]) / 2 + 5, r[2], 'tx-s end');
+    });
+    var pts = [[], [], []];
+    for(var i = 0; i <= 520; i++){ var t = TE * i / 520, p = prof(t); pts[0].push([t, p[0]]); pts[1].push([t, p[1]]); pts[2].push([t, p[2]]); }
+    E('path', {d: 'M' + X0 + ' ' + Ys[0](1) + ' H' + X1 + ' M' + X0 + ' ' + Ys[0](-1) + ' H' + X1, 'class': 'ln o d th'}, svg);
+    T(svg, X1, Ys[0](1) - 6, '+i_max', 'tx-s tx-o end'); T(svg, X1, Ys[0](-1) + 18, '−i_max', 'tx-s tx-o end');
+    E('path', {d: 'M' + X0 + ' ' + Ys[1](v) + ' H' + X1, 'class': 'ln o d th'}, svg);
+    T(svg, X1, Ys[1](v) - 6, '속도 제한 ω_max', 'tx-s tx-o end');
+    E('path', {d: 'M' + X(t0) + ' ' + Ys[2](0) + ' V' + Ys[2](D) + ' H' + X1, 'class': 'pl', style: 'stroke-width:1.6'}, svg);
+    T(svg, X(t0) + 8, Ys[2](D) - 8, '명령', 'tx-s');
+    pathOf(pts[0], X, Ys[0]);
+    E('path', {d: pathOf(pts[0], X, Ys[0]), 'class': 'pl o'}, svg);
+    E('path', {d: pathOf(pts[1], X, Ys[1]), 'class': 'pl o'}, svg);
+    E('path', {d: pathOf(pts[2], X, Ys[2]), 'class': 'pl o'}, svg);
+    /* 구간 표시 */
+    var b = [t0, t0 + ta, t0 + ta + tc, t0 + 2 * ta + tc];
+    b.forEach(function(t){ E('path', {d: 'M' + X(t) + ' 30 V430', 'class': 'ln s d th'}, svg); });
+    T(svg, (X(b[0]) + X(b[1])) / 2, 455, '가속', 'tx-b mid');
+    T(svg, (X(b[1]) + X(b[2])) / 2, 455, '등속', 'tx-b mid');
+    T(svg, (X(b[2]) + X(b[3])) / 2, 455, '감속', 'tx-b mid');
+    T(svg, X(b[0] + ta * 0.4) + 14, Ys[1](30), '기울기 = 가속 한계', 'tx-s tx-o');
+    T(svg, X(b[1]) + 60, Ys[2](1.2), '기울기 = 속도 제한 (레이트 리밋)', 'tx-s tx-o');
+  })();
+
+  /* ---- 그림 6 : 백래시 ---- */
+  (function(){
+    var svg = document.getElementById('ac-bl-svg'), gs = document.getElementById('ac-blg');
+    var CX = 250, CY = 180, S = 110;
+    E('path', {d: 'M60 ' + (CY + 70) + ' H440', 'class': 'ln s'}, svg);
+    T(svg, 250, 330, '모터 쪽 갈퀴 안에 조종면 쪽 핀', 'tx-s mid');
+    var fork = E('path', {'class': 'ln w'}, svg), pin = E('circle', {r: 16, 'class': 'dot'}, svg);
+    var arm = E('path', {'class': 'ln o w'}, svg);
+    var mT = T(svg, 0, 0, '모터', 'tx-s mid'), lT = T(svg, 0, 0, '조종면', 'tx-s tx-o mid');
+    /* 오른쪽 이력 곡선 */
+    var PX0 = 560, PX1 = 910, PY0 = 70, PY1 = 300, PX = lin(-1.6, 1.6, PX0, PX1), PY = lin(1.6, -1.6, PY0, PY1);
+    E('path', {d: 'M' + PX0 + ' ' + PY(0) + ' H' + PX1 + ' M' + PX(0) + ' ' + PY0 + ' V' + PY1, 'class': 'axis'}, svg);
+    T(svg, PX1, PY(0) + 22, '모터 위치', 'tx-s end'); T(svg, PX(0) + 8, PY0 + 12, '조종면 위치', 'tx-s');
+    var diag = E('path', {d: 'M' + PX(-1.5) + ' ' + PY(-1.5) + ' L' + PX(1.5) + ' ' + PY(1.5), 'class': 'ln g d th'}, svg);
+    var para = E('path', {'class': 'ln s', style: 'stroke-width:6'}, svg);
+    var trail = E('path', {'class': 'pl o'}, svg), dot = E('circle', {r: 7, 'class': 'dot k'}, svg);
+    var gapT = T(svg, PX1, PY1 + 30, '', 'tx-b end');
+    var xl = 0, hist = [];
+    function upPara(g){
+      var A = 1.2;
+      para.setAttribute('d', 'M' + PX(-A) + ' ' + PY(-A + g) + ' L' + PX(A - 2 * g) + ' ' + PY(A - g) + ' L' + PX(A) + ' ' + PY(A - g) + ' L' + PX(-A + 2 * g) + ' ' + PY(-A + g) + ' Z');
+      gapT.textContent = '평행사변형 가로 폭 = 틈 ' + (2 * g).toFixed(2);
+    }
+    gs.addEventListener('input', function(){ hist = []; upPara(+gs.value / 2); });
+    upPara(+gs.value / 2);
+    DP.anim(svg, function(t){
+      var g = +gs.value / 2, xm = 1.2 * Math.sin(2 * Math.PI * 0.25 * t);
+      if(t === 0){ xl = 0; hist = []; }
+      if(xm - xl > g) xl = xm - g; if(xl - xm > g) xl = xm + g;
+      var fx = CX + xm * S, px = CX + xl * S, half = 16 + g * S;
+      fork.setAttribute('d', 'M' + (fx - half - 10) + ' ' + (CY - 40) + ' V' + (CY + 30) + ' H' + (fx + half + 10) + ' V' + (CY - 40) + ' M' + (fx - half) + ' ' + (CY - 40) + ' V' + (CY + 20) + ' H' + (fx + half) + ' V' + (CY - 40) + ' M' + fx + ' ' + (CY + 30) + ' V' + (CY + 70));
+      pin.setAttribute('cx', px); pin.setAttribute('cy', CY);
+      arm.setAttribute('d', 'M' + px + ' ' + CY + ' V' + (CY - 110));
+      mT.setAttribute('x', fx); mT.setAttribute('y', CY + 92);
+      lT.setAttribute('x', px); lT.setAttribute('y', CY - 120);
+      hist.push([xm, xl]); if(hist.length > 400) hist.shift();
+      trail.setAttribute('d', hist.map(function(h, i){ return (i ? 'L' : 'M') + PX(h[0]).toFixed(1) + ' ' + PY(h[1]).toFixed(1); }).join(''));
+      dot.setAttribute('cx', PX(xm)); dot.setAttribute('cy', PY(xl));
+    });
+  })();
+
+  /* ---- 그림 7 : 사인 스윕 ---- */
+  (function(){
+    var svg = document.getElementById('ac-sweep');
+    var wn = 2 * Math.PI * 12, z = 0.6, td = 0.003, FMIN = 0.3, FMAX = 40, DUR = 12;
+    function resp(f){
+      var w = 2 * Math.PI * f, re = wn * wn - w * w, im = 2 * z * wn * w;
+      var mag = wn * wn / Math.sqrt(re * re + im * im), ph = -Math.atan2(im, re) - w * td;
+      return [mag, ph * 180 / Math.PI];
+    }
+    /* 위: 두 주기 */
+    var TX0 = 90, TX1 = 960, TY0 = 40, TY1 = 190, TX = lin(0, 2, TX0, TX1), TY = lin(1.3, -1.3, TY0, TY1);
+    E('path', {d: 'M' + TX0 + ' ' + TY(0) + ' H' + TX1, 'class': 'axis'}, svg);
+    T(svg, TX1, TY1 + 18, '현재 주파수의 두 주기 (가로축 = 주기)', 'tx-s end');
+    var pc = E('path', {'class': 'pl', style: 'stroke-width:2'}, svg), pr = E('path', {'class': 'pl o'}, svg);
+    var lab = T(svg, TX0, 28, '', 'tx-b');
+    /* 아래: 보드 */
+    var BX0 = 90, BX1 = 960, BX = function(f){ return BX0 + (Math.log10(f) - Math.log10(FMIN)) / (Math.log10(FMAX) - Math.log10(FMIN)) * (BX1 - BX0); };
+    var MY = lin(5, -20, 250, 360), PY = lin(0, -200, 400, 510);
+    [0.3, 1, 3, 10, 30].forEach(function(f){ E('path', {d: 'M' + BX(f) + ' 250 V360 M' + BX(f) + ' 400 V510', 'class': 'grid'}, svg); T(svg, BX(f), 530, f + ' Hz', 'tx-s mid'); });
+    [0, -10, -20].forEach(function(d){ E('path', {d: 'M' + BX0 + ' ' + MY(d) + ' H' + BX1, 'class': 'grid'}, svg); T(svg, BX0 - 8, MY(d) + 5, d + ' dB', 'tx-s end'); });
+    [0, -90, -180].forEach(function(d){ E('path', {d: 'M' + BX0 + ' ' + PY(d) + ' H' + BX1, 'class': 'grid'}, svg); T(svg, BX0 - 8, PY(d) + 5, d + '°', 'tx-s end'); });
+    E('path', {d: 'M' + BX0 + ' ' + MY(-3) + ' H' + BX1, 'class': 'ln o d th'}, svg);
+    E('path', {d: 'M' + BX0 + ' ' + PY(-90) + ' H' + BX1, 'class': 'ln t d th'}, svg);
+    T(svg, BX0 + 6, 244, '이득', 'tx-s'); T(svg, BX0 + 6, 394, '위상', 'tx-s');
+    /* −3 dB, −90° 주파수 */
+    var f3 = null, f90 = null, prevM = null;
+    for(var lf = Math.log10(FMIN); lf <= Math.log10(FMAX); lf += 0.001){
+      var f = Math.pow(10, lf), r = resp(f), md = 20 * Math.log10(r[0]);
+      if(f3 === null && md < -3) f3 = f;
+      if(f90 === null && r[1] < -90) f90 = f;
+    }
+    var mk3 = E('g', {style: 'opacity:0'}, svg), mk90 = E('g', {style: 'opacity:0'}, svg);
+    E('path', {d: 'M' + BX(f3) + ' ' + MY(-3) + ' V362', 'class': 'ln o th'}, mk3); T(mk3, BX(f3) - 8, 352, '−3 dB 대역폭 ≈ ' + f3.toFixed(1) + ' Hz', 'tx-s tx-o end');
+    E('path', {d: 'M' + BX(f90) + ' ' + PY(-90) + ' V512', 'class': 'ln t th'}, mk90); T(mk90, BX(f90) - 8, 502, '−90° 주파수 ≈ ' + f90.toFixed(1) + ' Hz', 'tx-s tx-t end');
+    var mP = E('path', {'class': 'pl o'}, svg), pP = E('path', {'class': 'pl t'}, svg);
+    var mD = E('circle', {r: 7, 'class': 'dot'}, svg), pD = E('circle', {r: 7, 'class': 'dot t'}, svg);
+    DP.anim(svg, function(t){
+      var u = (t % (DUR + 2)) / DUR; if(u > 1) u = 1;
+      var f = Math.pow(10, Math.log10(FMIN) + u * (Math.log10(FMAX) - Math.log10(FMIN))), r = resp(f);
+      var c = '', rr = '';
+      for(var i = 0; i <= 200; i++){
+        var x = 2 * i / 200, ph = 2 * Math.PI * x;
+        c += (i ? 'L' : 'M') + TX(x).toFixed(1) + ' ' + TY(Math.sin(ph)).toFixed(1);
+        rr += (i ? 'L' : 'M') + TX(x).toFixed(1) + ' ' + TY(r[0] * Math.sin(ph + r[1] * Math.PI / 180)).toFixed(1);
+      }
+      pc.setAttribute('d', c); pr.setAttribute('d', rr);
+      lab.textContent = '주파수 ' + f.toFixed(1) + ' Hz   ·   이득 ' + (20 * Math.log10(r[0])).toFixed(1) + ' dB   ·   위상 ' + r[1].toFixed(0) + '°';
+      var dm = '', dp = '';
+      for(var k = 0; k <= 160; k++){
+        var ff = Math.pow(10, Math.log10(FMIN) + (k / 160) * u * (Math.log10(FMAX) - Math.log10(FMIN))), q = resp(ff);
+        dm += (k ? 'L' : 'M') + BX(ff).toFixed(1) + ' ' + MY(Math.max(-20, 20 * Math.log10(q[0]))).toFixed(1);
+        dp += (k ? 'L' : 'M') + BX(ff).toFixed(1) + ' ' + PY(Math.max(-200, q[1])).toFixed(1);
+      }
+      mP.setAttribute('d', dm); pP.setAttribute('d', dp);
+      mD.setAttribute('cx', BX(f)); mD.setAttribute('cy', MY(Math.max(-20, 20 * Math.log10(r[0]))));
+      pD.setAttribute('cx', BX(f)); pD.setAttribute('cy', PY(Math.max(-200, r[1])));
+      mk3.style.opacity = f >= f3 ? 1 : 0; mk90.style.opacity = f >= f90 ? 1 : 0;
+    });
+  })();
+
+  /* ---- 그림 8 : 모델 비교 감시 ---- */
+  (function(){
+    var svg = document.getElementById('ac-mon');
+    function box(x, y, w, h, t1, t2, cls){
+      E('rect', {x: x, y: y, width: w, height: h, 'class': 'bx' + (cls ? ' ' + cls : '')}, svg);
+      T(svg, x + w / 2, y + (t2 ? h / 2 - 3 : h / 2 + 6), t1, 'tx-b mid');
+      if(t2) T(svg, x + w / 2, y + h / 2 + 17, t2, 'tx-s mid');
+    }
+    T(svg, 20, 64, '위치 명령', 'tx-s');
+    E('path', {d: 'M20 74 H200', 'class': 'ln ar'}, svg);
+    box(200, 40, 190, 64, '작동기 모델', '1차 지연 + 속도 제한', 't');
+    E('path', {d: 'M390 72 H468', 'class': 'ln ar'}, svg); T(svg, 398, 62, '예상 위치', 'tx-s');
+    E('circle', {cx: 486, cy: 72, r: 16, 'class': 'bx'}, svg); T(svg, 486, 78, 'Σ', 'tx-b mid');
+    T(svg, 20, 140, '측정 위치 (LVDT)', 'tx-s');
+    E('path', {d: 'M20 150 H486 V90', 'class': 'ln ar'}, svg); T(svg, 494, 116, '−', 'tx-s');
+    E('path', {d: 'M502 72 H560', 'class': 'ln ar'}, svg);
+    box(560, 40, 170, 64, '|오차| > 문턱', '2° 를 0.1 s 이상', 'o');
+    E('path', {d: 'M730 72 H790', 'class': 'ln o ar'}, svg);
+    box(790, 40, 180, 64, '고장 판정', '→ FLCC · 채널 차단', '');
+    /* 아래 그래프 */
+    var GX0 = 90, GX1 = 960, X = lin(0, 1.2, GX0, GX1), Y = lin(11, -1, 190, 300), EY = lin(8, 0, 320, 380);
+    E('path', {d: 'M' + GX0 + ' ' + Y(0) + ' H' + GX1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + GX0 + ' 380 H' + GX1, 'class': 'axis'}, svg);
+    T(svg, GX0 - 8, Y(10) + 5, '10°', 'tx-s end'); T(svg, GX0 - 8, Y(0) + 5, '0°', 'tx-s end');
+    T(svg, GX0 - 8, 340, '오차', 'tx-s end');
+    var cmd = [], mod = [], mea = [], e1 = [], e2 = [], m = 0, y = 0, jam = 0.5, w = 18, R = 60, det = null;
+    for(var i = 0; i <= 600; i++){
+      var t = 1.2 * i / 600, dt = 1.2 / 600, c = t < 0.1 ? 0 : t < 0.7 ? 10 : 3;
+      m += clamp(w * (c - m), -R, R) * dt;
+      if(t < jam) y = m;
+      cmd.push([t, c]); mod.push([t, m]); mea.push([t, y]);
+      e1.push([t, Math.min(8, Math.abs(c - y))]); e2.push([t, Math.min(8, Math.abs(m - y))]);
+    }
+    var over = 0;
+    for(i = 0; i < e2.length; i++){ if(e2[i][1] > 2){ over += 1.2 / 600; if(over >= 0.1 && det === null) det = e2[i][0]; } else over = 0; }
+    E('path', {d: pathOf(cmd, X, Y), 'class': 'pl', style: 'stroke-width:1.6'}, svg);
+    E('path', {d: pathOf(mod, X, Y), 'class': 'pl t'}, svg);
+    E('path', {d: pathOf(mea, X, Y), 'class': 'pl o'}, svg);
+    T(svg, X(0.32), Y(10) - 8, '명령', 'tx-s'); T(svg, X(0.9), Y(5.2), '모델 예상', 'tx-s tx-t'); T(svg, X(0.9), Y(10) - 8, '측정 (0.5 s 고착)', 'tx-s tx-o');
+    E('path', {d: 'M' + GX0 + ' ' + EY(2) + ' H' + GX1, 'class': 'ln o d th'}, svg); T(svg, GX1, EY(2) - 6, '문턱 2°', 'tx-s tx-o end');
+    E('path', {d: pathOf(e1, X, EY), 'class': 'pl g'}, svg);
+    E('path', {d: pathOf(e2, X, EY), 'class': 'pl o'}, svg);
+    if(det !== null){ E('path', {d: 'M' + X(det) + ' 186 V384', 'class': 'ln'}, svg); T(svg, X(det) + 8, 396, '검출 ' + det.toFixed(2) + ' s', 'tx-b'); }
+    T(svg, X(0.12), 396, '명령과 비교하면 정상 기동에도 문턱 초과', 'tx-s');
+  })();
+})();
+</script>
+</body>
+</html>

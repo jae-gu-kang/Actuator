@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>받음각 · 미끄럼각 측정과 계산 — 비행제어 개론 심화</title>
+<meta name="description" content="받음각 α · 옆미끄럼각 β 의 정의, 베인 · 차압 프로브 · FADS 측정, 국부 흐름 · 각속도 보정, 관성 추정, 이중화">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="aoa-sideslip" data-rel="adc,frames,eom,redundancy,flight-test">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>받음각 · 미끄럼각 측정과 계산</h1>
+  <p class="lead">받음각 α 와 옆미끄럼각 β 는 <b>기체 축과 상대풍 사이의 각</b>입니다. 날개가 얼마나 양력을 내는지, 실속까지 얼마나 남았는지를 알려 주는 가장 직접적인 숫자입니다. 이 페이지는 두 각의 정의부터, 바람개비 같은 베인과 압력 프로브로 어떻게 재는지, 잰 값을 왜 보정해야 하는지, 센서 없이 관성 정보로 어떻게 추정하는지까지 설명합니다.</p>
+</header>
+
+<section id="def">
+  <h2 data-short="정의">정의 — 기체축 속도 성분으로 보기</h2>
+  <p>항공기의 <b>공기에 대한 속도</b> 벡터 V 를 기체축(x: 기수 방향, y: 오른쪽 날개, z: 기체 배 쪽)으로 나누면 세 성분 u, v, w 가 됩니다(→ <a href="frames.html">좌표계</a>). 받음각과 옆미끄럼각은 이 성분의 비율입니다.</p>
+  <div class="eq c"><span class="row">α = atan( <i>w</i> / <i>u</i> ) ,&nbsp;&nbsp; β = asin( <i>v</i> / <i>V</i> ) ,&nbsp;&nbsp; <i>V</i> = √(<i>u</i><sup>2</sup> + <i>v</i><sup>2</sup> + <i>w</i><sup>2</sup>)</span><span class="row" style="margin-top:6px"><i>u</i> = <i>V</i> cos α cos β ,&nbsp; <i>v</i> = <i>V</i> sin β ,&nbsp; <i>w</i> = <i>V</i> sin α cos β<span class="lb">거꾸로 쓰면</span></span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" role="img" aria-label="옆에서 본 받음각과 위에서 본 옆미끄럼각">
+      <!-- 옆에서 -->
+      <text class="tx-b" x="30" y="40">옆에서 본 모습 — 받음각 α</text>
+      <g>
+        <path class="bx" d="M110 186 L300 182 Q345 184 360 192 Q345 200 300 202 L110 200 Z"/>
+        <path class="bx" d="M112 187 L92 140 L118 140 L150 186 Z"/>
+        <path class="bx" d="M190 196 L260 196 L264 204 L186 204 Z"/>
+        <path class="ln g d" d="M60 192 H470"/>
+        <text class="tx-s" x="430" y="182">x (기체축)</text>
+        <path class="ln g d" d="M230 192 V330"/>
+        <text class="tx-s" x="238" y="328">z</text>
+        <path class="ln w ar" d="M230 192 L430 192"/>
+        <path class="ln t w ar" d="M430 192 L430 246"/>
+        <path class="ln o w ar" d="M230 192 L430 246"/>
+        <path class="ln o" d="M330 192 A100 100 0 0 1 326.6 218"/>
+        <text class="tx-m tx-o" x="344" y="214">α</text>
+        <text class="tx-b" x="320" y="176">u</text>
+        <text class="tx-b tx-t" x="442" y="226">w</text>
+        <text class="tx-b tx-o" x="288" y="258">V</text>
+        <path class="ln g ar" d="M440 300 L330 270"/><path class="ln g ar" d="M440 330 L330 300"/>
+        <text class="tx-s" x="300" y="360">상대풍 (−V 방향)</text>
+      </g>
+      <!-- 위에서 -->
+      <text class="tx-b" x="540" y="40">위에서 본 모습 — 옆미끄럼각 β</text>
+      <g>
+        <path class="bx" d="M600 186 L800 182 Q845 184 858 192 Q845 200 800 202 L600 198 Z"/>
+        <path class="bx" d="M690 184 L735 184 L705 90 L688 90 Z"/>
+        <path class="bx" d="M690 200 L735 200 L705 294 L688 294 Z"/>
+        <path class="bx" d="M602 188 L612 188 L596 152 L588 152 Z"/>
+        <path class="bx" d="M602 196 L612 196 L596 232 L588 232 Z"/>
+        <path class="ln g d" d="M560 192 H970"/>
+        <text class="tx-s" x="930" y="182">x</text>
+        <path class="ln g d" d="M720 192 V350"/>
+        <text class="tx-s" x="728" y="346">y (오른쪽 날개)</text>
+        <path class="ln w ar" d="M720 192 L920 192"/>
+        <path class="ln t w ar" d="M920 192 L920 250"/>
+        <path class="ln o w ar" d="M720 192 L920 250"/>
+        <path class="ln o" d="M830 192 A110 110 0 0 1 825.6 222"/>
+        <text class="tx-m tx-o" x="842" y="216">β</text>
+        <text class="tx-b" x="810" y="176">u</text>
+        <text class="tx-b tx-t" x="932" y="228">v</text>
+        <text class="tx-b tx-o" x="776" y="262">V</text>
+      </g>
+      <text class="tx-s" x="30" y="392">두 그림 모두 기수는 오른쪽. α 는 x–z 평면, β 는 V 가 x–z 평면에서 벗어난 각 — 오른쪽 날개 쪽에서 바람이 오면 β &gt; 0</text>
+    </svg>
+    <figcaption><b>그림 1.</b> 받음각과 옆미끄럼각. 주황 V 는 공기에 대한 기체의 속도, 회색 화살표는 기체가 느끼는 상대풍(반대 방향)입니다. α 는 V 를 기체 대칭면(x–z)에 투영해 x 축과 잰 각, β 는 V 가 대칭면에서 옆으로 벗어난 각입니다.</figcaption>
+  </figure>
+  <p>여기서 V 는 <b>공기에 대한</b> 속도입니다. 땅에 대한 속도(INS · GNSS 가 주는 속도)에서 바람을 빼야 합니다. 그래서 바람을 모르면 관성 정보만으로는 α · β 를 정확히 구할 수 없고, 공기 흐름을 직접 재는 센서가 필요합니다.</p>
+
+  <h3>자세각 · 비행경로각 · 받음각</h3>
+  <p>날개가 수평이고 옆미끄럼이 없으면 세 각 사이에 아주 간단한 관계가 있습니다. <b>피치각 θ</b>(기수가 수평선에서 들린 각) = <b>비행경로각 γ</b>(속도 벡터가 수평선에서 들린 각) + <b>받음각 α</b>. 아래 그림에서 직접 바꿔 보세요.</p>
+  <div class="eq c">θ = γ + α &nbsp;⇔&nbsp; α = θ − γ<span class="lb">날개 수평 · β = 0 · 바람 없음</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="aa-vec" role="img" aria-label="피치각과 비행경로각을 바꾸면 받음각과 u w 성분이 바뀌는 그림"></svg>
+    <div class="ctl">
+      <label>피치각 θ <input type="range" id="aa-th" min="-10" max="30" step="0.5" value="8" data-out="#aa-tho" data-fmt="1" data-unit="°"><output id="aa-tho"></output></label>
+      <label>비행경로각 γ <input type="range" id="aa-ga" min="-15" max="20" step="0.5" value="2" data-out="#aa-gao" data-fmt="1" data-unit="°"><output id="aa-gao"></output></label>
+      <label>대기속도 V <input type="range" id="aa-v" min="40" max="250" step="5" value="100" data-out="#aa-vo" data-unit=" m/s"><output id="aa-vo"></output></label>
+    </div>
+    <figcaption><b>그림 2.</b> 기체 자세(θ)와 비행 방향(γ)을 따로 바꾸면 그 차이가 받음각입니다. 주황 V 를 기체축으로 나눈 성분이 u(검정, 기수 방향)와 w(청록, 배 방향)이고, α = atan(w/u) 가 실시간으로 계산됩니다. 회색 입자는 기체가 느끼는 상대풍입니다. α 가 15° 를 넘으면 실속 영역 표시가 켜집니다.</figcaption>
+  </figure>
+</section>
+
+<section id="why">
+  <h2 data-short="왜 중요한가">왜 중요한가 — 양력, 실속, 보호 기능</h2>
+  <p>날개의 양력계수 C<sub>L</sub> 은 받음각에 거의 비례합니다. 비례가 깨지는 곳이 실속입니다.</p>
+  <div class="eq c"><i>L</i> = ½ ρ <i>V</i><sup>2</sup> <i>S C</i><sub>L</sub> ,&nbsp;&nbsp; <i>C</i><sub>L</sub> ≈ <i>C</i><sub>Lα</sub> ( α − α<sub>0</sub> )<span class="lb">C<sub>Lα</sub> ≈ 0.1 /deg (≈ 5.7 /rad) 수준, α<sub>0</sub>: 양력 0 받음각</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 360" id="aa-cl" role="img" aria-label="받음각에 따른 양력계수 곡선과 실속"></svg>
+    <figcaption><b>그림 3.</b> 받음각에 따른 양력계수(교육용 곡선). 직선 구간에서는 α 에 비례하고, 임계 받음각(여기서 약 15°)을 넘으면 날개 윗면 흐름이 떨어져 나가 양력이 급히 줄어듭니다(실속). 경고와 보호는 그 전에 걸리도록 여유를 둡니다.</figcaption>
+  </figure>
+  <p>실속은 <b>속도가 아니라 받음각</b>으로 일어납니다. 무게 · 하중배수 · 고도 · 선회에 따라 실속 <b>속도</b>는 달라지지만, 같은 형상이면 실속 <b>받음각</b>은 거의 일정합니다. 그래서 α 를 직접 재면 상황과 무관하게 "실속까지 몇 도 남았는가"를 알 수 있습니다.</p>
+  <div class="grid3">
+    <div class="card hl"><span class="no">경고</span><h4>실속 경고</h4><p>α 가 경고 문턱(실속 받음각보다 몇 도 아래)을 넘으면 소리 · 조종간 진동(스틱 셰이커)으로 알림.</p></div>
+    <div class="card t"><span class="no">보호</span><h4>받음각 제한</h4><p>플라이-바이-와이어 비행제어는 조종사가 조종간을 끝까지 당겨도 α 가 제한값을 넘지 않게 명령을 제한합니다. α 가 틀리면 이 기능이 <b>엉뚱하게 기수를 내릴</b> 수 있습니다.</p></div>
+    <div class="card"><span class="no">제어</span><h4>게인 · 되먹임</h4><p>세로 운동의 핵심 상태변수. 받음각 되먹임으로 정안정성을 보강하고(→ <a href="sas-cas.html">SAS · CAS</a>), β 는 방향 안정 · 더치롤 감쇠 · 엔진 고장 시 방향 제어에 씁니다.</p></div>
+  </div>
+</section>
+
+<section id="vane">
+  <h2 data-short="풍향 베인">측정 1 — 풍향 베인(vane)</h2>
+  <p>가장 널리 쓰이는 방식은 기수 옆면에 붙인 작은 <b>날개 모양 베인</b>입니다. 바람개비처럼 축에 자유롭게 매달려 있어 흐름 방향으로 스스로 정렬합니다. 베인 축의 회전각을 안쪽의 <b>레졸버</b>(또는 싱크로, 전위차계)로 읽습니다.</p>
+  <ul>
+    <li><b>공력 정렬</b>: 흐름과 어긋나면 베인 판에 양력이 생겨 축을 돌리는 모멘트가 됩니다. 흐름과 나란해지면 모멘트가 0 입니다.</li>
+    <li><b>동특성</b>: 베인은 질량 · 관성이 있고 공기력이 복원 스프링 역할을 하므로 <b>2차 시스템</b>처럼 움직입니다. 고유진동수는 동압에 따라 수 Hz – 수십 Hz, 감쇠는 작아서 난류에서 흔들립니다. 그래서 출력에 저역 필터를 쓰고, 그 지연을 제어 설계에서 고려합니다.</li>
+    <li><b>각도 읽기</b>: 레졸버는 회전자에 교류 여자를 넣고, 90° 어긋난 두 고정자 코일에서 sinθ · cosθ 에 비례하는 진폭을 얻습니다. θ = atan2(sin, cos) 로 풀면 여자 전압 변동이 상쇄됩니다(→ <a href="actuator-types.html">위치센서</a>).</li>
+    <li><b>결빙 방지</b>: 베인과 받침에는 히터가 있습니다. 히터가 고장 나거나 얼음이 끼면 베인이 <b>한 각도에 고착</b>될 수 있습니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="aa-vane" role="img" aria-label="흐름에 정렬하는 받음각 베인과 레졸버 출력"></svg>
+    <div class="ctl">
+      <label>국부 흐름각 <input type="range" id="aa-va" min="-5" max="25" step="1" value="8" data-out="#aa-vao" data-unit="°"><output id="aa-vao"></output></label>
+      <label><input type="checkbox" id="aa-gust" checked> 난류</label>
+      <span class="g">값을 갑자기 바꾸면 베인이 출렁이며 따라감</span>
+    </div>
+    <figcaption><b>그림 4.</b> 왼쪽: 기수 옆면의 베인(검정 판)이 흐름(회색 입자) 방향으로 정렬합니다. 오른쪽 위: 흐름각(회색 점선)과 베인 각(주황)의 시간 기록 — 베인은 관성 때문에 조금 늦고 출렁입니다. 오른쪽 아래: 레졸버의 sin · cos 출력과 atan2 로 계산한 각.</figcaption>
+  </figure>
+</section>
+
+<section id="probe">
+  <h2 data-short="차압 프로브·FADS">측정 2 — 차압 프로브와 FADS</h2>
+  <p>움직이는 부품 없이 <b>압력 차</b>로 흐름 방향을 재는 방법도 있습니다. 반구나 원뿔 머리에 구멍을 여러 개 뚫고, 흐름이 기울면 바람을 받는 쪽 구멍의 압력이 높아지는 것을 이용합니다. 단계 버튼으로 원리를 따라가 보세요.</p>
+  <figure class="fig" data-stepper id="aa-pf">
+    <svg viewBox="0 0 1000 380" role="img" aria-label="다공 압력 프로브로 흐름각을 재는 원리 단계">
+      <g data-s-only="1,2,3">
+        <path class="bx" d="M330 120 A80 80 0 0 0 330 280 L640 280 L640 120 Z"/>
+        <circle class="dot t" cx="270" cy="200" r="7"/>
+        <circle class="dot k" cx="282" cy="150" r="7"/>
+        <circle class="dot k" cx="282" cy="250" r="7"/>
+        <text class="tx-s" x="300" y="146">위 구멍 p₁</text>
+        <text class="tx-s" x="300" y="262">아래 구멍 p₃</text>
+        <text class="tx-s tx-t" x="300" y="206">가운데 p₂</text>
+        <text class="tx-s mid" x="500" y="310">반구 머리 다공 프로브 (옆모습)</text>
+      </g>
+      <g data-s-only="1">
+        <path class="ln g ar" d="M40 150 H220"/><path class="ln g ar" d="M40 200 H220"/><path class="ln g ar" d="M40 250 H220"/>
+        <text class="tx-b" x="40" y="110">흐름 α = 0</text>
+      </g>
+      <g data-s-only="2,3">
+        <path class="ln o ar" d="M40 230 L215 184"/><path class="ln o ar" d="M40 290 L222 242"/><path class="ln o ar" d="M60 330 L230 285"/>
+        <text class="tx-b tx-o" x="40" y="110">흐름 α = 10° (아래에서 올라옴)</text>
+      </g>
+      <g data-s-only="1">
+        <rect class="bx f" x="720" y="160" width="40" height="120"/><rect class="bx ft" x="790" y="100" width="40" height="180"/><rect class="bx f" x="860" y="160" width="40" height="120"/>
+      </g>
+      <g data-s-only="2,3">
+        <rect class="bx f" x="720" y="200" width="40" height="80"/><rect class="bx ft" x="790" y="106" width="40" height="174"/><rect class="bx fo" x="860" y="126" width="40" height="154"/>
+      </g>
+      <g data-s-only="1,2,3">
+        <path class="ln" d="M700 280 H920"/>
+        <text class="tx-s mid" x="740" y="304">p₁</text><text class="tx-s mid" x="810" y="304">p₂</text><text class="tx-s mid" x="880" y="304">p₃</text>
+        <text class="tx-b" x="700" y="70">구멍별 압력</text>
+      </g>
+      <g data-s-only="2"><text class="tx-b tx-o" x="690" y="350">p₃ − p₁ ∝ α · q</text></g>
+      <g data-s-only="3"><text class="tx-b tx-o" x="560" y="350">Cα = (p₃ − p₁) / (p₂ − p̄) → α — q 와 무관</text></g>
+      <g data-s-only="4">
+        <circle class="bx" cx="300" cy="200" r="130"/>
+        <circle class="dot t" cx="300" cy="200" r="10"/>
+        <circle class="dot k" cx="300" cy="120" r="10"/><circle class="dot k" cx="300" cy="280" r="10"/>
+        <circle class="dot" cx="220" cy="200" r="10"/><circle class="dot" cx="380" cy="200" r="10"/>
+        <text class="tx-b mid" x="300" y="234">1</text><text class="tx-b mid" x="300" y="106">2</text><text class="tx-b mid" x="300" y="314">3</text><text class="tx-b mid" x="196" y="206">4</text><text class="tx-b mid" x="408" y="206">5</text>
+        <text class="tx-s mid" x="300" y="360">5공 프로브 정면</text>
+        <text class="tx-b" x="520" y="130">2 · 3 차이 → α</text>
+        <text class="tx-b" x="520" y="170">4 · 5 차이 → β</text>
+        <text class="tx-b" x="520" y="210">1 과 둘레 평균 → pₜ, pₛ</text>
+        <text class="tx-s" x="520" y="250">풍동 교정표(α, β, M 의 함수)로 풀어 냄</text>
+      </g>
+      <g data-s-only="5">
+        <path class="bx" d="M120 200 C120 120 200 90 320 86 L900 80 L900 320 L320 314 C200 310 120 280 120 200 Z"/>
+        <circle class="dot" cx="122" cy="200" r="7"/>
+        <circle class="dot" cx="140" cy="148" r="7"/><circle class="dot" cx="140" cy="252" r="7"/>
+        <circle class="dot" cx="180" cy="116" r="7"/><circle class="dot" cx="180" cy="284" r="7"/>
+        <circle class="dot t" cx="240" cy="100" r="7"/><circle class="dot t" cx="240" cy="300" r="7"/>
+        <text class="tx-b" x="420" y="170">기수 표면의 압력 구멍 여러 개</text>
+        <text class="tx-s" x="420" y="200">돌출부 없음 — 스텔스 · 고받음각 · 결빙에 유리</text>
+        <text class="tx-s" x="420" y="226">압력 분포 모델에 맞춰 α, β, pₜ, pₛ 를 동시에 추정</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="흐름 나란">흐름이 프로브 축과 나란하면(α = 0) 위 · 아래 구멍의 압력이 같습니다. 가운데 구멍이 가장 높은 압력(전압에 가까움)을 받습니다.</li>
+      <li data-label="흐름 기욺">흐름이 아래에서 올라오면 아래 구멍이 바람을 더 정면으로 받아 압력이 오르고, 위 구멍은 내려갑니다. 압력 차 p₃ − p₁ 은 작은 각에서 α 에 거의 비례합니다. 그런데 속도가 2배면 압력 차도 4배 — 동압 q 에도 비례합니다.</li>
+      <li data-label="정규화">그래서 같은 프로브의 다른 압력 차(가운데 − 둘레 평균, 이것도 q 에 비례)로 나눠 <b>q 와 무관한 계수</b> Cα 를 만들고, 풍동에서 구한 교정 곡선으로 α 를 찾습니다. 원뿔형 프로브(전투기 기수 등)도 같은 원리입니다.</li>
+      <li data-label="5공 프로브">구멍을 위 · 아래 · 좌 · 우 · 가운데 다섯 개로 하면 α 와 β 를 함께 재고, 전압 · 정압까지 얻습니다. 비행시험 붐 · 풍동 측정에 많이 쓰는 <b>5공 프로브</b>입니다.</li>
+      <li data-label="FADS">더 나아가 프로브 없이 <b>기수 표면에 구멍만</b> 여러 개 뚫고, 구멍들의 압력 분포를 공력 모델에 맞춰 α · β · 압력을 추정하는 방식이 FADS(Flush Air Data System)입니다. 돌출부가 없어 고받음각 · 극초음속 · 스텔스 기체에 유리하지만, 모델 교정과 계산이 복잡합니다.</li>
+    </ol>
+    <figcaption><b>그림 5.</b> 차압으로 흐름각을 재는 원리. 막대 높이는 각 구멍의 압력(개념).</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>방식</th><th>재는 것</th><th>장점</th><th>약점</th></tr></thead>
+    <tbody>
+      <tr><th>풍향 베인</th><td>α (또는 β) 하나</td><td>단순, 넓은 각 범위, 직관적</td><td>움직이는 부품, 결빙 · 고착 · 새 충돌, 동특성(출렁임)</td></tr>
+      <tr><th>차압 프로브 (원뿔 · 반구)</th><td>α, β (+ 압력)</td><td>움직이는 부품 없음, 빠른 응답</td><td>구멍 막힘 · 결빙, 교정 필요, q 가 작으면 부정확</td></tr>
+      <tr><th>FADS</th><td>α, β, pₜ, pₛ 동시</td><td>돌출 없음, 고받음각 · 고속</td><td>모델 의존, 계산 복잡, 구멍 하나 고장 시 처리 필요</td></tr>
+      <tr><th>관성 · 모델 추정</th><td>α, β 추정</td><td>센서 고장과 독립(다른 원리)</td><td>바람 · 공력 모델 오차, 장기 드리프트</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="corr">
+  <h2 data-short="국부 흐름·각속도 보정">보정 — 국부 흐름과 회전 각속도</h2>
+  <h3>국부 흐름 보정</h3>
+  <p>센서가 재는 것은 <b>센서가 붙은 자리</b>의 흐름각(국부 받음각 α<sub>local</sub>)입니다. 기수 옆면에서는 동체 둘레를 돌아가는 흐름 때문에 흐름이 더 크게 꺾이고, 날개 앞쪽은 날개가 공기를 끌어올리는 <b>업워시</b>(upwash)가 있습니다. 그래서 자유흐름의 진짜 α 와 비례 관계를 비행시험으로 구해 씁니다.</p>
+  <div class="eq c">α<sub>true</sub> = <i>k</i> · α<sub>local</sub> + α<sub>0</sub><span class="lb">k, α<sub>0</sub> 는 마하수 · 플랩 · 착륙장치 형상의 함수</span></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>형상 (교육용 예)</th><th class="num">k</th><th class="num">α<sub>0</sub></th><th>α<sub>local</sub> = 10° 일 때 α<sub>true</sub></th></tr></thead>
+    <tbody>
+      <tr><th>순항 형상, M 0.3</th><td class="num">0.72</td><td class="num">−0.8°</td><td class="num">6.4°</td></tr>
+      <tr><th>순항 형상, M 0.7</th><td class="num">0.76</td><td class="num">−0.5°</td><td class="num">7.1°</td></tr>
+      <tr class="hot"><th>플랩 30°, M 0.2</th><td class="num">0.66</td><td class="num">−2.1°</td><td class="num">4.5°</td></tr>
+    </tbody>
+  </table></div>
+  <p>보정하지 않은 값으로 실속 경고를 하면 수 도의 차이가 납니다. 형상(플랩 위치) 정보가 틀리면 보정도 틀리므로, 보정에 쓰는 입력의 유효성도 함께 감시해야 합니다.</p>
+
+  <h3>회전 각속도 보정</h3>
+  <p>베인은 무게중심(CG)에서 떨어진 기수에 있습니다. 기체가 피치 방향으로 돌면 그 자리는 CG 보다 더 빠르게 위아래로 움직이므로 <b>회전 자체가 흐름각을 만듭니다</b>. 센서 위치가 CG 앞 x 만큼, 피치 각속도 q(기수 들림이 +)일 때 센서 자리의 속도는 V<sub>CG</sub> + ω × r 이고, z 성분이 −q·x 만큼 바뀝니다.</p>
+  <div class="eq c"><span class="row">α<sub>meas</sub> ≈ α − <span class="fr"><span><i>q</i> · <i>x</i></span><span><i>V</i></span></span> &nbsp;⇒&nbsp; α = α<sub>meas</sub> + <span class="fr"><span><i>q</i> · <i>x</i></span><span><i>V</i></span></span></span><span class="row" style="margin-top:6px;font-size:.8em">β<sub>meas</sub> ≈ β + <span class="fr"><span><i>r</i> · <i>x</i> − <i>p</i> · <i>z</i></span><span><i>V</i></span></span><span class="lb">x: CG 앞쪽 거리, z: CG 아래쪽 거리, p · r: 롤 · 요 각속도</span></span></div>
+  <p><b>숫자 한 번.</b> 베인이 CG 앞 x = 8 m, 피치 각속도 q = 10 °/s(0.175 rad/s), V = 100 m/s 이면 q·x/V = 0.175 × 8 / 100 = 0.014 rad = <b>0.8°</b>. 기수를 올리는 동안 기수는 위로 움직이므로 공기가 위에서 오는 것처럼 보여 베인은 α 를 0.8° <b>작게</b> 읽습니다. 착륙 접근 속도(70 m/s)에서 급한 기동을 하면 1° 이상이 됩니다. 부호 약속(x 를 앞쪽 + 로 잴지 뒤쪽 + 로 잴지)에 따라 식의 부호가 바뀌므로 문서마다 확인해야 합니다.</p>
+  <div class="tip"><span class="h">왜 비행제어에서 중요한가</span><p>받음각 되먹임 루프에 이 항이 섞이면 피치 각속도 되먹임이 덧붙은 효과가 생깁니다. 저속일수록(V 가 작을수록) 커지므로, 보정을 빼먹으면 착륙 접근에서 루프 특성이 설계와 달라집니다.</p></div>
+</section>
+
+<section id="inertial">
+  <h2 data-short="관성 기반 추정">관성 정보로 추정하기</h2>
+  <p>공기 센서와 <b>다른 원리</b>로 α 를 구할 수 있으면 센서 고장을 찾거나 대신 쓸 수 있습니다. 두 가지 길이 있습니다.</p>
+  <h3>① 기하학: α = θ − γ</h3>
+  <p>피치각 θ 는 INS 가 정확히 줍니다. 비행경로각 γ 는 수직속도와 대기속도로 구합니다: sin γ = −V<sub>down</sub>/V. 예를 들어 θ = 5°, 상승률 5 m/s, TAS 100 m/s 이면 γ = asin(0.05) = 2.87°, α = 5 − 2.87 = <b>2.13°</b> 입니다. 단, INS 의 수직속도는 땅 기준이므로 <b>상승기류 2 m/s</b> 가 있으면 γ 를 1.15° 잘못 계산하고 그만큼 α 가 틀립니다. 날개가 기울고 옆미끄럼이 있을 때는 일반식 sin γ = cosα cosβ sinθ − (sinβ sinφ + sinα cosβ cosφ) cosθ 를 씁니다(→ <a href="eom.html">운동방정식</a>).</p>
+  <h3>② 동역학: α 의 변화율 적분</h3>
+  <p>세로 운동방정식에서 α 의 변화율은 피치 각속도와 수직 하중배수로 쓸 수 있습니다(작은 β, 추력의 수직 성분 무시).</p>
+  <div class="eq c">α̇ ≈ <i>q</i> − <span class="fr"><span><i>g</i></span><span><i>V</i></span></span> ( <i>n</i><sub>z</sub> − cos θ cos φ )<span class="lb">q: 자이로, n<sub>z</sub>: 가속도계, θ · φ: INS</span></div>
+  <p>이 값을 적분하면 빠른 변화를 잘 따라가지만, 센서 바이어스 · 모델 오차가 쌓여 <b>천천히 떠내려갑니다</b>. 반대로 베인은 평균값은 맞지만 난류에 흔들립니다. 그래서 둘을 섞습니다 — 느린 성분은 베인에서, 빠른 성분은 관성에서 가져오는 <b>상보 필터</b>입니다.</p>
+  <div class="eq c"><span class="fr"><span>d α̂</span><span>d<i>t</i></span></span> = α̇<sub>관성</sub> + ( α<sub>vane</sub> − α̂ ) / τ<span class="lb">τ: 교차 시정수 — 짧으면 베인을 더 믿고, 길면 관성을 더 믿음</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="aa-cf" role="img" aria-label="베인 측정, 관성 적분, 상보 필터 결과 비교"></svg>
+    <div class="ctl">
+      <label>교차 시정수 τ <input type="range" id="aa-tau" min="0.1" max="5" step="0.1" value="1" data-out="#aa-tauo" data-fmt="1" data-unit=" s"><output id="aa-tauo"></output></label>
+      <span class="g">τ 가 너무 짧으면 난류가 그대로, 너무 길면 바이어스 드리프트가 남음</span>
+    </div>
+    <figcaption><b>그림 6.</b> 실제 받음각(회색 점선), 난류에 흔들리는 베인 값(회색 실선), 바이어스로 떠내려가는 관성 적분(청록), 둘을 섞은 상보 필터(주황). 12 초마다 처음부터 다시 그립니다. 더 일반적인 방법은 같은 구조를 칼만필터로 푸는 것입니다(→ <a href="kalman.html">칼만필터</a>).</figcaption>
+  </figure>
+  <p>센서 없이 <b>공력 모델</b>로 추정하는 방법도 있습니다. 하중배수 n<sub>z</sub> 와 동압을 알면 C<sub>L</sub> = n<sub>z</sub>W/(qS) 이고, 양력 곡선을 거꾸로 읽어 α 를 얻습니다. 옆미끄럼각도 마찬가지로 가로 가속도 a<sub>y</sub> 로 추정합니다(β 센서가 없는 기체가 많습니다). 무게 · 형상 · 모델 오차가 그대로 들어오므로 주로 감시용 · 비상용입니다.</p>
+</section>
+
+<section id="redund">
+  <h2 data-short="이중화와 교정">이중화 · 투표, 그리고 비행시험 교정</h2>
+  <p>받음각은 보호 기능에 직접 들어가므로 보통 <b>센서 2 – 3 개</b>를 두고 비교 · 투표합니다(→ <a href="redundancy.html">이중화 · 고장관리</a>). 일반적인 교훈은 다음과 같습니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">교훈 1</span><h4>센서 하나만 믿는 기능은 위험</h4><p>센서 하나의 값으로 자동 기수 내림 같은 강한 동작을 하면, 그 센서 하나의 고장이 곧 기능 고장입니다. 두 개 이상을 비교하고, 불일치하면 기능을 멈추고 알려야 합니다.</p></div>
+    <div class="card hl"><span class="no">교훈 2</span><h4>같이 얼면 같이 틀린다</h4><p>결빙 조건에서 여러 베인이 <b>비슷한 각도에 함께 고착</b>되면 중간값 투표가 틀린 값 두 개를 고릅니다. 다수결은 독립 고장에만 강합니다.</p></div>
+    <div class="card t"><span class="no">대책</span><h4>다른 원리와 비교</h4><p>관성 추정값(α = θ − γ, 상보 필터), 하중배수 · 속도로 본 C<sub>L</sub> 합리성, 베인 값의 변화가 너무 없는지(고착 검사)를 함께 봅니다.</p></div>
+    <div class="card t"><span class="no">대책</span><h4>유효 범위 관리</h4><p>지상 · 저속(동압이 작아 베인이 정렬 안 함)에서는 무효 처리, 히터 상태 감시, 비교 문턱은 기동 · 난류를 고려해 설정합니다.</p></div>
+  </div>
+  <h3>비행시험으로 교정</h3>
+  <p>보정식의 k, α<sub>0</sub> 와 위치오차표는 결국 비행시험으로 확정합니다. 시험기는 기수 앞에 긴 <b>붐</b>(nose boom)을 달고 그 끝에 α · β 베인과 피토 · 정압 프로브를 둡니다. 기체에서 멀리 떨어져 있어 국부 흐름 영향이 작으므로 기준값으로 씁니다. 붐도 휘고 진동하므로 붐 자체의 보정(굽힘, 업워시 잔여분, 각속도 보정)을 한 뒤, 정상 운용 센서의 값과 비교해 보정표를 만듭니다. 관성 기반 α(θ − γ)를 무풍 · 안정 대기에서 함께 비교하는 방법도 씁니다(→ <a href="flight-test.html">지상 · 비행시험</a>).</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>받음각과 피치각은 무엇이 다른가요?</summary><div><p>피치각은 기수가 <b>수평선</b>에 대해 든 각, 받음각은 기수가 <b>상대풍</b>에 대해 든 각입니다. 수평 비행이면 거의 같지만, 상승 중에는 피치각이 크고 받음각은 작을 수 있고, 강하 중 기수를 들고 있으면 피치각은 작은데 받음각이 클 수 있습니다(그림 2). 날개의 상태를 결정하는 것은 받음각입니다.</p></div></details>
+  <details><summary>지상에 서 있을 때 받음각 센서는 무엇을 가리키나요?</summary><div><p>바람이 약하면 베인은 공력 복원력이 거의 없어 아무 각도에나 머물고, 바람이 불면 그 바람의 방향을 가리킵니다. 의미 없는 값이므로 지상 · 저속(동압 문턱 이하)에서는 무효로 처리하고, 이륙 활주 중 동압이 충분해진 뒤 유효로 바꿉니다. 이 전환 논리 자체가 시험 대상입니다.</p></div></details>
+  <details><summary>베인 하나가 고착되면 비행제어는 어떻게 아나요?</summary><div><p>세 개를 비교하면 하나만 다른 값을 낼 때 그것을 배제할 수 있습니다. 고착은 값이 "그럴듯하게" 멈춰 있는 것이라 범위 검사로는 안 잡히므로, 다른 센서와의 차이, 기동 중 변화량이 0 인지, 관성 추정값과의 차이를 함께 봅니다. 두 개가 같이 고착되는 경우를 위해 관성 추정 같은 <b>다른 원리</b>의 비교가 필요합니다.</p></div></details>
+  <details><summary>옆미끄럼각 센서가 없는 기체는 β 를 어떻게 쓰나요?</summary><div><p>많은 기체가 β 센서 없이 가로 가속도 a<sub>y</sub> 와 요 각속도 r 을 씁니다. 옆미끄럼이 생기면 동체 옆면에 공기력이 생겨 a<sub>y</sub> 로 나타나기 때문입니다. 공력 모델로 a<sub>y</sub> 에서 β 를 추정하거나, 제어법칙이 아예 a<sub>y</sub> 를 0 으로 만들도록(협조 선회) 설계하기도 합니다.</p></div></details>
+  <details><summary>받음각은 얼마나 정확해야 하나요?</summary><div><p>용도마다 다르지만, 실속 경고 · 보호에 쓰려면 보정 후 오차가 대략 1° 미만이어야 의미가 있습니다(실속까지의 여유가 수 도이므로). 센서 자체의 분해능보다 국부 흐름 보정, 각속도 보정, 형상 변화에 따른 보정의 정확도가 더 큰 오차 요인입니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D2R = Math.PI / 180;
+  var PLANE = 'M-120 -6 L60 -10 Q110 -8 128 0 Q110 8 60 10 L-120 8 Z';
+  var FIN = 'M-118 -6 L-142 -54 L-114 -54 L-82 -9 Z';
+  var WING = 'M-34 3 L40 3 L46 9 L-38 9 Z';
+
+  /* ---- 그림 2 : θ, γ, α 와 u, w ---- */
+  (function(){
+    var svg = document.getElementById('aa-vec');
+    var th = document.getElementById('aa-th'), ga = document.getElementById('aa-ga'), vv = document.getElementById('aa-v');
+    var CX = 310, CY = 230, L = 250;
+    var clip = E('clipPath', {id: 'aa-vec-clip'}, svg); E('rect', {x: 10, y: 10, width: 630, height: 420}, clip);
+    var pg = E('g', {'clip-path': 'url(#aa-vec-clip)'}, svg);
+    var parts = [];
+    for(var i = 0; i < 60; i++){ parts.push({x: 10 + Math.random() * 630, y: 10 + Math.random() * 420, el: E('circle', {r: 2.5, 'class': 'dot k', style: 'opacity:.25'}, pg)}); }
+    E('path', {d: 'M20 ' + CY + ' H630', 'class': 'ln s'}, svg);
+    T(svg, 24, CY - 8, '수평선', 'tx-s');
+    var plane = E('g', {}, svg);
+    E('path', {d: PLANE, 'class': 'bx'}, plane); E('path', {d: FIN, 'class': 'bx'}, plane); E('path', {d: WING, 'class': 'bx f'}, plane);
+    var xax = E('path', {'class': 'ln g d'}, svg);
+    var vU = E('path', {'class': 'ln w ar'}, svg), vW = E('path', {'class': 'ln t w ar'}, svg), vV = E('path', {'class': 'ln o w ar'}, svg);
+    var arcA = E('path', {'class': 'ln o'}, svg), arcT = E('path', {'class': 'ln'}, svg), arcG = E('path', {'class': 'ln t'}, svg);
+    var lU = T(svg, 0, 0, 'u', 'tx-b'), lW = T(svg, 0, 0, 'w', 'tx-b tx-t'), lV = T(svg, 0, 0, 'V', 'tx-b tx-o'), lA = T(svg, 0, 0, 'α', 'tx-m tx-o');
+    E('circle', {cx: CX, cy: CY, r: 5, 'class': 'dot k'}, svg);
+    /* 오른쪽 수치 */
+    var PX = 680;
+    E('rect', {x: PX - 16, y: 60, width: 330, height: 368, 'class': 'bx'}, svg);
+    var r = [];
+    for(var k = 0; k < 9; k++) r.push(T(svg, PX, 96 + k * 36, '', k === 4 ? 'tx-l tx-o' : 'tx-b'));
+    var warn = T(svg, PX, 414, '', 'tx-b tx-o');
+    function arc(r0, a1, a2){         /* 화면 각(라디안, 반시계 +) */
+      var x1 = CX + r0 * Math.cos(a1), y1 = CY - r0 * Math.sin(a1), x2 = CX + r0 * Math.cos(a2), y2 = CY - r0 * Math.sin(a2);
+      return 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' A' + r0 + ' ' + r0 + ' 0 0 ' + (a2 > a1 ? 0 : 1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1);
+    }
+    var cur = {};
+    function up(){
+      var t = +th.value * D2R, g = +ga.value * D2R, V = +vv.value, a = t - g;
+      cur.g = g; cur.V = V;
+      plane.setAttribute('transform', 'translate(' + CX + ' ' + CY + ') rotate(' + (-t / D2R) + ')');
+      var xd = [Math.cos(t), -Math.sin(t)], zd = [Math.sin(t), Math.cos(t)];
+      xax.setAttribute('d', 'M' + (CX - 280 * xd[0]) + ' ' + (CY - 280 * xd[1]) + ' L' + (CX + 320 * xd[0]) + ' ' + (CY + 320 * xd[1]));
+      var ue = [CX + L * Math.cos(a) * xd[0], CY + L * Math.cos(a) * xd[1]];
+      var ve = [ue[0] + L * Math.sin(a) * zd[0], ue[1] + L * Math.sin(a) * zd[1]];
+      vU.setAttribute('d', 'M' + CX + ' ' + CY + ' L' + ue[0].toFixed(1) + ' ' + ue[1].toFixed(1));
+      vW.setAttribute('d', Math.abs(a) > 0.01 ? 'M' + ue[0].toFixed(1) + ' ' + ue[1].toFixed(1) + ' L' + ve[0].toFixed(1) + ' ' + ve[1].toFixed(1) : '');
+      vV.setAttribute('d', 'M' + CX + ' ' + CY + ' L' + ve[0].toFixed(1) + ' ' + ve[1].toFixed(1));
+      arcA.setAttribute('d', arc(150, g, t)); arcT.setAttribute('d', ''); arcG.setAttribute('d', '');
+      var am = (g + t) / 2;
+      lA.setAttribute('x', CX + 170 * Math.cos(am)); lA.setAttribute('y', CY - 170 * Math.sin(am) + 7);
+      lU.setAttribute('x', CX + 0.55 * (ue[0] - CX) - 22 * zd[0] - 6); lU.setAttribute('y', CY + 0.55 * (ue[1] - CY) - 22 * zd[1] + 6);
+      lW.setAttribute('x', (ue[0] + ve[0]) / 2 + 14 * xd[0] + 6); lW.setAttribute('y', (ue[1] + ve[1]) / 2 + 14 * xd[1] + 6);
+      lV.setAttribute('x', ve[0] + 12); lV.setAttribute('y', ve[1] + 22);
+      var u = V * Math.cos(a), w = V * Math.sin(a);
+      r[0].textContent = '피치각 θ = ' + (+th.value).toFixed(1) + '°';
+      r[1].textContent = '비행경로각 γ = ' + (+ga.value).toFixed(1) + '°';
+      r[2].textContent = 'u = V cos α = ' + u.toFixed(1) + ' m/s';
+      r[3].textContent = 'w = V sin α = ' + w.toFixed(1) + ' m/s';
+      r[4].textContent = 'α = atan(w/u) = ' + (Math.atan2(w, u) / D2R).toFixed(1) + '°';
+      r[5].textContent = '확인: θ − γ = ' + (a / D2R).toFixed(1) + '°';
+      var cl = Math.max(-0.4, Math.min(1.5, 0.1 * (a / D2R + 2)));
+      r[6].innerHTML = '양력계수 C<tspan baseline-shift="sub" font-size="70%">L</tspan> ≈ ' + (a / D2R > 15 ? '실속 — 급감' : cl.toFixed(2));
+      r[7].textContent = '동압 q = ' + (0.5 * 1.225 * V * V / 1000).toFixed(1) + ' kPa (해면)';
+      r[8].textContent = '';
+      warn.textContent = a / D2R > 15 ? '실속 영역 (α > 15°)' : a / D2R > 12 ? '실속 경고 영역' : a / D2R < -4 ? '음의 받음각 — 음의 양력' : '';
+    }
+    [th, ga, vv].forEach(function(e){ e.addEventListener('input', up); }); up();
+    DP.anim(svg, function(t, dt){
+      var s = 40 + cur.V * 0.9, dx = -Math.cos(cur.g) * s * dt, dy = Math.sin(cur.g) * s * dt;
+      parts.forEach(function(p){
+        p.x += dx; p.y += dy;
+        if(p.x < 10) p.x += 630; if(p.x > 640) p.x -= 630; if(p.y < 10) p.y += 420; if(p.y > 430) p.y -= 420;
+        p.el.setAttribute('cx', p.x.toFixed(1)); p.el.setAttribute('cy', p.y.toFixed(1));
+      });
+    });
+  })();
+
+  /* ---- 그림 3 : 양력 곡선 ---- */
+  (function(){
+    var svg = document.getElementById('aa-cl');
+    var X0 = 110, X1 = 940, Y0 = 300, Y1 = 40, AL = -6, AH = 24, CL0 = -0.6, CLH = 1.8;
+    function X(a){ return X0 + (a - AL) / (AH - AL) * (X1 - X0); }
+    function Y(c){ return Y0 - (c - CL0) / (CLH - CL0) * (Y0 - Y1); }
+    function cl(a){ var lin = 0.1 * (a + 2); if(a <= 12) return lin; if(a <= 15) return lin - 0.03 * Math.pow(a - 12, 2) / 1; return 1.43 - 0.08 * (a - 15) + 0.003 * Math.pow(a - 15, 2) - 0.28 * (1 - Math.exp(-(a - 15) / 1.2)); }
+    E('rect', {x: X(12), y: Y1, width: X(15) - X(12), height: Y0 - Y1, 'class': 'area-o'}, svg);
+    E('rect', {x: X(15), y: Y1, width: X1 - X(15), height: Y0 - Y1, style: 'fill:rgba(17,17,17,.06)'}, svg);
+    for(var a = -5; a <= 20; a += 5){ E('path', {d: 'M' + X(a) + ' ' + Y0 + ' v8', 'class': 'axis'}, svg); T(svg, X(a), Y0 + 28, a + '°', 'tx-s mid'); }
+    [0, 0.5, 1, 1.5].forEach(function(c){ E('path', {d: 'M' + X0 + ' ' + Y(c) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(c) + 5, String(c), 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X(AL) + ' ' + Y(0) + ' H' + X1, 'class': 'ln s'}, svg);
+    var d = '', dl = '';
+    for(var i = 0; i <= 300; i++){ var aa = AL + (AH - AL) * i / 300; d += (i ? 'L' : 'M') + X(aa).toFixed(1) + ' ' + Y(cl(aa)).toFixed(1); }
+    dl = 'M' + X(-6) + ' ' + Y(-0.4) + ' L' + X(17) + ' ' + Y(1.9 > 1.5 ? 1.5 : 1.5);
+    E('path', {d: 'M' + X(-6) + ' ' + Y(-0.4) + ' L' + X(16) + ' ' + Y(1.8), 'class': 'pl g'}, svg);
+    E('path', {d: d, 'class': 'pl o'}, svg);
+    T(svg, X0 - 10, 26, '', 'tx-s end').innerHTML = 'C<tspan baseline-shift="sub" font-size="70%">L</tspan>';
+    T(svg, X1, Y0 + 52, '받음각 α', 'tx-s end');
+    T(svg, X(-1.6), Y(0.18) + 4, 'α₀ ≈ −2°', 'tx-s end');
+    E('circle', {cx: X(-2), cy: Y(0), r: 5, 'class': 'dot k'}, svg);
+    T(svg, X(3.5), Y(0.12), '', 'tx-b').innerHTML = '직선 구간: C<tspan baseline-shift="sub" font-size="70%">L</tspan> = C<tspan baseline-shift="sub" font-size="70%">Lα</tspan> (α − α₀)';
+    T(svg, X(10.5), Y(1.62), '점선: 직선 연장', 'tx-s end');
+    T(svg, X(12) + 6, Y1 + 20, '경고', 'tx-b tx-o');
+    T(svg, X(15) + 10, Y(0.4), '실속 — 흐름 박리', 'tx-b');
+    T(svg, X(15) + 10, Y(0.4) + 22, '양력 급감 · 조종성 저하', 'tx-s');
+    E('circle', {cx: X(15), cy: Y(cl(15)), r: 6, 'class': 'dot'}, svg);
+    T(svg, X(15) + 12, Y(1.62), '', 'tx-s').innerHTML = 'C<tspan baseline-shift="sub" font-size="70%">Lmax</tspan> — 임계 받음각';
+  })();
+
+  /* ---- 그림 4 : 베인 ---- */
+  (function(){
+    var svg = document.getElementById('aa-vane'), ain = document.getElementById('aa-va'), gst = document.getElementById('aa-gust');
+    var PX = 330, PY = 210;
+    var clip = E('clipPath', {id: 'aa-vane-clip'}, svg); E('rect', {x: 10, y: 20, width: 560, height: 380}, clip);
+    /* 기수 옆면 */
+    E('path', {d: 'M40 260 C40 140 140 92 300 86 L570 84 L570 390 L300 390 C140 386 40 360 40 260 Z', 'class': 'bx', style: 'fill:#ECE8DC'}, svg);
+    E('path', {d: 'M150 130 l60 -18 h56 v40 h-116 z', 'class': 'bx soft'}, svg);
+    T(svg, 170, 372, '기수 (옆모습)', 'tx-s');
+    var pg = E('g', {'clip-path': 'url(#aa-vane-clip)'}, svg), parts = [];
+    for(var i = 0; i < 70; i++) parts.push({x: Math.random() * 600, y: 20 + Math.random() * 380, el: E('circle', {r: 2.6, 'class': 'dot k', style: 'opacity:.35'}, pg)});
+    E('path', {d: 'M70 ' + PY + ' H' + (PX + 220), 'class': 'ln g d'}, svg);
+    T(svg, 74, PY - 10, '기체 x 축', 'tx-s');
+    E('circle', {cx: PX, cy: PY, r: 34, 'class': 'bx'}, svg);
+    var vane = E('g', {}, svg);
+    E('path', {d: 'M0 -5 L40 -5 L150 -34 L176 -34 L176 34 L150 34 L40 5 L0 5 Z', 'class': 'bx f'}, vane);
+    E('circle', {cx: 0, cy: 0, r: 10, 'class': 'bx'}, vane);
+    var arcV = E('path', {'class': 'ln o'}, svg);
+    T(svg, 60, 46, '흐름 →', 'tx-b');
+    /* 오른쪽 위 : 시간 기록 */
+    var GX = 620, GW = 350, GY = 190, GS = 4;
+    E('path', {d: 'M' + GX + ' 66 V' + (GY + 14) + ' M' + GX + ' ' + GY + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    [0, 10, 20].forEach(function(v){ T(svg, GX - 8, GY - v * GS + 5, v + '°', 'tx-s end'); E('path', {d: 'M' + GX + ' ' + (GY - v * GS) + ' H' + (GX + GW), 'class': 'grid'}, svg); });
+    T(svg, GX + 6, 60, '각도 기록 (최근 5 초)', 'tx-s');
+    var pF = E('path', {'class': 'pl g'}, svg), pV = E('path', {'class': 'pl o'}, svg);
+    /* 오른쪽 아래 : 레졸버 */
+    var RX = 620, RY = 256;
+    T(svg, RX, RY, '레졸버 출력', 'tx-b');
+    T(svg, RX, RY + 36, 'sin', 'tx-s'); T(svg, RX, RY + 76, 'cos', 'tx-s');
+    var BX = RX + 50, BW = 250;
+    E('rect', {x: BX, y: RY + 20, width: BW, height: 22, 'class': 'bx soft'}, svg);
+    E('rect', {x: BX, y: RY + 60, width: BW, height: 22, 'class': 'bx soft'}, svg);
+    E('path', {d: 'M' + (BX + BW / 2) + ' ' + (RY + 14) + ' V' + (RY + 88), 'class': 'ln g'}, svg);
+    var bS = E('rect', {y: RY + 20, height: 22, 'class': 'bx ft'}, svg), bC = E('rect', {y: RY + 60, height: 22, 'class': 'bx f'}, svg);
+    var tS = T(svg, BX + BW + 8, RY + 37, '', 'tx-s'), tC = T(svg, BX + BW + 8, RY + 77, '', 'tx-s');
+    var tA = T(svg, RX, RY + 126, '', 'tx-l tx-o');
+    var th = 8 * Math.PI / 180, om = 0, hist = [], flow = 8;
+    function bar(el, v){ var w = Math.abs(v) * BW / 2; el.setAttribute('x', v >= 0 ? BX + BW / 2 : BX + BW / 2 - w); el.setAttribute('width', w); }
+    DP.anim(svg, function(t, dt){
+      if(t === 0){ hist = []; th = +ain.value * D2R; om = 0; }
+      var g = gst.checked ? 2.0 * Math.sin(2 * Math.PI * 0.7 * t) + 1.2 * Math.sin(2 * Math.PI * 1.9 * t + 1) + 0.6 * Math.sin(2 * Math.PI * 3.3 * t + 2) : 0;
+      flow = +ain.value + g;
+      var fa = flow * D2R, wn = 2 * Math.PI * 1.4, z = 0.3, n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+      for(var k = 0; k < n; k++){ var acc = wn * wn * (fa - th) - 2 * z * wn * om; om += acc * h; th += om * h; }
+      vane.setAttribute('transform', 'translate(' + PX + ' ' + PY + ') rotate(' + (-th / D2R) + ')');
+      var x2 = PX + 120 * Math.cos(th), y2 = PY - 120 * Math.sin(th);
+      arcV.setAttribute('d', Math.abs(th) > 0.01 ? 'M' + (PX + 120) + ' ' + PY + ' A120 120 0 0 ' + (th > 0 ? 0 : 1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1) : '');
+      var s = 50 + 160, vx = Math.cos(fa) * s * dt, vy = -Math.sin(fa) * s * dt;
+      parts.forEach(function(p){ p.x += vx; p.y += vy; if(p.x > 580) p.x -= 580; if(p.y < 20) p.y += 380; if(p.y > 400) p.y -= 380;
+        p.el.setAttribute('cx', p.x.toFixed(1)); p.el.setAttribute('cy', p.y.toFixed(1)); });
+      hist.push([t, flow, th / D2R]); while(hist.length && t - hist[0][0] > 5) hist.shift();
+      var a = '', b = '';
+      hist.forEach(function(q, i){ var x = GX + GW - (t - q[0]) / 5 * GW;
+        a += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (GY - Math.max(-5, Math.min(30, q[1])) * GS).toFixed(1);
+        b += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (GY - Math.max(-5, Math.min(30, q[2])) * GS).toFixed(1); });
+      pF.setAttribute('d', a); pV.setAttribute('d', b);
+      var sv = Math.sin(th), cv = Math.cos(th);
+      bar(bS, sv); bar(bC, cv);
+      tS.textContent = sv.toFixed(3); tC.textContent = cv.toFixed(3);
+      tA.textContent = 'atan2(sin, cos) = ' + (Math.atan2(sv, cv) / D2R).toFixed(1) + '°';
+    });
+  })();
+
+  /* ---- 그림 5 : 단계 그림 초기화 ---- */
+  (function(){ var f = document.getElementById('aa-pf'); f._setStep(1); })();
+
+  /* ---- 그림 6 : 상보 필터 ---- */
+  (function(){
+    var svg = document.getElementById('aa-cf'), tin = document.getElementById('aa-tau');
+    var X0 = 80, X1 = 960, Y0 = 340, SC = 22, TW = 12, AMIN = -2;
+    function X(t){ return X0 + t / TW * (X1 - X0); }
+    function Y(a){ return Y0 - (Math.max(AMIN, Math.min(13, a)) - AMIN) * SC; }
+    E('path', {d: 'M' + X0 + ' ' + Y(13) + ' V' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    [0, 4, 8, 12].forEach(function(v){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(v) + 5, v + '°', 'tx-s end'); });
+    for(var s = 0; s <= TW; s += 2) T(svg, X(s), Y0 + 26, s + ' s', 'tx-s mid');
+    var pT = E('path', {'class': 'pl g'}, svg), pV = E('path', {'class': 'pl', style: 'stroke:var(--grey);stroke-width:1.4'}, svg);
+    var pI = E('path', {'class': 'pl t'}, svg), pC = E('path', {'class': 'pl o', style: 'stroke-width:3.2'}, svg);
+    var LG = [[X0 + 20, '실제 α', 'pl g'], [X0 + 170, '베인 (난류)', ''], [X0 + 340, '관성 적분 (바이어스)', 'pl t'], [X0 + 580, '상보 필터', 'pl o']];
+    LG.forEach(function(l){ E('path', {d: 'M' + l[0] + ' 24 h34', 'class': l[2] || 'pl', style: l[2] ? '' : 'stroke:var(--grey);stroke-width:1.4'}, svg); T(svg, l[0] + 42, 30, l[1], 'tx-s'); });
+    var errT = T(svg, X1, 62, '', 'tx-b tx-o end');
+    function aTrue(t){ return 4 + (t > 3 ? 4 * (1 - Math.exp(-(t - 3) / 0.6)) : 0) - (t > 8 ? 3 * (1 - Math.exp(-(t - 8) / 0.8)) : 0) + 0.6 * Math.sin(0.9 * t); }
+    var pts = [], last = -1, ai = 0, ac = 0, se = 0, ne = 0;
+    DP.anim(svg, function(t, dt){
+      var tc = t % TW;
+      if(tc < last || t === 0){ pts = []; ai = aTrue(0); ac = aTrue(0); se = 0; ne = 0; }
+      last = tc;
+      if(dt > 0){
+        var n = Math.ceil(dt / 0.005), h = dt / n;
+        for(var k = 0; k < n; k++){
+          var tt = tc - dt + (k + 1) * h, at = aTrue(tt), rate = (aTrue(tt + 1e-3) - aTrue(tt - 1e-3)) / 2e-3 + 0.45;
+          var vane = at + 0.9 * Math.sin(2 * Math.PI * 1.7 * tt) + 0.6 * Math.sin(2 * Math.PI * 3.1 * tt + 1) + 0.5 * Math.sin(2 * Math.PI * 0.9 * tt + 2);
+          ai += rate * h;
+          ac += h * (rate + (vane - ac) / (+tin.value));
+        }
+        pts.push([tc, aTrue(tc), vane, ai, ac]);
+        se += Math.pow(ac - aTrue(tc), 2); ne++;
+      }
+      var d = ['', '', '', ''];
+      pts.forEach(function(p, i){ var x = X(p[0]).toFixed(1); for(var j = 0; j < 4; j++) d[j] += (i ? 'L' : 'M') + x + ' ' + Y(p[j + 1]).toFixed(1); });
+      pT.setAttribute('d', d[0]); pV.setAttribute('d', d[1]); pI.setAttribute('d', d[2]); pC.setAttribute('d', d[3]);
+      errT.textContent = ne ? '상보 필터 RMS 오차 ' + Math.sqrt(se / ne).toFixed(2) + '°' : '';
+    });
+    tin.addEventListener('input', function(){ se = 0; ne = 0; });
+  })();
+})();
+</script>
+</body>
+</html>

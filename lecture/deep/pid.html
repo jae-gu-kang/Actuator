@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>PID 제어 심화 — 비행제어 개론 심화</title>
+<meta name="description" content="PID 항별 효과, 정상상태 오차, 미분 필터 · 미분 킥, 적분 와인드업, 이산 구현, 비행제어에서의 쓰임과 튜닝">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+<style>
+  .code{font-family:ui-monospace,Menlo,monospace;font-size:15px;line-height:1.65;background:#fff8;border:1.5px solid var(--soft);padding:14px 18px;margin:14px 0 20px;overflow-x:auto;white-space:pre}
+  .code .c{color:var(--grey)}
+  .ctl .btn{font-size:14px;padding:3px 14px}
+  .ctl .rd{display:inline-flex;gap:6px;align-items:baseline;font-size:15px;color:var(--grey)}
+  .ctl .rd b{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:800;min-width:4.2em}
+</style>
+</head>
+<body data-topic="pid" data-rel="sas-cas,frequency,gain-sched,actuator-control,realtime">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>PID 제어 심화</h1>
+  <p class="lead">PID 는 오차를 보고 명령을 만드는 가장 기본적인 피드백 제어기입니다. 식은 한 줄이지만, 실제로 비행제어컴퓨터(FLCC)에 넣으려면 <b>미분 필터, 측정값 미분, 포화와 안티와인드업, 이산화</b>까지 챙겨야 합니다. 이 페이지는 세 항이 각각 무엇에 반응하는지부터 시작해, 직접 게인을 바꿔 보는 실험, 구현할 때 생기는 문제와 해결책, 비행제어에서의 쓰임과 튜닝 순서까지 차례로 쌓아 올립니다.</p>
+</header>
+
+<section id="idea">
+  <h2 data-short="오차와 세 항">오차를 보고 명령을 만든다 — 세 항의 직관</h2>
+  <p>장표 P23 에서 본 폐루프는 목표 <span class="m">r</span> 과 실제 출력 <span class="m">y</span> 의 차이, 즉 <b>오차</b>를 계속 계산합니다.</p>
+  <div class="eq c"><i>e</i>(<i>t</i>) = <i>r</i>(<i>t</i>) − <i>y</i>(<i>t</i>)<span class="lb">오차 = 목표 − 측정한 출력</span></div>
+  <p>제어기가 할 일은 이 오차를 보고 작동기 명령 <span class="m">u</span> 를 정하는 것입니다. PID 는 오차를 <b>세 가지 방식으로 읽어서</b> 더합니다. 운전에 비유하면 이렇습니다.</p>
+  <div class="grid3">
+    <div class="card hl"><span class="no">P · 비례</span><h4>지금의 오차</h4><p>차선에서 많이 벗어나 있으면 핸들을 많이 꺾습니다. 오차가 크면 크게, 작으면 작게 — <b>현재</b>만 봅니다.</p></div>
+    <div class="card t"><span class="no">I · 적분</span><h4>쌓인 과거 오차</h4><p>바람 때문에 계속 한쪽으로 밀리면, 조금씩 핸들을 더 틀어 둔 채로 갑니다. 오차가 <b>오래 남아 있을수록</b> 명령이 커집니다.</p></div>
+    <div class="card"><span class="no">D · 미분</span><h4>오차의 변화 추세</h4><p>차선 중앙으로 빠르게 돌아오는 중이면 미리 핸들을 풀어 줍니다. 오차가 <b>어느 쪽으로 얼마나 빨리</b> 변하는지 보고 앞질러 대응합니다.</p></div>
+  </div>
+  <p>아래 그림은 같은 오차 곡선 하나를 세 항이 어떻게 다르게 읽는지 보여 줍니다. 커서가 지나가면서 P 는 그 순간의 높이, I 는 지금까지 칠해진 넓이(아래쪽은 빼기), D 는 접선의 기울기를 읽습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="pid-int" role="img" aria-label="오차 곡선과 P, I, D 가 읽는 값의 움직임"></svg>
+    <figcaption><b>그림 1.</b> 감쇠 진동하는 오차 e(t). 주황 넓이가 적분(I), 청록 직선이 접선 기울기(D), 검은 점의 높이가 현재 오차(P). 오른쪽 막대는 세 값의 크기. 오차가 0 을 지나는 순간에도 I 는 0 이 아니고, D 는 가장 크다는 점을 보세요.</figcaption>
+  </figure>
+  <p>그림에서 두 가지를 읽을 수 있습니다. 첫째, <b>오차가 0 이 되는 순간에도 I 는 0 이 아닙니다</b> — 그동안 쌓인 만큼을 기억하고 있습니다. 이 성질 덕분에 I 는 "오차가 0 인데도 명령을 유지해야 하는" 상황을 해결합니다(4절). 둘째, <b>D 는 오차가 0 을 지날 때 가장 큽니다</b> — 목표를 향해 가장 빠르게 달려드는 순간이므로, 미리 브레이크를 거는 역할을 합니다. 이것이 D 가 출렁임을 줄이는 원리입니다.</p>
+  <div class="key">P 는 <em>현재</em>, I 는 <em>과거</em>, D 는 <em>가까운 미래(추세)</em>를 봅니다. 세 항은 같은 오차를 서로 다른 시간 관점에서 읽는 것입니다.</div>
+</section>
+
+<section id="form">
+  <h2 data-short="식과 형식">식과 전달함수 — 병렬형 · 표준형 · 직렬형</h2>
+  <p>세 항을 더한 것이 장표 P24 의 식입니다.</p>
+  <div class="eq c"><i>u</i>(<i>t</i>) = <i>K</i><sub>p</sub> <i>e</i>(<i>t</i>) + <i>K</i><sub>i</sub> ∫<sub>0</sub><sup><i>t</i></sup> <i>e</i>(τ) dτ + <i>K</i><sub>d</sub> <span class="fr"><span>d<i>e</i></span><span>d<i>t</i></span></span></div>
+  <p>라플라스 변환으로 쓰면 적분은 <span class="m">1/s</span>, 미분은 <span class="m">s</span> 가 되므로 제어기의 전달함수는 다음과 같습니다 (전달함수가 처음이면 <a href="frequency.html">주파수영역 해석</a>의 앞부분을 참고하세요).</p>
+  <div class="eq c"><i>C</i>(<i>s</i>) = <span class="fr"><span><i>U</i>(<i>s</i>)</span><span><i>E</i>(<i>s</i>)</span></span> = <i>K</i><sub>p</sub> + <span class="fr"><span><i>K</i><sub>i</sub></span><span><i>s</i></span></span> + <i>K</i><sub>d</sub> <i>s</i></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 270" id="pid-blk" data-smil role="img" aria-label="병렬형 PID 블록도">
+      <text class="tx-m" x="40" y="146">e</text>
+      <path id="pid-blk-in" class="ln" d="M62 140 H170"/>
+      <path class="ln" d="M170 60 V220"/>
+      <path class="ln ar" d="M170 60 H300"/><path class="ln ar" d="M170 140 H300"/><path class="ln ar" d="M170 220 H300"/>
+      <rect class="bx o" x="300" y="34" width="190" height="52"/><text class="tx-m mid" x="395" y="67">K<tspan baseline-shift="sub" style="font-size:14px">p</tspan></text>
+      <rect class="bx t" x="300" y="114" width="190" height="52"/><text class="tx-m mid" x="395" y="147">K<tspan baseline-shift="sub" style="font-size:14px">i</tspan> / s</text>
+      <rect class="bx" x="300" y="194" width="190" height="52"/><text class="tx-m mid" x="395" y="227">K<tspan baseline-shift="sub" style="font-size:14px">d</tspan> s / (τs + 1)</text>
+      <path class="ln o ar" d="M490 60 H620 V112"/><path class="ln t ar" d="M490 140 H596"/><path class="ln ar" d="M490 220 H620 V168"/>
+      <circle class="bx" cx="620" cy="140" r="24"/><text class="tx-l mid" x="620" y="148">Σ</text>
+      <path class="ln ar" d="M644 140 H780"/>
+      <rect class="bx" x="780" y="112" width="120" height="56"/><text class="tx-b mid" x="840" y="146">포화</text>
+      <path class="ln ar" d="M900 140 H970"/><text class="tx-m" x="950" y="126">u</text>
+      <text class="tx-s tx-o" x="510" y="50">u_P</text><text class="tx-s tx-t" x="510" y="130">u_I</text><text class="tx-s" x="510" y="210">u_D</text>
+      <text class="tx-s mid" x="840" y="196">작동기 한계</text>
+      <circle r="7" class="dot"><animateMotion dur="2.4s" repeatCount="indefinite" path="M62 140 H170 V60 H490 H620 V140 H900 H970"/></circle>
+      <circle r="7" class="dot t"><animateMotion dur="2.4s" begin="0.8s" repeatCount="indefinite" path="M62 140 H596 H644 H900 H970"/></circle>
+      <circle r="7" class="dot k"><animateMotion dur="2.4s" begin="1.6s" repeatCount="indefinite" path="M62 140 H170 V220 H490 H620 V140 H900 H970"/></circle>
+    </svg>
+    <figcaption><b>그림 2.</b> 병렬형 PID. 세 갈래가 같은 오차를 받아 더해진다. 실제 구현에서는 미분 항에 필터(τ)가 붙고, 합친 명령은 작동기 한계에서 잘린다(포화) — 이 두 가지가 5절과 6절의 주제입니다.</figcaption>
+  </figure>
+  <h3>같은 PID, 세 가지 표기</h3>
+  <p>문헌과 도구마다 PID 를 쓰는 방식이 다릅니다. 게인 값을 주고받을 때 <b>어느 형식인지 반드시 확인</b>해야 합니다. 같은 숫자라도 형식이 다르면 전혀 다른 제어기가 됩니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>형식</th><th>전달함수</th><th>특징</th></tr></thead>
+    <tbody>
+      <tr><th>병렬형 (parallel)</th><td><span class="m">K<sub>p</sub> + K<sub>i</sub>/s + K<sub>d</sub>s</span></td><td>세 게인이 서로 독립. 한 항만 끄기 쉬워 해석 · 교육용과 비행제어 블록선도에서 흔함</td></tr>
+      <tr class="hot"><th>표준형 (ISA, 비간섭형)</th><td><span class="m">K<sub>p</sub>(1 + 1/(T<sub>i</sub>s) + T<sub>d</sub>s)</span></td><td>적분시간 T<sub>i</sub>, 미분시간 T<sub>d</sub> [초]. K<sub>p</sub> 를 바꾸면 세 항이 함께 바뀜. 공정제어 · 지글러-니콜스 표가 이 형식</td></tr>
+      <tr><th>직렬형 (series, 간섭형)</th><td><span class="m">K<sub>c</sub>(1 + 1/(T<sub>i</sub>′s))(1 + T<sub>d</sub>′s)</span></td><td>PI 와 PD 를 곱한 꼴. 영점이 실수 두 개로 나뉘어 Bode 선도로 그리기 쉬움. 옛 아날로그 제어기 구조</td></tr>
+    </tbody>
+  </table></div>
+  <p>병렬형과 표준형의 관계는 간단합니다: <span class="m">K<sub>i</sub> = K<sub>p</sub>/T<sub>i</sub></span>, <span class="m">K<sub>d</sub> = K<sub>p</sub>T<sub>d</sub></span>. 예를 들어 K<sub>p</sub> = 2, T<sub>i</sub> = 1.67 s, T<sub>d</sub> = 0.45 s 인 표준형은 병렬형으로 K<sub>i</sub> = 1.2, K<sub>d</sub> = 0.9 — 장표 P24 의 예와 같은 제어기입니다. 직렬형을 전개하면 <span class="m">K<sub>p</sub> = K<sub>c</sub>(1 + T<sub>d</sub>′/T<sub>i</sub>′)</span> 처럼 항들이 서로 섞입니다(그래서 "간섭형").</p>
+  <div class="tip"><span class="h">순수 미분은 만들 수 없다</span><p><span class="m">K<sub>d</sub>s</span> 는 주파수가 높을수록 이득이 끝없이 커집니다. 물리적으로 구현할 수 없고, 잡음을 무한히 키웁니다. 그래서 실제로는 항상 1차 필터를 붙인 <span class="m">K<sub>d</sub>s/(τs + 1)</span> 를 씁니다. τ 대신 <span class="m">N = T<sub>d</sub>/τ</span> 로 쓰기도 하며, 흔히 N = 2 – 20 범위에서 고릅니다.</p></div>
+</section>
+
+<section id="lab">
+  <h2 data-short="항별 효과 실험">항별 효과를 직접 보기 — 계단 응답 실험</h2>
+  <p>장표 P24 와 같은 교육용 2차 플랜트에 PID 를 붙여 계산합니다. 플랜트는 고유진동수 1.5 rad/s, 감쇠비 0.3 인 출렁이는 대상입니다(감쇠가 부족한 항공기 모드를 떠올리면 됩니다).</p>
+  <div class="eq c"><i>G</i>(<i>s</i>) = <span class="fr"><span>ω<sub>n</sub><sup>2</sup></span><span><i>s</i><sup>2</sup> + 2ζω<sub>n</sub><i>s</i> + ω<sub>n</sub><sup>2</sup></span></span>, &nbsp; ω<sub>n</sub> = 1.5, ζ = 0.3<span class="lb">정상상태 이득 G(0) = 1</span></div>
+  <p>미분 항은 장표와 같이 <b>측정값을 미분</b>(필터 N = 10)하는 형태입니다(이유는 5절). 0.5 초에 목표가 0 → 1 로 바뀝니다. 아래쪽 그래프는 명령 <span class="m">u</span> 를 세 항으로 나눠 그린 것입니다 — 어떤 항이 언제 일하는지 보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 610" id="pid-lab" role="img" aria-label="PID 계단 응답과 항별 기여 그래프"></svg>
+    <div class="ctl">
+      <span class="g">프리셋</span>
+      <button type="button" class="btn" data-pre="2,0,0">P</button>
+      <button type="button" class="btn" data-pre="2,1.2,0">PI</button>
+      <button type="button" class="btn" data-pre="2,0,0.9">PD</button>
+      <button type="button" class="btn on" data-pre="2,1.2,0.9">PID</button>
+      <label><input type="checkbox" id="pid-lab-off"> 트림 오프셋 (중력 등)</label>
+    </div>
+    <div class="ctl">
+      <label><span>K<sub>p</sub></span> <input type="range" id="pid-kp" min="0" max="8" step="0.1" value="2" data-out="#pid-kpo" data-fmt="1"><output id="pid-kpo"></output></label>
+      <label><span>K<sub>i</sub></span> <input type="range" id="pid-ki" min="0" max="4" step="0.05" value="1.2" data-out="#pid-kio" data-fmt="2"><output id="pid-kio"></output></label>
+      <label><span>K<sub>d</sub></span> <input type="range" id="pid-kd" min="0" max="3" step="0.05" value="0.9" data-out="#pid-kdo" data-fmt="2"><output id="pid-kdo"></output></label>
+    </div>
+    <div class="ctl">
+      <span class="rd">상승시간 <b id="pid-m-tr"></b></span>
+      <span class="rd">오버슈트 <b id="pid-m-os"></b></span>
+      <span class="rd">정착시간(±2%) <b id="pid-m-ts"></b></span>
+      <span class="rd">정상상태 오차 <b id="pid-m-ss"></b></span>
+    </div>
+    <figcaption><b>그림 3.</b> 위: 목표(회색 점선)와 출력 y(검정). 아래: 명령의 세 성분 u<sub>P</sub>(주황) · u<sub>I</sub>(청록) · u<sub>D</sub>(회색)와 합 u(검정). 세로 커서가 시간축을 따라 지나가며 그 순간의 값을 보여 준다. 트림 오프셋을 켜면 출력을 유지하는 데 u = 1.5 가 필요한 대상으로 바뀐다.</figcaption>
+  </figure>
+  <h3>해 볼 것</h3>
+  <ol>
+    <li><b>P 프리셋</b>: 출력이 0.67 근처에서 멈춥니다. 33 % 가 끝내 남습니다. K<sub>p</sub> 를 8 까지 올리면 오차는 11 % 로 줄지만 훨씬 심하게 출렁입니다.</li>
+    <li><b>PI 프리셋</b>: 남는 오차가 사라집니다. 아래 그래프에서 청록 u<sub>I</sub> 가 천천히 1 까지 올라가 그 자리를 지키는 것이 보입니다. 대신 출렁임은 더 커졌습니다 — 적분은 위상을 늦추기 때문입니다.</li>
+    <li><b>PID 프리셋</b>: u<sub>D</sub> 가 출력이 올라가는 동안 음수로 브레이크를 겁니다. 오버슈트가 줄고 빨리 정착합니다.</li>
+    <li><b>트림 오프셋</b>을 켜고 P 와 PI 를 비교하세요. P 만으로는 오차가 더 커지고, PI 는 u<sub>I</sub> 가 1.5 까지 올라가 다시 오차 0 을 만듭니다.</li>
+  </ol>
+  <div class="warn"><span class="h">각 항의 효과는 대상에 따라 다르다</span><p>"P 를 올리면 빨라진다, D 는 감쇠를 키운다"는 이 대상에서 그렇다는 뜻입니다. 지연이 큰 대상에서는 D 가 오히려 불안정하게 만들 수 있고, 적분기가 있는 대상(예: 위치를 제어하는 작동기)은 P 만으로도 정상상태 오차가 없습니다. 효과는 언제나 <b>대상과 전체 구조</b>로 판단합니다 — 장표 P24 대본과 같은 이야기입니다.</p></div>
+</section>
+
+<section id="sse">
+  <h2 data-short="정상상태 오차">P 만으로는 왜 오차가 남는가</h2>
+  <p>그림 3 의 P 프리셋에서 오차가 남는 이유를 한 문장으로 쓰면 이렇습니다.</p>
+  <div class="key">출력을 목표에 <em>붙잡아 두는 데에도 명령이 필요</em>한데, P 는 <em>오차가 있어야만</em> 명령을 냅니다.</div>
+  <p>이 플랜트는 정상상태에서 <span class="m">y = u</span> 입니다(G(0) = 1). 출력을 1 로 유지하려면 명령 1 이 계속 필요합니다. 그런데 P 제어기의 명령은 <span class="m">u = K<sub>p</sub>e</span> 이므로, 명령이 1 이 되려면 오차가 <span class="m">1/K<sub>p</sub></span> 만큼 남아 있어야 합니다. 둘을 함께 풀면 정상상태가 나옵니다.</p>
+  <div class="eq c"><i>y</i><sub>ss</sub> = <span class="fr"><span><i>K</i><sub>p</sub></span><span>1 + <i>K</i><sub>p</sub></span></span> <i>r</i>, &nbsp;&nbsp; <i>e</i><sub>ss</sub> = <span class="fr"><span>1</span><span>1 + <i>K</i><sub>p</sub></span></span> <i>r</i><span class="lb">K<sub>p</sub> = 2 → y 0.67, 오차 33 %</span></div>
+  <p>K<sub>p</sub> 를 키우면 오차는 줄지만 0 이 되지는 않습니다. 게다가 이 대상에서 P 제어 폐루프의 감쇠비는 <span class="m">ζ/√(1 + K<sub>p</sub>)</span> 로 줄어듭니다. K<sub>p</sub> = 2 에서 0.17, K<sub>p</sub> = 10 에서 0.09 — 오차를 줄이려고 게인을 올리면 점점 더 출렁입니다. P 만으로는 "정확함"과 "점잖음"을 동시에 얻을 수 없습니다.</p>
+  <h3>비행기에서는 — 중력과 트림</h3>
+  <p>항공기에서 이 "유지하는 데 필요한 명령"의 대표가 <b>트림</b>입니다. 수평 비행을 유지하려면 승강타가 0° 가 아니라 기수 모멘트를 맞춰 주는 어떤 각도(예: −2°)에 있어야 합니다. 받음각을 만들어 무게를 들어 올리고, 무게중심과 공력중심의 차이로 생기는 모멘트를 상쇄해야 하기 때문입니다. 속도 · 무게 · 무게중심이 바뀌면 필요한 트림 각도도 바뀝니다.</p>
+  <p>P 만 쓰는 피치 자세 제어기라면 그 트림 각도를 만들기 위해 <b>자세 오차가 계속 남아 있어야</b> 합니다. 그림 3 의 "트림 오프셋"이 바로 이 상황입니다 — 출력 유지에 1.5 가 필요하니 P 만으로는 오차가 더 커집니다.</p>
+  <h3>적분이 해결하는 방법</h3>
+  <p>적분 항은 오차가 0 이 아닌 동안 계속 커지거나 작아집니다. 따라서 모든 것이 멈춘 정상상태라면 <b>적분기 입력인 오차가 0 일 수밖에 없습니다</b>. 그때 필요한 명령(트림)은 적분기에 쌓인 값이 대신 냅니다. 그림 3 아래쪽에서 u<sub>P</sub> 가 0 으로 돌아가고 u<sub>I</sub> 가 필요한 명령 전체를 떠맡는 모습이 그것입니다.</p>
+  <p>수식으로는 최종값 정리로 확인합니다. 단위 계단 목표에 대한 오차는 <span class="m">e<sub>ss</sub> = 1/(1 + C(0)G(0))</span> 인데, 적분이 있으면 <span class="m">C(0) = K<sub>i</sub>/0 → ∞</span> 이므로 <span class="m">e<sub>ss</sub> = 0</span> 입니다. 루프 안에 적분이 하나 있는 시스템을 <b>1형(type 1)</b> 이라 부르며, 계단 명령과 일정한 외란에 대해 정상상태 오차가 없습니다.</p>
+  <div class="tip"><span class="h">적분은 공짜가 아니다</span><p>적분은 저주파 이득을 무한대로 만드는 대신 위상을 최대 90° 늦춥니다. 그래서 PI 는 P 보다 출렁이기 쉽습니다(그림 3 의 PI). 실무에서는 적분 코너 주파수 <span class="m">K<sub>i</sub>/K<sub>p</sub></span> 를 이득 교차 주파수보다 충분히(예: 3 – 10배) 낮게 두어 교차점의 위상 손실을 작게 합니다 (→ <a href="frequency.html">주파수영역 해석</a>).</p></div>
+</section>
+
+<section id="deriv">
+  <h2 data-short="미분 항 문제">미분 항의 두 가지 문제 — 잡음 증폭과 미분 킥</h2>
+  <h3>문제 1. 잡음 증폭</h3>
+  <p>미분은 "얼마나 빨리 변하는가"를 봅니다. 그런데 센서 잡음은 크기는 작아도 <b>아주 빠르게</b> 변합니다. 미분은 빠른 변화일수록 크게 키우므로(이득이 주파수에 비례), 잡음이 그대로 거대한 명령 떨림이 됩니다.</p>
+  <p>숫자로 보겠습니다. 피치각을 100 Hz(T = 0.01 s)로 읽는데 측정 잡음이 표준편차 0.05° 라고 합시다. 연속한 두 샘플의 차이를 T 로 나누면, 서로 독립인 잡음 두 개의 차이이므로 표준편차는 <span class="m">0.05 × √2 / 0.01 ≈ 7 °/s</span> 가 됩니다. 실제 피치 각속도가 수 °/s 인 비행에서 잡음만 7 °/s — 미분 신호를 쓸 수 없는 수준입니다. 작동기는 이 떨림을 따라가느라 발열 · 마모가 늘고, 구조 공진을 건드릴 수도 있습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="pid-noise" role="img" aria-label="잡음 섞인 측정값의 미분과 필터링한 미분"></svg>
+    <div class="ctl">
+      <label>측정 잡음 σ <input type="range" id="pid-ns" min="0" max="0.05" step="0.002" value="0.02" data-out="#pid-nso" data-fmt="3"><output id="pid-nso"></output></label>
+      <label>미분 필터 τ <input type="range" id="pid-tau" min="0" max="0.3" step="0.01" value="0.08" data-out="#pid-tauo" data-fmt="2" data-unit=" s"><output id="pid-tauo"></output></label>
+    </div>
+    <div class="ctl">
+      <span class="rd">날 미분 잡음(rms) <b id="pid-n-raw"></b></span>
+      <span class="rd">필터 후 잡음(rms) <b id="pid-n-f"></b></span>
+      <span class="rd">신호 위상 지연 <b id="pid-n-ph"></b></span>
+    </div>
+    <figcaption><b>그림 4.</b> 위: 참 신호(검정)와 잡음 섞인 측정값(회색, 100 Hz). 아래: 측정값을 그대로 차분한 미분(주황)과 1차 필터를 통과시킨 미분(청록), 참 미분(검은 점선). τ 를 키우면 잡음은 줄지만 청록 선이 참 미분보다 늦어진다 — 필터의 대가는 위상 지연이다.</figcaption>
+  </figure>
+  <p>해결책이 앞에서 본 <b>미분 필터</b>입니다.</p>
+  <div class="eq c"><i>D</i>(<i>s</i>) = <span class="fr"><span><i>K</i><sub>d</sub> <i>s</i></span><span>τ<i>s</i> + 1</span></span><span class="lb">1/τ 보다 느린 신호는 미분, 빠른 잡음은 최대 K<sub>d</sub>/τ 로 제한</span></div>
+  <p>1/τ 보다 낮은 주파수에서는 미분처럼 동작하고, 높은 주파수에서는 이득이 <span class="m">K<sub>d</sub>/τ</span> 에서 더 커지지 않습니다. 대가는 위상 지연 <span class="m">arctan(ωτ)</span> 입니다. τ = 0.08 s, 신호 주파수 2.5 rad/s 이면 11° 늦어집니다. 제어 루프 교차 주파수 근처에서 이 지연은 위상 여유를 그대로 깎으므로, τ 는 "잡음이 견딜 만한 수준까지만" 키웁니다. 실제로는 1차 필터 뒤에 작동기 · 구조 모드를 피하는 저역통과 · 노치 필터가 더 붙습니다.</p>
+
+  <h3>문제 2. 미분 킥 (derivative kick)</h3>
+  <p>조종사가 명령을 계단처럼 바꾸면 <span class="m">e = r − y</span> 도 그 순간 계단처럼 뜁니다. 계단의 미분은 무한대(충격)입니다. 필터가 있어도 <span class="m">K<sub>d</sub>/τ × Δr</span> 만큼의 큰 펄스가 작동기로 나갑니다. 이것이 <b>미분 킥</b>입니다.</p>
+  <p>해결책은 간단합니다. 목표 <span class="m">r</span> 은 미분하지 않고 <b>측정값만 미분</b>합니다(D on measurement).</p>
+  <div class="eq c"><i>u</i><sub>D</sub> = −<i>K</i><sub>d</sub> <span class="fr"><span>d<i>y</i></span><span>d<i>t</i></span></span> &nbsp;&nbsp;<span class="gr">대신</span>&nbsp;&nbsp; <i>K</i><sub>d</sub> <span class="fr"><span>d(<i>r</i> − <i>y</i>)</span><span>d<i>t</i></span></span><span class="lb">r 이 일정한 구간에서는 둘이 같다</span></div>
+  <p>목표가 일정한 동안은 <span class="m">dr/dt = 0</span> 이라 두 식이 똑같습니다. 다른 것은 <b>목표가 바뀌는 순간뿐</b>이고, 바로 그 순간의 펄스만 사라집니다. 외란을 억제하는 능력(되먹임 특성)은 그대로입니다. 같은 생각을 비례 항에 적용해 <span class="m">K<sub>p</sub>(βr − y)</span> 로 목표 가중을 두기도 합니다(2자유도 PID).</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="pid-kick" role="img" aria-label="미분 킥 비교 그래프"></svg>
+    <figcaption><b>그림 5.</b> 같은 PID(K<sub>p</sub> 2, K<sub>i</sub> 1.2, K<sub>d</sub> 0.9, N 10)로 1 초에 계단 명령. 주황: 오차를 미분 — 명령 u 가 순간적으로 11 까지 튄다(K<sub>p</sub>·1 + K<sub>d</sub>N·1). 청록: 측정값을 미분 — 펄스 없이 2 에서 시작. 실제 작동기라면 주황의 펄스는 포화와 속도 제한에 걸려 그대로 전달되지도 못한다.</figcaption>
+  </figure>
+</section>
+
+<section id="windup">
+  <h2 data-short="적분 와인드업">적분 와인드업과 안티와인드업</h2>
+  <p>작동기에는 한계가 있습니다. 조종면은 정해진 각도 이상 움직이지 못하고, 정해진 속도 이상 빨리 움직이지 못합니다(장표 P13 · P14). 명령이 한계를 넘으면 실제 입력은 한계값에 붙어 있는데, <b>적분기는 그 사실을 모릅니다</b>.</p>
+  <ol>
+    <li>큰 명령이 들어와 작동기가 한계에 붙습니다(포화). 출력은 한계 속도로만 따라갑니다.</li>
+    <li>그동안 오차는 크게 남아 있고, 적분기는 그 오차를 <b>계속 쌓습니다</b>. 실제 입력은 늘지 않는데 적분값만 부풀어 오릅니다(wind-up = 태엽을 감다).</li>
+    <li>출력이 목표에 도달해 오차가 0 이 되어도, 부푼 적분값 때문에 명령은 여전히 한계 너머에 있습니다. 출력은 목표를 <b>크게 지나칩니다</b>.</li>
+    <li>오차의 부호가 바뀐 뒤에야 적분값이 천천히 풀리고, 그동안 큰 오버슈트와 느린 회복이 생깁니다.</li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 650" id="pid-wu" role="img" aria-label="적분 와인드업과 안티와인드업 비교 그래프"></svg>
+    <div class="ctl">
+      <label>작동기 한계 |u| ≤ <input type="range" id="pid-um" min="1.05" max="4" step="0.05" value="1.1" data-out="#pid-umo" data-fmt="2"><output id="pid-umo"></output></label>
+      <label>안티와인드업 <select id="pid-aw"><option value="0">없음</option><option value="1" selected>클램핑(조건부 적분)</option><option value="2">역계산(back-calculation)</option></select></label>
+    </div>
+    <div class="ctl">
+      <span class="rd">오버슈트 · 없음 <b id="pid-w-os0"></b></span>
+      <span class="rd">오버슈트 · 선택 <b id="pid-w-os1"></b></span>
+      <span class="rd">적분값 최대 · 없음 <b id="pid-w-i0"></b></span>
+      <span class="rd">적분값 최대 · 선택 <b id="pid-w-i1"></b></span>
+    </div>
+    <figcaption><b>그림 6.</b> 같은 플랜트와 PID(K<sub>p</sub> 2.5, K<sub>i</sub> 3, K<sub>d</sub> 1.5). 회색은 안티와인드업 없음, 주황은 선택한 방식. 가운데: 제어기 명령 v(점선)와 실제로 나간 u(실선). 아래: 적분기 값 — 유지에 필요한 값은 1(청록 점선). 한계를 낮출수록 회색 적분값이 1 을 훨씬 넘어 부풀고, 그만큼 위 그래프의 오버슈트가 커진다.</figcaption>
+  </figure>
+  <h3>대표적인 안티와인드업 두 가지</h3>
+  <div class="grid2">
+    <div class="card hl"><span class="no">방법 1</span><h4>클램핑 (조건부 적분)</h4><p>명령이 포화되어 있고, 오차가 포화를 <b>더 깊게 만드는 방향</b>이면 적분을 멈춥니다. 포화에서 빠져나오는 방향의 오차는 계속 적분합니다.</p><p class="g">간단하고 조정할 값이 없음. 적분값이 "포화에 들어간 순간의 값"에 묶임.</p></div>
+    <div class="card t"><span class="no">방법 2</span><h4>역계산 (back-calculation)</h4><p>명령과 실제 출력의 차이 <span class="m">u − v</span> 를 적분기 입력에 되먹여, 포화 중에는 적분값을 한계에 맞는 값으로 <b>끌어내립니다</b>.</p><div class="eq" style="font-size:22px;margin:6px 0">İ = <i>K</i><sub>i</sub><i>e</i> + (<i>u</i> − <i>v</i>)/<i>T</i><sub>t</sub></div><p class="g">T<sub>t</sub> 가 작을수록 빨리 끌어내림. 흔히 √(T<sub>i</sub>T<sub>d</sub>) 근처에서 시작.</p></div>
+  </div>
+  <p>중요한 점: 역계산을 쓰려면 <b>실제로 나간 명령 u</b> 를 알아야 합니다. 제어법칙 안의 제한기라면 쉽게 알지만, 작동기 자체의 위치 · 속도 제한은 작동기 모델이나 위치 측정(LVDT 등)으로 추정해야 합니다. 작동기의 <b>속도 제한</b>도 같은 와인드업을 일으키므로 함께 고려합니다 (→ <a href="actuator-control.html">작동기 제어</a>).</p>
+  <div class="warn"><span class="h">비행제어에서 와인드업이 생기는 곳</span><p>지상 활주 중 적분기가 켜져 있으면, 바퀴가 땅에 붙어 기체가 자세를 바꾸지 못하는 동안 적분이 쌓여 이륙 순간 큰 조종 명령이 나갈 수 있습니다. 그래서 많은 체계가 <b>바퀴 하중 신호(WOW)로 지상에서는 적분기를 0 에 붙잡아 두고</b> 이륙 뒤 서서히 풀어 줍니다. 큰 기동으로 조종면이 한계에 오래 머무는 경우, 모드 전환으로 루프가 잠시 끊긴 경우도 같은 문제를 만듭니다.</p></div>
+</section>
+
+<section id="discrete">
+  <h2 data-short="이산 구현">이산 구현 — 차분식과 코드</h2>
+  <p>FLCC 는 연속 시간으로 계산하지 않습니다. 정해진 주기 <span class="m">T</span>(예: 100 Hz 프레임이면 0.01 s)마다 센서를 읽고, 계산하고, 명령을 내보냅니다(→ <a href="realtime.html">실시간 처리와 지터</a>). 그래서 적분과 미분을 <b>샘플 값들로 근사</b>해야 합니다.</p>
+  <figure class="fig" data-stepper id="pid-disc-fig">
+    <svg viewBox="0 0 1000 380" id="pid-disc" role="img" aria-label="적분 근사 방법 비교 단계 그림"></svg>
+    <ol class="st-src">
+      <li data-label="샘플"><b>연속 신호를 주기 T 마다 읽습니다.</b> 컴퓨터가 아는 것은 점(샘플)뿐이고, 점 사이는 모릅니다. 적분 = 곡선 아래 넓이를 점들로 추정해야 합니다.</li>
+      <li data-label="전방 차분"><b>전방 차분(전방 오일러)</b>: 각 구간을 <b>왼쪽 점</b> 높이의 직사각형으로 칩니다. I[k] = I[k−1] + T·e[k−1]. 지금 샘플을 쓰지 않으므로 한 박자 늦고, 큰 T 에서 안정성이 나빠질 수 있습니다.</li>
+      <li data-label="후방 차분"><b>후방 차분(후방 오일러)</b>: 각 구간을 <b>오른쪽 점</b>(지금 샘플) 높이로 칩니다. I[k] = I[k−1] + T·e[k]. 가장 흔한 구현입니다. 안정한 연속 시스템은 항상 안정한 이산 시스템으로 옮겨집니다.</li>
+      <li data-label="터스틴"><b>터스틴(쌍선형, 사다리꼴)</b>: 두 점을 직선으로 이어 <b>사다리꼴</b>로 칩니다. I[k] = I[k−1] + T·(e[k] + e[k−1])/2. 같은 T 에서 오차가 가장 작고, 주파수 응답 모양을 잘 보존합니다. s = (2/T)(z − 1)/(z + 1) 대입과 같습니다.</li>
+    </ol>
+    <figcaption><b>그림 7.</b> 적분(곡선 아래 넓이)을 샘플로 근사하는 세 방법. 오른쪽 숫자는 참 넓이와 근사 넓이. 주기 T 가 작을수록 세 방법의 차이가 줄어든다.</figcaption>
+  </figure>
+  <h3>차분식 정리</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>항</th><th>후방 차분 (s ≈ (1 − z<sup>−1</sup>)/T)</th><th>터스틴 (s ≈ (2/T)(1 − z<sup>−1</sup>)/(1 + z<sup>−1</sup>))</th></tr></thead>
+    <tbody>
+      <tr><th>적분 I</th><td>I[k] = I[k−1] + K<sub>i</sub>T·e[k]</td><td>I[k] = I[k−1] + K<sub>i</sub>(T/2)(e[k] + e[k−1])</td></tr>
+      <tr class="hot"><th>필터 미분 D<br><span class="g">(측정값 미분)</span></th><td>D[k] = a·D[k−1] − b·(y[k] − y[k−1])<br>a = τ/(τ + T), b = K<sub>d</sub>/(τ + T)</td><td>D[k] = a·D[k−1] − b·(y[k] − y[k−1])<br>a = (2τ − T)/(2τ + T), b = 2K<sub>d</sub>/(2τ + T)</td></tr>
+    </tbody>
+  </table></div>
+  <p>숫자 예: T = 0.01 s, τ = 0.05 s, K<sub>d</sub> = 0.9 이면 후방 차분에서 a = 0.05/0.06 = 0.833, b = 0.9/0.06 = 15. 측정값이 한 프레임에 0.01 만큼 오르면 D 는 −0.15 만큼 움직이고, 이후 매 프레임 0.833 배씩 줄어듭니다. 터스틴에서 <span class="m">τ &lt; T/2</span> 이면 a 가 음수가 되어 D 가 프레임마다 부호를 바꾸며 떨리므로, τ 는 샘플 주기보다 충분히 크게 잡습니다.</p>
+  <h3>한 프레임의 계산 (의사코드)</h3>
+<div class="code"><span class="c">// 매 프레임(주기 T)마다 한 번 — 측정값 미분, 필터, 포화, 역계산 안티와인드업</span>
+e      = r - y
+P      = Kp * e
+D      = a * D_prev - b * (y - y_prev)        <span class="c">// a = τ/(τ+T),  b = Kd/(τ+T)</span>
+v      = P + I + D                            <span class="c">// 포화 전 명령</span>
+u      = clamp(v, u_min, u_max)               <span class="c">// 작동기 한계</span>
+output(u)                                     <span class="c">// 계산이 끝나면 바로 출력</span>
+I      = I + Ki * T * e + (T / Tt) * (u - v)  <span class="c">// 다음 프레임용 적분 갱신</span>
+y_prev = y
+D_prev = D</div>
+  <ul>
+    <li><b>출력 먼저, 갱신 나중</b>: 적분 갱신을 출력 뒤로 미루면 센서 입력에서 명령 출력까지의 계산 지연이 짧아집니다.</li>
+    <li><b>초기화</b>: 제어기를 켜거나 모드를 바꿀 때 I 를 0 으로 두면 명령이 툭 튑니다. <span class="m">I = u<sub>현재</sub> − P − D</span> 로 맞춰 두면 명령이 이어집니다(무충격 전환, bumpless transfer). 장표 P27 의 "명령의 연속성"이 이것입니다.</li>
+    <li><b>게인이 바뀔 때</b>: <span class="m">K<sub>i</sub>·∫e</span> 로 구현하면 K<sub>i</sub> 가 스케줄링으로 바뀌는 순간 명령이 점프합니다. 위처럼 <span class="m">∫(K<sub>i</sub>e)</span> 로 누적하면 게인이 바뀌어도 쌓인 값은 그대로입니다 (→ <a href="gain-sched.html">게인 스케줄링</a>).</li>
+    <li><b>샘플링 자체의 지연</b>: 영차 유지(ZOH)는 평균 T/2 의 지연과 같고, 계산 한 프레임 지연이 더해집니다. T = 0.01 s, 교차 주파수 5 rad/s 에서 T/2 지연은 위상 1.4°, 한 프레임 지연까지 합치면 약 4° 를 잃습니다. 보통 샘플링 주파수를 폐루프 대역폭의 10 – 30 배 이상으로 잡는 이유입니다.</li>
+  </ul>
+</section>
+
+<section id="flight">
+  <h2 data-short="비행제어에서">비행제어에서의 PID — q 되먹임 · 캐스케이드 · 스케줄링</h2>
+  <h3>D 대신 각속도를 직접 되먹인다</h3>
+  <p>피치 자세 θ 를 제어할 때 D 항은 <span class="m">dθ/dt</span> 를 원합니다. 그런데 항공기에는 <b>피치 각속도 q 를 직접 재는 자이로</b>가 있습니다. 수평 비행 근처에서는 <span class="m">q ≈ dθ/dt</span> 이므로, 자세를 미분하는 대신 자이로 값을 그대로 되먹이면 됩니다.</p>
+  <div class="eq c"><i>u</i> = <i>K</i><sub>θ</sub>(θ<sub>c</sub> − θ) − <i>K</i><sub>q</sub> <i>q</i><span class="lb">= 측정값 미분 PD 와 같은 구조, 미분 계산이 없다</span></div>
+  <ul>
+    <li><b>미분 잡음이 없다</b>: 자이로의 잡음은 각속도 수준의 잡음이지, 자세 잡음을 T 로 나눠 키운 것이 아닙니다.</li>
+    <li><b>미분 필터의 위상 지연이 없다</b>: 측정 자체가 각속도입니다.</li>
+    <li><b>미분 킥이 없다</b>: 명령 θ<sub>c</sub> 를 미분하지 않습니다.</li>
+  </ul>
+  <p>엄밀히는 <span class="m">dθ/dt = q cos φ − r sin φ</span> 라서 경사 선회 중에는 q 와 dθ/dt 가 다릅니다(→ <a href="attitude.html">자세 표현</a>). 이 차이는 제어법칙에서 보상하거나, 애초에 자세가 아닌 각속도 · 하중배수 명령 체계(CAS)로 설계해 피합니다 (→ <a href="sas-cas.html">SAS · CAS</a>). 감쇠를 키우는 q 되먹임 자체가 피치 댐퍼입니다.</p>
+  <h3>캐스케이드 — PI 안에 P</h3>
+  <p>장표 P25 의 다중 루프는 PID 를 여러 겹 쌓은 것입니다. 흔한 배치는 이렇습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 300" id="pid-cas" data-smil role="img" aria-label="자세 외부 루프와 각속도 내부 루프 캐스케이드 블록도">
+      <text class="tx-m" x="18" y="92">θ</text><text class="tx-s" x="34" y="98">c</text>
+      <path class="ln ar" d="M48 86 H120"/>
+      <circle class="bx" cx="140" cy="86" r="20"/><text class="tx-b mid" x="140" y="93">Σ</text>
+      <path class="ln ar" d="M160 86 H210"/>
+      <rect class="bx o" x="210" y="56" width="150" height="60"/><text class="tx-b mid" x="285" y="82">자세 제어</text><text class="tx-s mid" x="285" y="104">P (Kθ)</text>
+      <path class="ln ar" d="M360 86 H430"/><text class="tx-s" x="372" y="74">q 명령</text>
+      <circle class="bx" cx="450" cy="86" r="20"/><text class="tx-b mid" x="450" y="93">Σ</text>
+      <path class="ln ar" d="M470 86 H520"/>
+      <rect class="bx t" x="520" y="56" width="150" height="60"/><text class="tx-b mid" x="595" y="82">각속도 제어</text><text class="tx-s mid" x="595" y="104">PI (Kq, Ki)</text>
+      <path class="ln ar" d="M670 86 H720"/>
+      <rect class="bx" x="720" y="56" width="110" height="60"/><text class="tx-b mid" x="775" y="92">작동기</text>
+      <path class="ln ar" d="M830 86 H870"/>
+      <rect class="bx" x="870" y="56" width="110" height="60"/><text class="tx-b mid" x="925" y="92">항공기</text>
+      <path id="pid-cas-q" class="ln t ar" d="M925 116 V180 H450 V106"/>
+      <text class="tx-s tx-t" x="640" y="166">q (자이로) — 내부 · 빠름</text>
+      <path id="pid-cas-th" class="ln o ar" d="M955 116 V250 H140 V106"/>
+      <text class="tx-s tx-o" x="480" y="236">θ (자세) — 외부 · 느림</text>
+      <text class="tx-s" x="120" y="130">−</text><text class="tx-s" x="430" y="130">−</text>
+      <circle r="6" class="dot t"><animateMotion dur="1.2s" repeatCount="indefinite" path="M925 116 V180 H450 V106"/></circle>
+      <circle r="6" class="dot"><animateMotion dur="3.6s" repeatCount="indefinite" path="M955 116 V250 H140 V106"/></circle>
+    </svg>
+    <figcaption><b>그림 8.</b> 자세(외부) — 각속도(내부) 캐스케이드. 내부 루프는 자이로 q 로 빠르게 돌고(청록 점이 빨리 돈다), 외부 루프는 그 내부 루프를 "q 명령을 잘 따르는 장치"로 보고 천천히 자세를 맞춘다. 적분은 보통 한쪽에만 둔다.</figcaption>
+  </figure>
+  <ul>
+    <li><b>내부 각속도 루프 = PI</b>: 감쇠(q 되먹임)와 함께, 적분이 트림 변화 · 외란을 흡수합니다. 많은 FBW 피치 법칙이 전방 경로 적분으로 <b>자동 트림</b> 효과를 냅니다.</li>
+    <li><b>외부 자세 루프 = P</b>: 내부 루프에 적분이 있으면 외부에는 P 만 두는 경우가 많습니다. 적분기가 두 겹이면 서로 싸우거나 출렁이기 쉽습니다.</li>
+    <li><b>대역폭 분리</b>: 내부 루프를 외부보다 충분히(흔히 3 – 5배) 빠르게 설계하면 각 루프를 따로 튜닝할 수 있습니다. 작동기 안에도 전류 → 속도 → 위치 캐스케이드가 같은 원리로 있습니다 (→ <a href="actuator-control.html">작동기 제어</a>).</li>
+  </ul>
+  <h3>비행조건마다 게인이 다르다</h3>
+  <p>같은 승강타 각도라도 동압이 두 배면 모멘트도 대략 두 배입니다. 한 비행조건에서 맞춘 PID 게인은 다른 조건에서 굼뜨거나 출렁입니다. 그래서 게인을 동압 · 마하 · 고도의 함수로 바꿔 쓰는 <a href="gain-sched.html">게인 스케줄링</a>이 비행제어 PID 의 거의 필수 요소입니다.</p>
+</section>
+
+<section id="tune">
+  <h2 data-short="튜닝 방법">튜닝 방법 — 손으로, 표로, 주파수로</h2>
+  <h3>손 튜닝의 순서 (감 잡기용)</h3>
+  <ol>
+    <li><b>I · D 를 0 으로</b> 두고 K<sub>p</sub> 를 올려 응답 속도를 맞춥니다. 출렁임이 커지기 직전에서 멈춥니다.</li>
+    <li><b>D(또는 각속도 되먹임)를 더해</b> 출렁임을 누릅니다. 잡음 · 작동기 떨림이 보이면 필터를 확인합니다. D 로 감쇠가 좋아지면 K<sub>p</sub> 를 조금 더 올릴 여유가 생깁니다.</li>
+    <li><b>I 를 마지막에 작게</b> 넣어 남는 오차를 천천히 없앱니다. 출렁임이 다시 커지면 K<sub>i</sub> 를 줄입니다.</li>
+    <li><b>큰 명령으로 포화를 일부러 일으켜</b> 와인드업이 없는지, 작동기 속도 제한에 걸리지 않는지 봅니다.</li>
+  </ol>
+  <h3>지글러-니콜스 (개요)</h3>
+  <p>1942년에 나온 경험식입니다. P 만으로 게인을 올려 <b>일정한 진폭으로 계속 진동하는 한계 게인 K<sub>u</sub></b> 와 그때의 <b>진동 주기 P<sub>u</sub></b> 를 찾고, 표로 게인을 정합니다(표준형 기준).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>제어기</th><th class="num">K<sub>p</sub></th><th class="num">T<sub>i</sub></th><th class="num">T<sub>d</sub></th><th>예: K<sub>u</sub> = 4, P<sub>u</sub> = 2 s</th></tr></thead>
+    <tbody>
+      <tr><th>P</th><td class="num">0.5 K<sub>u</sub></td><td class="num">—</td><td class="num">—</td><td>K<sub>p</sub> = 2</td></tr>
+      <tr><th>PI</th><td class="num">0.45 K<sub>u</sub></td><td class="num">P<sub>u</sub>/1.2</td><td class="num">—</td><td>K<sub>p</sub> = 1.8, K<sub>i</sub> = 1.08</td></tr>
+      <tr class="hot"><th>PID</th><td class="num">0.6 K<sub>u</sub></td><td class="num">P<sub>u</sub>/2</td><td class="num">P<sub>u</sub>/8</td><td>K<sub>p</sub> = 2.4, K<sub>i</sub> = 2.4, K<sub>d</sub> = 0.6</td></tr>
+    </tbody>
+  </table></div>
+  <p>지글러-니콜스는 진동이 한 주기마다 1/4 로 줄어드는 정도의 <b>공격적인</b> 응답을 목표로 합니다. 감쇠가 부족하고 여유가 작아, 비행제어에 그대로 쓰지는 않습니다. 실제 항공기를 한계 진동까지 몰고 가는 것도 불가능합니다. "출발점을 잡는 방법이 있다" 정도로 알아 두면 됩니다.</p>
+  <h3>비행제어의 실제 — 모델과 여유 기반 설계</h3>
+  <p>비행제어 게인은 실제 기체를 흔들어 맞추지 않습니다. 순서는 대략 이렇습니다.</p>
+  <ol>
+    <li>비행영역의 여러 설계점에서 트림 · 선형화한 모델을 만듭니다 (→ <a href="trim-lin.html">트림 · 선형화</a>).</li>
+    <li>각 점에서 <b>안정 여유</b>(대표적으로 이득 여유 6 dB, 위상 여유 45° 수준 — 체계 요구에 따라 다름)와 대역폭, 감쇠, 조종성 기준을 만족하도록 게인을 정합니다 (→ <a href="frequency.html">주파수영역 해석</a>).</li>
+    <li>게인을 스케줄로 엮고, 설계점 사이 · 전환 과정을 확인합니다 (→ <a href="gain-sched.html">게인 스케줄링</a>).</li>
+    <li>비선형 6자유도 시뮬레이션, 조종사 참여 시뮬레이션, HILS, 지상 · 비행시험으로 확인합니다 (→ <a href="simulation.html">시뮬레이션 모델</a>, <a href="xils.html">XILS</a>).</li>
+  </ol>
+  <div class="key">비행제어에서 PID 게인은 "응답이 예뻐 보이는 값"이 아니라 <em>모든 비행조건에서 여유를 남기는 값</em>입니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>실제 비행제어법칙도 PID 인가요?</summary><div><p>부분적으로 그렇습니다. 각속도 루프의 PI, 자세 · 고도 유지의 P 나 PI 처럼 PID 꼴의 요소가 많이 들어갑니다. 하지만 전체 제어법칙은 명령 형상 필터, 전방 경로 보상, 여러 신호의 혼합(예: C*), 보호 기능, 구조 필터, 스케줄링이 더해진 훨씬 큰 구조입니다. 비선형 동적 역변환(NDI)처럼 PID 로 보기 어려운 방식도 쓰입니다. 장표 P24 의 "모든 비행제어법칙이 PID 인 것은 아니다"가 이 뜻입니다.</p></div></details>
+  <details open><summary>D 항을 키우면 항상 더 안정해지나요?</summary><div><p>아닙니다. 이 페이지의 2차 플랜트에서는 감쇠를 키우지만, D 는 고주파 이득을 높이므로 지연 · 작동기 대역폭 · 구조 모드가 있는 실제 루프에서는 높은 주파수에서 이득 여유를 깎습니다. 필터 τ 를 크게 하면 이번에는 위상 지연이 생깁니다. 그래서 비행제어는 D 대신 자이로 각속도를 되먹이고, 구조 모드는 노치 필터로 따로 피합니다.</p></div></details>
+  <details><summary>적분 게인을 크게 하면 오차가 더 빨리 없어지지 않나요?</summary><div><p>빨라지긴 하지만 적분은 위상을 늦추므로 출렁임이 커지고 결국 불안정해집니다. 그림 3 에서 K<sub>i</sub> 를 3 이상으로 올려 보면 확인됩니다. 또 적분이 클수록 포화 중 와인드업도 심해집니다. 보통은 적분을 "느린 오차 정리 담당"으로 두고, 빠른 응답은 P 와 각속도 되먹임으로 만듭니다.</p></div></details>
+  <details><summary>측정값을 미분하면 명령을 따라가는 속도가 느려지지 않나요?</summary><div><p>조금 느려집니다. 오차 미분은 명령이 바뀌는 순간 큰 펄스로 출력을 "걷어차" 빨리 출발시키지만, 그 펄스는 작동기 포화 · 속도 제한에 걸려 어차피 그대로 전달되지 않고 조종사에게도 불쾌합니다. 빠른 명령 추종이 필요하면 펄스 대신 <b>명령 형상 필터</b>나 <b>전방 경로(feedforward)</b>로 매끄럽게 앞당겨 주는 것이 비행제어의 일반적인 방법입니다 (→ <a href="sas-cas.html">SAS · CAS</a>).</p></div></details>
+  <details><summary>샘플 주기는 어떻게 정하나요?</summary><div><p>제어하려는 루프의 대역폭에 비해 충분히 빨라야 합니다. 흔한 기준은 샘플링 주파수 ≥ 폐루프 대역폭의 10 – 30 배이고, 샘플링 · 계산 지연이 위상 여유를 얼마나 깎는지로 최종 확인합니다. 빠른 내부 루프(각속도)는 높은 주기, 느린 외부 루프(고도 · 항법)는 낮은 주기로 나누는 레이트 그룹 구조가 일반적입니다 (→ <a href="realtime.html">실시간 처리와 지터</a>).</p></div></details>
+  <details><summary>병렬형 게인 값을 표준형 도구에 그대로 넣으면 어떻게 되나요?</summary><div><p>전혀 다른 제어기가 됩니다. 예를 들어 병렬형 K<sub>i</sub> = 1.2 를 표준형의 T<sub>i</sub> 칸에 넣으면 실제 적분 게인은 K<sub>p</sub>/1.2 가 됩니다. 단위도 다릅니다(K<sub>i</sub> 는 1/s 곱, T<sub>i</sub> 는 초). 게인 표를 주고받을 때는 형식, 단위(deg 인지 rad 인지), 부호 규약, 미분 필터 형태까지 함께 적어야 합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  /* 작은 그래프 도우미: 칸(box)과 범위로 좌표 변환 */
+  function Panel(svg, o){
+    var p = {x0: o.box[0], y0: o.box[1], x1: o.box[2], y1: o.box[3], xr: o.x, yr: o.y};
+    p.sx = function(v){ return p.x0 + (v - p.xr[0]) / (p.xr[1] - p.xr[0]) * (p.x1 - p.x0); };
+    p.sy = function(v){ return p.y1 - (v - p.yr[0]) / (p.yr[1] - p.yr[0]) * (p.y1 - p.y0); };
+    var g = E('g', {}, svg);
+    (o.yt || []).forEach(function(v){
+      E('path', {d: 'M' + p.x0 + ' ' + p.sy(v) + ' H' + p.x1, 'class': 'grid'}, g);
+      T(g, p.x0 - 10, p.sy(v) + 5, String(v), 'tx-s end');
+    });
+    (o.xt || []).forEach(function(v){
+      E('path', {d: 'M' + p.sx(v) + ' ' + p.y0 + ' V' + p.y1, 'class': 'grid'}, g);
+      if(o.xl !== false) T(g, p.sx(v), p.y1 + 22, v + (o.xu || ''), 'tx-s mid');
+    });
+    E('path', {d: 'M' + p.x0 + ' ' + p.y0 + ' V' + p.y1 + ' H' + p.x1, 'class': 'axis'}, g);
+    if(o.zero && p.yr[0] < 0) E('path', {d: 'M' + p.x0 + ' ' + p.sy(0) + ' H' + p.x1, 'class': 'ln s'}, g);
+    var id = o.id + '-clip';
+    var cp = E('clipPath', {id: id}, svg); E('rect', {x: p.x0, y: p.y0 - 4, width: p.x1 - p.x0, height: p.y1 - p.y0 + 8}, cp);
+    p.g = E('g', {'clip-path': 'url(#' + id + ')'}, svg);
+    p.path = function(pts, cls, at){ var e = E('path', Object.assign({'class': cls}, at || {}), p.g); if(pts) p.set(e, pts); return e; };
+    p.set = function(e, pts){
+      var d = ''; pts.forEach(function(q, i){ var y = clamp(p.sy(q[1]), p.y0 - 40, p.y1 + 40); d += (i ? 'L' : 'M') + p.sx(q[0]).toFixed(1) + ' ' + y.toFixed(1); });
+      e.setAttribute('d', d);
+    };
+    return p;
+  }
+
+  /* 공통 시뮬레이션: 교육용 2차 플랜트 ω²/(s²+2ζωs+ω²) + PID (측정값 미분/오차 미분, 필터 N, 포화, 안티와인드업) */
+  function sim(o){
+    var w = 1.5, z = .3, N = o.N || 10, dt = .002, y = 0, yd = 0, I = 0, xf = 0, xe = 0;
+    var um = o.umax || 1e9, mode = o.aw || 0, d = o.d || 0, r0 = o.r || 1, ts = o.ts === undefined ? .5 : o.ts, Tt = o.Tt || .3;
+    var n = Math.round((o.T || 15) / dt), every = o.every || 25, out = [];
+    for(var k = 0; k <= n; k++){
+      var t = k * dt, r = t >= ts ? r0 : 0, e = r - y;
+      var D = o.dErr ? o.Kd * N * (e - xe) : -o.Kd * N * (y - xf);
+      var P = o.Kp * e, v = P + I + D, u = clamp(v, -um, um);
+      if(k % every === 0) out.push({t: t, r: r, y: y, P: P, I: I, D: D, v: v, u: u});
+      if(!isFinite(y) || Math.abs(y) > 50){ out.push({t: t, r: r, y: NaN, P: 0, I: 0, D: 0, v: 0, u: 0}); break; }
+      var ydd = w * w * (u + d - y) - 2 * z * w * yd;
+      if(mode === 0) I += o.Ki * e * dt;
+      else if(mode === 1){ if(!(v !== u && e * v > 0)) I += o.Ki * e * dt; }
+      else I += (o.Ki * e + (u - v) / Tt) * dt;
+      if(o.Ki === 0 && mode === 2) I = 0;
+      xf += N * (y - xf) * dt; xe += N * (e - xe) * dt; yd += ydd * dt; y += yd * dt;
+    }
+    return out;
+  }
+  function metrics(res, r0, ts){
+    var last = res[res.length - 1];
+    if(!isFinite(last.y)) return null;
+    var yf = last.y, mx = -1e9;
+    res.forEach(function(p){ mx = Math.max(mx, p.y); });
+    var t10 = null, t90 = null, tset = ts;
+    res.forEach(function(p){
+      if(p.t < ts) return;
+      if(t10 === null && p.y >= .1 * yf) t10 = p.t;
+      if(t90 === null && p.y >= .9 * yf) t90 = p.t;
+      if(Math.abs(p.y - yf) > .02 * Math.abs(r0)) tset = p.t;
+    });
+    var tail = res.filter(function(p){ return p.t > last.t - 3; }), osc = 0;
+    tail.forEach(function(p){ osc = Math.max(osc, Math.abs(p.y - yf)); });
+    return {os: Math.max(0, (mx - r0) / r0 * 100), tr: (t10 !== null && t90 !== null) ? t90 - t10 : null,
+      ts: osc > .02 ? null : tset - ts, ss: Math.abs(r0 - yf) / r0 * 100};
+  }
+
+  /* ---- 그림 1 : 세 항이 읽는 값 ---- */
+  (function(){
+    var svg = document.getElementById('pid-int');
+    var X0 = 80, X1 = 640, Y0 = 200, S = 140, TM = 10;
+    function ef(t){ return Math.exp(-.3 * t) * Math.cos(1.3 * t); }
+    function df(t){ return Math.exp(-.3 * t) * (-.3 * Math.cos(1.3 * t) - 1.3 * Math.sin(1.3 * t)); }
+    function X(t){ return X0 + t / TM * (X1 - X0); }
+    function Y(v){ return Y0 - v * S; }
+    E('path', {d: 'M' + X0 + ' 40 V340 M' + X0 + ' ' + Y0 + ' H' + (X1 + 10), 'class': 'axis'}, svg);
+    T(svg, X0 + 8, 34, '오차 e(t)', 'tx-s');
+    T(svg, X1 + 10, Y0 + 24, '시간 t', 'tx-s end');
+    var area = E('path', {'class': 'area-o'}, svg);
+    var d = '', pts = [];
+    for(var i = 0; i <= 400; i++){ var t = TM * i / 400; pts.push([t, ef(t)]); d += (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(ef(t)).toFixed(1); }
+    E('path', {d: d, 'class': 'pl'}, svg);
+    var tan = E('path', {'class': 'ln t w'}, svg);
+    var cur = E('path', {'class': 'ln g d'}, svg);
+    var dot = E('circle', {r: 8, 'class': 'dot k'}, svg);
+    /* 오른쪽 막대 */
+    var BY = 240, cols = [[730, 'P · 지금', 'e', 'bx f', 110], [830, 'I · 쌓인 것', '∫e dt', 'bx fo', 110], [930, 'D · 추세', 'de/dt', 'bx ft', 70]];
+    E('path', {d: 'M690 ' + BY + ' H975', 'class': 'axis'}, svg);
+    var bars = cols.map(function(c){
+      T(svg, c[0], 86, c[1], 'tx-b mid');
+      T(svg, c[0], 108, c[2], 'tx-s mid');
+      return {r: E('rect', {x: c[0] - 26, width: 52, 'class': c[3]}, svg), v: T(svg, c[0], 400, '', 'tx-b mid'), s: c[4]};
+    });
+    DP.anim(svg, function(tt){
+      var t = (tt * 1.1) % (TM + 2.5); t = Math.min(t, TM);
+      var I = 0, a = 'M' + X(0) + ' ' + Y0;
+      for(var k = 0; k < pts.length && pts[k][0] <= t; k++){
+        if(k) I += (pts[k][1] + pts[k - 1][1]) / 2 * (pts[k][0] - pts[k - 1][0]);
+        a += 'L' + X(pts[k][0]).toFixed(1) + ' ' + Y(pts[k][1]).toFixed(1);
+      }
+      a += 'L' + X(t).toFixed(1) + ' ' + Y0 + 'Z';
+      area.setAttribute('d', a);
+      var e = ef(t), de = df(t), h = .9;
+      tan.setAttribute('d', 'M' + X(t - h) + ' ' + Y(e - de * h) + ' L' + X(t + h) + ' ' + Y(e + de * h));
+      cur.setAttribute('d', 'M' + X(t) + ' 40 V340');
+      dot.setAttribute('cx', X(t)); dot.setAttribute('cy', Y(e));
+      [e, I, de].forEach(function(v, j){
+        var hgt = clamp(v * bars[j].s, -118, 118);
+        bars[j].r.setAttribute('y', hgt >= 0 ? BY - hgt : BY); bars[j].r.setAttribute('height', Math.abs(hgt));
+        bars[j].v.textContent = (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+      });
+    }, {speed: 1});
+  })();
+
+  /* ---- 그림 3 : 항별 효과 실험 ---- */
+  (function(){
+    var svg = document.getElementById('pid-lab');
+    var kp = document.getElementById('pid-kp'), ki = document.getElementById('pid-ki'), kd = document.getElementById('pid-kd'), off = document.getElementById('pid-lab-off');
+    var A = Panel(svg, {id: 'pid-lab-a', box: [90, 50, 970, 280], x: [0, 15], y: [-.2, 1.6], yt: [0, .5, 1, 1.5], xt: [0, 3, 6, 9, 12, 15], xl: false});
+    var B = Panel(svg, {id: 'pid-lab-b', box: [90, 350, 970, 560], x: [0, 15], y: [-2, 4], yt: [-2, 0, 2, 4], xt: [0, 3, 6, 9, 12, 15], xu: ' s', zero: true});
+    T(svg, 90, 32, '출력 y 와 목표 r', 'tx-b');
+    T(svg, 90, 332, '명령 u 와 세 성분', 'tx-b');
+    var lg = [[260, 'u_P', 'tx-o'], [330, 'u_I', 'tx-t'], [400, 'u_D', 'tx-g'], [470, 'u (합)', '']];
+    lg.forEach(function(l){ T(svg, l[0], 332, l[1], 'tx-b ' + l[2]); });
+    var rP = A.path(null, 'pl g'), yP = A.path(null, 'pl');
+    var pP = B.path(null, 'pl o', {style: 'stroke-width:2.2'}), pI = B.path(null, 'pl t', {style: 'stroke-width:2.2'}), pD = B.path(null, 'pl', {style: 'stroke:#6F6C66;stroke-width:2.2'}), pU = B.path(null, 'pl', {style: 'stroke-width:3'});
+    var cur = E('path', {'class': 'ln g d'}, svg);
+    var dY = E('circle', {r: 7, 'class': 'dot k'}, svg);
+    var tv = T(svg, 330, 32, '', 'tx-s');
+    var tu = T(svg, 960, 332, '', 'tx-s end');
+    var warn = T(svg, 530, 170, '', 'tx-l tx-o mid');
+    var res = [], m = null;
+    function fmt(v, u){ return v === null ? '— ' : v.toFixed(u === '%' ? 0 : 1) + (u === '%' ? ' %' : ' s'); }
+    function run(){
+      res = sim({Kp: +kp.value, Ki: +ki.value, Kd: +kd.value, d: off.checked ? -.5 : 0, T: 15});
+      m = metrics(res, 1, .5);
+      document.getElementById('pid-m-tr').textContent = m ? fmt(m.tr, 's') : '발산';
+      document.getElementById('pid-m-os').textContent = m ? fmt(m.os, '%') : '—';
+      document.getElementById('pid-m-ts').textContent = m ? (m.ts === null ? '> 14 s' : fmt(m.ts, 's')) : '—';
+      document.getElementById('pid-m-ss').textContent = m ? fmt(m.ss, '%') : '—';
+      warn.textContent = m ? '' : '발산 — 게인을 낮추세요';
+      A.set(rP, res.map(function(p){ return [p.t, p.r]; }));
+    }
+    function sync(){
+      document.querySelectorAll('#pid-lab ~ .ctl [data-pre]').forEach(function(b){
+        var v = b.getAttribute('data-pre').split(',').map(Number);
+        b.classList.toggle('on', Math.abs(v[0] - kp.value) < 1e-6 && Math.abs(v[1] - ki.value) < 1e-6 && Math.abs(v[2] - kd.value) < 1e-6);
+      });
+    }
+    document.querySelectorAll('[data-pre]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var v = b.getAttribute('data-pre').split(',');
+        kp.value = v[0]; ki.value = v[1]; kd.value = v[2];
+        [kp, ki, kd].forEach(function(i){ i.dispatchEvent(new Event('input')); });
+      });
+    });
+    [kp, ki, kd, off].forEach(function(i){ i.addEventListener(i.type === 'checkbox' ? 'change' : 'input', function(){ run(); sync(); }); });
+    run(); sync();
+    DP.anim(svg, function(tt){
+      var t = Math.min(15, (tt * 3) % 19.5);
+      var vis = res.filter(function(p){ return p.t <= t && isFinite(p.y); });
+      A.set(yP, vis.map(function(p){ return [p.t, p.y]; }));
+      B.set(pP, vis.map(function(p){ return [p.t, p.P]; }));
+      B.set(pI, vis.map(function(p){ return [p.t, p.I]; }));
+      B.set(pD, vis.map(function(p){ return [p.t, p.D]; }));
+      B.set(pU, vis.map(function(p){ return [p.t, p.u]; }));
+      var x = A.sx(t);
+      cur.setAttribute('d', 'M' + x + ' 50 V560');
+      var q = vis[vis.length - 1];
+      if(q){
+        dY.setAttribute('cx', A.sx(q.t)); dY.setAttribute('cy', clamp(A.sy(q.y), 50, 280));
+        tv.textContent = 't = ' + q.t.toFixed(1) + ' s   y = ' + q.y.toFixed(2);
+        tu.textContent = 'u_P ' + q.P.toFixed(2) + '   u_I ' + q.I.toFixed(2) + '   u_D ' + q.D.toFixed(2);
+      }
+    });
+  })();
+
+  /* ---- 그림 4 : 미분 잡음 ---- */
+  (function(){
+    var svg = document.getElementById('pid-noise'), ns = document.getElementById('pid-ns'), tau = document.getElementById('pid-tau');
+    var W = 4, Ts = .01;
+    var A = Panel(svg, {id: 'pid-nz-a', box: [90, 40, 970, 180], x: [0, W], y: [-1, 1], yt: [-1, 0, 1], xt: [0, 1, 2, 3, 4], xl: false});
+    var B = Panel(svg, {id: 'pid-nz-b', box: [90, 240, 970, 400], x: [0, W], y: [-6, 6], yt: [-6, -3, 0, 3, 6], xt: [0, 1, 2, 3, 4], xu: ' s', zero: true});
+    T(svg, 90, 26, '측정값 (참 신호 + 잡음)', 'tx-b');
+    T(svg, 90, 226, '미분 신호', 'tx-b');
+    T(svg, 260, 226, '날 미분', 'tx-b tx-o'); T(svg, 360, 226, '필터 미분', 'tx-b tx-t'); T(svg, 480, 226, '참 미분(점선)', 'tx-b');
+    var pm = A.path(null, 'pl', {style: 'stroke:#6F6C66;stroke-width:1.6'}), pt = A.path(null, 'pl', {style: 'stroke-width:2.4'});
+    var pr = B.path(null, 'pl o', {style: 'stroke-width:1.5'}), pf = B.path(null, 'pl t', {style: 'stroke-width:3'}), pd = B.path(null, 'pl', {style: 'stroke-dasharray:6 5;stroke-width:2'});
+    var seed = 7; function rnd(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    function gauss(){ return Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd()); }
+    var buf = [], k = 0, ym = 0, df = 0, acc = 0, wsig = 2 * Math.PI * .4;
+    function sig(t){ return .6 * Math.sin(wsig * t) + .2 * Math.sin(2.3 * t + 1); }
+    function dsig(t){ return .6 * wsig * Math.cos(wsig * t) + .2 * 2.3 * Math.cos(2.3 * t + 1); }
+    function stepOnce(){
+      var t = k * Ts, s = +ns.value, tu = +tau.value;
+      var m = sig(t) + s * gauss();
+      var raw = k ? (m - ym) / Ts : dsig(0);
+      var a = tu / (tu + Ts); df = a * df + (1 - a) * raw;
+      buf.push({t: t, s: sig(t), m: m, raw: raw, f: df, d: dsig(t)}); ym = m; k++;
+      while(buf.length && t - buf[0].t > W) buf.shift();
+    }
+    for(var i = 0; i < W / Ts; i++) stepOnce();
+    function readout(){
+      var s = +ns.value, tu = +tau.value;
+      var rr = s * Math.SQRT2 / Ts;
+      var a = tu / (tu + Ts);   /* 차분한 백색잡음이 1차 필터를 지나면 rms 가 (1−a)/√(1+a) 배 */
+      document.getElementById('pid-n-raw').textContent = rr.toFixed(2);
+      document.getElementById('pid-n-f').textContent = (rr * (1 - a) / Math.sqrt(1 + a)).toFixed(2);
+      document.getElementById('pid-n-ph').textContent = (Math.atan(wsig * tu) * 180 / Math.PI).toFixed(0) + '°';
+    }
+    ns.addEventListener('input', readout); tau.addEventListener('input', readout); readout();
+    DP.anim(svg, function(t, dt){
+      acc += dt; var n = 0;
+      while(acc >= Ts && n < 20){ stepOnce(); acc -= Ts; n++; }
+      var t0 = buf[0].t;
+      function mp(key){ return buf.map(function(b){ return [b.t - t0, b[key]]; }); }
+      A.set(pm, mp('m')); A.set(pt, mp('s'));
+      B.set(pr, mp('raw')); B.set(pf, mp('f')); B.set(pd, mp('d'));
+    });
+  })();
+
+  /* ---- 그림 5 : 미분 킥 ---- */
+  (function(){
+    var svg = document.getElementById('pid-kick');
+    var A = Panel(svg, {id: 'pid-kk-a', box: [90, 40, 970, 160], x: [0, 6], y: [0, 1.5], yt: [0, 1], xt: [0, 1, 2, 3, 4, 5, 6], xl: false});
+    var B = Panel(svg, {id: 'pid-kk-b', box: [90, 210, 970, 390], x: [0, 6], y: [-2, 12], yt: [0, 4, 8, 12], xt: [0, 1, 2, 3, 4, 5, 6], xu: ' s', zero: true});
+    T(svg, 90, 26, '출력 y', 'tx-b'); T(svg, 90, 198, '명령 u', 'tx-b');
+    var o = {Kp: 2, Ki: 1.2, Kd: .9, T: 6, ts: 1, every: 2};
+    var r1 = sim(Object.assign({dErr: true}, o)), r2 = sim(o);
+    A.path(r1.map(function(p){ return [p.t, p.r]; }), 'pl g');
+    A.path(r1.map(function(p){ return [p.t, p.y]; }), 'pl o');
+    A.path(r2.map(function(p){ return [p.t, p.y]; }), 'pl t');
+    B.path(r1.map(function(p){ return [p.t, p.u]; }), 'pl o');
+    B.path(r2.map(function(p){ return [p.t, p.u]; }), 'pl t');
+    var pk = 0; r1.forEach(function(p){ pk = Math.max(pk, p.u); });
+    T(svg, B.sx(1) + 14, B.sy(pk) + 8, '오차 미분: 순간 ' + pk.toFixed(1) + ' (미분 킥)', 'tx-b tx-o');
+    T(svg, B.sx(2.2), B.sy(4.6), '측정값 미분: 2 에서 시작, 펄스 없음', 'tx-b tx-t');
+    T(svg, A.sx(4.1), A.sy(.55), '출력은 큰 차이 없음', 'tx-s');
+  })();
+
+  /* ---- 그림 6 : 와인드업 ---- */
+  (function(){
+    var svg = document.getElementById('pid-wu'), um = document.getElementById('pid-um'), aw = document.getElementById('pid-aw');
+    var A = Panel(svg, {id: 'pid-wu-a', box: [90, 40, 970, 200], x: [0, 20], y: [0, 1.6], yt: [0, .5, 1, 1.5], xt: [0, 5, 10, 15, 20], xl: false});
+    var B = Panel(svg, {id: 'pid-wu-b', box: [90, 250, 970, 420], x: [0, 20], y: [-1.5, 3], yt: [-1, 0, 1, 2, 3], xt: [0, 5, 10, 15, 20], xl: false, zero: true});
+    var C = Panel(svg, {id: 'pid-wu-c', box: [90, 470, 970, 610], x: [0, 20], y: [-.5, 3], yt: [0, 1, 2, 3], xt: [0, 5, 10, 15, 20], xu: ' s'});
+    T(svg, 90, 26, '출력 y', 'tx-b'); T(svg, 90, 238, '명령: v(점선) · 실제 u(실선)', 'tx-b'); T(svg, 90, 458, '적분기 값 I', 'tx-b');
+    T(svg, 960, 26, '회색 = 안티와인드업 없음 · 주황 = 선택', 'tx-s end');
+    A.path([[0, 0], [.5, 0], [.5, 1], [20, 1]], 'pl g');
+    C.path([[0, 1], [20, 1]], 'pl t', {style: 'stroke-dasharray:6 5;stroke-width:2'});
+    var lim1 = B.path(null, 'ln o d'), lim2 = B.path(null, 'ln o d');
+    var y0 = A.path(null, 'pl', {style: 'stroke:#6F6C66;stroke-width:2.4'}), y1 = A.path(null, 'pl o');
+    var v0 = B.path(null, 'pl', {style: 'stroke:#6F6C66;stroke-width:1.8;stroke-dasharray:5 5'}), u0 = B.path(null, 'pl', {style: 'stroke:#6F6C66;stroke-width:2.2'});
+    var v1 = B.path(null, 'pl o', {style: 'stroke-width:1.8;stroke-dasharray:5 5'}), u1 = B.path(null, 'pl o');
+    var i0 = C.path(null, 'pl', {style: 'stroke:#6F6C66;stroke-width:2.4'}), i1 = C.path(null, 'pl o');
+    var limT = T(svg, 965, 0, '', 'tx-s tx-o end');
+    function draw(){
+      var lim = +um.value, mode = +aw.value, g = {Kp: 2.5, Ki: 3, Kd: 1.5, T: 20, umax: lim, Tt: .3};
+      var a = sim(Object.assign({aw: 0}, g)), b = sim(Object.assign({aw: mode}, g));
+      function f(r, k){ return r.map(function(p){ return [p.t, p[k]]; }); }
+      A.set(y0, f(a, 'y')); A.set(y1, f(b, 'y'));
+      B.set(v0, f(a, 'v')); B.set(u0, f(a, 'u')); B.set(v1, f(b, 'v')); B.set(u1, f(b, 'u'));
+      C.set(i0, f(a, 'I')); C.set(i1, f(b, 'I'));
+      B.set(lim1, [[0, lim], [20, lim]]); B.set(lim2, [[0, -lim], [20, -lim]]);
+      limT.setAttribute('y', B.sy(lim) - 6); limT.textContent = '한계 +' + lim.toFixed(2);
+      var ma = metrics(a, 1, .5), mb = metrics(b, 1, .5);
+      var ia = 0, ib = 0; a.forEach(function(p){ ia = Math.max(ia, p.I); }); b.forEach(function(p){ ib = Math.max(ib, p.I); });
+      document.getElementById('pid-w-os0').textContent = ma ? ma.os.toFixed(0) + ' %' : '발산';
+      document.getElementById('pid-w-os1').textContent = mb ? mb.os.toFixed(0) + ' %' : '발산';
+      document.getElementById('pid-w-i0').textContent = ia.toFixed(2);
+      document.getElementById('pid-w-i1').textContent = ib.toFixed(2);
+      y0.style.opacity = u0.style.opacity = v0.style.opacity = i0.style.opacity = mode === 0 ? 0 : 1;
+    }
+    um.addEventListener('input', draw); aw.addEventListener('change', draw); draw();
+  })();
+
+  /* ---- 그림 7 : 이산 적분 근사 ---- */
+  (function(){
+    var fig = document.getElementById('pid-disc-fig'), svg = document.getElementById('pid-disc');
+    var X0 = 80, X1 = 680, Y0 = 310, S = 220, TM = 6, Tp = .75;
+    function ef(t){ return .55 + .35 * Math.sin(1.1 * t + .3) * Math.exp(-.08 * t); }
+    function X(t){ return X0 + t / TM * (X1 - X0); }
+    function Y(v){ return Y0 - v * S; }
+    E('path', {d: 'M' + X0 + ' 30 V' + Y0 + ' H' + (X1 + 10), 'class': 'axis'}, svg);
+    T(svg, X0 + 8, 30, 'e(t)', 'tx-s'); T(svg, X1 + 14, Y0 - 8, 't', 'tx-s');
+    var gShape = E('g', {}, svg);
+    var d = '';
+    for(var i = 0; i <= 300; i++){ var t = TM * i / 300; d += (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(ef(t)).toFixed(1); }
+    E('path', {d: d, 'class': 'pl'}, svg);
+    var n = Math.round(TM / Tp);
+    for(var k = 0; k <= n; k++){
+      E('circle', {cx: X(k * Tp), cy: Y(ef(k * Tp)), r: 6, 'class': 'dot t'}, svg);
+      E('path', {d: 'M' + X(k * Tp) + ' ' + Y0 + ' v8', 'class': 'axis'}, svg);
+      if(k % 2 === 0) T(svg, X(k * Tp), Y0 + 28, k ? k + 'T' : '0', 'tx-s mid');
+    }
+    /* 참 넓이 */
+    var exact = 0; for(var j = 0; j < 6000; j++){ var a = TM * j / 6000, b = TM * (j + 1) / 6000; exact += (ef(a) + ef(b)) / 2 * (b - a); }
+    var info = E('g', {}, svg);
+    E('rect', {x: 720, y: 60, width: 260, height: 230, 'class': 'bx'}, info);
+    T(info, 740, 96, '0 ~ ' + TM + ' s 넓이', 'tx-b');
+    T(info, 740, 136, '참 값', 'tx-s'); T(info, 960, 136, exact.toFixed(3), 'tx-b end');
+    var lab = T(info, 740, 176, '', 'tx-s'), val = T(info, 960, 176, '', 'tx-b tx-o end');
+    var err = T(info, 740, 216, '', 'tx-s'), errv = T(info, 960, 216, '', 'tx-b end');
+    T(info, 740, 264, 'T = ' + Tp + ' s (과장)', 'tx-s');
+    function shapes(mode){
+      while(gShape.firstChild) gShape.removeChild(gShape.firstChild);
+      if(mode === 0) return null;
+      var sum = 0;
+      for(var k = 0; k < n; k++){
+        var a = k * Tp, b = (k + 1) * Tp, ea = ef(a), eb = ef(b), dd;
+        if(mode === 1){ dd = 'M' + X(a) + ' ' + Y0 + ' V' + Y(ea) + ' H' + X(b) + ' V' + Y0 + 'Z'; sum += ea * Tp; }
+        else if(mode === 2){ dd = 'M' + X(a) + ' ' + Y0 + ' V' + Y(eb) + ' H' + X(b) + ' V' + Y0 + 'Z'; sum += eb * Tp; }
+        else { dd = 'M' + X(a) + ' ' + Y0 + ' L' + X(a) + ' ' + Y(ea) + ' L' + X(b) + ' ' + Y(eb) + ' L' + X(b) + ' ' + Y0 + 'Z'; sum += (ea + eb) / 2 * Tp; }
+        E('path', {d: dd, 'class': 'area-o', style: 'stroke:#FF4D00;stroke-width:1.5'}, gShape);
+      }
+      return sum;
+    }
+    var names = ['', '전방 차분', '후방 차분', '터스틴'];
+    fig.addEventListener('dp:step', function(ev){
+      var s = ev.detail, sum = shapes(s - 1);
+      lab.textContent = s > 1 ? names[s - 1] : '샘플만 있음';
+      val.textContent = s > 1 ? sum.toFixed(3) : '—';
+      err.textContent = s > 1 ? '오차' : '';
+      errv.textContent = s > 1 ? ((sum - exact) >= 0 ? '+' : '−') + Math.abs(sum - exact).toFixed(3) : '';
+    });
+    fig._setStep(1);
+  })();
+})();
+</script>
+</body>

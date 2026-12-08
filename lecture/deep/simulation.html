@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>비행 시뮬레이션 모델 — 비행제어 개론 심화</title>
+<meta name="description" content="시뮬레이션 구성, 수치적분(오일러 · RK4), 공력 DB, 표준대기, 바람 · 난류 · 돌풍, 센서 · 작동기 모델, 모델 검증과 몬테카를로">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="simulation" data-rel="eom,xils,pitot-static,imu-errors,actuator-control,realtime">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>비행 시뮬레이션 모델</h1>
+  <p class="lead">비행 시뮬레이터는 <b>미분방정식을 아주 짧은 시간 간격으로 계속 적분하는 프로그램</b>입니다. 그 안에는 운동방정식만 있는 것이 아니라 공력 데이터베이스, 추진, 질량 특성, 대기, 바람, 센서, 작동기 모델이 함께 들어 있습니다. 이 페이지는 각 모델이 <b>무엇을 계산하고 어디서 오차가 생기는지</b>를 움직이는 그림으로 하나씩 봅니다.</p>
+</header>
+
+<section id="blocks">
+  <h2 data-short="구성 블록">시뮬레이션은 무엇으로 이루어지나</h2>
+  <p>장표 P34 의 블록도를 조금 더 펼치면 아래와 같습니다. 한 번의 계산 스텝(예: 1 ms – 10 ms)마다 다음 순서가 반복됩니다.</p>
+  <ol>
+    <li><b>제어법칙</b>이 측정값을 보고 조종면 명령을 냅니다. MILS 에서는 모델, HILS 에서는 실제 FLCC 입니다.</li>
+    <li><b>작동기 모델</b>이 명령을 실제 조종면 변위로 바꿉니다. 늦고, 속도에 한계가 있고, 끝에 걸립니다.</li>
+    <li><b>힘 · 모멘트 모델</b>이 지금 상태와 조종면 변위로 공력 · 추력 · 중력을 계산합니다. 공력 데이터베이스, 추진 모델, 질량 특성, 대기 모델이 여기서 쓰입니다.</li>
+    <li><b>6-DOF 운동방정식</b>이 힘과 모멘트로 가속도 · 각가속도를 구하고, <b>수치 적분</b>으로 다음 순간의 상태를 만듭니다. 이것이 <b>참값(Truth)</b>입니다.</li>
+    <li><b>센서 모델</b>이 참값에 바이어스 · 잡음 · 지연 등을 입혀 <b>측정값</b>을 만들고, 그것이 다시 제어법칙으로 갑니다.</li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="sim-loop" role="img" aria-label="비행 시뮬레이션 구성 블록과 루프 흐름 움직임"></svg>
+    <figcaption><b>그림 1.</b> 시뮬레이션 루프. 주황 점이 한 스텝 동안의 계산 순서를 따라 돈다 — 명령 → 조종면 변위 → 힘 · 모멘트 → 적분 → 참값 → 측정값 → 다시 명령. 청록 점은 "상태가 다시 힘을 바꾸는" 안쪽 고리(받음각이 바뀌면 양력이 바뀐다). 지금 계산 중인 블록이 주황 테두리로 바뀐다.</figcaption>
+  </figure>
+  <div class="key">시뮬레이터 안에는 <em>참값</em>과 <em>측정값</em>이 따로 있습니다. 제어법칙은 측정값만 봐야 하고, 성능 판정은 참값으로 합니다. 둘을 섞으면 너무 이상적인 시험이 됩니다.</div>
+  <p>운동방정식 자체(힘 · 모멘트 방정식, 기체축, 상태변수 12개)는 <a href="eom.html">6자유도 운동방정식</a>에서 다룹니다. 이 페이지는 그 둘레에 붙는 <b>모델들</b>과 <b>적분 방법</b>이 주제입니다.</p>
+</section>
+
+<section id="integ">
+  <h2 data-short="수치 적분">수치 적분 — 오일러법과 RK4</h2>
+  <p>운동방정식은 "지금 상태 <span class="m">x</span> 에서 상태가 얼마나 빨리 변하는가"를 알려 주는 식입니다.</p>
+  <div class="eq c"><span class="fr"><span>d<i>x</i></span><span>d<i>t</i></span></span> = <i>f</i>(<i>t</i>, <i>x</i>, <i>u</i>)<span class="lb">x: 상태(속도 · 각속도 · 자세 · 위치), u: 조종면 · 추력</span></div>
+  <p>컴퓨터는 연속 시간을 다룰 수 없으므로 시간을 스텝 <span class="m">h</span> 로 잘라 한 칸씩 나아갑니다. 가장 단순한 방법이 <b>오일러법</b>입니다 — 지금의 기울기를 재서 그대로 h 만큼 직선으로 나갑니다.</p>
+  <div class="eq c"><i>x</i><sub><i>k</i>+1</sub> = <i>x</i><sub><i>k</i></sub> + <i>h</i> · <i>f</i>(<i>t</i><sub><i>k</i></sub>, <i>x</i><sub><i>k</i></sub>)<span class="lb">오일러 — 기울기 1번, 오차 ∝ h</span></div>
+  <p>문제는 기울기가 스텝 동안 계속 변한다는 것입니다. 곡선을 직선으로 따라가니 바깥으로 벗어납니다. <b>RK4</b>(4차 룽게-쿠타)는 한 스텝 안에서 기울기를 <b>네 번</b> 재서 가중 평균한 기울기로 나아갑니다.</p>
+  <div class="eq c">
+    <span class="row"><i>k</i><sub>1</sub> = <i>f</i>(<i>t</i>, <i>x</i>), &nbsp; <i>k</i><sub>2</sub> = <i>f</i>(<i>t</i> + <span class="fr"><span><i>h</i></span><span>2</span></span>, <i>x</i> + <span class="fr"><span><i>h</i></span><span>2</span></span><i>k</i><sub>1</sub>), &nbsp; <i>k</i><sub>3</sub> = <i>f</i>(<i>t</i> + <span class="fr"><span><i>h</i></span><span>2</span></span>, <i>x</i> + <span class="fr"><span><i>h</i></span><span>2</span></span><i>k</i><sub>2</sub>), &nbsp; <i>k</i><sub>4</sub> = <i>f</i>(<i>t</i> + <i>h</i>, <i>x</i> + <i>h k</i><sub>3</sub>)</span>
+    <span class="row"><i>x</i><sub><i>k</i>+1</sub> = <i>x</i><sub><i>k</i></sub> + <span class="fr"><span><i>h</i></span><span>6</span></span>(<i>k</i><sub>1</sub> + 2<i>k</i><sub>2</sub> + 2<i>k</i><sub>3</sub> + <i>k</i><sub>4</sub>)<span class="lb">RK4 — 기울기 4번, 오차 ∝ h⁴</span></span>
+  </div>
+  <figure class="fig" data-stepper id="rk-fig">
+    <svg viewBox="0 0 1000 420" id="rk-svg" role="img" aria-label="오일러와 RK4 의 기울기 계산 단계"></svg>
+    <ol class="st-src">
+      <li data-label="오일러"><b>오일러:</b> 출발점의 기울기 k₁ = 1 을 재서 h = 1 만큼 직선으로 갑니다. 도착 2.000 — 참값 2.718 보다 26 % 모자랍니다. 곡선이 위로 휘는 동안 기울기를 한 번도 고치지 않았기 때문입니다.</li>
+      <li data-label="k₂ 중간점"><b>k₂:</b> k₁ 로 반 스텝(h/2) 가 본 중간점에서 기울기를 다시 잽니다. 1.5 — 출발점보다 가파릅니다.</li>
+      <li data-label="k₃ 다시 중간점"><b>k₃:</b> 이번에는 k₂ 로 반 스텝 가 본 점에서 또 잽니다. 1.75 — 중간 기울기를 한 번 더 다듬은 값입니다.</li>
+      <li data-label="k₄ 끝점"><b>k₄:</b> k₃ 로 한 스텝 끝까지 가 본 점에서 잽니다. 2.75 — 스텝 끝의 기울기입니다.</li>
+      <li data-label="가중 평균"><b>가중 평균:</b> (k₁ + 2k₂ + 2k₃ + k₄)/6 = 1.708 로 한 번에 나갑니다. 도착 2.7083 — 참값과 0.4 % 차이. 기울기를 네 번 재는 비용으로 오차가 수십 분의 1 로 줄었습니다.</li>
+    </ol>
+    <figcaption><b>그림 2.</b> dx/dt = x, x(0) = 1 을 스텝 h = 1 로 한 번 적분(참값 e¹ = 2.718). 회색 곡선이 참값, 주황이 오일러, 청록이 RK4 의 기울기들. 단계 버튼으로 기울기를 하나씩 재 보세요.</figcaption>
+  </figure>
+  <h3>스텝 크기 — 오차와 안정성</h3>
+  <p>스텝을 줄이면 둘 다 정확해집니다. 그러나 줄어드는 속도가 다릅니다. 스텝을 절반으로 줄이면 오일러의 누적 오차는 절반이 되지만, RK4 는 1/16 이 됩니다(4차). 대신 RK4 는 한 스텝에 <b>f 를 네 번</b> 계산하므로 같은 스텝에서 계산량이 4배입니다. 보통은 "같은 계산량이면 RK4 가 훨씬 정확"합니다.</p>
+  <p>더 중요한 것은 <b>수치 안정성</b>입니다. 감쇠가 전혀 없는 진동계(스프링-질량)를 오일러로 적분하면, 스텝을 아무리 작게 해도 <b>에너지가 매 스텝 (1 + ω²h²) 배씩 늘어</b> 결국 발산합니다. 실제 물리에는 없는 "수치적 불안정"입니다. 아래에서 스텝을 바꿔 보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="osc-svg" role="img" aria-label="스프링-질량 진동계를 오일러와 RK4 로 적분한 움직임"></svg>
+    <div class="ctl">
+      <label>적분 스텝 h <input type="range" id="osc-h" min="0.02" max="0.5" step="0.01" value="0.1" data-out="#osc-ho" data-fmt="2" data-unit=" s"><output id="osc-ho"></output></label>
+      <span class="g">고유진동수 ω = 2 rad/s (주기 3.14 s) · 감쇠 없음 · 12초마다 처음부터</span>
+    </div>
+    <figcaption><b>그림 3.</b> 같은 스프링-질량을 두 방법으로 적분. 위: 오일러(주황) — 진폭과 에너지가 스텝마다 커진다. 아래: RK4(청록) — h = 0.5 s(한 주기에 6 스텝)처럼 거칠어도 거의 유지된다(아주 조금 줄어든다). 오른쪽 그래프의 회색 점선이 참값, 점은 적분 스텝 위치.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">예시 계산</span><p>ω = 2 rad/s, h = 0.1 s 이면 오일러의 에너지 증가율은 1 + (2 × 0.1)² = 1.04 / 스텝입니다. 10초(100 스텝) 뒤 에너지는 1.04¹⁰⁰ ≈ 50 배, 진폭은 약 7 배가 됩니다. RK4 는 같은 조건에서 10초 뒤 에너지가 0.9999 배 수준 — 사실상 그대로입니다.</p></div>
+  <p>비행 시뮬레이션에서 가장 빠른 동역학(작동기, 구조 모드, 센서 필터)이 이 문제를 일으킵니다. 단주기 모드(수 rad/s)만 보면 10 ms 스텝이 충분해 보여도, 작동기 모델(수십 rad/s)이나 착륙장치 스프링(수백 rad/s)이 있으면 스텝이 그 고유진동수에 비해 충분히 작아야 합니다. 자세는 오일러각 대신 쿼터니언으로 적분하는 경우가 많고, 적분 후 크기를 1 로 다시 맞춰 줍니다(→ <a href="attitude.html">자세 표현</a>).</p>
+</section>
+
+<section id="step">
+  <h2 data-short="고정 · 가변 스텝">고정 스텝과 가변 스텝</h2>
+  <p>오프라인 해석 도구에는 <b>가변 스텝</b> 적분기가 많습니다. 매 스텝 오차를 추정해서(예: 4차와 5차 결과를 비교하는 RK45) 오차가 크면 스텝을 줄이고, 작으면 늘립니다. 착륙 접지처럼 순간적으로 빨라지는 구간은 잘게, 순항처럼 느린 구간은 크게 가므로 효율적입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>고정 스텝</th><th>가변 스텝</th></tr></thead>
+    <tbody>
+      <tr><th>스텝</th><td>항상 같은 h (예: 1 ms, 2.5 ms, 5 ms)</td><td>오차 추정으로 매번 조정</td></tr>
+      <tr><th>정확도 관리</th><td>사용자가 h 를 충분히 작게 골라야 함</td><td>허용 오차를 주면 자동으로 맞춤</td></tr>
+      <tr><th>계산 시간</th><td>스텝마다 일정 — 최악 실행시간 예측 가능</td><td>스텝마다 다름 — 예측 불가</td></tr>
+      <tr class="hot"><th>실시간 HILS</th><td><b>필수</b> — 매 프레임 정해진 시각에 끝나야 함</td><td>쓸 수 없음</td></tr>
+      <tr><th>주 용도</th><td>실시간 시뮬레이터, 이산 제어기 모델, SILS</td><td>설계 · 해석용 오프라인 시뮬레이션</td></tr>
+    </tbody>
+  </table></div>
+  <p>실시간 시뮬레이터(→ <a href="xils.html">XILS 상세</a>)는 실제 FLCC 와 정해진 주기로 신호를 주고받습니다. 한 프레임 계산이 늦으면 FLCC 가 보는 시간이 어긋나므로, <b>고정 스텝</b>이고 <b>최악의 경우에도 프레임 안에 끝나는</b> 적분기를 씁니다. 그래서 RK4 처럼 f 를 여러 번 부르는 방법 대신, 이전 스텝의 기울기를 재활용해 f 를 한 번만 부르는 <b>아담스-배쉬포스(AB2)</b> 같은 다단계 방법을 쓰기도 합니다. 시간 처리 문제는 <a href="realtime.html">실시간 처리와 지터</a>에서 자세히 봅니다.</p>
+  <div class="tip"><span class="h">다중 주기(멀티레이트)</span><p>모델마다 필요한 스텝이 다릅니다. 운동방정식은 2.5 ms 로 충분해도 작동기 · 착륙장치는 0.5 ms 가 필요할 수 있습니다. 빠른 모델만 한 프레임 안에서 여러 번 적분(서브스텝)하면 전체 계산량을 줄일 수 있습니다. 반대로 FLCC 의 제어법칙은 자기 주기(예: 80 Hz)로만 출력을 바꾸므로, 시뮬레이터는 그 사이 값을 그대로 유지(영차 유지)해야 실제와 같아집니다.</p></div>
+</section>
+
+<section id="aero">
+  <h2 data-short="공력 DB">공력 데이터베이스 — 표에서 힘을 찾는다</h2>
+  <p>항공기에 걸리는 공력은 식 하나로 쓸 수 없을 만큼 복잡합니다. 그래서 풍동시험 · 전산유체해석(CFD) · 비행시험으로 얻은 <b>무차원 계수</b>를 큰 표(룩업 테이블)로 저장합니다. 이것이 공력 데이터베이스(공력 DB)입니다.</p>
+  <div class="eq c"><i>M</i> = <i>q̄</i> <i>S</i> <i>c̄</i> · <i>C<sub>m</sub></i>, &nbsp; <i>C<sub>m</sub></i> = <i>C</i><sub><i>m</i>0</sub>(α, <i>M</i>) + Δ<i>C<sub>m</sub></i>(α, <i>M</i>, δ<sub><i>e</i></sub>) + <span class="fr"><span><i>c̄</i></span><span>2<i>V</i></span></span> <i>C<sub>mq</sub></i>(α, <i>M</i>) <i>q</i> + …<span class="lb">피칭 모멘트 구성 예</span></div>
+  <p>표의 축(독립변수)은 보통 받음각 α, 미끄럼각 β, 마하수, 조종면 각, 그리고 플랩 · 착륙장치 같은 형상입니다. 계수 하나가 4 – 5차원 표가 되기도 하고, 항목 수는 수백 개에 이릅니다. 각 항이 무엇을 뜻하는지는 <a href="derivatives.html">안정 미분계수</a>에서 다룹니다.</p>
+  <h3>표 사이의 값 — 보간</h3>
+  <p>표는 띄엄띄엄 있으므로 사이 값은 <b>보간</b>합니다. 가장 흔한 것은 축마다 직선으로 잇는 선형(2차원이면 이중선형) 보간입니다. 숫자로 한 번 해 봅니다(교육용 값).</p>
+  <div class="tbl-wrap"><table class="tbl" style="max-width:560px">
+    <thead><tr><th>ΔC<sub>m</sub></th><th>α = 4°</th><th>α = 8°</th></tr></thead>
+    <tbody>
+      <tr><th>δe = 0°</th><td class="num">+0.02</td><td class="num">−0.06</td></tr>
+      <tr><th>δe = −5°</th><td class="num">+0.12</td><td class="num">+0.04</td></tr>
+    </tbody>
+  </table></div>
+  <p>α = 5°, δe = −2° 의 값을 구합니다. α 방향으로 (5−4)/(8−4) = 0.25, δe 방향으로 2/5 = 0.4 만큼 들어간 점입니다.</p>
+  <ol>
+    <li>δe = 0° 줄에서 α 보간: 0.02 + 0.25 × (−0.06 − 0.02) = <b>0.00</b></li>
+    <li>δe = −5° 줄에서 α 보간: 0.12 + 0.25 × (0.04 − 0.12) = <b>0.10</b></li>
+    <li>두 값을 δe 방향으로 보간: 0.00 + 0.4 × (0.10 − 0.00) = <b>0.04</b></li>
+  </ol>
+  <div class="warn"><span class="h">주의</span><p>표의 <b>범위 밖</b>(예: 실속 이후 큰 받음각, 시험하지 않은 마하수)은 외삽하거나 끝값으로 고정하는데, 어느 쪽이든 실제와 다를 수 있습니다. 시뮬레이션 결과가 표의 유효 범위 안에서 나온 것인지 늘 확인해야 합니다. 또 표 격자가 성기면 보간한 기울기(미분계수)가 계단처럼 변해, 선형화 · 트림 계산이 흔들리기도 합니다.</p></div>
+  <p>추진 모델도 같은 방식입니다 — 고도 · 마하 · 스로틀에 따른 추력과 연료 유량을 표로 두고, 엔진 응답 지연을 1차 지연 정도로 붙입니다. <b>질량 특성</b>(질량, 무게중심, 관성 모멘트)은 연료 소모 · 무장 투하에 따라 바뀌므로 연료량의 함수로 갱신합니다.</p>
+</section>
+
+<section id="isa">
+  <h2 data-short="표준대기">표준대기(ISA) — 고도에서 밀도 · 음속으로</h2>
+  <p>공력은 동압 <span class="m">q̄ = ½ρV²</span> 에 비례하고, 공력 계수는 마하수 <span class="m">M = V/a</span> 에 따라 바뀝니다. 그래서 시뮬레이터는 매 스텝 고도로부터 공기 밀도 ρ 와 음속 a 를 계산해야 합니다. 기준이 되는 것이 <b>국제표준대기(ISA)</b>입니다.</p>
+  <div class="eq c">
+    <span class="row"><i>T</i> = 288.15 − 0.0065 <i>h</i> [K], &nbsp; <i>p</i> = 101325 <span style="font-size:1.4em">(</span><span class="fr"><span><i>T</i></span><span>288.15</span></span><span style="font-size:1.4em">)</span><sup>5.2559</sup> [Pa]<span class="lb">대류권 0 – 11 km</span></span>
+    <span class="row"><i>T</i> = 216.65 K, &nbsp; <i>p</i> = 22632 · e<sup>−<i>g</i>(<i>h</i> − 11000)/(<i>R T</i>)</sup><span class="lb">11 – 20 km 등온층</span></span>
+    <span class="row">ρ = <span class="fr"><span><i>p</i></span><span><i>R T</i></span></span>, &nbsp; <i>a</i> = √(γ <i>R T</i>)<span class="lb">R = 287.05 J/(kg·K), γ = 1.4</span></span>
+  </div>
+  <p>지수 5.2559 는 g/(R·0.0065) 에서 나옵니다. h 는 엄밀히는 지오퍼텐셜 고도(중력 변화를 고려한 고도)입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>고도 h</th><th>온도 T</th><th>압력 p</th><th>밀도 ρ</th><th>ρ/ρ₀</th><th>음속 a</th></tr></thead>
+    <tbody>
+      <tr><th>0 m</th><td class="num">288.15 K</td><td class="num">101 325 Pa</td><td class="num">1.225 kg/m³</td><td class="num">1.000</td><td class="num">340.3 m/s</td></tr>
+      <tr><th>3 000 m</th><td class="num">268.65 K</td><td class="num">70 109 Pa</td><td class="num">0.909 kg/m³</td><td class="num">0.742</td><td class="num">328.6 m/s</td></tr>
+      <tr><th>6 000 m</th><td class="num">249.15 K</td><td class="num">47 181 Pa</td><td class="num">0.660 kg/m³</td><td class="num">0.539</td><td class="num">316.4 m/s</td></tr>
+      <tr><th>9 000 m</th><td class="num">229.65 K</td><td class="num">30 742 Pa</td><td class="num">0.466 kg/m³</td><td class="num">0.381</td><td class="num">303.8 m/s</td></tr>
+      <tr class="hot"><th>11 000 m</th><td class="num">216.65 K</td><td class="num">22 632 Pa</td><td class="num">0.364 kg/m³</td><td class="num">0.297</td><td class="num">295.1 m/s</td></tr>
+      <tr><th>15 000 m</th><td class="num">216.65 K</td><td class="num">12 045 Pa</td><td class="num">0.194 kg/m³</td><td class="num">0.158</td><td class="num">295.1 m/s</td></tr>
+    </tbody>
+  </table></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="isa-svg" role="img" aria-label="고도에 따른 온도와 밀도비 그래프"></svg>
+    <figcaption><b>그림 4.</b> 표준대기. 왼쪽: 온도는 11 km 까지 1 km 당 6.5 K 씩 내려가다 그 위에서 일정. 오른쪽: 밀도는 계속 줄어 11 km 에서 해면의 약 30 %. 같은 진대기속도라도 높은 곳에서는 동압이 작아 조종면 효과가 약해진다.</figcaption>
+  </figure>
+  <p>예를 들어 진대기속도 200 m/s 로 날 때 동압은 해면에서 ½ × 1.225 × 200² ≈ <b>24.5 kPa</b>, 11 km 에서 ½ × 0.364 × 200² ≈ <b>7.3 kPa</b> 로 3분의 1 이하가 됩니다. 실제 시험에서는 ISA 에 온도 편차(ISA + 20 °C 같은 더운 날)를 주어 성능 변화를 봅니다. 피토 · 정압 센서 모델은 이 대기 모델에서 압력을 받아 측정값을 만듭니다(→ <a href="pitot-static.html">피토 · 정압관의 원리와 공식</a>).</p>
+</section>
+
+<section id="wind">
+  <h2 data-short="바람 · 난류 · 돌풍">바람 · 난류 · 돌풍</h2>
+  <p>대기는 가만히 있지 않습니다. 시뮬레이션의 바람은 보통 세 가지를 더해서 만듭니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">정상풍</span><h4>평균 바람</h4><p>고도에 따라 세기 · 방향이 바뀌는 일정한 바람. 지면 근처에서는 고도가 낮을수록 약해지는 윈드시어 모양.</p></div>
+    <div class="card hl"><span class="no">난류</span><h4>연속 난류</h4><p>끊임없이 흔들리는 불규칙한 바람. 확률적 신호로 만든다 — 같은 "세기"라도 매번 다른 모양.</p></div>
+    <div class="card t"><span class="no">돌풍</span><h4>이산 돌풍</h4><p>정해진 모양의 한 번 지나가는 바람. 최악 조건을 재현해 하중 · 응답을 확인할 때 쓴다.</p></div>
+  </div>
+  <h3>연속 난류 — 백색잡음을 성형 필터에 통과시킨다</h3>
+  <p>실제 대기 난류를 측정해 보면 <b>느린 변동은 크고, 빠른 변동은 작습니다</b>. 즉 주파수에 따라 세기가 줄어드는 스펙트럼을 가집니다. 이 스펙트럼을 수식으로 정한 대표적인 모델이 <b>Dryden</b> 과 <b>von Kármán</b> 모델이며, 미국 군 규격 MIL-F-8785C 와 MIL-HDBK-1797 에 정의되어 있습니다.</p>
+  <ul>
+    <li><b>강도 σ</b> [m/s]: 난류 바람의 표준편차. 약 · 보통 · 심한 난류를 이 값으로 나눕니다.</li>
+    <li><b>길이 척도 L</b> [m]: 난류 "덩어리"의 크기. 클수록 바람이 천천히 변합니다. 저고도에서는 고도에 따라 작아지고, 중고도 이상에서는 일정한 값(약 530 m, 1750 ft)을 씁니다.</li>
+    <li><b>비행 속도 V</b>: 같은 크기의 덩어리라도 빨리 지나가면 시간상으로 빨리 변합니다(공간 → 시간 변환, 테일러 가정).</li>
+  </ul>
+  <p>Dryden 모델의 장점은 스펙트럼이 유리함수라서 <b>유한 차수 필터로 정확히 만들 수 있다</b>는 것입니다. 백색잡음(모든 주파수에 같은 세기)을 넣으면, 필터가 높은 주파수를 깎아 원하는 스펙트럼의 바람이 나옵니다. 진행 방향 성분 u 는 1차 필터입니다.</p>
+  <div class="eq c"><i>H<sub>u</sub></i>(<i>s</i>) = σ<sub><i>u</i></sub> <span style="font-size:.9em">√</span><span style="text-decoration:overline"><span class="fr"><span>2<i>L<sub>u</sub></i></span><span>π<i>V</i></span></span></span> · <span class="fr"><span>1</span><span>1 + (<i>L<sub>u</sub></i>/<i>V</i>) <i>s</i></span></span><span class="lb">코너 주파수 V/L — 그보다 빠른 변동은 깎인다</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="turb-svg" role="img" aria-label="백색잡음이 성형 필터를 지나 난류 바람이 되는 움직임"></svg>
+    <div class="ctl">
+      <label>난류 강도 σ <input type="range" id="turb-s" min="0.5" max="4" step="0.1" value="1.5" data-out="#turb-so" data-fmt="1" data-unit=" m/s"><output id="turb-so"></output></label>
+      <label>길이 척도 L <input type="range" id="turb-l" min="30" max="600" step="10" value="200" data-out="#turb-lo" data-fmt="0" data-unit=" m"><output id="turb-lo"></output></label>
+      <span class="g">비행 속도 V = 100 m/s</span>
+    </div>
+    <figcaption><b>그림 5.</b> 위: 백색잡음(회색) — 매 순간 독립인 난수. 아래: 성형 필터를 지난 난류 바람(주황)과 ±σ 범위(점선). σ 를 키우면 진폭이, L 을 키우면 변하는 속도가 바뀐다(L/V 가 필터 시상수). 오른쪽 위 숫자는 화면 구간에서 잰 실제 표준편차.</figcaption>
+  </figure>
+  <p>von Kármán 모델은 측정 스펙트럼에 더 잘 맞지만(높은 주파수 쪽 기울기가 −5/3) 유리함수가 아니어서 필터로는 근사만 할 수 있습니다. 그래서 실시간 시뮬레이터에서는 Dryden 을 많이 쓰고, 설계 해석에서는 둘 다 씁니다. 수직 성분 w 와 측면 성분 v 는 2차 필터이고, 회전 난류(p, q, r 성분)도 따로 정의됩니다.</p>
+  <h3>이산 돌풍 — 1-cosine 돌풍</h3>
+  <p>규격 시험에서는 정해진 모양의 돌풍을 씁니다. 가장 흔한 것이 <b>1-cosine</b> 형으로, 바람이 부드럽게 올라갔다 내려옵니다.</p>
+  <div class="eq c"><i>w</i>(<i>x</i>) = <span class="fr"><span><i>w<sub>m</sub></i></span><span>2</span></span>(1 − cos <span class="fr"><span>π<i>x</i></span><span><i>d<sub>m</sub></i></span></span>), &nbsp; 0 ≤ <i>x</i> ≤ 2<i>d<sub>m</sub></i><span class="lb">w_m: 최대 세기, d_m: 올라가는 거리(돌풍 길이의 절반)</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="gust-svg" role="img" aria-label="1-cosine 돌풍을 통과하는 항공기 움직임"></svg>
+    <div class="ctl">
+      <label><span>최대 세기 w<sub>m</sub></span> <input type="range" id="gust-w" min="2" max="15" step="0.5" value="8" data-out="#gust-wo" data-fmt="1" data-unit=" m/s"><output id="gust-wo"></output></label>
+      <label><span>절반 길이 d<sub>m</sub></span> <input type="range" id="gust-d" min="20" max="150" step="5" value="60" data-out="#gust-do" data-fmt="0" data-unit=" m"><output id="gust-do"></output></label>
+    </div>
+    <figcaption><b>그림 6.</b> 1-cosine 상승 돌풍(청록 면적)을 속도 V = 100 m/s 로 지나가는 항공기. 주황 화살표가 지금 위치의 상승풍이고, 왼쪽 위 숫자는 그 바람이 만드는 받음각 증분 Δα ≈ w/V. 짧은 돌풍은 빨리 지나가고 긴 돌풍은 오래 민다 — 항공기 고유진동과 맞는 길이가 가장 나쁘므로 길이를 바꿔 가며 찾는다(튜닝 돌풍).</figcaption>
+  </figure>
+  <p>예: w<sub>m</sub> = 8 m/s 상승풍을 V = 100 m/s 로 만나면 Δα ≈ 8/100 rad ≈ <b>4.6°</b>. 순항 받음각이 3° 라면 순간적으로 7.6° 가 됩니다. 받음각 · 하중배수 보호가 이런 상황에서 제대로 동작하는지 시뮬레이션으로 확인합니다.</p>
+</section>
+
+<section id="sensor">
+  <h2 data-short="센서 모델">센서 모델 — 참값을 측정값으로</h2>
+  <p>시뮬레이터가 계산한 참값을 그대로 제어법칙에 주면 실제보다 훨씬 쉬운 시험이 됩니다. 센서 모델은 장비의 비이상적 특성을 하나씩 입혀 FLCC 가 실제로 보게 될 <b>측정값</b>을 만듭니다. 아래 단계 버튼으로 피치 각속도 자이로 신호에 하나씩 더해 보세요(크기는 잘 보이도록 과장).</p>
+  <figure class="fig" data-stepper id="sen-fig">
+    <svg viewBox="0 0 1000 380" id="sen-svg" role="img" aria-label="참값에 센서 오차를 하나씩 더하는 단계 그림"></svg>
+    <ol class="st-src">
+      <li data-label="참값"><b>참값:</b> 운동방정식이 계산한 피치 각속도 q. 매끄럽고 정확합니다. 지금은 측정값 = 참값.</li>
+      <li data-label="+바이어스"><b>+ 바이어스:</b> 0 점이 어긋나 전체가 한쪽으로 치우칩니다(여기서는 +2 °/s). 켤 때마다 조금씩 다르고(켜짐 간 반복성), 온도에 따라 떠돌기도 합니다.</li>
+      <li data-label="+잡음"><b>+ 잡음:</b> 매 샘플 독립인 무작위 흔들림. 각속도에 섞인 백색잡음을 적분하면 각도가 천천히 떠도는 랜덤워크가 됩니다.</li>
+      <li data-label="+대역폭"><b>+ 대역폭:</b> 센서 내부 필터(여기서는 1차, 시상수 0.08 s)가 빠른 변화를 깎습니다. 잡음이 줄지만 신호도 조금 늦어지고 작아집니다.</li>
+      <li data-label="+양자화"><b>+ 양자화:</b> 디지털 출력은 최소 단위(LSB)의 정수배만 낼 수 있어 계단처럼 끊깁니다(여기서는 1 °/s 로 과장).</li>
+      <li data-label="+지연"><b>+ 지연:</b> 측정 후 전송 · 처리에 걸린 시간만큼 늦게 도착합니다(0.1 s). 측정 후 경과시간(데이터 최신성)이 이것입니다.</li>
+      <li data-label="+갱신주기"><b>+ 갱신주기:</b> 출력이 정해진 주기(여기서는 20 Hz)로만 바뀌고 그 사이에는 이전 값을 유지합니다. FLCC 가 실제로 받는 신호입니다 — 참값(회색)과 비교해 보세요.</li>
+    </ol>
+    <figcaption><b>그림 7.</b> 센서 모델 단계. 회색이 참값, 주황이 센서 모델 출력(측정값). 단계가 넘어갈 때마다 앞 단계의 효과는 그대로 두고 하나씩 더한다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>항목</th><th>모델 방법</th><th>값은 어디서</th></tr></thead>
+    <tbody>
+      <tr><th>바이어스</th><td>상수 + 온도 함수 + 느린 랜덤워크</td><td>장비 규격서, 온도 시험</td></tr>
+      <tr><th>스케일 팩터 · 비정렬</th><td>참값에 (1 + 오차) 곱, 축 사이 섞임 행렬</td><td>교정 시험</td></tr>
+      <tr><th>잡음</th><td>정규분포 난수 × σ (주파수 성형도 가능)</td><td>Allan 분산, 정지 시험 기록</td></tr>
+      <tr><th>대역폭</th><td>1차 · 2차 전달함수</td><td>주파수 응답 시험</td></tr>
+      <tr><th>양자화 · 범위</th><td>LSB 로 반올림, 최대 범위에서 포화</td><td>인터페이스 문서</td></tr>
+      <tr><th>지연 · 갱신주기</th><td>버퍼 지연, 샘플 앤 홀드</td><td>장비 타이밍, 데이터버스 구성</td></tr>
+    </tbody>
+  </table></div>
+  <p>관성센서의 오차 항목과 값을 정하는 방법은 <a href="imu-errors.html">관성센서 오차 모델</a>에, 데이터버스 지연은 <a href="databus.html">항공 데이터버스</a>에 있습니다. 센서 장착 위치도 중요합니다 — 무게중심에서 떨어진 가속도계는 각속도 · 각가속도 때문에 추가 가속도(지렛대 효과)를 읽고, 동체 굽힘 진동을 자이로가 함께 읽습니다.</p>
+</section>
+
+<section id="act">
+  <h2 data-short="작동기 · 지면 모델">작동기 모델과 지면 모델</h2>
+  <p>작동기는 명령을 받자마자 그 각도로 가지 않습니다. 시뮬레이션에서 흔히 쓰는 작동기 모델은 <b>선형 부분</b>과 <b>비선형 부분</b>으로 나뉩니다.</p>
+  <ul>
+    <li><b>대역폭</b>: 2차 전달함수 ω<sub>n</sub>² / (s² + 2ζω<sub>n</sub>s + ω<sub>n</sub>²). 빠른 명령일수록 늦고 작게 따라옵니다.</li>
+    <li><b>속도 제한</b>: 유량(유압)이나 모터 속도의 한계로 °/s 가 일정 값을 넘지 못합니다. 큰 사인 명령은 삼각파가 되고, 위상이 크게 늦어집니다.</li>
+    <li><b>위치 제한</b>: 기계적 · 소프트웨어 스톱. 넘는 명령은 잘립니다.</li>
+    <li><b>백래시 · 마찰</b>: 링크 연결부의 틈 때문에 방향이 바뀔 때 조종면이 잠깐 멈춥니다. 작은 진동(한계 사이클)의 원인이 됩니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 390" id="act-svg" role="img" aria-label="작동기 모델 응답 그래프 — 속도 제한 · 위치 제한 · 백래시"></svg>
+    <div class="ctl">
+      <label>명령 <select id="act-type"><option value="sin">사인</option><option value="step">계단</option></select></label>
+      <label>진폭 <input type="range" id="act-a" min="2" max="20" step="1" value="10" data-out="#act-ao" data-fmt="0" data-unit=" °"><output id="act-ao"></output></label>
+      <label>주파수 <input type="range" id="act-f" min="0.5" max="4" step="0.1" value="1.5" data-out="#act-fo" data-fmt="1" data-unit=" Hz"><output id="act-fo"></output></label>
+      <label><input type="checkbox" id="act-rl" checked> 속도 제한 60 °/s</label>
+      <label><input type="checkbox" id="act-pl" checked> 위치 제한 ±15°</label>
+      <label><input type="checkbox" id="act-bl" checked> 백래시 1.5°</label>
+    </div>
+    <figcaption><b>그림 8.</b> 회색 점선: 명령. 청록: 선형 2차 모델만(ω<sub>n</sub> = 40 rad/s, ζ = 0.7). 주황: 비선형 요소를 켠 모델. 진폭 · 주파수를 키우면 속도 제한에 걸려 삼각파가 되고 늦어진다 — 비행제어 루프에서는 이 추가 지연이 안정 여유를 갉아먹는다.</figcaption>
+  </figure>
+  <p>예: 진폭 10°, 1.5 Hz 사인 명령의 최대 속도는 2π × 1.5 × 10 ≈ <b>94 °/s</b> 입니다. 속도 제한이 60 °/s 면 이미 넘으므로 조종면은 명령을 다 따라가지 못합니다. 작동기 제어 구조와 각 제한의 원인은 <a href="actuator-control.html">작동기 캐스케이드 제어</a>와 <a href="actuator-types.html">작동기의 종류</a>에서 다룹니다.</p>
+  <h3>지면 모델 — 착륙장치</h3>
+  <p>이착륙 · 지상 활주를 시뮬레이션하려면 착륙장치를 <b>스프링-댐퍼</b>로 모델링합니다. 바퀴가 땅에 닿아 눌린 깊이 δ 와 그 속도로 수직 힘을 내고, 바퀴의 미끄러짐으로 마찰력(제동 · 조향)을 냅니다.</p>
+  <div class="eq c"><i>F<sub>z</sub></i> = <i>k</i> δ + <i>c</i> δ̇ &nbsp;(δ &gt; 0 일 때만), &nbsp; <i>F<sub>x</sub></i> = μ <i>F<sub>z</sub></i><span class="lb">k: 강성, c: 감쇠, μ: 마찰계수</span></div>
+  <p>착륙장치 스프링은 매우 딱딱해서 고유진동수가 높습니다. 앞 절의 수치 안정성 문제가 여기서 가장 먼저 나타나므로, 지면 모델은 작은 스텝으로 서브스텝 적분하는 경우가 많습니다. 땅에 닿는 순간 힘이 갑자기 생기는 불연속도 적분기를 괴롭히는 요인입니다.</p>
+</section>
+
+<section id="valid">
+  <h2 data-short="검증 · 몬테카를로">모델 검증과 몬테카를로</h2>
+  <h3>모델을 얼마나 믿을 수 있나</h3>
+  <p>시뮬레이션 결과의 신뢰도는 모델의 신뢰도를 넘을 수 없습니다. 그래서 모델 자체를 검증합니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">1 · 부품</span><h4>장비 시험과 비교</h4><p>작동기 주파수 응답, 센서 잡음 기록을 실제 장비 시험 결과와 겹쳐 본다.</p></div>
+    <div class="card"><span class="no">2 · 공력</span><h4>풍동 · CFD 와 비교</h4><p>공력 DB 의 각 계수가 풍동 자료와 맞는지, 표 경계가 매끄러운지 본다.</p></div>
+    <div class="card hl"><span class="no">3 · 전체</span><h4>비행시험과 비교</h4><p>비행시험에서 넣은 조종 입력을 그대로 시뮬레이터에 넣어 응답을 겹친다. 차이가 크면 공력 계수를 보정(파라미터 식별)한다.</p></div>
+  </div>
+  <p>장표 P35 의 말처럼 <b>충실도는 목적에 맞게</b> 고릅니다. 제어법칙 초기 설계에는 선형 모델이 낫고, 고장주입 · 착륙 시험에는 비선형 상세 모델이 필요합니다. 상세하다고 더 정확한 것이 아니라, 검증되지 않은 상세함은 오히려 잘못된 자신감을 줍니다. 그래서 각 모델의 <b>적용 범위와 가정</b>을 기록해 둡니다(→ <a href="flight-test.html">지상시험과 비행시험</a>).</p>
+  <h3>몬테카를로 — 한 번이 아니라 수백 번</h3>
+  <p>공력 계수, 무게중심, 센서 바이어스, 작동기 지연, 바람은 모두 정확히 알 수 없습니다. 공칭값 한 번 돌려 좋으면 끝이 아니라, 이 값들을 <b>불확도 범위 안에서 무작위로 뽑아</b> 수백 – 수천 번 실행하고 성능 지표의 <b>분포</b>를 봅니다. 이것이 몬테카를로 해석입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="mc-svg" role="img" aria-label="몬테카를로 실행이 쌓이며 오버슈트 분포가 만들어지는 움직임"></svg>
+    <figcaption><b>그림 9.</b> 몬테카를로 해석(교육용). 매 실행마다 감쇠비와 고유진동수를 분포에서 뽑아 계단 응답을 계산한다. 왼쪽: 최근 실행의 응답(회색)과 공칭 응답(검정). 오른쪽: 오버슈트 분포가 실행 수에 따라 쌓이는 모습과 기준선(주황, 25 %). 분포의 꼬리가 기준을 넘는 비율을 본다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">몇 번 돌려야 하나</span><p>N 번 돌려 기준 초과가 0 번이면, 실제 초과 확률은 95 % 신뢰도로 약 <b>3/N</b> 보다 작다고 말할 수 있습니다("3의 법칙"). 300 번이면 1 % 미만, 3000 번이면 0.1 % 미만입니다. 아주 드문 사건(10<sup>−5</sup> 같은)을 몬테카를로만으로 보이기는 어렵기 때문에, 최악 조건 조합 해석과 함께 씁니다.</p></div>
+  <div class="warn"><span class="h">주의</span><p>몬테카를로 결과는 넣은 <b>분포가 맞을 때만</b> 의미가 있습니다. 불확도 범위를 너무 좁게 잡으면 결과가 실제보다 좋아 보입니다. 또 기준을 넘은 실행은 하나씩 열어 원인을 봐야 합니다 — 평균보다 꼬리에 문제가 숨어 있습니다.</p></div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>적분 스텝은 어떻게 정하나요?</summary><div><p>모델 안에서 가장 빠른 동역학을 기준으로 잡습니다. 보통 가장 높은 고유진동수 주기의 수십 분의 1 이하를 씁니다. 그다음 스텝을 절반으로 줄여 다시 돌려 보고 결과가 거의 같으면 충분하다고 판단합니다(수렴 확인). 실시간 시뮬레이터는 여기에 "프레임 안에 계산이 끝나는가"와 "FLCC 주기와 정수배로 맞는가"가 추가 조건입니다.</p></div></details>
+  <details><summary>오일러법이 그렇게 나쁘면 왜 아직 쓰나요?</summary><div><p>계산이 가장 싸고 단순해서입니다. 감쇠가 충분하고 스텝이 아주 작으면 문제가 작습니다. 또 FLCC 안의 이산 제어법칙(적분기, 필터)은 대부분 오일러나 터스틴 같은 한 단계 차분식으로 구현되어 있으므로, 제어기 모델은 그 구현과 <b>똑같은 식</b>으로 계산해야 실제와 같아집니다. 플랜트 적분기와 제어기 차분식은 목적이 다르다는 점을 구분하세요.</p></div></details>
+  <details><summary>시뮬레이터의 참값을 FLCC 에 바로 주면 안 되나요?</summary><div><p>MILS 초기 설계 단계에서는 그렇게 하기도 합니다. 그러나 검증 단계에서는 안 됩니다. 실제 FLCC 는 바이어스 · 잡음 · 지연이 섞인 측정값만 받으므로, 참값으로 시험하면 잡음 증폭, 지연에 의한 진동, 고장 감시의 오경보 같은 문제를 놓칩니다. 장표 P34 의 "참값 ≠ 측정값"이 이 뜻입니다.</p></div></details>
+  <details><summary>난류는 매번 다르게 나오는데 시험 결과를 어떻게 재현하나요?</summary><div><p>난수 발생기의 <b>시드(seed)</b>를 기록합니다. 같은 시드를 쓰면 같은 난류가 그대로 다시 나옵니다. 회귀 시험은 고정 시드로, 통계 평가는 여러 시드로 돌립니다. 시드는 시험 기록에 반드시 남깁니다.</p></div></details>
+  <details><summary>공력 DB 는 어디서 오나요? 우리가 만드나요?</summary><div><p>보통 공력 설계 부서가 풍동시험 · CFD 로 만들고, 비행시험 결과로 보정한 판(버전)을 받아 씁니다. 제어 쪽은 그 DB 의 유효 범위, 불확도(몬테카를로에 쓸 분포), 버전을 관리합니다. DB 버전이 바뀌면 제어법칙 해석을 다시 해야 하므로 형상 관리가 중요합니다.</p></div></details>
+  <details><summary>Dryden 과 von Kármán 중 무엇을 써야 하나요?</summary><div><p>체계 요구사항이 정하는 것을 씁니다. 일반적으로 von Kármán 이 측정 난류에 더 가깝고, Dryden 은 필터로 정확히 구현할 수 있어 실시간 시뮬레이션에 편합니다. 두 모델의 차이는 높은 주파수 쪽이므로, 구조 모드나 고주파 응답을 볼 때는 차이가 의미 있을 수 있습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function gauss(r){ var u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  function box(svg, x, y, w, h, t1, t2, cls){
+    var g = E('g', {}, svg);
+    var r = E('rect', {x: x, y: y, width: w, height: h, rx: 4, 'class': 'bx' + (cls ? ' ' + cls : '')}, g);
+    if(t2){ T(g, x + w / 2, y + h / 2 - 3, t1, 'tx-b mid'); T(g, x + w / 2, y + h / 2 + 19, t2, 'tx-s mid'); }
+    else T(g, x + w / 2, y + h / 2 + 6, t1, 'tx-b mid');
+    return r;
+  }
+
+  /* ---- 그림 1 : 구성 블록 루프 ---- */
+  (function(){
+    var svg = document.getElementById('sim-loop');
+    var bCtl = box(svg, 30, 60, 160, 70, '제어법칙', 'FLCC · 모델');
+    var bAct = box(svg, 240, 60, 160, 70, '작동기 모델', '지연 · 제한');
+    E('rect', {x: 450, y: 30, width: 270, height: 210, rx: 4, 'class': 'bx d'}, svg);
+    T(svg, 585, 54, '힘 · 모멘트 모델', 'tx-b mid');
+    var bAero = box(svg, 470, 68, 230, 44, '공력 DB  (α, β, M, δ)');
+    var bProp = box(svg, 470, 122, 230, 44, '추진  (추력 표)');
+    var bMass = box(svg, 470, 176, 230, 44, '질량 특성 · 중력');
+    var bEom = box(svg, 780, 60, 190, 70, '6-DOF 운동방정식', '∫∫  t → t + Δt');
+    var bSt = box(svg, 780, 270, 190, 70, '항공기 상태', '참값 Truth');
+    var bEnv = box(svg, 470, 275, 230, 56, '환경', '대기 · 바람 · 난류');
+    var bSen = box(svg, 240, 355, 160, 70, '센서 모델', '바이어스 · 잡음 · 지연');
+    var P = [
+      'M190 95 H240', 'M400 95 H450', 'M720 95 H780', 'M930 130 V270', 'M875 340 V390 H400', 'M240 390 H110 V130'
+    ].map(function(d){ return E('path', {d: d, 'class': 'ln ar'}, svg); });
+    E('path', {d: 'M795 270 V200 H720', 'class': 'ln t ar'}, svg);
+    E('path', {d: 'M585 275 V240', 'class': 'ln g ar'}, svg);
+    E('path', {d: 'M470 303 H320 V355', 'class': 'ln g ar'}, svg);
+    T(svg, 215, 85, '명령', 'tx-s mid'); T(svg, 425, 85, 'δ', 'tx-m mid'); T(svg, 750, 85, 'F, M', 'tx-s mid');
+    T(svg, 640, 412, '참값', 'tx-s mid'); T(svg, 104, 250, '측정값', 'tx-s end');
+    T(svg, 806, 226, '상태가 다시', 'tx-s tx-t'); T(svg, 806, 248, '힘을 바꾼다', 'tx-s tx-t');
+    T(svg, 980, 372, 'Δt = 2.5 ms', 'tx-s end');
+    var stepT = T(svg, 980, 400, '', 'tx-b end');
+    var whole = E('path', {d: 'M190 95 H780 M875 130 V390 H110 V130', fill: 'none', stroke: 'none'}, svg);
+    var dot = E('circle', {r: 9, 'class': 'dot'}, svg), dot2 = E('circle', {r: 7, 'class': 'dot t'}, svg);
+    var inner = E('path', {d: 'M795 270 V200 H720 L585 200', fill: 'none', stroke: 'none'}, svg);
+    var segs = P.map(function(p){ return p.getTotalLength(); }), tot = segs.reduce(function(a, b){ return a + b; }, 0);
+    var blocks = [bAct, bAero, bEom, bSt, bSen, bCtl];
+    DP.anim(svg, function(t){
+      var per = 4, ph = (t % per) / per, s = ph * tot, k = 0;
+      while(k < segs.length - 1 && s > segs[k]){ s -= segs[k]; k++; }
+      var p = P[k].getPointAtLength(Math.min(s, segs[k]));
+      dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
+      blocks.forEach(function(b, i){ b.setAttribute('class', 'bx' + (i === k ? ' o' : '')); b.style.strokeWidth = i === k ? 3.5 : ''; });
+      [bProp, bMass].forEach(function(b){ b.setAttribute('class', 'bx' + (k === 1 ? ' o' : '')); });
+      var L = inner.getTotalLength(), q = inner.getPointAtLength(((t * 0.6) % 1) * L);
+      dot2.setAttribute('cx', q.x); dot2.setAttribute('cy', q.y);
+      stepT.textContent = '스텝 ' + Math.floor(t / per) + ' 회';
+    });
+  })();
+
+  /* ---- 그림 2 : 오일러 · RK4 기울기 ---- */
+  (function(){
+    var svg = document.getElementById('rk-svg'), fig = document.getElementById('rk-fig');
+    var X0 = 90, X1 = 600, Y0 = 380, Y1 = 30;
+    function X(t){ return X0 + t / 1.2 * (X1 - X0); }
+    function Y(y){ return Y0 - (y - 0.8) / (3.2 - 0.8) * (Y0 - Y1); }
+    for(var y = 1; y <= 3; y += 0.5){ E('path', {d: 'M' + X0 + ' ' + Y(y) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(y) + 5, y.toFixed(1), 'tx-s end'); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1 + ' M' + X0 + ' ' + Y0 + ' V' + Y1, 'class': 'axis'}, svg);
+    [0, 0.5, 1].forEach(function(t){ E('path', {d: 'M' + X(t) + ' ' + Y0 + ' v8', 'class': 'axis'}, svg); T(svg, X(t), Y0 + 28, t === 0 ? 't = 0' : t === 1 ? 't = h' : 'h/2', 'tx-s mid'); });
+    E('path', {d: 'M' + X(0.5) + ' ' + Y1 + ' V' + Y0, 'class': 'ln s d'}, svg);
+    E('path', {d: 'M' + X(1) + ' ' + Y1 + ' V' + Y0, 'class': 'ln s d'}, svg);
+    var d = ''; for(var i = 0; i <= 60; i++){ var tt = 1.15 * i / 60; d += (i ? 'L' : 'M') + X(tt).toFixed(1) + ' ' + Y(Math.exp(tt)).toFixed(1); }
+    E('path', {d: d, 'class': 'pl g'}, svg);
+    T(svg, X(1.08), Y(Math.exp(1.08)) - 4, '참값 eᵗ', 'tx-s end');
+    E('circle', {cx: X(0), cy: Y(1), r: 7, 'class': 'dot k'}, svg);
+    function seg(t0, y0, sl, t1, cls, s, only){
+      var at = {d: 'M' + X(t0) + ' ' + Y(y0) + ' L' + X(t1) + ' ' + Y(y0 + sl * (t1 - t0)), 'class': cls};
+      if(s) at['data-s'] = s; if(only) at['data-s-only'] = only;
+      return E('path', at, svg);
+    }
+    function dot(t, y, cls, s, only){ var at = {cx: X(t), cy: Y(y), r: 7, 'class': cls}; if(s) at['data-s'] = s; if(only) at['data-s-only'] = only; return E('circle', at, svg); }
+    /* 오일러 */
+    seg(0, 1, 1, 1, 'ln o w', null, '1'); dot(1, 2, 'dot', null, '1');
+    seg(0, 1, 1, 1, 'ln o th d', null, '2,3,4,5'); dot(1, 2, 'dot', null, '2,3,4,5');
+    T(svg, X(1) + 12, Y(2) + 6, '오일러 2.000', 'tx-s tx-o');
+    /* k2, k3, k4 */
+    seg(0, 1, 1, 0.5, 'ln t d', null, '2'); dot(0.5, 1.5, 'dot t', 2);
+    seg(0.35, 1.5 - 0.15 * 1.5, 1.5, 0.65, 'ln t w', 2); T(svg, X(0.5) - 12, Y(1.5) + 26, 'k₂', 'tx-b tx-t end', {'data-s': 2});
+    seg(0, 1, 1.5, 0.5, 'ln t d', null, '3'); dot(0.5, 1.75, 'dot t', 3);
+    seg(0.35, 1.75 - 0.15 * 1.75, 1.75, 0.65, 'ln t w', 3); T(svg, X(0.5) - 12, Y(1.75) - 12, 'k₃', 'tx-b tx-t end', {'data-s': 3});
+    seg(0, 1, 1.75, 1, 'ln t d', null, '4'); dot(1, 2.75, 'dot t', 4);
+    seg(0.85, 2.75 - 0.15 * 2.75, 2.75, 1.12, 'ln t w', 4); T(svg, X(1) - 14, Y(2.75) - 10, 'k₄', 'tx-b tx-t end', {'data-s': 4});
+    seg(-0.12, 1 - 0.12, 1, 0.15, 'ln o w', 1); T(svg, X(0.13), Y(1.15) + 30, 'k₁', 'tx-b tx-o', {'data-s': 1});
+    /* 평균 */
+    seg(0, 1, 1.70833, 1, 'ln t w', 5); dot(1, 2.70833, 'dot t', 5);
+    E('circle', {cx: X(1), cy: Y(Math.E), r: 11, fill: 'none', stroke: '#111', 'stroke-width': 2, 'data-s': 5}, svg);
+    /* 오른쪽 계산 */
+    var PX = 650;
+    E('rect', {x: PX - 15, y: 40, width: 345, height: 330, 'class': 'bx'}, svg);
+    T(svg, PX, 72, 'dx/dt = x, x(0) = 1, h = 1', 'tx-b');
+    var rows = [['k₁ = f(0, 1) = 1', 1, 'tx-o'], ['k₂ = f(½, 1 + ½·1) = 1.5', 2, 'tx-t'], ['k₃ = f(½, 1 + ½·1.5) = 1.75', 3, 'tx-t'], ['k₄ = f(1, 1 + 1.75) = 2.75', 4, 'tx-t']];
+    rows.forEach(function(r, i){ T(svg, PX, 112 + i * 34, r[0], r[2], {'data-s': r[1]}); });
+    T(svg, PX, 112 + 4 * 34 + 6, '오일러: 1 + 1·k₁ = 2.000', 'tx-s', {'data-s': 1});
+    T(svg, PX, 300, '평균 기울기 = (1+3+3.5+2.75)/6', 'tx-s', {'data-s': 5});
+    T(svg, PX, 330, 'RK4: 1 + 1.708 = 2.708', 'tx-b tx-t', {'data-s': 5});
+    T(svg, PX, 356, '참값 e = 2.718', 'tx-s', {'data-s': 5});
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 3 : 스프링-질량 오일러 vs RK4 ---- */
+  (function(){
+    var svg = document.getElementById('osc-svg'), hIn = document.getElementById('osc-h'), W = 2;
+    var rowsY = [120, 320], names = ['오일러', 'RK4'], cls = ['o', 't'];
+    var parts = rowsY.map(function(cy, i){
+      E('path', {d: 'M40 ' + (cy - 45) + ' V' + (cy + 45), 'class': 'ln w'}, svg);
+      for(var k = 0; k < 6; k++) E('path', {d: 'M40 ' + (cy - 40 + k * 16) + ' l-14 12', 'class': 'ln g th'}, svg);
+      T(svg, 40, cy - 60, names[i], 'tx-b ' + (i ? 'tx-t' : 'tx-o'));
+      E('path', {d: 'M60 ' + (cy + 42) + ' H400', 'class': 'ln s'}, svg);
+      E('path', {d: 'M230 ' + (cy + 36) + ' v12', 'class': 'ln g'}, svg);
+      var ghost = E('rect', {y: cy - 30, width: 60, height: 60, rx: 4, fill: 'none', stroke: '#6F6C66', 'stroke-dasharray': '5 4', 'stroke-width': 1.5}, svg);
+      var spring = E('path', {'class': 'ln'}, svg);
+      var mass = E('rect', {y: cy - 30, width: 60, height: 60, rx: 4, 'class': 'bx ' + (i ? 'ft' : 'fo')}, svg);
+      var eT = T(svg, 60, cy + 72, '', 'tx-s');
+      return {cy: cy, ghost: ghost, spring: spring, mass: mass, eT: eT};
+    });
+    var GX = 460, GW = 510;
+    var gy = [120, 320], GH = 80;
+    var curves = gy.map(function(c, i){
+      E('path', {d: 'M' + GX + ' ' + c + ' H' + (GX + GW), 'class': 'axis'}, svg);
+      E('path', {d: 'M' + GX + ' ' + (c - GH) + ' V' + (c + GH), 'class': 'axis'}, svg);
+      T(svg, GX - 8, c - GH + 12, '+2', 'tx-s end'); T(svg, GX - 8, c + GH, '−2', 'tx-s end');
+      var ex = E('path', {'class': 'pl g'}, svg), pl = E('path', {'class': 'pl ' + cls[i]}, svg), pts = E('g', {}, svg);
+      return {ex: ex, pl: pl, pts: pts, c: c};
+    });
+    T(svg, GX + GW, gy[1] + GH + 26, '시간 0 – 10 s', 'tx-s end');
+    var warn = T(svg, GX + GW - 4, gy[0] - GH + 14, '', 'tx-b tx-o end');
+    function sim(h, method, tEnd){
+      var x = 1, v = 0, out = [[0, 1, 0]], n = Math.floor(tEnd / h + 1e-9);
+      for(var k = 0; k < n; k++){
+        if(method === 0){ var nx = x + h * v, nv = v - h * W * W * x; x = nx; v = nv; }
+        else {
+          var f = function(a, b){ return [b, -W * W * a]; };
+          var k1 = f(x, v), k2 = f(x + h / 2 * k1[0], v + h / 2 * k1[1]), k3 = f(x + h / 2 * k2[0], v + h / 2 * k2[1]), k4 = f(x + h * k3[0], v + h * k3[1]);
+          x += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); v += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+        }
+        out.push([(k + 1) * h, x, v]);
+      }
+      return out;
+    }
+    function gx(t){ return GX + t / 10 * GW; }
+    function gyv(c, x){ return c - Math.max(-2.3, Math.min(2.3, x)) * GH / 2; }
+    function springD(cy, xr){ var d = 'M40 ' + cy, n = 10; for(var k = 1; k <= n; k++){ d += ' L' + (40 + (xr - 40) * k / n) + ' ' + (cy + (k === n ? 0 : (k % 2 ? -12 : 12))); } return d; }
+    DP.anim(svg, function(t){
+      var h = +hIn.value, tt = Math.min(t % 12, 10);
+      var ex = Math.cos(W * tt);
+      warn.textContent = '';
+      [0, 1].forEach(function(m){
+        var tr = sim(h, m, tt), last = tr[tr.length - 1], P = parts[m], C = curves[m];
+        var x = last[1], E2 = (last[1] * last[1] + last[2] * last[2] / (W * W));
+        var mx = 230 + Math.max(-2.2, Math.min(2.2, x)) * 75;
+        P.mass.setAttribute('x', mx - 30); P.ghost.setAttribute('x', 230 + ex * 75 - 30);
+        P.spring.setAttribute('d', springD(P.cy, mx - 30));
+        P.eT.textContent = '에너지 = 처음의 ' + (E2 >= 100 ? E2.toFixed(0) : E2.toFixed(3)) + ' 배';
+        var d = '', dd = '';
+        for(var i = 0; i <= 200; i++){ var s = tt * i / 200; dd += (i ? 'L' : 'M') + gx(s).toFixed(1) + ' ' + gyv(C.c, Math.cos(W * s)).toFixed(1); }
+        tr.forEach(function(p, i){ d += (i ? 'L' : 'M') + gx(p[0]).toFixed(1) + ' ' + gyv(C.c, p[1]).toFixed(1); });
+        C.ex.setAttribute('d', dd); C.pl.setAttribute('d', d);
+        while(C.pts.firstChild) C.pts.removeChild(C.pts.firstChild);
+        if(h >= 0.08) tr.forEach(function(p){ if(Math.abs(p[1]) < 2.3) E('circle', {cx: gx(p[0]), cy: gyv(C.c, p[1]), r: 3.2, 'class': m ? 'dot t' : 'dot'}, C.pts); });
+        if(m === 0 && Math.abs(x) > 2.2) warn.textContent = '그래프 밖으로 발산';
+      });
+    });
+  })();
+
+  /* ---- 그림 4 : 표준대기 ---- */
+  (function(){
+    var svg = document.getElementById('isa-svg');
+    function isa(h){ var T, p; if(h <= 11000){ T = 288.15 - 0.0065 * h; p = 101325 * Math.pow(T / 288.15, 5.2559); } else { T = 216.65; p = 22632 * Math.exp(-9.80665 * (h - 11000) / (287.053 * T)); } return [T, p / (287.053 * T) / 1.225]; }
+    var Y0 = 330, Y1 = 40, HM = 20000;
+    function Y(h){ return Y0 - h / HM * (Y0 - Y1); }
+    function panel(x0, x1, lo, hi, idx, ticks, lab, cls, fmt){
+      function X(v){ return x0 + (v - lo) / (hi - lo) * (x1 - x0); }
+      for(var h = 0; h <= HM; h += 5000){ E('path', {d: 'M' + x0 + ' ' + Y(h) + ' H' + x1, 'class': 'grid'}, svg); T(svg, x0 - 10, Y(h) + 5, (h / 1000) + ' km', 'tx-s end'); }
+      E('path', {d: 'M' + x0 + ' ' + Y1 + ' V' + Y0 + ' H' + x1, 'class': 'axis'}, svg);
+      ticks.forEach(function(v){ E('path', {d: 'M' + X(v) + ' ' + Y0 + ' v7', 'class': 'axis'}, svg); T(svg, X(v), Y0 + 26, fmt(v), 'tx-s mid'); });
+      T(svg, (x0 + x1) / 2, Y0 + 48, lab, 'tx-s mid');
+      var d = ''; for(var h2 = 0; h2 <= HM; h2 += 200){ d += (h2 ? 'L' : 'M') + X(isa(h2)[idx]).toFixed(1) + ' ' + Y(h2).toFixed(1); }
+      E('path', {d: d, 'class': 'pl ' + cls}, svg);
+      return X;
+    }
+    var XT = panel(110, 460, 200, 300, 0, [200, 225, 250, 275, 300], '온도 T [K]', 'o', function(v){ return v; });
+    var XR = panel(600, 960, 0, 1, 1, [0, 0.25, 0.5, 0.75, 1], '밀도비 ρ/ρ₀', 't', function(v){ return v.toFixed(2); });
+    E('path', {d: 'M110 ' + Y(11000) + ' H960', 'class': 'ln g d'}, svg);
+    T(svg, XT(216.65) + 10, Y(11000) - 10, '11 km 대류권계면 · 216.65 K', 'tx-s');
+    T(svg, XT(288.15) + 10, Y(0) - 6, '288.15 K', 'tx-s tx-o');
+    E('circle', {cx: XR(0.297), cy: Y(11000), r: 6, 'class': 'dot t'}, svg);
+    T(svg, XR(0.297) + 12, Y(11000) + 24, '0.297', 'tx-b tx-t');
+    T(svg, XR(1) - 8, Y(0) - 10, '1.225 kg/m³', 'tx-s tx-t end');
+  })();
+
+  /* ---- 그림 5 : 난류 생성 ---- */
+  (function(){
+    var svg = document.getElementById('turb-svg'), sIn = document.getElementById('turb-s'), lIn = document.getElementById('turb-l');
+    var V = 100, dt = 0.02, WIN = 6, N = WIN / dt;
+    box(svg, 20, 70, 210, 80, '백색잡음 w', '평균 0 · 분산 1');
+    var fb = box(svg, 20, 190, 210, 90, '성형 필터', '');
+    var fT = T(svg, 125, 262, '', 'tx-s mid');
+    box(svg, 20, 320, 210, 80, '난류 바람 u_g', '');
+    var oT = T(svg, 125, 382, '', 'tx-s mid');
+    E('path', {d: 'M125 150 V190', 'class': 'ln ar'}, svg); E('path', {d: 'M125 280 V320', 'class': 'ln ar'}, svg);
+    var GX = 300, GW = 670, C1 = 110, C2 = 300, A1 = 22, A2 = 7.5;
+    E('path', {d: 'M' + GX + ' ' + C1 + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + GX + ' ' + C2 + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + GX + ' 40 V180 M' + GX + ' 190 V410', 'class': 'axis'}, svg);
+    T(svg, GX + 10, 36, '백색잡음 (100 Hz 난수)', 'tx-s');
+    T(svg, GX + 10, 200, '난류 바람 [m/s]', 'tx-s tx-o');
+    var sd = T(svg, GX + GW, 200, '', 'tx-b end');
+    var bP = E('path', {'class': 'ln o d th'}, svg), bM = E('path', {'class': 'ln o d th'}, svg);
+    var lP = T(svg, GX - 8, 0, '+σ', 'tx-s tx-o end'), lM = T(svg, GX - 8, 0, '−σ', 'tx-s tx-o end');
+    var pw = E('path', {'class': 'pl', style: 'stroke:#6F6C66;stroke-width:1.2'}, svg), pu = E('path', {'class': 'pl o'}, svg);
+    var r = rng(7), wb = [], ub = [], u = 0, acc = 0;
+    for(var i = 0; i < N; i++){ wb.push(0); ub.push(0); }
+    function stepOnce(){
+      var s = +sIn.value, L = +lIn.value, a = Math.exp(-V * dt / L), w = gauss(r);
+      u = a * u + s * Math.sqrt(1 - a * a) * w;
+      wb.push(w); ub.push(u); wb.shift(); ub.shift();
+    }
+    for(var k = 0; k < N; k++) stepOnce();
+    DP.anim(svg, function(t, ddt){
+      acc += ddt; while(acc >= dt){ stepOnce(); acc -= dt; }
+      var s = +sIn.value, L = +lIn.value;
+      fT.textContent = '1 / (1 + ' + (L / V).toFixed(2) + ' s)';
+      oT.textContent = 'σ = ' + s.toFixed(1) + ' m/s';
+      var d1 = '', d2 = '', m = 0, q = 0;
+      for(var i = 0; i < N; i++){
+        var x = (GX + i / (N - 1) * GW).toFixed(1);
+        d1 += (i ? 'L' : 'M') + x + ' ' + (C1 - Math.max(-3, Math.min(3, wb[i])) * A1).toFixed(1);
+        d2 += (i ? 'L' : 'M') + x + ' ' + (C2 - Math.max(-14, Math.min(14, ub[i])) * A2).toFixed(1);
+        m += ub[i]; q += ub[i] * ub[i];
+      }
+      m /= N; var sdv = Math.sqrt(Math.max(0, q / N - m * m));
+      pw.setAttribute('d', d1); pu.setAttribute('d', d2);
+      bP.setAttribute('d', 'M' + GX + ' ' + (C2 - s * A2) + ' H' + (GX + GW)); bM.setAttribute('d', 'M' + GX + ' ' + (C2 + s * A2) + ' H' + (GX + GW));
+      lP.setAttribute('y', C2 - s * A2 + 5); lM.setAttribute('y', C2 + s * A2 + 5);
+      sd.textContent = '화면 구간 표준편차 ' + sdv.toFixed(2) + ' m/s';
+    });
+  })();
+
+  /* ---- 그림 6 : 1-cosine 돌풍 ---- */
+  (function(){
+    var svg = document.getElementById('gust-svg'), wIn = document.getElementById('gust-w'), dIn = document.getElementById('gust-d');
+    var X0 = 70, X1 = 960, XM = 500, G0 = 80, Y0 = 320, SC = 10;
+    function X(x){ return X0 + x / XM * (X1 - X0); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    for(var x = 0; x <= XM; x += 100){ E('path', {d: 'M' + X(x) + ' ' + Y0 + ' v7', 'class': 'axis'}, svg); T(svg, X(x), Y0 + 26, x + ' m', 'tx-s mid'); }
+    T(svg, X0, Y0 + 50, '비행 경로를 따라간 거리', 'tx-s');
+    var area = E('path', {'class': 'area-t'}, svg), curve = E('path', {'class': 'pl t'}, svg);
+    var lab = T(svg, 0, 0, '', 'tx-s tx-t mid');
+    var plane = E('g', {}, svg);
+    E('path', {d: 'M-40 0 L30 0 L42 -4 L30 -8 L-30 -8 Z', 'class': 'bx f'}, plane);
+    E('path', {d: 'M-34 -8 L-44 -24 L-36 -24 L-22 -8 Z', 'class': 'bx f'}, plane);
+    var arr = E('path', {'class': 'ln o ar w'}, svg);
+    var info = T(svg, X0, 40, '', 'tx-l'), info2 = T(svg, X0, 66, '', 'tx-s');
+    var PY = 130;
+    function wAt(x){ var dm = +dIn.value, wm = +wIn.value, xx = x - G0; return (xx < 0 || xx > 2 * dm) ? 0 : wm / 2 * (1 - Math.cos(Math.PI * xx / dm)); }
+    DP.anim(svg, function(t){
+      var dm = +dIn.value, wm = +wIn.value;
+      var d = 'M' + X(0) + ' ' + Y0, c = '';
+      for(var i = 0; i <= 250; i++){ var xx = XM * i / 250, yy = Y0 - wAt(xx) * SC; d += ' L' + X(xx).toFixed(1) + ' ' + yy.toFixed(1); c += (i ? 'L' : 'M') + X(xx).toFixed(1) + ' ' + yy.toFixed(1); }
+      area.setAttribute('d', d + ' L' + X(XM) + ' ' + Y0 + ' Z'); curve.setAttribute('d', c);
+      lab.setAttribute('x', X(G0 + dm)); lab.setAttribute('y', Y0 - wm * SC - 12); lab.textContent = 'w_m = ' + wm.toFixed(1) + ' m/s';
+      var px = (t * 100) % (XM + 60) - 30, w = wAt(px);
+      plane.setAttribute('transform', 'translate(' + X(px) + ' ' + (PY - w * 1.5) + ') rotate(' + (-w / 100 * 180 / Math.PI) + ')');
+      arr.setAttribute('d', 'M' + X(px) + ' ' + (Y0 - 4) + ' V' + (Y0 - 4 - Math.max(1, w * SC)));
+      arr.style.opacity = w > 0.3 ? 1 : 0;
+      info.textContent = 'Δα ≈ w/V = ' + (Math.atan(w / 100) * 180 / Math.PI).toFixed(1) + '°';
+      info2.textContent = '지금 상승풍 w = ' + w.toFixed(1) + ' m/s · 통과 시간 ' + (2 * dm / 100).toFixed(1) + ' s';
+    }, {speed: 1});
+  })();
+
+  /* ---- 그림 7 : 센서 모델 단계 ---- */
+  (function(){
+    var svg = document.getElementById('sen-svg'), fig = document.getElementById('sen-fig');
+    var X0 = 80, X1 = 960, Y0 = 190, SC = 12, TE = 4, dt = 0.005, N = Math.round(TE / dt);
+    function X(t){ return X0 + t / TE * (X1 - X0); }
+    function Y(v){ return Y0 - v * SC; }
+    [-10, -5, 0, 5, 10].forEach(function(v){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': v ? 'grid' : 'axis'}, svg); T(svg, X0 - 10, Y(v) + 5, (v > 0 ? '+' : '') + v, 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + Y(13) + ' V' + Y(-13), 'class': 'axis'}, svg);
+    T(svg, X0, 22, 'q [°/s]', 'tx-s');
+    for(var s = 0; s <= TE; s++) T(svg, X(s), Y(-13) + 22, s + ' s', 'tx-s mid');
+    function truth(t){ return 6 * Math.sin(1.7 * t) + 3 * Math.sin(4.6 * t + 0.5); }
+    var r = rng(11), noise = [];
+    for(var i = 0; i <= N; i++) noise.push(gauss(r));
+    var pT = E('path', {'class': 'pl', style: 'stroke:#6F6C66;stroke-width:3'}, svg), pM = E('path', {'class': 'pl o', style: 'stroke-width:2.2'}, svg);
+    T(svg, X1, 22, '회색: 참값   주황: 측정값', 'tx-s end');
+    var ann = T(svg, X1, Y(-10) + 4, '', 'tx-b tx-o end');
+    var dT = ''; for(var k = 0; k <= N; k++) dT += (k ? 'L' : 'M') + X(k * dt).toFixed(1) + ' ' + Y(truth(k * dt)).toFixed(1);
+    pT.setAttribute('d', dT);
+    var notes = ['', '바이어스 +2 °/s', '잡음 σ = 0.8 °/s', '1차 필터 τ = 0.08 s', 'LSB = 1 °/s', '지연 0.1 s', '갱신 20 Hz (영차 유지)'];
+    function draw(st){
+      var y = [], f = null;
+      for(var k = 0; k <= N; k++){
+        var v = truth(k * dt);
+        if(st >= 2) v += 2;
+        if(st >= 3) v += 0.8 * noise[k];
+        if(st >= 4){ f = f === null ? v : f + dt / 0.08 * (v - f); v = f; }
+        if(st >= 5) v = Math.round(v);
+        y.push(v);
+      }
+      if(st >= 6){ var D = Math.round(0.1 / dt); y = y.map(function(_, k){ return y[Math.max(0, k - D)]; }); }
+      if(st >= 7){ var S = Math.round(0.05 / dt); y = y.map(function(_, k){ return y[k - k % S]; }); }
+      var d = ''; y.forEach(function(v, k){ d += (k ? 'L' : 'M') + X(k * dt).toFixed(1) + ' ' + Y(Math.max(-13, Math.min(13, v))).toFixed(1); });
+      pM.setAttribute('d', d);
+      ann.textContent = notes[st - 1];
+    }
+    fig.addEventListener('dp:step', function(e){ draw(e.detail); });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 8 : 작동기 모델 ---- */
+  (function(){
+    var svg = document.getElementById('act-svg');
+    var ids = ['act-type', 'act-a', 'act-f', 'act-rl', 'act-pl', 'act-bl'].map(function(i){ return document.getElementById(i); });
+    var X0 = 80, X1 = 960, Y0 = 190, SC = 7.5, TE = 3, dt = 0.0005;
+    function X(t){ return X0 + t / TE * (X1 - X0); }
+    function Y(v){ return Y0 - v * SC; }
+    [-20, -15, -10, 0, 10, 15, 20].forEach(function(v){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': v ? 'grid' : 'axis'}, svg); T(svg, X0 - 10, Y(v) + 5, (v > 0 ? '+' : '') + v + '°', 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + Y(22) + ' V' + Y(-22), 'class': 'axis'}, svg);
+    for(var s = 0; s <= TE; s += 0.5) T(svg, X(s), Y(-22) + 22, s + ' s', 'tx-s mid');
+    var limP = E('path', {'class': 'ln o d th'}, svg), limM = E('path', {'class': 'ln o d th'}, svg);
+    var pc = E('path', {'class': 'pl g'}, svg), pl = E('path', {'class': 'pl t', style: 'stroke-width:2'}, svg), pn = E('path', {'class': 'pl o'}, svg);
+    var info = T(svg, X1, 24, '', 'tx-b end');
+    function draw(){
+      var typ = ids[0].value, A = +ids[1].value, F = +ids[2].value, RL = ids[3].checked, PL = ids[4].checked, BL = ids[5].checked;
+      var wn = 40, z = 0.7, x1 = 0, v1 = 0, x2 = 0, v2 = 0, sf = 0, dc = '', dl = '', dn = '', n = Math.round(TE / dt), every = 10, maxRate = 0;
+      for(var k = 0; k <= n; k++){
+        var t = k * dt, c = typ === 'sin' ? A * Math.sin(2 * Math.PI * F * t) : (t >= 0.2 ? A : 0);
+        if(k % every === 0){
+          dc += (k ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(c).toFixed(1);
+          dl += (k ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(x1).toFixed(1);
+          dn += (k ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(BL ? sf : x2).toFixed(1);
+        }
+        var a1 = wn * wn * (c - x1) - 2 * z * wn * v1; v1 += a1 * dt; x1 += v1 * dt;
+        var a2 = wn * wn * (c - x2) - 2 * z * wn * v2; v2 += a2 * dt;
+        if(RL) v2 = Math.max(-60, Math.min(60, v2));
+        x2 += v2 * dt;
+        if(PL && Math.abs(x2) > 15){ x2 = Math.sign(x2) * 15; v2 = 0; }
+        maxRate = Math.max(maxRate, Math.abs(v2));
+        if(x2 - sf > 0.75) sf = x2 - 0.75; else if(x2 - sf < -0.75) sf = x2 + 0.75;
+      }
+      pc.setAttribute('d', dc); pl.setAttribute('d', dl); pn.setAttribute('d', dn);
+      limP.setAttribute('d', PL ? 'M' + X0 + ' ' + Y(15) + ' H' + X1 : ''); limM.setAttribute('d', PL ? 'M' + X0 + ' ' + Y(-15) + ' H' + X1 : '');
+      var need = typ === 'sin' ? 2 * Math.PI * F * A : null;
+      info.textContent = (need !== null ? '명령 최대 속도 ' + need.toFixed(0) + ' °/s · ' : '') + '모델 최대 속도 ' + maxRate.toFixed(0) + ' °/s';
+    }
+    ids.forEach(function(i){ i.addEventListener('input', draw); i.addEventListener('change', draw); });
+    draw();
+  })();
+
+  /* ---- 그림 9 : 몬테카를로 ---- */
+  (function(){
+    var svg = document.getElementById('mc-svg');
+    var r = rng(2026), RUNS = 500, runs = [];
+    function os(z){ return Math.exp(-Math.PI * z / Math.sqrt(1 - z * z)) * 100; }
+    for(var i = 0; i < RUNS; i++){ var z = Math.max(0.2, Math.min(0.9, 0.55 + 0.07 * gauss(r))), w = Math.max(1.5, 3 + 0.3 * gauss(r)); runs.push([z, w, os(z)]); }
+    var LX0 = 70, LX1 = 450, LY0 = 340, LY1 = 60, TE = 6;
+    function LX(t){ return LX0 + t / TE * (LX1 - LX0); }
+    function LY(y){ return LY0 - y / 1.5 * (LY0 - LY1); }
+    E('path', {d: 'M' + LX0 + ' ' + LY1 + ' V' + LY0 + ' H' + LX1, 'class': 'axis'}, svg);
+    [0, 0.5, 1, 1.5].forEach(function(v){ T(svg, LX0 - 8, LY(v) + 5, v.toFixed(1), 'tx-s end'); });
+    E('path', {d: 'M' + LX0 + ' ' + LY(1) + ' H' + LX1, 'class': 'ln s d'}, svg);
+    [0, 2, 4, 6].forEach(function(s){ T(svg, LX(s), LY0 + 24, s + ' s', 'tx-s mid'); });
+    T(svg, LX0, 36, '계단 응답 (최근 실행)', 'tx-s');
+    function resp(z, w){ var wd = w * Math.sqrt(1 - z * z), d = ''; for(var k = 0; k <= 80; k++){ var t = TE * k / 80, y = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z / Math.sqrt(1 - z * z) * Math.sin(wd * t)); d += (k ? 'L' : 'M') + LX(t).toFixed(1) + ' ' + LY(y).toFixed(1); } return d; }
+    var traces = [];
+    for(var j = 0; j < 30; j++) traces.push(E('path', {'class': 'ln g th', style: 'opacity:.45'}, svg));
+    E('path', {d: resp(0.55, 3), 'class': 'pl', style: 'stroke-width:3'}, svg);
+    T(svg, LX(4.6), LY(1) - 12, '공칭', 'tx-s');
+    /* 히스토그램 */
+    var HX0 = 560, HX1 = 960, HY0 = 340, HY1 = 80, BW = 2.5, NB = 20;
+    function HX(o){ return HX0 + o / (BW * NB) * (HX1 - HX0); }
+    E('path', {d: 'M' + HX0 + ' ' + HY1 + ' V' + HY0 + ' H' + HX1, 'class': 'axis'}, svg);
+    [0, 10, 20, 30, 40, 50].forEach(function(o){ E('path', {d: 'M' + HX(o) + ' ' + HY0 + ' v7', 'class': 'axis'}, svg); T(svg, HX(o), HY0 + 24, o + '%', 'tx-s mid'); });
+    T(svg, (HX0 + HX1) / 2, HY0 + 48, '오버슈트', 'tx-s mid');
+    T(svg, HX0, 36, '오버슈트 분포 (실행 수)', 'tx-s');
+    var bars = []; for(var b = 0; b < NB; b++) bars.push(E('rect', {x: HX(b * BW) + 1, width: HX(BW) - HX(0) - 2, y: HY0, height: 0, 'class': 'bx ' + (b * BW >= 25 ? 'fo' : 'ft')}, svg));
+    E('path', {d: 'M' + HX(25) + ' ' + (HY1 - 10) + ' V' + HY0, 'class': 'ln o w d'}, svg);
+    T(svg, HX(25) + 8, HY1 - 2, '기준 25 %', 'tx-b tx-o');
+    var cnt = T(svg, HX1, 112, '', 'tx-b end'), cnt2 = T(svg, HX1, 138, '', 'tx-s end');
+    T(svg, LX0, 386, '분산: 감쇠비 0.55 ± 0.07(1σ), 고유진동수 3 ± 0.3 rad/s', 'tx-s');
+    DP.anim(svg, function(t){
+      var tt = t % 12, n = Math.min(RUNS, Math.floor(tt * 60)), hist = [], over = 0;
+      for(var b = 0; b < NB; b++) hist.push(0);
+      for(var i = 0; i < n; i++){ var o = runs[i][2], bi = Math.min(NB - 1, Math.floor(o / BW)); hist[bi]++; if(o > 25) over++; }
+      var mx = 90;
+      bars.forEach(function(br, b){ var h = hist[b] / mx * (HY0 - HY1); br.setAttribute('y', HY0 - h); br.setAttribute('height', h); });
+      traces.forEach(function(p, j){ var idx = n - 1 - j; p.setAttribute('d', idx >= 0 ? resp(runs[idx][0], runs[idx][1]) : ''); });
+      cnt.textContent = '실행 ' + n + ' / ' + RUNS;
+      cnt2.textContent = '기준 초과 ' + over + ' 회 (' + (n ? (over / n * 100).toFixed(1) : '0.0') + ' %)';
+    });
+  })();
+})();
+</script>
+</body>
+</html>

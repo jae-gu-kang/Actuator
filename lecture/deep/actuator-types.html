@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>작동기의 종류와 구조 — 비행제어 개론 심화</title>
+<meta name="description" content="유압 서보 작동기와 서보밸브, 탠덤 실린더, EHA, EMA, LVDT · 레졸버 위치센서, 작동 모드, 성능 사양 용어">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="actuator-types" data-rel="actuator-control,redundancy,fault-injection">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>작동기의 종류와 구조</h1>
+  <p class="lead">작동기는 FLCC 의 <b>전기 명령</b>을 조종면의 <b>힘과 변위</b>로 바꾸는 장치입니다. 작은 전류 몇 mA 로 수만 N 의 힘을 다뤄야 하므로, 그 사이에 어떤 증폭 단계가 있는지가 작동기의 종류를 가릅니다. 이 페이지는 유압 서보 작동기의 서보밸브부터 EHA · EMA, 위치를 재는 LVDT, 고장에 대비한 작동 모드, 사양서에 나오는 용어까지 차례로 설명합니다. 제어 루프 자체는 <a href="actuator-control.html">작동기 캐스케이드 제어</a>에서 다룹니다.</p>
+</header>
+
+<section id="role">
+  <h2 data-short="작동기의 역할">작동기는 무엇을 해야 하나</h2>
+  <p>조종면에는 공기력이 만드는 <b>힌지모멘트</b>가 걸립니다. 작동기는 이 모멘트를 이기며 명령한 각도까지, 명령한 속도로 조종면을 움직여야 합니다. 감을 잡기 위해 숫자를 넣어 봅니다.</p>
+  <div class="eq c"><i>H</i> = <i>q</i> · <i>S</i><sub>e</sub> · <i>c</i><sub>e</sub> · <i>C</i><sub>h</sub> ,&nbsp;&nbsp; <i>F</i><sub>작동기</sub> = <i>H</i> / <i>r</i><sub>혼</sub><span class="lb">q: 동압, S<sub>e</sub> · c<sub>e</sub>: 조종면 면적 · 시위, C<sub>h</sub>: 힌지모멘트 계수, r: 혼 암 길이</span></div>
+  <p>동압 20 kPa, 조종면 면적 3 m², 시위 0.8 m, 큰 변위에서 C<sub>h</sub> = 0.1 이면 H = 20,000 × 3 × 0.8 × 0.1 = <b>4,800 N·m</b>. 작동기가 힌지에서 0.1 m 떨어진 혼(horn)을 밀면 필요한 힘은 <b>48 kN</b>, 약 5 톤입니다. 게다가 이 힘을 내면서 초당 수십 도로 움직여야 합니다. 장표 P13 의 네 가지 구성이 이 일을 나눠 맡습니다.</p>
+  <div class="grid4">
+    <div class="card"><span class="no">1 · 동력</span><h4>유압 · 전력 공급</h4><p>항공기 유압계통(예: 21 MPa) 또는 전기 버스(예: 270 V DC)</p></div>
+    <div class="card hl"><span class="no">2 · 구동부</span><h4>힘을 만드는 곳</h4><p>유압 실린더 또는 전기 모터. 작은 신호를 큰 힘으로 증폭</p></div>
+    <div class="card"><span class="no">3 · 전달기구</span><h4>힘을 옮기는 곳</h4><p>피스톤 로드 · 감속기 · 볼스크류 · 링크 · 혼</p></div>
+    <div class="card t"><span class="no">4 · 위치센서</span><h4>결과를 재는 곳</h4><p>LVDT · RVDT · 레졸버 — 위치 폐루프와 감시에 사용</p></div>
+  </div>
+</section>
+
+<section id="servo">
+  <h2 data-short="유압 서보밸브">유압 서보 작동기 — 서보밸브가 핵심</h2>
+  <p>유압 작동기에서 힘을 내는 것은 실린더 속 피스톤입니다. 피스톤 양쪽 방에 얼마나 많은 기름을, 어느 쪽으로 보낼지를 정하는 것이 <b>서보밸브</b>입니다. 전기 신호(수 mA – 수십 mA)를 기름의 흐름으로 바꾸는 장치로, 전통적으로 <b>2단 증폭</b> 구조를 씁니다. 단계 버튼으로 따라가 보세요.</p>
+  <figure class="fig" data-stepper id="at-sv">
+    <svg viewBox="0 0 1000 430" role="img" aria-label="2단 노즐-플래퍼 서보밸브 동작 단계">
+      <!-- 토크모터 -->
+      <rect class="bx" x="330" y="20" width="340" height="110" rx="6"/>
+      <rect class="bx f" x="350" y="40" width="60" height="70"/><text class="tx-w tx-b mid" x="380" y="82">N</text>
+      <rect class="bx f" x="590" y="40" width="60" height="70"/><text class="tx-w tx-b mid" x="620" y="82">S</text>
+      <text class="tx-s mid" x="500" y="40">토크모터</text>
+      <g id="at-flap">
+        <rect class="bx" x="420" y="66" width="160" height="16" rx="3"/>
+        <rect class="bx o" x="440" y="58" width="30" height="32"/><rect class="bx o" x="530" y="58" width="30" height="32"/>
+        <path class="ln w" d="M500 82 V196"/>
+        <rect class="bx f" x="492" y="150" width="16" height="46" rx="3"/>
+      </g>
+      <text class="tx-s" x="680" y="64">전기자 + 코일</text>
+      <path class="ln o ar" d="M700 100 H604" data-s="1"/><text class="tx-b tx-o" x="706" y="105" data-s="1">명령 전류 i</text>
+      <!-- 노즐 -->
+      <rect class="bx" x="400" y="140" width="200" height="70" style="fill:rgba(17,17,17,.04)"/>
+      <path class="ln w" d="M410 175 H478 M590 175 H522"/>
+      <text class="tx-s" x="412" y="160">노즐</text><text class="tx-s end" x="588" y="160">노즐</text>
+      <path class="ln th" d="M410 175 V300 M590 175 V300" style="stroke-dasharray:4 4"/>
+      <!-- 피드백 와이어 -->
+      <path id="at-fb" class="ln t" d="M500 196 V268"/>
+      <text class="tx-s tx-t" x="512" y="236">피드백 스프링</text>
+      <!-- 스풀 -->
+      <rect class="bx" x="240" y="262" width="520" height="66" rx="4"/>
+      <rect id="at-endL" class="bx soft" x="244" y="266" width="40" height="58"/>
+      <rect id="at-endR" class="bx soft" x="716" y="266" width="40" height="58"/>
+      <g id="at-spool">
+        <path class="ln w" d="M286 295 H714"/>
+        <rect class="bx f" x="300" y="272" width="60" height="46"/>
+        <rect class="bx f" x="470" y="272" width="60" height="46"/>
+        <rect class="bx f" x="640" y="272" width="60" height="46"/>
+        <circle class="dot t" cx="500" cy="268" r="5"/>
+      </g>
+      <text class="tx-s" x="244" y="252">스풀 (랜드 3 개)</text>
+      <!-- 포트 -->
+      <path class="ln" d="M415 328 V370 M585 328 V370 M330 328 V350 M670 328 V350"/>
+      <text class="tx-b mid" x="415" y="392">A</text><text class="tx-b mid" x="585" y="392">B</text>
+      <text class="tx-s mid" x="330" y="368">T</text><text class="tx-s mid" x="670" y="368">T</text>
+      <path class="ln o" d="M500 328 V370"/><text class="tx-b mid" x="500" y="392">P</text>
+      <text class="tx-s" x="250" y="420">P 공급 · T 복귀 · A · B → 실린더 양쪽 방</text>
+      <!-- 단계별 표시 -->
+      <g data-s-only="2"><rect class="bx fo" x="244" y="266" width="40" height="58" style="opacity:.6"/><text class="tx-b tx-o" x="40" y="300">왼쪽 끝 압력 ↑</text><text class="tx-s" x="40" y="180">플래퍼가 왼쪽 노즐을</text><text class="tx-s" x="40" y="200">막아 배압 ↑</text></g>
+      <g data-s-only="3"><text class="tx-b tx-o" x="780" y="290">스풀 → 오른쪽</text><text class="tx-s" x="780" y="314">스프링이 휘어 플래퍼를</text><text class="tx-s" x="780" y="334">가운데로 되돌림 → 평형</text></g>
+      <g data-s-only="4"><path class="ln o w ar" d="M500 232 C470 250 430 250 415 268" style="opacity:.0"/><path class="ln o w ar" d="M415 340 V380"/><path class="ln t w ar" d="M585 380 V340"/><text class="tx-b tx-o" x="780" y="290">P → A : 공급</text><text class="tx-b tx-t" x="780" y="316">B → T : 복귀</text><text class="tx-s" x="780" y="342">피스톤이 B 쪽으로 이동</text></g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="전류 → 토크">FLCC(또는 작동기 제어기)가 <b>토크모터</b> 코일에 전류 i 를 흘립니다. 영구자석 사이의 전기자가 전류에 비례하는 토크로 아주 조금 기울고, 전기자에 붙은 <b>플래퍼</b>(가는 판)가 함께 기웁니다.</li>
+      <li data-label="노즐 배압">플래퍼 양쪽에는 기름을 조금씩 뿜는 <b>노즐</b> 두 개가 있습니다. 플래퍼가 한쪽 노즐에 가까워지면 그 노즐이 막혀 압력(배압)이 오르고, 반대쪽은 내려갑니다. 이 압력 차가 스풀 양 끝에 걸립니다 — <b>1단 증폭</b>(전기 → 작은 유압).</li>
+      <li data-label="스풀 이동 · 평형">스풀이 압력 차에 밀려 움직이면, 스풀과 플래퍼를 잇는 <b>피드백 스프링</b>(가는 와이어)이 휘며 플래퍼를 가운데로 되돌립니다. 토크모터 토크와 스프링 토크가 같아지는 곳에서 멈추므로 <b>스풀 변위 ∝ 전류</b>가 됩니다. 밸브 안의 작은 기계식 폐루프입니다.</li>
+      <li data-label="포트 열림 → 피스톤">스풀이 움직이면 랜드가 포트를 엽니다. 공급 압력 P 는 A 로, B 는 복귀 T 로 연결되어 <b>큰 유량</b>이 실린더로 갑니다 — <b>2단 증폭</b>. 피스톤이 움직이고, 피스톤 위치를 LVDT 가 재서 명령과 비교하는 바깥 위치 루프가 전류를 다시 정합니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 노즐-플래퍼식 2단 서보밸브(개념도). 플래퍼 대신 기름 분사관 자체를 돌리는 <b>제트파이프</b>식도 같은 2단 구조이며, 노즐이 크고 막힘에 강한 편입니다.</figcaption>
+  </figure>
+
+  <h3>유량 식 — 스풀 변위와 압력차</h3>
+  <p>스풀이 연 틈을 지나는 기름은 오리피스(작은 구멍) 유동입니다. 유량은 열린 면적(∝ 스풀 변위 x<sub>v</sub>)과 틈 양쪽 압력차의 <b>제곱근</b>에 비례합니다.</p>
+  <div class="eq c"><i>Q</i><sub>L</sub> = <i>C</i><sub>d</sub> <i>w x</i><sub>v</sub> √( (<i>P</i><sub>s</sub> − <i>P</i><sub>L</sub>) / ρ ) ,&nbsp;&nbsp; <i>v</i><sub>피스톤</sub> = <i>Q</i><sub>L</sub> / <i>A</i><span class="lb">P<sub>s</sub>: 공급압, P<sub>L</sub>: 부하압(= 부하력/A), w: 포트 폭</span></div>
+  <p>뜻은 간단합니다. <b>부하가 커질수록</b>(P<sub>L</sub> → P<sub>s</sub>) 같은 스풀 변위에서도 유량이 줄어 <b>느려지고</b>, 부하압이 공급압과 같아지면(실속 하중) 멈춥니다. 무부하일 때 v<sub>0</sub> 라면 v = v<sub>0</sub>√(1 − F/F<sub>stall</sub>) 입니다(7절 그림 7).</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="at-cyl" role="img" aria-label="서보밸브와 실린더의 유량 흐름 움직임"></svg>
+    <div class="ctl">
+      <label>부하 (실속 하중 대비) <input type="range" id="at-load" min="0" max="95" step="5" value="30" data-out="#at-loado" data-unit=" %"><output id="at-loado"></output></label>
+      <label>명령 진폭 <input type="range" id="at-amp" min="0.2" max="1" step="0.05" value="0.7" data-out="#at-ampo" data-fmt="2"><output id="at-ampo"></output></label>
+    </div>
+    <figcaption><b>그림 2.</b> 위치 명령(회색 표시)을 따라 스풀이 움직이고, 주황(고압) · 청록(복귀) 기름이 실린더 양쪽 방으로 흐릅니다. 부하를 올리면 같은 스풀 변위에서 피스톤이 느려져 명령을 늦게 따라갑니다. 오른쪽 아래 기록: 명령(회색 점선)과 피스톤 위치(주황).</figcaption>
+  </figure>
+  <h3>직동 밸브(DDV)와 탠덤 실린더</h3>
+  <p><b>직동 밸브</b>(DDV, Direct Drive Valve)는 노즐-플래퍼 단계 없이 <b>강력한 선형 · 회전 모터가 스풀을 직접</b> 움직입니다. 스풀 위치는 별도의 LVDT 로 재서 전자식 루프로 제어합니다. 가는 노즐이 없어 기름 오염에 강하고, 모터 코일을 여러 벌 감아 전기적 이중화(삼중 · 사중 코일)를 하기 쉬워 플라이-바이-와이어 작동기에 많이 쓰입니다.</p>
+  <p>중요한 조종면은 유압계통 하나가 꺼져도 움직여야 합니다. <b>탠덤 실린더</b>는 피스톤 두 개를 한 로드에 앞뒤로 붙이고, 각 방을 <b>서로 다른 유압계통</b>(1 계통 · 2 계통)으로 구동합니다. 한 계통을 잃으면 그 쪽 방은 바이패스되어 저항 없이 따라가고, 남은 계통이 절반의 힘으로 계속 움직입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 250" role="img" aria-label="탠덤 실린더 구조">
+      <rect class="bx" x="120" y="80" width="340" height="90"/>
+      <rect class="bx" x="460" y="80" width="340" height="90"/>
+      <path class="ln w" d="M80 125 H900"/>
+      <rect class="bx f" x="280" y="84" width="22" height="82"/>
+      <rect class="bx f" x="620" y="84" width="22" height="82"/>
+      <rect class="bx fo" x="124" y="84" width="154" height="82" style="opacity:.35"/>
+      <rect class="bx ft" x="464" y="84" width="154" height="82" style="opacity:.35"/>
+      <path class="ln o" d="M160 80 V40 M420 80 V40"/><text class="tx-b tx-o" x="160" y="30">1 계통 유압 · 서보밸브 1</text>
+      <path class="ln t" d="M500 80 V40 M760 80 V40"/><text class="tx-b tx-t" x="500" y="30">2 계통 유압 · 서보밸브 2</text>
+      <rect class="bx" x="900" y="105" width="60" height="40"/><text class="tx-s mid" x="930" y="168">조종면 혼으로</text>
+      <rect class="bx soft" x="40" y="100" width="40" height="50"/><text class="tx-s" x="30" y="190">기체 고정점</text>
+      <text class="tx-s mid" x="460" y="210">하나의 로드에 피스톤 두 개 — 두 계통의 힘이 더해짐</text>
+      <text class="tx-s mid" x="460" y="234">한 계통 상실 → 그 방은 바이패스, 남은 계통이 절반 힘으로 구동</text>
+    </svg>
+    <figcaption><b>그림 3.</b> 탠덤 실린더(개념도). 두 피스톤이 한 로드에 있어 기계적으로는 하나의 작동기지만, 동력은 독립된 두 계통에서 옵니다.</figcaption>
+  </figure>
+</section>
+
+<section id="eha">
+  <h2 data-short="EHA·EMA">EHA 와 EMA — 전기로 가는 길</h2>
+  <p>중앙 유압계통은 엔진 구동 펌프에서 기체 곳곳의 작동기까지 고압 배관을 깔아야 합니다. 무겁고, 새고, 정비가 많습니다. 그래서 <b>전력만 받아 작동기 안에서 힘을 만드는</b> 방식이 늘고 있습니다(전기식 항공기, More Electric Aircraft).</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 340" data-smil role="img" aria-label="EHA와 EMA 구조 비교">
+      <text class="tx-b" x="30" y="34">EHA — 전기유압 작동기</text>
+      <rect class="bx" x="30" y="70" width="110" height="70"/><text class="tx-b mid" x="85" y="102">전력 전자</text><text class="tx-s mid" x="85" y="124">모터 구동기</text>
+      <rect class="bx" x="170" y="70" width="90" height="70" rx="35"/><text class="tx-b mid" x="215" y="110">모터</text>
+      <rect class="bx o" x="290" y="70" width="100" height="70" rx="10"/><text class="tx-b mid" x="340" y="102">양방향</text><text class="tx-b mid" x="340" y="124">펌프</text>
+      <rect class="bx" x="290" y="180" width="100" height="44"/><text class="tx-s mid" x="340" y="207">축압기 · 저장</text>
+      <rect class="bx" x="150" y="250" width="300" height="60"/><rect class="bx f" x="290" y="254" width="18" height="52"/><path class="ln w" d="M308 280 H480"/>
+      <path class="ln" d="M140 105 H170 M260 105 H290 M340 140 V180"/>
+      <path id="at-ehaL" class="ln o" d="M300 140 C300 230 200 220 200 250"/>
+      <path id="at-ehaR" class="ln t" d="M380 140 C380 230 420 220 420 250"/>
+      <circle r="6" class="dot"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#at-ehaL"/></animateMotion></circle>
+      <circle r="6" class="dot t"><animateMotion dur="1.6s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#at-ehaR"/></animateMotion></circle>
+      <text class="tx-s" x="30" y="168">입력: 전력 + 명령</text>
+      <text class="tx-s" x="150" y="334">펌프 회전 방향 · 속도 = 피스톤 방향 · 속도</text>
+      <text class="tx-b" x="540" y="34">EMA — 전기기계 작동기</text>
+      <rect class="bx" x="540" y="70" width="110" height="70"/><text class="tx-b mid" x="595" y="102">전력 전자</text><text class="tx-s mid" x="595" y="124">모터 구동기</text>
+      <rect class="bx" x="680" y="70" width="90" height="70" rx="35"/><text class="tx-b mid" x="725" y="110">모터</text>
+      <rect class="bx" x="800" y="70" width="90" height="70"/><text class="tx-b mid" x="845" y="102">감속기</text><text class="tx-s mid" x="845" y="124">기어</text>
+      <path class="ln" d="M650 105 H680 M770 105 H800 M845 140 V190"/>
+      <rect class="bx" x="600" y="190" width="380" height="50"/>
+      <path class="ln o" d="M610 215 l10 -18 l10 36 l10 -36 l10 36 l10 -36 l10 36 l10 -36 l10 36 l10 -36 l10 36 l10 -36 l10 36 l10 -36 l10 36 l10 -36 l10 36 l10 -18"/>
+      <rect class="bx f" x="790" y="196" width="40" height="38"/>
+      <text class="tx-s tx-o" x="610" y="262">볼스크류 — 회전을 직선 운동으로</text>
+      <text class="tx-s" x="610" y="286">너트(검정)가 로드를 밀고 당김</text>
+      <text class="tx-b tx-o" x="610" y="320">걸림 위험: 기어 · 스크류가 물리면 조종면 고정</text>
+    </svg>
+    <figcaption><b>그림 4.</b> EHA 와 EMA(개념도). EHA 는 작동기마다 작은 유압 회로를 품고 있어 기름은 그 안에서만 돕니다(점이 펌프 ↔ 실린더를 순환). EMA 는 기름이 전혀 없고 기어와 볼스크류로 힘을 전달합니다.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card t"><span class="no">EHA · Electro-Hydrostatic Actuator</span><h4>모터 + 펌프 + 실린더 일체</h4><ul><li>전기 모터가 작은 양방향 펌프를 돌리고, 펌프가 실린더 양쪽 방으로 직접 기름을 보냄 — 서보밸브 없음</li><li>속도 = 펌프 회전수, 방향 = 회전 방향</li><li>중앙 유압 배관이 필요 없음. 유압의 장점(높은 출력밀도 · 고착 없음 · 감쇠 모드)은 유지</li><li>필요할 때만 모터가 돌아 효율적. 대신 모터 · 펌프의 발열을 작동기 안에서 식혀야 함</li><li>대형 여객기의 예비 작동기, 일부 최신 전투기의 주 조종면에 사용</li></ul></div>
+    <div class="card hl"><span class="no">EMA · Electro-Mechanical Actuator</span><h4>모터 + 감속기 + 볼스크류</h4><ul><li>기름이 없어 가장 단순한 동력 경로, 정비 쉬움</li><li>기어 · 볼스크류의 <b>고착(jamming)</b>: 부품이 물리면 조종면이 그 자리에 굳음 — 주 조종면에 쓰기 어려운 가장 큰 이유</li><li>백래시 · 마모 · 충격 하중에 약함</li><li>트림 · 플랩 · 스포일러 · 무인기 · 유도무기 날개 구동에 널리 사용</li></ul></div>
+  </div>
+  <div class="warn"><span class="h">고착(jamming) 대책</span><p>EMA 를 주 조종면에 쓰려면 한 작동기가 고착되어도 조종면이 움직일 수 있어야 합니다. 일정 이상의 힘에서 풀리는 클러치 · 전단 핀으로 고착된 작동기를 끊어내거나, 두 모터의 출력을 차동기어로 더해 한쪽이 멈춰도 다른 쪽이 움직이게 하거나, 고착 자체를 감지해 다른 조종면으로 보상하는 방법을 씁니다. 유압 실린더는 바이패스 밸브를 열면 자유롭게 따라가므로 이 문제가 거의 없습니다.</p></div>
+</section>
+
+<section id="compare">
+  <h2 data-short="방식 비교">세 방식 비교</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>유압 서보 (중앙 유압)</th><th>EHA</th><th>EMA</th></tr></thead>
+    <tbody>
+      <tr><th>동력원</th><td>중앙 유압계통 (배관)</td><td>전력 (작동기 내부 유압)</td><td>전력</td></tr>
+      <tr><th>작동기 무게</th><td>가벼움 (펌프는 엔진에)</td><td>무거움 (모터 · 펌프 내장)</td><td>중간</td></tr>
+      <tr><th>계통 전체 무게</th><td>배관 · 펌프 · 저장소 포함 무거움</td><td>배관 없음</td><td>배관 없음</td></tr>
+      <tr><th>출력밀도 · 응답</th><td>매우 높음 · 빠름</td><td>높음 · 모터 관성으로 약간 느림</td><td>중간 · 감속기 관성</td></tr>
+      <tr class="hot"><th>고착 (jamming)</th><td>거의 없음 (바이패스 가능)</td><td>거의 없음</td><td><b>주요 위험</b> — 대책 필요</td></tr>
+      <tr><th>신뢰성 · 정비</th><td>성숙, 누유 · 오염 관리</td><td>밀봉 회로, 발열 관리</td><td>기름 없음, 마모 · 백래시</td></tr>
+      <tr><th>열</th><td>기름이 열을 중앙으로 운반</td><td>작동기 안에서 식혀야 함</td><td>모터 · 전력전자 발열</td></tr>
+      <tr><th>대표 적용</th><td>대부분의 주 조종면</td><td>예비 작동기, 일부 주 조종면</td><td>트림 · 플랩 · 스포일러 · 무인기 · 유도무기</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="sensor">
+  <h2 data-short="위치센서 LVDT">위치센서 — LVDT · RVDT · 레졸버</h2>
+  <p>작동기 위치 루프의 품질은 위치센서가 정합니다. 항공 작동기에서 가장 흔한 것은 <b>LVDT</b>(Linear Variable Differential Transformer, 선형 가변 차동 변압기)입니다. 접촉하는 부분이 없어 마모가 없고, 온도 · 진동에 강하며, 고장 감시가 쉬운 구조입니다.</p>
+  <ol>
+    <li>가운데 <b>1차 코일</b>에 교류(예: 수 kHz)를 넣습니다(여자).</li>
+    <li>양옆의 <b>2차 코일 두 개</b>가 반대 방향으로 감겨 있어, 철심(코어)이 가운데 있으면 두 유도 전압이 같고 출력(차이)은 0 입니다.</li>
+    <li>코어가 한쪽으로 가면 그쪽 2차 코일의 결합이 커져 전압이 커지고 반대쪽은 작아집니다. 출력 진폭은 <b>변위에 비례</b>하고, 방향은 출력의 <b>위상</b>(여자와 같은 위상 / 반대 위상)으로 구별합니다.</li>
+    <li>복조기가 이 교류를 변위에 비례하는 직류값으로 바꿉니다. 보통 <b>(V<sub>1</sub> − V<sub>2</sub>) / (V<sub>1</sub> + V<sub>2</sub>)</b> 비율로 계산해 여자 전압 변동을 상쇄합니다.</li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="at-lvdt" role="img" aria-label="LVDT 코어 이동과 2차 코일 출력 파형"></svg>
+    <div class="ctl">
+      <label>코어 위치 <input type="range" id="at-core" min="-1" max="1" step="0.05" value="0.4" data-out="#at-coreo" data-fmt="2"><output id="at-coreo"></output></label>
+      <label><input type="checkbox" id="at-auto"> 자동 왕복</label>
+      <span class="g">0 을 지나면 출력 위상이 뒤집힘</span>
+    </div>
+    <figcaption><b>그림 5.</b> 왼쪽: LVDT 단면 — 가운데 1차 코일(검정), 양옆 2차 코일(주황 S1, 청록 S2), 움직이는 코어. 오른쪽: 여자 전압(회색 점선), 두 2차 전압, 그 차이 출력(검정 굵게). 아래 막대는 복조한 위치 값과, 감시에 쓰는 V<sub>1</sub> + V<sub>2</sub>(거의 일정).</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card"><span class="no">회전각</span><h4>RVDT · 레졸버</h4><p><b>RVDT</b>는 LVDT 의 회전형으로, 제한된 각도(예: ±40°) 안에서 각도에 비례하는 출력을 냅니다. <b>레졸버</b>는 회전자에 교류를 넣고 90° 어긋난 두 고정자 코일에서 sinθ · cosθ 에 비례하는 출력을 얻어 θ = atan2 로 풉니다 — 360° 전체를 잴 수 있어 EMA 모터 축 · 조종 입력장치에 많이 씁니다.</p></div>
+    <div class="card t"><span class="no">이중화</span><h4>삼중 · 사중 LVDT</h4><p>한 몸체 안에 코일 세트를 3 – 4 벌 넣거나 LVDT 를 여러 개 나란히 달아, FLCC 채널마다 독립된 위치 신호를 줍니다. 각 채널은 서로의 값을 비교(투표)하고, 각 LVDT 는 <b>V<sub>1</sub> + V<sub>2</sub> 가 일정한지</b>를 스스로 감시해 코일 단선 · 단락을 찾습니다(→ <a href="redundancy.html">이중화</a>).</p></div>
+  </div>
+  <p>장표 P13 대본의 "위치센서가 어디를 재는가"도 여기서 중요합니다. 피스톤 로드의 LVDT 는 작동기 출력을 재지만, 링크 · 혼의 백래시나 조종면의 비틀림은 보지 못합니다. 조종면 힌지에 RVDT 를 따로 다는 것은 이 차이를 보기 위해서입니다.</p>
+</section>
+
+<section id="modes">
+  <h2 data-short="작동 모드">작동 모드 — 능동 · 대기 · 바이패스 · 감쇠</h2>
+  <p>주 조종면 하나에는 보통 작동기 <b>두 개(또는 그 이상)</b>가 붙고, 각각 다른 유압계통 · 다른 FLCC 채널에 연결됩니다. 작동기마다 <b>모드 밸브</b>(솔레노이드로 전환)가 있어 상황에 맞게 역할을 바꿉니다.</p>
+  <figure class="fig" data-stepper id="at-mode">
+    <svg viewBox="0 0 1000 360" role="img" aria-label="두 작동기의 작동 모드 전환 단계">
+      <path class="bx" d="M560 150 L920 170 L920 190 L560 210 Z"/>
+      <circle class="bx f" cx="560" cy="180" r="12"/>
+      <text class="tx-s" x="740" y="230">조종면</text>
+      <path class="ln w" d="M380 110 L556 166"/><path class="ln w" d="M380 250 L556 194"/>
+      <rect class="bx" x="140" y="80" width="240" height="60" rx="4"/><text class="tx-b" x="152" y="104">작동기 A</text><text class="tx-s" x="152" y="126">1 계통 · 채널 1</text>
+      <rect class="bx" x="140" y="220" width="240" height="60" rx="4"/><text class="tx-b" x="152" y="244">작동기 B</text><text class="tx-s" x="152" y="266">2 계통 · 채널 2</text>
+      <path class="ln o w" d="M60 110 H140"/><text class="tx-s tx-o" x="40" y="96">유압 1</text>
+      <path class="ln t w" d="M60 250 H140" id="at-h2"/><text class="tx-s tx-t" x="40" y="236">유압 2</text>
+      <g data-s-only="1"><rect class="bx fo" x="290" y="88" width="80" height="44" rx="22"/><text class="tx-b tx-w mid" x="330" y="116">능동</text><rect class="bx" x="290" y="228" width="80" height="44" rx="22"/><text class="tx-b mid" x="330" y="256">대기</text><text class="tx-b" x="600" y="70">능동 / 대기</text><text class="tx-s" x="600" y="96">A 가 조종면을 움직이고, B 는 감쇠 모드로 따라감</text></g>
+      <g data-s-only="2"><rect class="bx fo" x="290" y="88" width="80" height="44" rx="22"/><text class="tx-b tx-w mid" x="330" y="116">능동</text><rect class="bx fo" x="290" y="228" width="80" height="44" rx="22"/><text class="tx-b tx-w mid" x="330" y="256">능동</text><text class="tx-b" x="600" y="70">능동 / 능동</text><text class="tx-s" x="600" y="96">둘 다 힘을 냄 — 힘 다툼(force fight) 관리 필요</text></g>
+      <g data-s-only="3"><rect class="bx" x="290" y="88" width="80" height="44" rx="22" style="stroke-dasharray:5 4"/><text class="tx-b mid" x="330" y="116">감쇠</text><rect class="bx fo" x="290" y="228" width="80" height="44" rx="22"/><text class="tx-b tx-w mid" x="330" y="256">능동</text><path class="ln w" d="M60 110 H140" style="stroke:var(--grey)"/><text class="tx-b tx-o" x="60" y="160">A 고장 · 유압 1 상실</text><text class="tx-b" x="600" y="70">재구성</text><text class="tx-s" x="600" y="96">A 는 감쇠(또는 바이패스)로 빠지고, B 가 능동으로 전환</text></g>
+      <g data-s-only="4"><rect class="bx" x="290" y="88" width="80" height="44" rx="22" style="stroke-dasharray:5 4"/><text class="tx-b mid" x="330" y="116">감쇠</text><rect class="bx" x="290" y="228" width="80" height="44" rx="22" style="stroke-dasharray:5 4"/><text class="tx-b mid" x="330" y="256">감쇠</text><text class="tx-b" x="600" y="70">모두 감쇠</text><text class="tx-s" x="600" y="96">두 계통 모두 상실 — 조종면이 펄럭이지 않게 감쇠</text></g>
+      <g>
+        <rect class="bx soft" x="40" y="300" width="920" height="50"/>
+        <text class="tx-s" x="56" y="322">감쇠 모드 = 실린더 양쪽 방을 작은 구멍(오리피스)으로 연결 — 천천히는 따라가고 빠른 진동은 막음</text>
+        <text class="tx-s" x="56" y="342">바이패스 모드 = 큰 통로로 연결 — 저항 없이 자유롭게 따라감</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="능동 / 대기">가장 흔한 구성입니다. 한 작동기만 위치 제어(능동)를 하고, 다른 하나는 <b>감쇠 모드</b>로 대기합니다. 대기 작동기는 조종면을 따라 움직이되 빠른 진동에는 저항해 플러터(조종면 진동) 여유를 높입니다. 능동 작동기는 주기적으로 바꿔 줘 잠복 고장을 드러냅니다.</li>
+      <li data-label="능동 / 능동">두 작동기가 동시에 힘을 내면 하나가 낼 수 있는 힘의 두 배를 쓸 수 있습니다. 대신 두 위치센서 · 두 루프의 작은 차이 때문에 서로 미는 <b>힘 다툼</b>이 생기므로, 압력 센서로 각 작동기의 힘을 재서 균형을 맞추는 보상이 필요합니다.</li>
+      <li data-label="고장 · 재구성">능동 작동기 쪽 유압이나 채널이 고장 나면 그 작동기의 모드 밸브가 감쇠(또는 바이패스)로 떨어지고, 대기 작동기가 능동이 됩니다. 이 전환이 짧은 시간 안에, 조종면을 크게 흔들지 않고 일어나야 합니다 — 고장주입 시험의 단골 항목입니다(→ <a href="fault-injection.html">고장주입</a>).</li>
+      <li data-label="모두 상실">두 계통을 모두 잃으면 두 작동기 모두 감쇠 모드로 들어가 조종면이 공기력에 밀려 천천히 중립 근처로 가고 펄럭이지 않게 합니다. 모드 밸브가 스프링으로 이 상태로 돌아가게 설계해(전원 · 유압이 없을 때의 기본 상태) 안전한 쪽으로 고장 나게 합니다.</li>
+    </ol>
+    <figcaption><b>그림 6.</b> 조종면 하나에 붙은 작동기 두 개의 모드 전환(개념도). 주황 = 능동, 점선 = 감쇠.</figcaption>
+  </figure>
+</section>
+
+<section id="spec">
+  <h2 data-short="성능 사양 용어">성능 사양 용어</h2>
+  <p>작동기 사양서에 반드시 나오는 용어들입니다. 수치는 감을 잡기 위한 교육용 예(중형 유압 작동기, 공급압 21 MPa)입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 360" id="at-fv" role="img" aria-label="작동기 힘-속도 특성 곡선"></svg>
+    <figcaption><b>그림 7.</b> 힘-속도 특성(교육용). 유압 작동기(주황)는 v = v<sub>0</sub>√(1 − F/F<sub>stall</sub>), EMA(청록)는 모터 특성상 거의 직선이고 전력 한계로 모서리가 잘립니다. 정격 하중점에서 요구 속도를 낼 수 있는지가 설계 조건입니다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>용어</th><th>뜻</th><th class="num">교육용 예</th></tr></thead>
+    <tbody>
+      <tr><th>실속 하중 (stall load)</th><td>속도가 0 이 되는 최대 힘 = 공급압 × 피스톤 면적</td><td class="num">60 kN</td></tr>
+      <tr class="hot"><th>정격 하중 (rated load)</th><td>요구 속도를 내면서 낼 수 있어야 하는 힘. 보통 실속 하중의 2/3 부근</td><td class="num">40 kN</td></tr>
+      <tr><th>무부하 속도 (no-load rate)</th><td>부하 0 에서 최대 속도 — 서보밸브 최대 유량 / 피스톤 면적</td><td class="num">100 mm/s</td></tr>
+      <tr><th>행정 (stroke)</th><td>피스톤이 움직일 수 있는 전체 거리 — 조종면 최대 변위를 정함</td><td class="num">±50 mm</td></tr>
+      <tr><th>대역폭 (bandwidth)</th><td>작은 진폭 사인 명령에서 진폭이 −3 dB 가 되는(또는 위상 −90°) 주파수 (→ 장표 P14)</td><td class="num">8 – 15 Hz</td></tr>
+      <tr><th>강성 (stiffness)</th><td>외력에 대해 위치를 지키는 정도. 기름의 압축성 · 구조 · 장착부가 결정. 플러터 해석에 들어감</td><td class="num">수십 kN/mm</td></tr>
+      <tr><th>백래시 (backlash)</th><td>방향이 바뀔 때 힘이 전달되지 않는 틈 — 리밋 사이클의 원인</td><td class="num">≤ 0.05 mm</td></tr>
+      <tr><th>위치 정확도 · 분해능</th><td>정지 위치 오차, 응답하는 최소 명령 변화</td><td class="num">±0.1 mm</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>숫자로 확인.</b> 공급압 21 MPa 로 실속 하중 60 kN 을 내려면 피스톤 유효 면적 A = 60,000 / 21×10<sup>6</sup> ≈ 28.6 cm² (지름 약 60 mm)가 필요합니다. 무부하 속도 100 mm/s 를 내려면 유량 Q = A·v = 28.6 cm² × 10 cm/s = 286 cm³/s ≈ <b>17 L/min</b> 을 서보밸브가 흘려 줘야 합니다. 조종면이 여러 개 동시에 빠르게 움직이면 이 유량이 더해지므로, 유압 펌프 용량도 작동기 사양에서 출발합니다.</p>
+  <div class="key">작동기 사양은 <em>힘 · 속도 · 대역폭 · 강성</em>이 함께 맞아야 합니다. 힘은 충분해도 대역폭이 낮으면 제어 루프의 위상 여유를 깎고, 강성이 낮으면 플러터 여유를 깎습니다(→ <a href="actuator-control.html">작동기 제어</a>, <a href="frequency.html">주파수영역</a>).</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>왜 아직도 유압을 많이 쓰나요? 전기가 더 간단하지 않나요?</summary><div><p>같은 무게로 낼 수 있는 힘과 응답 속도(출력밀도)가 유압이 가장 좋고, 고장 나도 바이패스로 풀어 줄 수 있어 고착 위험이 거의 없기 때문입니다. 전기 작동기는 계통 전체 무게 · 정비에서 유리해 점점 늘고 있지만, 주 조종면에서는 EMA 의 고착 문제 때문에 EHA 가 먼저 들어갔습니다.</p></div></details>
+  <details><summary>서보밸브에 기름 오염이 왜 그렇게 중요한가요?</summary><div><p>노즐 · 플래퍼 사이 틈과 스풀 · 슬리브 사이 틈이 수 µm 수준이기 때문입니다. 작은 입자 하나가 노즐을 막거나 스풀을 붙잡으면 밸브가 한쪽으로 치우친 채 굳을 수 있습니다(밸브 하드오버). 그래서 밸브 입구에 필터를 두고, 스풀 위치를 감시해 명령과 다르면 고장으로 판단합니다. 직동 밸브는 모터 힘이 커서 이런 고착을 밀어낼 수 있다는 장점이 있습니다.</p></div></details>
+  <details><summary>LVDT 대신 전위차계(가변저항)를 쓰면 안 되나요?</summary><div><p>전위차계는 싸고 단순하지만 접촉 와이퍼가 마모되고 진동 · 먼지에 약합니다. LVDT 는 비접촉이라 수명이 사실상 무한하고, V<sub>1</sub> + V<sub>2</sub> 감시로 스스로 고장을 알릴 수 있어 비행 안전에 직결되는 위치 측정에 표준이 되었습니다. 전위차계는 무인기 · 비필수 장비에 쓰입니다.</p></div></details>
+  <details><summary>FLCC 는 작동기에 위치를 명령하나요, 전류를 명령하나요?</summary><div><p>구성마다 다릅니다. FLCC 가 위치 루프까지 직접 닫아 서보밸브 전류를 내는 구성도 있고, 작동기 옆의 작동기 제어 전자장치(ACE · REU 등)가 루프를 닫고 FLCC 는 위치만 명령하는 구성도 있습니다. 장표 P13 그림의 "작동기 내부 위치제어 루프"는 후자를 단순화한 것입니다. 어느 쪽이든 루프 구조는 <a href="actuator-control.html">작동기 캐스케이드 제어</a>와 같습니다.</p></div></details>
+  <details><summary>EMA 의 고착 확률은 얼마나 되길래 문제인가요?</summary><div><p>확률 자체는 낮지만, 주 조종면 고착은 기체 상실로 이어질 수 있어 요구되는 확률이 아주 낮습니다(대략 비행시간당 10<sup>−9</sup> 수준 — → <a href="safety.html">안전성 분석</a>). 기어 · 볼스크류 같은 기계 부품의 고착 확률을 그 수준으로 입증하기 어렵기 때문에, 고착이 나도 조종면을 잃지 않는 구조(해제 장치 · 차동 구동 · 다른 조종면 보상)를 함께 갖춰야 합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+
+  /* ---- 그림 1 : 서보밸브 단계 ---- */
+  (function(){
+    var fig = document.getElementById('at-sv'), flap = document.getElementById('at-flap'), spool = document.getElementById('at-spool'), fb = document.getElementById('at-fb');
+    flap.style.transition = 'transform .6s'; spool.style.transition = 'transform .6s';
+    fig.addEventListener('dp:step', function(e){
+      var k = e.detail;
+      var rot = k === 1 ? 5 : k === 2 ? 6 : k >= 3 ? 1.2 : 0, sx = k >= 3 ? 26 : 0;
+      flap.style.transformOrigin = '500px 74px';
+      flap.style.transform = 'rotate(' + rot + 'deg)';
+      spool.style.transform = 'translateX(' + sx + 'px)';
+      var tipX = 500 - Math.sin(rot * Math.PI / 180) * 122;
+      fb.setAttribute('d', 'M' + tipX.toFixed(1) + ' 196 Q' + (tipX + 4).toFixed(1) + ' 236 ' + (500 + sx) + ' 268');
+    });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 2 : 밸브 + 실린더 ---- */
+  (function(){
+    var svg = document.getElementById('at-cyl'), ld = document.getElementById('at-load'), am = document.getElementById('at-amp');
+    /* 실린더 */
+    var CX0 = 120, CX1 = 640, CY = 300, CH = 76, PW = 26, CM = (CX0 + CX1) / 2, SPAN = 200;
+    E('rect', {x: CX0, y: CY - CH / 2, width: CX1 - CX0, height: CH, 'class': 'bx'}, svg);
+    var chL = E('rect', {y: CY - CH / 2 + 3, height: CH - 6, 'class': 'area-o'}, svg);
+    var chR = E('rect', {y: CY - CH / 2 + 3, height: CH - 6, 'class': 'area-t'}, svg);
+    var pist = E('rect', {y: CY - CH / 2 + 3, width: PW, height: CH - 6, 'class': 'bx f'}, svg);
+    var rod = E('path', {'class': 'ln', style: 'stroke-width:10'}, svg);
+    T(svg, CX0, CY + CH / 2 + 24, '실린더', 'tx-s');
+    /* 밸브 */
+    var VX0 = 230, VX1 = 530, VY = 120, VH = 56, VM = (VX0 + VX1) / 2;
+    E('rect', {x: VX0, y: VY - VH / 2, width: VX1 - VX0, height: VH, 'class': 'bx'}, svg);
+    T(svg, VX0 - 10, VY + 5, '서보밸브', 'tx-s end');
+    var sp = E('g', {}, svg);
+    E('path', {d: 'M' + (VX0 + 34) + ' ' + VY + ' H' + (VX1 - 34), 'class': 'ln w'}, sp);
+    [-100, 0, 100].forEach(function(o){ E('rect', {x: VM + o - 22, y: VY - VH / 2 + 5, width: 44, height: VH - 10, 'class': 'bx f'}, sp); });
+    /* 배관 : P 위, T 위 양쪽, A · B 아래 */
+    var PA = 'M' + (VM - 50) + ' ' + (VY + VH / 2) + ' V210 H' + (CX0 + 20) + ' V' + (CY - CH / 2);
+    var PB = 'M' + (VM + 50) + ' ' + (VY + VH / 2) + ' V210 H' + (CX1 - 20) + ' V' + (CY - CH / 2);
+    var pA = E('path', {d: PA, 'class': 'ln'}, svg), pB = E('path', {d: PB, 'class': 'ln'}, svg);
+    E('path', {d: 'M' + VM + ' 40 V' + (VY - VH / 2), 'class': 'ln o w'}, svg);
+    E('path', {d: 'M' + (VM - 100) + ' ' + (VY - VH / 2) + ' V60 M' + (VM + 100) + ' ' + (VY - VH / 2) + ' V60', 'class': 'ln t'}, svg);
+    T(svg, VM + 10, 50, 'P 공급 (고압)', 'tx-s tx-o');
+    T(svg, VM - 100, 52, 'T', 'tx-s tx-t mid'); T(svg, VM + 100, 52, 'T', 'tx-s tx-t mid');
+    T(svg, VM - 70, 182, 'A', 'tx-b'); T(svg, VM + 60, 182, 'B', 'tx-b');
+    var lA = pA.getTotalLength(), lB = pB.getTotalLength();
+    var dots = [];
+    for(var k = 0; k < 5; k++){ dots.push({p: pA, L: lA, o: k / 5, el: E('circle', {r: 6, 'class': 'dot'}, svg)}); dots.push({p: pB, L: lB, o: k / 5, el: E('circle', {r: 6, 'class': 'dot t'}, svg)}); }
+    /* 조종면 */
+    var SX = 760, SY = CY;
+    E('circle', {cx: SX + 60, cy: SY - 60, r: 8, 'class': 'bx f'}, svg);
+    var surf = E('path', {'class': 'bx'}, svg);
+    /* 수치 · 기록 */
+    var r1 = T(svg, 640, 60, '', 'tx-b'), r2 = T(svg, 640, 86, '', 'tx-s'), r3 = T(svg, 640, 110, '', 'tx-s');
+    var GX = 700, GW = 280, GY = 400, GH = 46;
+    E('path', {d: 'M' + GX + ' ' + GY + ' H' + (GX + GW), 'class': 'ln s'}, svg);
+    T(svg, GX, GY - GH - 10, '위치 기록 (6 초)', 'tx-s');
+    var gC = E('path', {'class': 'pl g'}, svg), gP = E('path', {'class': 'pl o'}, svg);
+    var cmdMark = E('path', {'class': 'ln g d'}, svg);
+    var pos = 0, hist = [], flowPh = 0;
+    DP.anim(svg, function(t, dt){
+      if(t === 0){ pos = 0; hist = []; }
+      var A = +am.value, Lf = +ld.value / 100;
+      var cmd = A * (Math.sin(2 * Math.PI * 0.25 * t) > 0 ? 1 : -1) * (t < 0.01 ? 0 : 1) * 0.9;
+      var xv = Math.max(-1, Math.min(1, 4 * (cmd - pos)));
+      var opp = xv * (pos >= 0 ? 1 : 1);
+      var vel = xv * 0.9 * Math.sqrt(Math.max(0, 1 - Lf));
+      if(dt > 0) pos = Math.max(-1, Math.min(1, pos + vel * dt));
+      sp.setAttribute('transform', 'translate(' + (xv * 18) + ' 0)');
+      var px = CM + pos * SPAN;
+      pist.setAttribute('x', px - PW / 2);
+      chL.setAttribute('x', CX0 + 3); chL.setAttribute('width', Math.max(0, px - PW / 2 - CX0 - 3));
+      chR.setAttribute('x', px + PW / 2); chR.setAttribute('width', Math.max(0, CX1 - 3 - px - PW / 2));
+      var hi = xv >= 0; chL.setAttribute('class', hi ? 'area-o' : 'area-t'); chR.setAttribute('class', hi ? 'area-t' : 'area-o');
+      chL.style.opacity = chR.style.opacity = 0.35 + 0.65 * Math.min(1, Math.abs(xv) * 2);
+      rod.setAttribute('d', 'M' + (px + PW / 2) + ' ' + CY + ' H' + (SX + 10));
+      var ang = -pos * 25 * Math.PI / 180;
+      var hx = SX + 60, hy = SY - 60;
+      var tx = hx + 150 * Math.cos(ang), ty = hy + 150 * Math.sin(ang);
+      surf.setAttribute('d', 'M' + (SX + 10) + ' ' + SY + ' L' + hx + ' ' + hy + ' L' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (hx + 4) + ' ' + (hy + 12) + ' Z');
+      flowPh += Math.abs(vel) * dt * 1.2;
+      dots.forEach(function(d){
+        var a = d.p === pA, into = (a && xv > 0) || (!a && xv < 0);
+        var f = ((d.o + (into ? 1 : -1) * flowPh) % 1 + 1) % 1, pt = d.p.getPointAtLength(f * d.L);
+        d.el.setAttribute('cx', pt.x); d.el.setAttribute('cy', pt.y);
+        d.el.setAttribute('class', into ? 'dot' : 'dot t');
+        d.el.style.opacity = Math.abs(vel) > 0.02 ? 1 : 0.15;
+      });
+      cmdMark.setAttribute('d', 'M' + (CM + cmd * SPAN) + ' ' + (CY - CH / 2 - 14) + ' V' + (CY + CH / 2 + 14));
+      r1.textContent = '스풀 변위 ' + xv.toFixed(2) + ' · 피스톤 속도 ' + (vel * 100).toFixed(0) + ' mm/s';
+      r2.textContent = '부하 ' + Math.round(Lf * 100) + ' % → 속도 배율 √(1 − F/F실속) = ' + Math.sqrt(Math.max(0, 1 - Lf)).toFixed(2);
+      r3.textContent = xv >= 0 ? 'P → A (왼쪽 방 고압) · B → T' : 'P → B (오른쪽 방 고압) · A → T';
+      hist.push([t, cmd, pos]); while(hist.length && t - hist[0][0] > 6) hist.shift();
+      var a = '', b = '';
+      hist.forEach(function(h, i){ var x = GX + GW - (t - h[0]) / 6 * GW; a += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (GY - h[1] * GH).toFixed(1); b += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (GY - h[2] * GH).toFixed(1); });
+      gC.setAttribute('d', a); gP.setAttribute('d', b);
+    });
+  })();
+
+  /* ---- 그림 5 : LVDT ---- */
+  (function(){
+    var svg = document.getElementById('at-lvdt'), cin = document.getElementById('at-core'), au = document.getElementById('at-auto');
+    var Y = 170;
+    E('rect', {x: 40, y: Y - 70, width: 440, height: 140, rx: 8, 'class': 'bx'}, svg);
+    function coil(x, w, cls, lab){
+      E('rect', {x: x, y: Y - 60, width: w, height: 36, 'class': 'bx ' + cls}, svg);
+      E('rect', {x: x, y: Y + 24, width: w, height: 36, 'class': 'bx ' + cls}, svg);
+      for(var i = 0; i < w / 10; i++){ E('path', {d: 'M' + (x + 5 + i * 10) + ' ' + (Y - 58) + ' v32 M' + (x + 5 + i * 10) + ' ' + (Y + 26) + ' v32', 'class': 'ln th', style: 'opacity:.5'}, svg); }
+      T(svg, x + w / 2, Y - 76, lab, 'tx-b mid' + (cls === 'o' ? ' tx-o' : cls === 't' ? ' tx-t' : ''));
+    }
+    coil(60, 130, 'o', 'S1 (2차)'); coil(200, 120, '', '1차 (여자)'); coil(330, 130, 't', 'S2 (2차)');
+    E('rect', {x: 50, y: Y - 18, width: 420, height: 36, 'class': 'bx soft'}, svg);
+    var core = E('rect', {y: Y - 14, width: 160, height: 28, rx: 4, 'class': 'bx f'}, svg);
+    var crod = E('path', {'class': 'ln w'}, svg);
+    T(svg, 60, Y + 100, '코어 (철심) → 피스톤 로드에 연결', 'tx-s');
+    var cTxt = T(svg, 60, Y + 124, '', 'tx-b');
+    /* 파형 */
+    var WX = 540, WW = 430, ROW = [70, 168, 268], AMP = 22;
+    ROW.forEach(function(y){ E('path', {d: 'M' + WX + ' ' + y + ' H' + (WX + WW), 'class': 'ln s'}, svg); });
+    var wE = E('path', {'class': 'pl g'}, svg), w1 = E('path', {'class': 'pl o', style: 'stroke-width:1.8'}, svg), w2 = E('path', {'class': 'pl t', style: 'stroke-width:1.8'}, svg), wo = E('path', {'class': 'pl', style: 'stroke-width:3'}, svg);
+    T(svg, WX, 40, '여자 전압 (주파수는 개념상 느리게)', 'tx-s');
+    T(svg, WX, 124, 'V1 (주황) · V2 (청록)', 'tx-s');
+    T(svg, WX, 224, '출력 V1 − V2', 'tx-b');
+    var phT = T(svg, WX, 326, '', 'tx-s');
+    /* 막대 */
+    var BX = 640, BW = 250, BY = 344;
+    T(svg, WX, BY + 18, '복조 출력', 'tx-s'); T(svg, WX, BY + 58, 'V1 + V2', 'tx-s');
+    E('rect', {x: BX, y: BY, width: BW, height: 24, 'class': 'bx soft'}, svg);
+    E('rect', {x: BX, y: BY + 40, width: BW, height: 24, 'class': 'bx soft'}, svg);
+    E('path', {d: 'M' + (BX + BW / 2) + ' ' + (BY - 6) + ' v36', 'class': 'ln g'}, svg);
+    var bD = E('rect', {y: BY, height: 24, 'class': 'bx f'}, svg), bS = E('rect', {x: BX, y: BY + 40, height: 24, 'class': 'bx ft'}, svg);
+    var tD = T(svg, BX + BW + 8, BY + 18, '', 'tx-s'), tS = T(svg, BX + BW + 8, BY + 58, '', 'tx-s');
+    DP.anim(svg, function(t){
+      var p = au.checked ? Math.sin(2 * Math.PI * 0.18 * t) : +cin.value;
+      if(au.checked){ cin.value = p.toFixed(2); var o = document.getElementById('at-coreo'); if(o) o.textContent = (+cin.value).toFixed(2); }
+      var cx = 260 + p * 110;
+      core.setAttribute('x', cx - 80);
+      crod.setAttribute('d', 'M' + (cx + 80) + ' ' + Y + ' H' + 500);
+      cTxt.textContent = '코어 위치 ' + (p >= 0 ? '+' : '') + p.toFixed(2) + (Math.abs(p) < 0.03 ? ' (중립 — 출력 0)' : p > 0 ? ' (S2 쪽)' : ' (S1 쪽)');
+      var k = 0.8, a1 = 0.5 * (1 - k * p), a2 = 0.5 * (1 + k * p);
+      var de = '', d1 = '', d2 = '', dout = '';
+      for(var x = 0; x <= WW; x += 3){
+        var ph = 2 * Math.PI * (x / WW * 3 - t * 0.6), s = Math.sin(ph);
+        var X = (WX + x).toFixed(1), c = x ? 'L' : 'M';
+        de += c + X + ' ' + (ROW[0] - AMP * s).toFixed(1);
+        d1 += c + X + ' ' + (ROW[1] - 2 * AMP * a1 * s).toFixed(1);
+        d2 += c + X + ' ' + (ROW[1] - 2 * AMP * a2 * s).toFixed(1);
+        dout += c + X + ' ' + (ROW[2] - 2 * AMP * (a1 - a2) * s).toFixed(1);
+      }
+      wE.setAttribute('d', de); w1.setAttribute('d', d1); w2.setAttribute('d', d2); wo.setAttribute('d', dout);
+      phT.textContent = Math.abs(p) < 0.03 ? '진폭 0 — 중립' : (a1 > a2 ? '여자와 같은 위상 (S1 쪽)' : '여자와 반대 위상 (S2 쪽)') + ' · 진폭 ∝ |변위|';
+      var dem = (a2 - a1) / (a1 + a2), w = Math.abs(dem) * BW / 2;
+      bD.setAttribute('x', dem >= 0 ? BX + BW / 2 : BX + BW / 2 - w); bD.setAttribute('width', w);
+      bS.setAttribute('width', (a1 + a2) * BW * 0.9);
+      tD.textContent = (dem >= 0 ? '+' : '') + dem.toFixed(2);
+      tS.textContent = (a1 + a2).toFixed(2) + ' 일정';
+    });
+  })();
+
+  /* ---- 그림 6 : 모드 단계 ---- */
+  document.getElementById('at-mode')._setStep(1);
+
+  /* ---- 그림 7 : 힘-속도 ---- */
+  (function(){
+    var svg = document.getElementById('at-fv');
+    var X0 = 110, X1 = 900, Y0 = 300, Y1 = 40, FM = 70, VM = 120;
+    function X(f){ return X0 + f / FM * (X1 - X0); }
+    function Y(v){ return Y0 - v / VM * (Y0 - Y1); }
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    for(var f = 0; f <= 60; f += 20){ E('path', {d: 'M' + X(f) + ' ' + Y0 + ' v8', 'class': 'axis'}, svg); T(svg, X(f), Y0 + 28, f + ' kN', 'tx-s mid'); }
+    [0, 50, 100].forEach(function(v){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(v) + 5, String(v), 'tx-s end'); });
+    T(svg, X0 - 10, 26, 'mm/s', 'tx-s end'); T(svg, X1, Y0 + 52, '부하력', 'tx-s end');
+    var dh = '', de = '';
+    for(var i = 0; i <= 200; i++){ var F = 60 * i / 200; dh += (i ? 'L' : 'M') + X(F).toFixed(1) + ' ' + Y(100 * Math.sqrt(1 - F / 60)).toFixed(1);
+      var ve = Math.min(85, 110 * (1 - F / 55), 2200 / Math.max(F, 1)); de += (i ? 'L' : 'M') + X(Math.min(F, 55)).toFixed(1) + ' ' + Y(Math.max(0, ve)).toFixed(1); }
+    E('path', {d: dh, 'class': 'pl o'}, svg); E('path', {d: de, 'class': 'pl t'}, svg);
+    var vr = 100 * Math.sqrt(1 - 40 / 60);
+    E('path', {d: 'M' + X(40) + ' ' + Y0 + ' V' + Y(vr) + ' H' + X0, 'class': 'ln g d'}, svg);
+    E('circle', {cx: X(40), cy: Y(vr), r: 7, 'class': 'dot k'}, svg);
+    T(svg, X(40) + 12, Y(vr) - 10, '정격 하중 40 kN 에서 ' + vr.toFixed(0) + ' mm/s', 'tx-b');
+    E('circle', {cx: X(0), cy: Y(100), r: 6, 'class': 'dot'}, svg); T(svg, X(0) + 12, Y(100) - 10, '무부하 속도', 'tx-s tx-o');
+    E('circle', {cx: X(60), cy: Y(0), r: 6, 'class': 'dot'}, svg); T(svg, X(60) + 10, Y(0) - 12, '실속 하중', 'tx-s tx-o');
+    T(svg, X(18), Y(103), '유압: v = v₀√(1 − F/F실속)', 'tx-b tx-o');
+    T(svg, X(2), Y(71), 'EMA (전력 한계)', 'tx-b tx-t');
+    E('rect', {x: X(30), y: Y(70), width: X(45) - X(30), height: Y(30) - Y(70), 'class': 'area-o'}, svg);
+    T(svg, X(30) + 6, Y(30) - 8, '요구 영역', 'tx-s tx-o');
+  })();
+})();
+</script>
+</body>
+</html>

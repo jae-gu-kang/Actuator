@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>실시간 처리와 지터 — 비행제어 개론 심화</title>
+<meta name="description" content="프레임 · 레이트 그룹 · 스케줄링 · WCET · 출력 래칭 · 이산화 지연">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="realtime" data-rel="databus,frequency,xils,pid,redundancy">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>실시간 처리와 지터</h1>
+  <p class="lead">FLCC 소프트웨어에서 "실시간"은 <b>빠르다</b>는 뜻이 아니라 <b>정해진 시각에, 정해진 마감 안에 반드시 끝낸다</b>는 뜻입니다. 이 페이지는 주기 실행(프레임)과 레이트 그룹, 스케줄링 방식, 지터가 생기는 이유와 제어에 주는 영향, 그리고 출력 래칭 · WCET · 이산화 지연까지를 장표 P07 과 같은 표기로 차례로 설명합니다.</p>
+</header>
+
+<section id="what">
+  <h2 data-short="실시간의 뜻">실시간의 뜻 — 빠름이 아니라 마감 보장</h2>
+  <p>일반 컴퓨터는 "평균적으로 빠르면" 좋은 컴퓨터입니다. 웹 페이지가 가끔 0.5초 늦게 떠도 문제가 없습니다. 비행제어는 다릅니다. 제어법칙은 <b>매 주기 T 마다 한 번씩</b> 센서를 읽고 계산해서 조종면 명령을 내도록 설계되어 있고, 그 설계는 "계산 결과가 정해진 시각에 나온다"는 가정 위에 서 있습니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">경성 실시간 (hard)</span><h4>마감을 한 번이라도 넘기면 고장</h4><p>비행제어 내부루프, 작동기 명령, 엔진 제어처럼 늦은 답이 틀린 답과 같은 경우. 마감 준수를 <b>설계와 분석으로 보장</b>해야 합니다.</p></div>
+    <div class="card"><span class="no">연성 실시간 (soft)</span><h4>가끔 늦어도 품질만 떨어짐</h4><p>화면 표시 갱신, 정비 기록, 동영상 재생 등. 평균 성능이 중요하고 가끔의 지연은 허용됩니다.</p></div>
+  </div>
+  <p>아래 그림은 장표 P07 의 시간축 그림을 그대로 옮긴 것입니다. <b>세로 점선</b>이 주기 경계이고 간격은 모두 같습니다 — <b>주기 T 는 하드웨어 타이머가 정하는 고정값</b>입니다. <b>검은 막대</b>가 제어 태스크의 실행, <b>주황 세로선</b>이 그 주기의 마감(Deadline)입니다. 막대의 시작이 조금씩 늦고 길이가 다른 것은 주기가 흔들려서가 아니라 <b>시작 지연과 실행시간이 매번 다르기</b> 때문입니다. 그 결과 명령이 나가는 시각이 흔들리는데, 이것이 <b>지터(Jitter)</b>입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 390" id="rt-p07" role="img" aria-label="주기 T, 실행 막대, 마감, 지터 타임라인 움직임"></svg>
+    <div class="ctl">
+      <label>흔들림 크기 <input type="range" id="rt-jit" min="0" max="1" step="0.05" value="0.6" data-out="#rt-jito" data-fmt="2"><output id="rt-jito"></output></label>
+      <label><input type="checkbox" id="rt-ovr"> 세 번째 주기에 Overrun 넣기</label>
+    </div>
+    <figcaption><b>그림 1.</b> 주기 T = 10 ms(교육용)로 도는 제어 태스크. 회색 점선 커서가 지금 시각이다. 흔들림을 0 으로 하면 명령 출력 시각이 매 주기 같은 자리에 오고, 키우면 출력 시각이 흔들린다(위 숫자). Overrun 을 넣으면 실행이 마감을 넘어 다음 주기 시작까지 밀린다(P39).</figcaption>
+  </figure>
+  <div class="key">실시간 시스템의 품질은 <em>평균 실행시간이 아니라 최악 실행시간</em>, 그리고 <em>출력 시각이 얼마나 일정한가</em>로 판단합니다.</div>
+</section>
+
+<section id="frames">
+  <h2 data-short="프레임 · 레이트 그룹">주기 실행과 레이트 그룹 — 소주기 · 대주기</h2>
+  <p>FLCC 는 하드웨어 타이머가 일정 간격으로 인터럽트를 걸 때마다 한 번씩 일을 합니다. 이 한 번의 단위를 <b>프레임</b>(frame)이라고 하고, 그 안에서 P07 의 순서대로 <b>입력 처리 → 상태 · 모드 관리 → 제어법칙 → 출력 처리</b>를 수행합니다.</p>
+  <p>그런데 모든 기능을 같은 빠르기로 돌릴 필요는 없습니다. 자세 안정화처럼 빠른 운동을 다루는 <b>내부루프</b>는 자주, 고도 · 항로 같은 느린 <b>외부루프</b>는 드물게 돌려도 됩니다. 그래서 기능을 실행 빈도별로 묶는데, 이것이 <b>레이트 그룹</b>(rate group)입니다. 교육용 예는 다음과 같습니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>레이트 그룹</th><th>주기</th><th>대표 기능 (교육용)</th><th>왜 그 빠르기인가</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>100 Hz</th><td class="num">10 ms</td><td>각속도 피드백, 내부루프 제어법칙, 작동기 명령</td><td>단주기 · 롤 운동(수 Hz)보다 충분히 빨라야 위상 지연이 작다</td></tr>
+      <tr><th>50 Hz</th><td class="num">20 ms</td><td>자세각 루프, 센서 감시 · 투표</td><td>자세 운동은 각속도보다 한 단계 느리다</td></tr>
+      <tr><th>10 Hz</th><td class="num">100 ms</td><td>고도 · 속도 · 항로 외부루프, 게인 스케줄 갱신</td><td>궤적 변화는 초 단위</td></tr>
+      <tr><th>1 Hz</th><td class="num">1 s</td><td>BIT 일부, 온도 · 전원 감시, 정비 기록</td><td>천천히 변하는 상태</td></tr>
+    </tbody>
+  </table></div>
+  <p>주기들은 보통 <b>정수배</b>(하모닉)로 맞춥니다. 가장 빠른 주기를 <b>소주기</b>(마이너 프레임, 여기서는 10 ms), 모든 그룹이 한 바퀴 도는 주기를 <b>대주기</b>(메이저 프레임)라고 합니다. 소주기 번호를 세는 카운터로 "짝수 번째 소주기에는 50 Hz 그룹도", "0 번 소주기에는 10 Hz 그룹도" 하는 식으로 돌립니다. 느린 그룹을 일부러 서로 다른 소주기에 흩어 놓으면 어느 한 프레임에 일이 몰리지 않습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="rt-frames" role="img" aria-label="소주기와 대주기 타임라인 움직임"></svg>
+    <figcaption><b>그림 2.</b> 소주기 10 ms × 10 = 대주기 100 ms. 100 Hz 그룹(검정)은 매 소주기, 50 Hz(청록)는 짝수 소주기, 10 Hz(주황)는 1번 소주기, 1 Hz 감시(회색)는 10조각으로 나눠 대주기마다 한 조각씩(3번 소주기) 실행한다. 아래 막대는 소주기별 CPU 사용률과 50% 여유 기준선.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">레이트 그룹 사이의 데이터</span><p>느린 그룹이 계산한 값을 빠른 그룹이 쓸 때, 느린 그룹 계산이 <b>중간까지만 끝난 값</b>을 읽으면 안 됩니다. 그래서 그룹 사이에는 이중 버퍼를 두고, 느린 그룹이 계산을 끝낸 뒤 정해진 시점에 한꺼번에 바꿔 넣습니다. 느린 그룹 출력은 빠른 그룹 입장에서 <b>계단</b>이므로, 필요하면 보간이나 필터로 매끄럽게 합니다.</p></div>
+</section>
+
+<section id="sched">
+  <h2 data-short="스케줄링 방식">스케줄링 방식 — 순환 실행기 · 고정 우선순위 · 시간 분할</h2>
+  <p>"어느 순간에 어떤 일을 CPU 에 올릴 것인가"를 정하는 규칙이 스케줄링입니다. 비행제어 소프트웨어에서 쓰는 대표적인 방식은 세 가지입니다. 단계 버튼으로 넘겨 보세요.</p>
+  <figure class="fig" data-stepper id="rt-sched-fig">
+    <svg viewBox="0 0 1000 400" id="rt-sched" role="img" aria-label="스케줄링 방식 세 가지 단계 그림"></svg>
+    <ol class="st-src">
+      <li data-label="순환 실행기"><b>순환 실행기(cyclic executive)</b> — 어떤 소주기에 무엇을 어떤 순서로 돌릴지 <b>설계 시점에 표로 정해 두고</b>, 타이머 인터럽트마다 표의 다음 줄을 실행합니다. 운영체제가 거의 필요 없고 동작이 완전히 결정적이라 검증이 쉽습니다. 대신 기능을 하나 추가하면 표를 다시 짜야 하고, 한 소주기에 안 들어가는 긴 작업은 손으로 쪼개야 합니다.</li>
+      <li data-label="고정 우선순위 선점"><b>고정 우선순위 선점(RMS)</b> — 태스크마다 우선순위를 주고, 준비된 태스크 중 가장 높은 것을 실행합니다. 높은 태스크가 깨어나면 낮은 태스크를 <b>멈추고(선점)</b> 먼저 돕니다. 주기가 짧을수록 우선순위를 높게 주는 규칙이 RMS(Rate Monotonic Scheduling)입니다. 그림에서 τ3 은 10 ms 에 τ1 에게 선점당했다가 나중에 이어서 끝냅니다.</li>
+      <li data-label="시간 분할 파티션"><b>시간 분할 파티션(ARINC 653)</b> — 한 프로세서에 여러 기능(서로 다른 DAL 의 소프트웨어)을 올릴 때 씁니다. 대주기(주요 시간 프레임) 안에서 파티션마다 <b>고정된 시간 창</b>을 주고, 메모리도 하드웨어(MMU)로 <b>격리</b>합니다. 한 파티션이 폭주해도 다른 파티션의 시간과 메모리를 빼앗지 못합니다. 파티션 안에서는 다시 우선순위 스케줄링을 씁니다.</li>
+    </ol>
+    <figcaption><b>그림 3.</b> 세 가지 스케줄링 방식. 숫자는 교육용.</figcaption>
+  </figure>
+  <h3>RMS 가용률 한계 — 숫자 넣어 한 번</h3>
+  <p>태스크 i 의 실행시간을 C<sub>i</sub>, 주기를 T<sub>i</sub> 라 하면 CPU 사용률은 U = Σ C<sub>i</sub>/T<sub>i</sub> 입니다. Liu 와 Layland(1973)는 태스크가 서로 독립이고 마감 = 주기일 때, 다음 조건을 만족하면 RMS 로 <b>모든 마감이 지켜진다</b>는 것을 보였습니다.</p>
+  <div class="eq c">U = <span class="fr"><span><i>C</i><sub>1</sub></span><span><i>T</i><sub>1</sub></span></span> + … + <span class="fr"><span><i>C</i><sub>n</sub></span><span><i>T</i><sub>n</sub></span></span> ≤ <i>n</i> (2<sup>1/<i>n</i></sup> − 1)<span class="lb">n=1: 1.00 · n=2: 0.828 · n=3: 0.780 · n→∞: ln2 ≈ 0.693</span></div>
+  <p>그림 3 의 예: τ1 (T 10 ms, C 2 ms), τ2 (T 20 ms, C 6 ms), τ3 (T 40 ms, C 8 ms) → U = 0.2 + 0.3 + 0.2 = <b>0.70</b>. 태스크 3개의 한계 3(2<sup>1/3</sup> − 1) = <b>0.780</b> 보다 작으므로 마감이 보장됩니다.</p>
+  <div class="tip"><span class="h">한계를 넘으면 안 되나?</span><p>이 조건은 <b>충분조건</b>입니다. 넘었다고 바로 실패는 아니고, 응답시간 분석(최악의 경우 각 태스크가 끝나는 시각을 직접 계산)으로 다시 확인할 수 있습니다. 또 주기가 서로 정수배(하모닉)이면 한계가 1.0 까지 올라갑니다. 레이트 그룹을 하모닉으로 맞추는 이유 중 하나입니다.</p></div>
+</section>
+
+<section id="jitter">
+  <h2 data-short="지터의 원인 · 영향">지터는 어디서 오고, 제어에 무엇을 하는가</h2>
+  <p>같은 코드를 같은 주기로 돌리는데도 실행 시작과 끝이 매번 달라지는 이유는 여럿입니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">시작 지연</span><h4>인터럽트 · 선점</h4><p>타이머가 울린 순간 다른 인터럽트(통신 수신 등)를 처리 중이거나, 더 높은 우선순위 태스크가 돌고 있으면 시작이 늦어집니다.</p></div>
+    <div class="card"><span class="no">실행시간 변동</span><h4>분기 · 모드</h4><p>모드에 따라 다른 계산 경로를 타고, 고장 처리 · 루프 반복 횟수가 데이터에 따라 달라집니다.</p></div>
+    <div class="card"><span class="no">하드웨어</span><h4>캐시 · 파이프라인</h4><p>캐시에 코드 · 데이터가 남아 있으면 빠르고, 밀려났으면 느립니다. 분기 예측 실패도 수십 사이클씩 더합니다.</p></div>
+    <div class="card"><span class="no">공유 자원</span><h4>버스 · 메모리 대기</h4><p>DMA, 다른 코어, I/O 장치와 메모리 버스를 나눠 쓰면 기다리는 시간이 생깁니다. 멀티코어에서 특히 큽니다.</p></div>
+    <div class="card"><span class="no">통신</span><h4>입력 도착 시각</h4><p>비동기로 들어오는 버스 데이터는 프레임 안 어느 시점에 도착할지 정해져 있지 않습니다(→ <a href="databus.html">데이터버스</a>).</p></div>
+    <div class="card"><span class="no">출력 경로</span><h4>계산 끝 = 출력?</h4><p>계산이 끝나자마자 출력하면, 실행시간 흔들림이 그대로 출력 시각 흔들림이 됩니다.</p></div>
+  </div>
+  <h3>지터가 제어에 주는 영향</h3>
+  <ol>
+    <li><b>가변 지연 → 위상 여유 감소.</b> 지연 τ 는 주파수 ω 에서 위상을 ωτ 만큼 깎습니다. 지연이 흔들리면 설계는 <b>최악의 지연</b>을 가정해야 하므로 그만큼 위상 여유가 줄어듭니다(→ <a href="frequency.html">주파수영역 해석</a>). 예: 교차주파수 2 Hz 인 루프에서 지연이 5 ms 늘면 2π × 2 × 0.005 = 0.063 rad ≈ <b>3.6°</b> 를 잃습니다.</li>
+    <li><b>이산 설계 가정 위배.</b> 제어법칙의 적분기 · 미분기 · 필터는 "샘플 간격이 정확히 T" 라고 가정해 계수를 계산합니다(→ <a href="pid.html">PID 심화</a>의 이산 구현). 실제 간격이 흔들리면 게인과 필터 특성이 매번 조금씩 달라지는 셈입니다.</li>
+    <li><b>재현성 저하.</b> 같은 입력으로 같은 시험을 해도 결과가 미세하게 달라집니다. HILS 결과를 비교하거나 고장 원인을 추적할 때 큰 걸림돌이 됩니다(→ <a href="xils.html">XILS 상세</a>).</li>
+  </ol>
+</section>
+
+<section id="latch">
+  <h2 data-short="스냅샷 · 출력 래칭">대책 — 입력 스냅샷과 출력 래칭</h2>
+  <p>지터를 0 으로 만들 수는 없습니다. 대신 <b>입력과 출력의 시각을 계산과 떼어 놓으면</b> 계산이 흔들려도 제어 루프가 보는 시간 관계는 일정해집니다.</p>
+  <div class="grid2">
+    <div class="card t"><span class="no">입력 쪽</span><h4>입력 스냅샷</h4><p>프레임 시작 시각에 모든 입력을 <b>한꺼번에</b> 버퍼로 복사하고, 그 프레임의 계산은 이 사본만 씁니다. 계산 도중에 버스로 새 값이 들어와도 섞이지 않으므로, 한 계산 안의 데이터끼리 시각이 맞습니다.</p></div>
+    <div class="card hl"><span class="no">출력 쪽</span><h4>출력 래칭</h4><p>계산 결과를 출력 레지스터에 써 두기만 하고, 실제 출력(D/A · 버스 송신)은 <b>다음 주기 경계에 하드웨어 타이머가</b> 내보냅니다. 계산이 언제 끝나든 출력 시각은 항상 같습니다.</p></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="rt-latch" role="img" aria-label="출력 래칭 전과 후 비교 움직임"></svg>
+    <figcaption><b>그림 4.</b> 같은 실행시간 흔들림을 두 방식으로 내보낸 결과. 청록 점은 프레임 시작의 입력 스냅샷, 주황 화살표는 명령 출력, 회색 점선은 지금 시각. ① 은 입력→출력 지연이 매번 다르고, ② 는 지연이 늘 1 프레임(10 ms)으로 일정하다.</figcaption>
+  </figure>
+  <div class="key">출력 래칭은 <em>흔들리는 짧은 지연</em>을 <em>일정한 1 프레임 지연</em>으로 바꿉니다. 평균 지연은 늘지만, 일정한 지연은 설계 모델에 넣어 정확히 보상할 수 있습니다.</div>
+  <h3>시간 트리거 설계</h3>
+  <p>이 생각을 시스템 전체로 넓힌 것이 <b>시간 트리거</b>(time-triggered) 설계입니다. 센서 샘플, 버스 송신, 계산 시작, 출력이 모두 <b>미리 정한 시각표</b>에 따라 일어나고, 이벤트(데이터 도착 등)가 일을 시작시키지 않습니다. 장비 사이의 시계는 공통 시간 기준으로 맞춥니다(→ <a href="databus.html">데이터버스와 시간동기</a>). 동작이 결정적이라 분석 · 검증이 쉬운 대신, 시각표 설계에 여유를 미리 넣어야 합니다.</p>
+</section>
+
+<section id="wcet">
+  <h2 data-short="WCET · 여유 · 오버런">WCET 분석과 여유율, 오버런 처리</h2>
+  <p>마감을 보장하려면 각 태스크가 <b>최악의 경우 얼마나 걸리는지</b>, 즉 WCET(Worst-Case Execution Time)을 알아야 합니다. 구하는 방법은 크게 두 가지입니다.</p>
+  <div class="grid2">
+    <div class="card"><span class="no">측정 기반</span><h4>돌려서 잰다</h4><ul><li>태스크 시작 · 끝에서 타이머 값을 기록하거나 출력 핀을 토글해 오실로스코프로 측정</li><li>모든 모드 · 고장 처리 경로 · 최대 부하 입력을 넣어 최대값(high-water mark) 수집</li><li>한계: 실제로 겪지 않은 최악 경로는 못 잡는다</li></ul></div>
+    <div class="card"><span class="no">정적 분석</span><h4>코드와 하드웨어 모델로 계산</h4><ul><li>실행 경로 전체와 캐시 · 파이프라인 동작을 모델링해 <b>안전한 상한</b>을 계산</li><li>루프 최대 반복 횟수 등 주석이 필요</li><li>한계: 상한이 비관적(실제보다 크게)일 수 있고, 복잡한 프로세서일수록 어렵다</li></ul></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="rt-wcet" role="img" aria-label="실행시간 분포와 WCET, 예산, 마감"></svg>
+    <figcaption><b>그림 5.</b> 한 태스크의 실행시간 분포(교육용 합성, 세로는 √ 눈금). 대부분은 평균 근처지만 드문 경로가 꼬리를 만든다. 측정 최대 &lt; WCET 분석 상한 &lt; 시간 예산(CPU 여유 50%) &lt; 마감(주기 T).</figcaption>
+  </figure>
+  <h3>여유율</h3>
+  <p>개발 초기에는 프레임마다 CPU 사용률 상한을 요구사항으로 둡니다. 교육용 예로 <b>"최악의 경우에도 CPU 50% 여유"</b>를 요구하면 10 ms 주기에서 쓸 수 있는 시간은 5 ms 입니다. 여유는 측정 · 분석의 불확실성, 그리고 개발 후반과 운용 중의 기능 추가를 위한 것입니다. 메모리 · 버스 대역폭에도 같은 식으로 여유를 둡니다.</p>
+  <h3>프레임 오버런 감지와 처리</h3>
+  <ul>
+    <li><b>감지</b>: 다음 프레임 인터럽트가 왔는데 이전 프레임 작업이 끝나지 않았으면 오버런입니다. 프레임마다 "완료" 표시를 확인하거나 실행시간을 재서 예산과 비교합니다.</li>
+    <li><b>워치독</b>: 소프트웨어가 매 프레임 정해진 시간 창 안에 하드웨어 워치독 타이머를 갱신해야 합니다. 갱신이 없으면(무한 루프, 멈춤) 워치독이 채널을 고장으로 선언하고 출력을 끊거나 재시작합니다.</li>
+    <li><b>처리</b>: 낮은 레이트 작업을 한 번 건너뛰거나, 직전 출력을 유지하고 횟수를 셉니다. 연속 · 누적 횟수가 기준을 넘으면 채널 고장으로 보고해 이중화 관리가 다른 채널로 넘깁니다(→ <a href="redundancy.html">이중화 · 고장관리</a>).</li>
+    <li><b>시험에서</b>: HILS 에서는 시뮬레이터 쪽 오버런도 기록합니다. 시뮬레이터가 늦으면 장비가 아니라 시험환경이 지연을 끼워 넣은 것이므로, 그 구간의 시험 결과는 유효성을 다시 판단해야 합니다(장표 P39).</li>
+  </ul>
+  <div class="warn"><span class="h">멀티코어 주의</span><p>멀티코어 프로세서는 코어끼리 캐시 · 메모리 버스를 나눠 쓰기 때문에, 다른 코어의 작업이 내 실행시간을 늘립니다(코어 간 간섭). 항공 인증에서도 이 간섭을 식별 · 제한 · 검증하도록 별도 지침(CAST-32A, 이를 잇는 AMC 20-193)을 둡니다.</p></div>
+</section>
+
+<section id="discrete">
+  <h2 data-short="이산화 지연">이산화 지연 — 샘플-홀드가 만드는 위상 지연</h2>
+  <p>FLCC 는 값을 T 마다 한 번 계산하고, 출력은 다음 계산까지 그대로 <b>유지</b>합니다(영차 유지, ZOH: zero-order hold). 그래서 연속 신호가 <b>계단</b>으로 바뀝니다. 계단을 매끄럽게 이어 보면 원래 신호보다 평균 <b>반 주기(T/2) 늦은</b> 신호와 비슷합니다. 여기에 계산 지연(래칭하면 정확히 1 T)이 더해집니다.</p>
+  <div class="eq c">φ<sub>지연</sub> ≈ ω <span class="fr"><span><i>T</i></span><span>2</span></span> + ω τ<sub>계산</sub><span class="lb">ω = 2π f [rad/s], 결과는 rad (× 180/π → 도)</span></div>
+  <p><b>예시 계산</b> — 100 Hz 프레임(T = 10 ms), 5 Hz 신호(ω = 2π × 5 = 31.4 rad/s):</p>
+  <ul>
+    <li>샘플-홀드: ωT/2 = 31.4 × 0.005 = 0.157 rad ≈ <b>9.0°</b></li>
+    <li>출력 래칭 1 프레임 계산 지연: ωT = 0.314 rad ≈ <b>18.0°</b></li>
+    <li>합계 약 <b>27°</b> — 여기에 센서 필터, 버스 전송, 작동기 지연이 더해집니다(→ 작동기는 P14).</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="rt-zoh" role="img" aria-label="샘플-홀드 계단과 등가 지연 신호"></svg>
+    <div class="ctl">
+      <label>프레임 주파수 <input type="range" id="rt-fs" min="0" max="3" step="1" value="2"><output id="rt-fso"></output></label>
+      <label>신호 주파수 <input type="range" id="rt-f" min="1" max="10" step="0.5" value="5" data-out="#rt-fo" data-fmt="1" data-unit=" Hz"><output id="rt-fo"></output></label>
+      <label><input type="checkbox" id="rt-cd" checked> 계산 지연 1 프레임 포함</label>
+    </div>
+    <figcaption><b>그림 6.</b> 회색 점선 = 원래 연속 신호, 검정 계단 = FLCC 출력(샘플-홀드), 주황 = 계단과 같은 위상의 매끄러운 등가 신호. 프레임 주파수를 낮추거나 신호 주파수를 높이면 위상 지연(위 숫자)이 커진다.</figcaption>
+  </figure>
+  <p>그래서 이산 제어에서는 흔히 <b>프레임 주파수를 제어 대역폭보다 충분히 크게</b>(교육용 감으로 20 – 30배 이상) 잡습니다. 단주기 · 롤 운동이 수 Hz 수준이면 내부루프에 50 – 100 Hz 이상을 쓰는 이유가 이것입니다. 설계 모델에는 이 지연을 <b>시간 지연 블록이나 근사식</b>으로 반드시 넣어 위상 여유를 확인합니다.</p>
+</section>
+
+<section id="fresh">
+  <h2 data-short="데이터 최신성 · 시간 태그">측정 후 경과시간(데이터 최신성)과 시간 태그</h2>
+  <p>FLCC 가 프레임 k 에서 쓰는 센서 값은 <b>그 순간 잰 값이 아닙니다</b>. 센서 내부 필터 지연, 센서 출력 주기를 기다린 시간, 버스 전송, 그리고 FLCC 의 입력 스냅샷까지 기다린 시간이 쌓여 있습니다. 이 합이 <b>측정 후 경과시간(데이터 최신성)</b>입니다.</p>
+  <div class="eq c">Δ<i>t</i> = <i>t</i><sub>사용</sub> − <i>t</i><sub>측정</sub><span class="lb">센서 필터 + 출력 대기 + 전송 + 스냅샷 대기</span></div>
+  <p>센서마다 주기와 경로가 다르므로 Δt 도 데이터마다 다릅니다(장표 P07 · P17 의 주황 화살표). 기동 중에는 이것이 오차가 됩니다. 예를 들어 100 m/s 로 비행할 때 10 ms 어긋난 위치 데이터는 1 m 차이가 납니다. 각속도 100 °/s 의 롤 기동에서 자세각이 10 ms 늦으면 1° 차이입니다.</p>
+  <ul>
+    <li><b>시간 태그</b>: 측정 시각을 데이터에 함께 실어 보냅니다. 장비들의 시계가 공통 기준(PPS, PTP 등)으로 맞춰져 있어야 의미가 있습니다.</li>
+    <li><b>보상(외삽)</b>: 경과시간을 알면 x(t<sub>사용</sub>) ≈ x(t<sub>측정</sub>) + ẋ · Δt 로 앞당겨 쓸 수 있습니다. 칼만필터에서는 측정을 그 시각에 맞춰 처리합니다.</li>
+    <li><b>신선도 감시</b>: 경과시간이 한계를 넘거나 값이 갱신되지 않으면(롤링 카운터 정지) 그 데이터를 무효로 처리합니다.</li>
+  </ul>
+  <p>버스별 시간 특성과 시간동기 방법은 <a href="databus.html">항공 데이터버스와 시간동기</a>에서 자세히 다룹니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>RTOS 를 쓰면 실시간이 보장되나요?</summary><div><p>아닙니다. RTOS 는 우선순위 선점, 정해진 시간 안의 인터럽트 응답처럼 <b>실시간을 만들 수 있는 도구</b>를 줄 뿐입니다. 마감이 지켜지는지는 태스크 구성, WCET, 사용률, 공유 자원 대기(우선순위 역전 등)를 분석해야 압니다. 반대로 RTOS 없이 순환 실행기만으로도 완전한 경성 실시간을 만들 수 있습니다.</p></div></details>
+  <details><summary>CPU 를 더 빠른 것으로 바꾸면 지터가 없어지나요?</summary><div><p>실행시간이 줄어 마감 여유는 커지지만 지터는 그대로이거나 오히려 커질 수 있습니다. 빠른 프로세서일수록 캐시 · 파이프라인 · 분기 예측 의존이 커서 실행시간의 <b>폭</b>이 넓어지기 때문입니다. 지터는 출력 래칭과 시간 트리거 구조로 줄이는 것이 정석입니다.</p></div></details>
+  <details><summary>출력 래칭을 하면 지연이 늘어나는데 손해 아닌가요?</summary><div><p>평균 지연은 늘어납니다(그림 4 에서 대략 반 프레임 → 1 프레임). 하지만 일정한 지연은 설계 모델에 정확히 넣어 위상 여유를 계산하고 보상할 수 있고, 흔들리는 지연은 최악값을 가정해야 해서 결국 비슷하거나 더 손해입니다. 결정성 · 재현성까지 고려하면 래칭이 유리한 경우가 많습니다. 지연이 아까우면 프레임 주파수를 올립니다.</p></div></details>
+  <details><summary>오버런이 한 번 나면 비행 중에 FLCC 는 어떻게 되나요?</summary><div><p>체계 설계에 따라 다르지만, 보통 한 번의 오버런은 <b>기록하고 직전 출력을 유지</b>하는 정도로 처리하고, 연속 · 누적 횟수가 기준을 넘으면 채널 고장으로 선언합니다. 그러면 이중화 관리가 해당 채널 출력을 배제합니다. 워치독은 소프트웨어가 아예 멈춘 경우를 잡는 마지막 장치입니다.</p></div></details>
+  <details><summary>왜 레이트 그룹 주기를 정수배로 맞추나요?</summary><div><p>정수배이면 대주기가 짧고 일정해 시각표가 단순하고, 느린 그룹의 출력이 빠른 그룹의 정해진 프레임에 항상 같은 위상으로 들어갑니다. RMS 에서도 하모닉 주기면 사용률 한계가 1.0 까지 올라갑니다. 정수배가 아니면(예: 100 Hz 와 30 Hz) 두 그룹의 위상 관계가 계속 바뀌어 데이터 최신성이 프레임마다 달라집니다.</p></div></details>
+  <details><summary>인터럽트를 아예 안 쓰면 지터가 없지 않나요?</summary><div><p>통신 수신처럼 비동기 사건은 인터럽트 없이 처리하기 어렵습니다. 대신 인터럽트 처리 루틴을 아주 짧게 만들어(데이터를 버퍼에 넣기만) 영향을 제한하거나, 프레임 안의 정해진 시점에 장치 상태를 확인하는 <b>폴링</b>으로 바꾸기도 합니다. 결정성이 중요한 비행제어 소프트웨어에서는 폴링 방식을 선호하는 경우가 많습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function $(id){ return document.getElementById(id); }
+  function rnd(k){ var x = Math.sin(k * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
+  function clear(g){ while(g.firstChild) g.removeChild(g.firstChild); }
+
+  /* ---- 그림 1 : P07 타임라인 ---- */
+  (function(){
+    var svg = $('rt-p07'), jr = $('rt-jit'), ov = $('rt-ovr');
+    var X0 = 170, P = 160, NF = 5, PX = P / 10;            /* 16 px/ms, T = 10 ms */
+    [['센서 A (빠름)', 70], ['센서 B (비동기)', 118], ['제어 태스크', 186], ['명령 출력', 262]].forEach(function(r){ T(svg, 152, r[1] + 6, r[0], 'tx-b end'); });
+    E('path', {d: 'M' + X0 + ' 300 H980', 'class': 'axis'}, svg);
+    T(svg, 980, 322, '시간 →', 'tx-s end');
+    for(var f = 0; f <= NF; f++){
+      var fx = X0 + f * P;
+      E('path', {d: 'M' + fx + ' 46 V300', 'class': 'ln g th', 'stroke-dasharray': '4 6'}, svg);
+      if(f < NF) T(svg, fx + P / 2, 322, f === 0 ? '주기 k' : 'k+' + f, 'tx-s mid');
+      if(f > 0) E('path', {d: 'M' + fx + ' 168 V206', 'class': 'ln o', style: 'stroke-width:4'}, svg);
+    }
+    T(svg, X0 + P + 6, 228, 'Deadline', 'tx-s tx-o');
+    for(var i = 0; X0 + 20 + i * 40 < X0 + NF * P; i++) E('circle', {cx: X0 + 20 + i * 40, cy: 70, r: 5, 'class': 'dot t'}, svg);
+    [X0 + 95, X0 + 330, X0 + 470, X0 + 690].forEach(function(x){ E('circle', {cx: x, cy: 118, r: 7, 'class': 'dot k', style: 'fill:#6F6C66'}, svg); });
+    /* 주기 T 치수 */
+    [X0 + P, X0 + 2 * P].forEach(function(x){ E('path', {d: 'M' + x + ' 340 V362', 'class': 'ln'}, svg); });
+    E('path', {d: 'M' + (X0 + P + 4) + ' 351 H' + (X0 + 2 * P - 4), 'class': 'ln ar', style: 'marker-start:url(#a-k)'}, svg);
+    T(svg, X0 + 1.5 * P, 382, '주기 T (일정) = 10 ms', 'tx-b mid');
+    var dyn = E('g', {}, svg);
+    var cur = E('path', {'class': 'ln g', 'stroke-dasharray': '6 5'}, svg);
+    var info = T(svg, X0, 30, '', 'tx-b tx-o');
+    function plan(cyc){
+      var j = +jr.value, out = [], prevEnd = 0;
+      for(var f = 0; f < NF; f++){
+        var s = 0.5 + j * 1.6 * rnd(cyc * 7 + f), L = 4.5 + j * 3.2 * rnd(cyc * 7 + f + 50);
+        if(ov.checked && f === 2) L = 12.5;
+        var st = Math.max(f * 10 + s, prevEnd + 0.3);
+        out.push([st, L]); prevEnd = st + L;
+      }
+      return out;
+    }
+    DP.anim(svg, function(t){
+      var per = NF * 1.4, cyc = Math.floor(t / per), tau = (t % per) / per * NF * 10;   /* ms */
+      var pl = plan(cyc), cx = X0 + tau * PX;
+      cur.setAttribute('d', 'M' + cx + ' 40 V306');
+      clear(dyn);
+      var outs = [];
+      pl.forEach(function(p, f){
+        var x = X0 + p[0] * PX, w = Math.max(0, Math.min(p[1], tau - p[0])) * PX;
+        if(w <= 0) return;
+        var dl = X0 + (f + 1) * P;
+        E('rect', {x: x, y: 172, width: Math.min(w, Math.max(0, dl - x)), height: 28, rx: 3, 'class': 'bx f'}, dyn);
+        if(x + w > dl){ E('rect', {x: Math.max(dl, x), y: 172, width: x + w - Math.max(dl, x), height: 28, rx: 3, 'class': 'bx fo'}, dyn); T(dyn, dl + 6, 162, 'Overrun', 'tx-b tx-o'); }
+        if(tau >= p[0] + p[1]){
+          var ex = x + p[1] * PX;
+          E('path', {d: 'M' + ex + ' 202 V252', 'class': 'ln ar'}, dyn);
+          outs.push(p[0] + p[1] - f * 10);
+        }
+      });
+      if(outs.length > 1){
+        var mn = Math.min.apply(null, outs), mx = Math.max.apply(null, outs);
+        info.textContent = '명령 출력 시각(주기 시작 기준) ' + mn.toFixed(1) + ' – ' + mx.toFixed(1) + ' ms → Jitter ' + (mx - mn).toFixed(1) + ' ms';
+      } else info.textContent = '';
+    });
+  })();
+
+  /* ---- 그림 2 : 소주기 · 대주기 ---- */
+  (function(){
+    var svg = $('rt-frames');
+    var X0 = 170, FW = 78, PX = FW / 10, NF = 10;
+    var rows = [['100 Hz 내부루프', 76, 'bx f'], ['50 Hz', 124, 'bx ft'], ['10 Hz 외부루프', 172, 'bx fo'], ['1 Hz 감시', 220, 'bx f']];
+    rows.forEach(function(r){ T(svg, 156, r[1] + 6, r[0], 'tx-b end'); });
+    /* 소주기 괄호 */
+    E('path', {d: 'M' + X0 + ' 46 V38 H' + (X0 + FW) + ' V46', 'class': 'ln'}, svg);
+    T(svg, X0 + FW / 2, 28, '소주기 10 ms', 'tx-s mid');
+    var cnt = T(svg, X0 + FW + 24, 28, '', 'tx-b');
+    for(var f = 0; f <= NF; f++){
+      E('path', {d: 'M' + (X0 + f * FW) + ' 50 V246', 'class': 'ln g th', 'stroke-dasharray': '4 6'}, svg);
+      if(f < NF) T(svg, X0 + f * FW + FW / 2, 264, '#' + f, 'tx-s mid');
+    }
+    E('path', {d: 'M' + X0 + ' 274 V282 H' + (X0 + NF * FW) + ' V274', 'class': 'ln'}, svg);
+    T(svg, X0 + NF * FW / 2, 302, '대주기 100 ms = 소주기 10개 (그 뒤 같은 표를 반복)', 'tx-s mid');
+    /* 블록 계획 : [행, 시작 ms(프레임 안), 길이 ms] */
+    var blocks = [];
+    for(f = 0; f < NF; f++){
+      var s = 0.4;
+      blocks.push([0, f, s, 2.5]); s += 2.5;
+      if(f % 2 === 0){ blocks.push([1, f, s, 2.0]); s += 2.0; }
+      if(f === 1){ blocks.push([2, f, s, 3.0]); s += 3.0; }
+      if(f === 3){ blocks.push([3, f, s, 1.5]); s += 1.5; }
+    }
+    var els = blocks.map(function(b){
+      var r = rows[b[0]];
+      var el = E('rect', {x: X0 + b[1] * FW + b[2] * PX, y: r[1] - 12, width: b[3] * PX, height: 24, rx: 2, 'class': r[2]}, svg);
+      if(b[0] === 3) el.style.fill = '#6F6C66', el.style.stroke = '#6F6C66';
+      return el;
+    });
+    T(svg, X0 + 3 * FW + 4.4 * PX + 6, 226, '1/10 조각', 'tx-s');
+    /* 프레임별 사용률 */
+    var BY = 400, BH = 80;
+    T(svg, 156, 370, 'CPU 사용률', 'tx-b end');
+    var loads = [];
+    for(f = 0; f < NF; f++){
+      var L = 0; blocks.forEach(function(b){ if(b[1] === f) L += b[3]; }); loads.push(L / 10);
+      E('rect', {x: X0 + f * FW + 14, y: BY - L / 10 * BH, width: FW - 28, height: L / 10 * BH, 'class': 'bx soft'}, svg);
+      T(svg, X0 + f * FW + FW / 2, BY + 22, Math.round(L * 10) + '%', 'tx-s mid');
+    }
+    E('path', {d: 'M' + X0 + ' ' + BY + ' H' + (X0 + NF * FW), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + (BY - BH / 2) + ' H' + (X0 + NF * FW), 'class': 'ln o d'}, svg);
+    T(svg, X0 + NF * FW + 6, BY - BH / 2 + 5, '50%', 'tx-s tx-o');
+    var lbar = E('rect', {y: BY - BH, height: BH, width: FW, 'class': 'area-t'}, svg);
+    var cur = E('path', {'class': 'ln o w'}, svg);
+    DP.anim(svg, function(t){
+      var per = 7, n = Math.floor(t / per), tau = (t % per) / per * 100, cx = X0 + tau * PX, fr = Math.floor(tau / 10);
+      cur.setAttribute('d', 'M' + cx + ' 50 V246');
+      lbar.setAttribute('x', X0 + fr * FW);
+      els.forEach(function(el, k){
+        var b = blocks[k], s0 = b[1] * 10 + b[2];
+        el.style.opacity = tau >= s0 && tau < s0 + b[3] ? 1 : tau >= s0 + b[3] ? 0.75 : 0.25;
+      });
+      cnt.textContent = '대주기 #' + (n + 1) + ' · 1 Hz 감시 조각 ' + (n % 10 + 1) + '/10';
+    });
+  })();
+
+  /* ---- 그림 3 : 스케줄링 단계 ---- */
+  (function(){
+    var svg = $('rt-sched'), fig = $('rt-sched-fig');
+    /* 1 순환 실행기 */
+    var g1 = E('g', {'data-s-only': '1'}, svg);
+    var X0 = 150, FW = 205, PX = FW / 10;
+    T(g1, X0, 34, '미리 짠 표를 타이머에 맞춰 차례로 실행', 'tx-b');
+    var tbl = [['A', 2, 'B', 4], ['A', 2, 'C', 5], ['A', 2, 'B', 4], ['A', 2, 'D', 3]];
+    for(var f = 0; f <= 4; f++){
+      E('path', {d: 'M' + (X0 + f * FW) + ' 70 V190', 'class': 'ln g th', 'stroke-dasharray': '4 6'}, g1);
+      if(f < 4){
+        E('path', {d: 'M' + (X0 + f * FW) + ' 52 V96', 'class': 'ln o ar'}, g1);
+        T(g1, X0 + f * FW + FW / 2, 210, '소주기 ' + f, 'tx-s mid');
+        var r = tbl[f], s = 0.4;
+        [[r[0], r[1], 'bx f'], [r[2], r[3], r[2] === 'B' ? 'bx ft' : 'bx fo']].forEach(function(b){
+          E('rect', {x: X0 + f * FW + s * PX, y: 110, width: b[1] * PX, height: 36, rx: 3, 'class': b[2]}, g1);
+          T(g1, X0 + f * FW + (s + b[1] / 2) * PX, 134, b[0], 'tx-b tx-w mid');
+          s += b[1] + 0.2;
+        });
+      }
+    }
+    T(g1, X0 - 12, 66, '타이머', 'tx-s tx-o end');
+    T(g1, X0 - 12, 134, 'CPU', 'tx-b end');
+    E('rect', {x: X0, y: 240, width: 380, height: 130, 'class': 'bx'}, g1);
+    T(g1, X0 + 16, 266, '스케줄 표 (설계 시 고정)', 'tx-b');
+    tbl.forEach(function(r, k){ T(g1, X0 + 16, 294 + k * 22, '소주기 ' + k + '  →  ' + r[0] + ', ' + r[2], 'tx-s'); });
+    T(g1, 580, 270, '+ 완전히 결정적, 검증 쉬움', 'tx-b');
+    T(g1, 580, 300, '+ 운영체제 거의 불필요', 'tx-b');
+    T(g1, 580, 330, '− 기능 추가 시 표 재설계', 'tx-b tx-o');
+    T(g1, 580, 360, '− 긴 작업은 손으로 쪼개야', 'tx-b tx-o');
+
+    /* 2 RMS 선점 */
+    var g2 = E('g', {'data-s-only': '2'}, svg);
+    var RX = 170, RP = 19.5, H = 40;
+    var tasks = [{n: 'τ1', T: 10, C: 2, y: 80, c: 'bx f'}, {n: 'τ2', T: 20, C: 6, y: 155, c: 'bx ft'}, {n: 'τ3', T: 40, C: 8, y: 230, c: 'bx fo'}];
+    T(g2, RX, 30, '주기가 짧을수록 높은 우선순위 — 높은 태스크가 깨어나면 낮은 태스크를 선점', 'tx-b');
+    tasks.forEach(function(k, i){
+      T(g2, RX - 14, k.y + 6, k.n + ' (T ' + k.T + ', C ' + k.C + ')', 'tx-b end');
+      E('path', {d: 'M' + RX + ' ' + (k.y + 16) + ' H' + (RX + H * RP), 'class': 'ln s'}, g2);
+      for(var r = 0; r < H; r += k.T) E('path', {d: 'M' + (RX + r * RP) + ' ' + (k.y - 32) + ' V' + (k.y - 16), 'class': 'ln g ar'}, g2);
+      k.rem = 0; k.segs = []; k.wait = [];
+    });
+    for(var ms = 0; ms < H; ms++){
+      tasks.forEach(function(k){ if(ms % k.T === 0) k.rem = k.C; });
+      var run = null; tasks.forEach(function(k){ if(!run && k.rem > 0) run = k; });
+      tasks.forEach(function(k){ if(k.rem > 0 && k !== run) k.wait.push(ms); });
+      if(run){ run.rem--; run.segs.push(ms); }
+    }
+    tasks.forEach(function(k){
+      function runs(a){ var o = []; a.forEach(function(m){ var l = o[o.length - 1]; if(l && l[1] === m) l[1] = m + 1; else o.push([m, m + 1]); }); return o; }
+      runs(k.wait).forEach(function(r){ E('rect', {x: RX + r[0] * RP, y: k.y - 8, width: (r[1] - r[0]) * RP, height: 16, 'class': 'bx soft'}, g2); });
+      runs(k.segs).forEach(function(r){ E('rect', {x: RX + r[0] * RP, y: k.y - 14, width: (r[1] - r[0]) * RP, height: 28, rx: 2, 'class': k.c}, g2); });
+    });
+    E('path', {d: 'M' + RX + ' 280 H' + (RX + H * RP), 'class': 'axis'}, g2);
+    for(var m = 0; m <= H; m += 10){ E('path', {d: 'M' + (RX + m * RP) + ' 280 v8', 'class': 'axis'}, g2); T(g2, RX + m * RP, 306, m + ' ms', 'tx-s mid'); }
+    T(g2, RX + 10 * RP + 4, 268, '↑ 선점: τ1 이 τ3 을 멈춤', 'tx-s tx-o');
+    T(g2, RX, 340, '회색 칸 = 준비됐지만 기다리는 중. 회색 화살표 = 태스크 깨어남(주기 시작).', 'tx-s');
+    T(g2, RX, 372, 'U = 2/10 + 6/20 + 8/40 = 0.70  ≤  3(2^(1/3) − 1) = 0.780  →  마감 보장', 'tx-b');
+
+    /* 3 ARINC 653 */
+    var g3 = E('g', {'data-s-only': '3'}, svg);
+    var AX = 150, AP = 16;
+    T(g3, AX, 30, '파티션마다 고정된 시간 창 + 메모리 격리', 'tx-b');
+    E('path', {d: 'M' + AX + ' 62 V54 H' + (AX + 50 * AP) + ' V62', 'class': 'ln'}, g3);
+    T(g3, AX + 25 * AP, 48, '주요 시간 프레임 (예: 50 ms) — 계속 반복', 'tx-s mid');
+    var win = [['P1 비행제어', 0, 12, 'bx f', 'tx-w'], ['P2 항법', 12, 20, 'bx ft', 'tx-w'], ['P3 감시', 20, 25, 'bx', ''], ['P1 비행제어', 25, 37, 'bx f', 'tx-w'], ['P2 항법', 37, 45, 'bx ft', 'tx-w'], ['여유', 45, 50, 'bx soft', 'tx-g']];
+    win.forEach(function(w){
+      E('rect', {x: AX + w[1] * AP, y: 74, width: (w[2] - w[1]) * AP, height: 46, 'class': w[3]}, g3);
+      T(g3, AX + (w[1] + w[2]) / 2 * AP, 103, w[0], 'tx-b mid ' + w[4], {style: 'font-size:15px'});
+    });
+    E('path', {d: 'M' + AX + ' 140 H' + (AX + 50 * AP), 'class': 'axis'}, g3);
+    [0, 10, 20, 30, 40, 50].forEach(function(m){ T(g3, AX + m * AP, 160, m + ' ms', 'tx-s mid'); });
+    var mem = [['P1 메모리', 'DAL A'], ['P2 메모리', 'DAL B'], ['P3 메모리', 'DAL D']];
+    mem.forEach(function(mm, k){
+      var x = AX + k * 280;
+      E('rect', {x: x, y: 200, width: 220, height: 80, 'class': 'bx'}, g3);
+      T(g3, x + 110, 234, mm[0], 'tx-b mid'); T(g3, x + 110, 260, mm[1] + ' (예)', 'tx-s mid');
+    });
+    E('path', {d: 'M' + (AX + 560) + ' 240 C ' + (AX + 470) + ' 160 ' + (AX + 300) + ' 160 ' + (AX + 222) + ' 225', 'class': 'ln o d ar'}, g3);
+    E('path', {d: 'M' + (AX + 376) + ' 166 l20 20 m0 -20 l-20 20', 'class': 'ln o w'}, g3);
+    T(g3, AX + 408, 172, '접근 차단 (MMU)', 'tx-s tx-o');
+    E('rect', {x: AX, y: 310, width: 780, height: 44, 'class': 'bx soft'}, g3);
+    T(g3, AX + 390, 338, '파티션 운영체제 (ARINC 653 APEX) · 건강감시(Health Monitor)', 'tx-b mid');
+    T(g3, AX, 388, '한 파티션이 시간 창을 넘기거나 남의 메모리를 건드려도 다른 파티션은 영향 없음', 'tx-s');
+
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 4 : 출력 래칭 전 / 후 ---- */
+  (function(){
+    var svg = $('rt-latch');
+    var X0 = 150, X1 = 980, P = 160, PX = P / 10, NOW = 820;
+    var clip = E('clipPath', {id: 'rt-latch-clip'}, svg); E('rect', {x: X0, y: 0, width: X1 - X0, height: 420}, clip);
+    T(svg, 20, 40, '① 래칭 없음 — 계산이 끝나면 바로 출력', 'tx-b');
+    T(svg, 20, 222, '② 출력 래칭 — 다음 주기 경계에 타이머가 출력', 'tx-b');
+    T(svg, 136, 98, '실행', 'tx-s end'); T(svg, 136, 280, '실행', 'tx-s end');
+    T(svg, 136, 142, '출력', 'tx-s end'); T(svg, 136, 324, '출력', 'tx-s end');
+    var dyn = E('g', {'clip-path': 'url(#rt-latch-clip)'}, svg);
+    E('path', {d: 'M' + NOW + ' 50 V360', 'class': 'ln g', 'stroke-dasharray': '6 5'}, svg);
+    T(svg, NOW, 380, '지금', 'tx-s mid');
+    var rA = T(svg, 20, 196, '', 'tx-s tx-o'), rB = T(svg, 20, 408, '', 'tx-s tx-t');
+    function ex(k){ return [0.6 + 1.2 * rnd(k), 2.5 + 5.2 * rnd(k + 300)]; }
+    DP.anim(svg, function(t){
+      var ms = t * 8, s = ms * PX;                 /* 1 초에 8 ms 진행(느리게) */
+      clear(dyn);
+      var nowMs = ms + (NOW - X0) / PX;
+      var k0 = Math.floor(ms / 10) - 1, k1 = k0 + 8;
+      var dA = [];
+      for(var k = Math.max(0, k0); k <= k1; k++){
+        var fx = X0 + k * P - s;
+        [0, 182].forEach(function(dy){ E('path', {d: 'M' + fx + ' ' + (60 + dy) + ' V' + (160 + dy), 'class': 'ln g th', 'stroke-dasharray': '4 6'}, dyn); });
+        if(k * 10 > nowMs) continue;
+        var e = ex(k), st = k * 10 + e[0], en = st + e[1];
+        var w = Math.max(0, Math.min(en, nowMs) - st) * PX;
+        [0, 182].forEach(function(dy){
+          E('circle', {cx: fx, cy: 70 + dy, r: 6, 'class': 'dot t'}, dyn);
+          if(w > 0) E('rect', {x: fx + e[0] * PX, y: 86 + dy, width: w, height: 24, rx: 3, 'class': 'bx f'}, dyn);
+        });
+        if(nowMs >= en){
+          var ax = fx + (e[0] + e[1]) * PX;
+          E('path', {d: 'M' + ax + ' 112 V150', 'class': 'ln o ar w'}, dyn);
+          E('path', {d: 'M' + (fx + 3) + ' 162 H' + (ax - 3), 'class': 'ln o th'}, dyn);
+          dA.push(en - k * 10);
+        }
+        if(nowMs >= (k + 1) * 10){
+          var bx = fx + P;
+          E('path', {d: 'M' + bx + ' 294 V332', 'class': 'ln o ar w'}, dyn);
+          E('path', {d: 'M' + (fx + 3) + ' 344 H' + (bx - 3), 'class': 'ln t th'}, dyn);
+        }
+      }
+      var last = dA.slice(-4);
+      rA.textContent = '입력→출력 지연: ' + last.map(function(v){ return v.toFixed(1); }).join(' / ') + ' ms … 매번 다름 (흔들림 = 지터)';
+      rB.textContent = '입력→출력 지연: 항상 10.0 ms (= 1 프레임) — 계산이 언제 끝났든 같은 시각에 출력';
+    });
+  })();
+
+  /* ---- 그림 5 : WCET 분포 ---- */
+  (function(){
+    var svg = $('rt-wcet');
+    var X0 = 80, PX = 78, Y0 = 330, HH = 230;
+    function X(m){ return X0 + m * PX; }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X(11.2), 'class': 'axis'}, svg);
+    for(var m = 0; m <= 11; m++){ E('path', {d: 'M' + X(m) + ' ' + Y0 + ' v8', 'class': 'axis'}, svg); T(svg, X(m), Y0 + 28, String(m), 'tx-s mid'); }
+    T(svg, X(11.2), Y0 + 56, '실행시간 [ms]', 'tx-s end');
+    T(svg, X0, 46, '빈도 (√ 눈금)', 'tx-s');
+    var cnt = [], mx = 0;
+    for(var b = 0; b < 110; b++){
+      var x = b / 10 + 0.05;
+      var c = 1000 * Math.exp(-Math.pow(x - 3, 2) / (2 * 0.18 * 0.18)) + 320 * Math.exp(-Math.pow(x - 3.6, 2) / (2 * 0.1 * 0.1));
+      if(x > 3.7 && x < 4.1) c += 6 * Math.exp(-(x - 3.7) / 0.15);
+      if(x > 2.3 && x < 4.12 && c < 1) c = c < 0.05 ? 0 : 1;
+      cnt.push(c); mx = Math.max(mx, c);
+    }
+    cnt.forEach(function(c, b){
+      if(c <= 0) return;
+      var h = Math.sqrt(c / mx) * HH;
+      var r = E('rect', {x: X(b / 10) + 0.5, y: Y0, width: PX / 10 - 1, height: 0, 'class': 'bx f', style: 'stroke-width:0;transition:y .9s ease, height .9s ease'}, svg);
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ r.setAttribute('y', Y0 - h); r.setAttribute('height', h); }); });
+    });
+    function vline(m, cls, label, y, anchor, lc){
+      E('path', {d: 'M' + X(m) + ' ' + (y - 14) + ' V' + Y0, 'class': cls}, svg);
+      T(svg, X(m) + (anchor === 'end' ? -8 : 8), y, label, 'tx-b ' + (lc || '') + (anchor === 'end' ? ' end' : ''));
+    }
+    vline(3.0, 'ln g th', '평균 3.0', 46, 'end', 'tx-g');
+    vline(4.1, 'ln', '측정 최대 4.1', 120, 'start');
+    vline(4.7, 'ln t d', 'WCET 분석 상한 4.7', 160, 'start', 'tx-t');
+    vline(5.0, 'ln g d', '시간 예산 5.0 (CPU 여유 50%)', 200, 'start', 'tx-g');
+    vline(10, 'ln o w', '마감 = 주기 T 10', 60, 'end', 'tx-o');
+    E('rect', {x: X(5.0), y: 230, width: X(10) - X(5.0), height: 60, 'class': 'area-o'}, svg);
+    T(svg, (X(5) + X(10)) / 2, 266, '여유 — 불확실성 · 기능 추가용', 'tx-s tx-o mid');
+  })();
+
+  /* ---- 그림 6 : 샘플-홀드 ---- */
+  (function(){
+    var svg = $('rt-zoh'), fsR = $('rt-fs'), fR = $('rt-f'), cd = $('rt-cd'), fso = $('rt-fso');
+    var FS = [25, 50, 100, 200];
+    var X0 = 70, X1 = 970, W = 0.4, YC = 210, A = 120;
+    function X(t){ return X0 + t / W * (X1 - X0); }
+    E('path', {d: 'M' + X0 + ' ' + YC + ' H' + X1, 'class': 'axis'}, svg);
+    for(var k = 0; k <= 4; k++){ E('path', {d: 'M' + X(k * 0.1) + ' ' + YC + ' v8', 'class': 'axis'}, svg); T(svg, X(k * 0.1), 360, (k * 100) + ' ms', 'tx-s mid'); }
+    var pc = E('path', {'class': 'pl g'}, svg), ps = E('path', {'class': 'pl'}, svg), pe = E('path', {'class': 'pl o', style: 'stroke-width:2'}, svg);
+    var dots = E('g', {}, svg);
+    var info = T(svg, X0, 34, '', 'tx-b'), info2 = T(svg, X0, 60, '', 'tx-s');
+    function up(){
+      var fs = FS[+fsR.value], Ts = 1 / fs, f = +fR.value, w = 2 * Math.PI * f, td = cd.checked ? Ts : 0;
+      fso.textContent = fs + ' Hz (T = ' + (1000 / fs).toFixed(0) + ' ms)';
+      var dc = '', de = '';
+      for(var i = 0; i <= 400; i++){ var t = W * i / 400;
+        dc += (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + (YC - A * Math.sin(w * t)).toFixed(1);
+        de += (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + (YC - A * Math.sin(w * (t - Ts / 2 - td))).toFixed(1); }
+      var dsx = '', n = Math.ceil(W / Ts); clear(dots);
+      for(var j = -1; j <= n; j++){
+        var ts = j * Ts, v = YC - A * Math.sin(w * ts), x0 = X(Math.max(0, ts + td)), x1 = X(Math.min(W, ts + td + Ts));
+        if(x1 <= X0 || x0 >= X1) continue;
+        dsx += (dsx ? 'L' : 'M') + x0.toFixed(1) + ' ' + v.toFixed(1) + ' L' + x1.toFixed(1) + ' ' + v.toFixed(1);
+        if(ts >= 0 && fs <= 100) E('circle', {cx: X(ts), cy: v, r: 3.5, 'class': 'dot t'}, dots);
+      }
+      pc.setAttribute('d', dc); ps.setAttribute('d', dsx); pe.setAttribute('d', de);
+      var z = w * Ts / 2 * 180 / Math.PI, c = w * td * 180 / Math.PI;
+      info.textContent = 'ZOH ωT/2 = ' + z.toFixed(1) + '°' + (cd.checked ? '  +  계산 지연 ωT = ' + c.toFixed(1) + '°' : '') + '  =  위상 지연 ' + (z + c).toFixed(1) + '°';
+      info2.textContent = '신호 ' + f.toFixed(1) + ' Hz 의 한 주기 = 360° · 청록 점 = 샘플 순간(100 Hz 이하에서 표시)';
+    }
+    [fsR, fR].forEach(function(r){ r.addEventListener('input', up); }); cd.addEventListener('change', up); up();
+  })();
+})();
+</script>
+</body>
+</html>

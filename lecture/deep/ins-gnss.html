@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>통합항법 방식과 항법해 구성 — 비행제어 개론 심화</title>
+<meta name="description" content="INS 와 GNSS 의 상보 관계 · 약결합 · 강결합 · 초강결합 · 오차상태 칼만필터 · 항법해 출력 항목 · 유효 비트 · 측정 후 경과시간">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="ins-gnss" data-rel="ins-mech,imu-errors,alignment,antijam,databus,redundancy">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>통합항법 방식과 항법해 구성</h1>
+  <p class="lead">관성항법(INS)은 빠르고 끊김이 없지만 시간이 갈수록 오차가 커지고, GNSS 는 오래 써도 오차가 쌓이지 않지만 느리고 끊길 수 있습니다. 둘을 칼만필터로 묶는 <b>통합항법</b>은 묶는 깊이에 따라 약결합 · 강결합 · 초강결합으로 나뉩니다. 이 페이지 후반에서는 통합항법 장비가 비행제어컴퓨터(FLCC)로 내보내는 <b>항법해에 무엇이 들어 있는지</b>, 그리고 왜 값만큼 <b>유효 비트</b>와 <b>측정 후 경과시간</b>이 중요한지를 정리합니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 통합하나">왜 통합하나 — 성격이 정반대인 두 센서</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>INS (관성항법)</th><th>GNSS (위성항법)</th></tr></thead>
+    <tbody>
+      <tr><th>원리</th><td>각속도 · 비력을 적분 (→ <a href="ins-mech.html">관성항법 계산</a>)</td><td>위성까지 의사거리 (→ <a href="gnss.html">GNSS 원리</a>)</td></tr>
+      <tr><th>갱신률</th><td class="num">수백 Hz</td><td class="num">1 – 10 Hz</td></tr>
+      <tr><th>단기 특성</th><td>매끄럽고 지연이 작다</td><td>잡음이 있고 띄엄띄엄 온다</td></tr>
+      <tr class="hot"><th>장기 특성</th><td><b>오차가 시간에 따라 커진다</b></td><td><b>오차가 쌓이지 않는다</b></td></tr>
+      <tr><th>외부 의존</th><td>없음 — 재밍 · 가림에 영향 없음</td><td>위성 신호 필요 — 가림 · 간섭 · 스푸핑에 약함</td></tr>
+      <tr><th>내는 것</th><td>위치 · 속도 · <b>자세</b> · 각속도 · 가속도</td><td>위치 · 속도 · <b>시각</b> (자세는 못 냄*)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="g" style="font-size:16px">* 안테나 여러 개를 쓰는 GNSS 자세 측정도 있지만 일반적인 단일 안테나 수신기는 자세를 내지 못합니다.</p>
+  <p>서로의 약점을 상대가 정확히 메웁니다. GNSS 가 올 때마다 INS 의 쌓인 오차를 깎아 주고, GNSS 가 오지 않는 사이(그리고 끊긴 동안)는 INS 가 이어 줍니다. 그리고 GNSS 로 오차를 깎는 과정에서 <b>INS 센서의 바이어스까지 추정</b>해 두면, 나중에 GNSS 가 끊겨도 INS 오차가 훨씬 천천히 커집니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="ig-saw" role="img" aria-label="INS 단독 오차와 통합항법 오차가 GNSS 갱신마다 깎이는 톱니 모양 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>GNSS 끊김 길이 <input type="range" id="ig-out" min="0" max="50" step="5" value="30" data-out="#ig-outo" data-unit=" s"><output id="ig-outo"></output></label>
+      <span class="g">끊김은 60 초부터 시작 · GNSS 는 2 초마다 갱신</span>
+    </div>
+    <figcaption><b>그림 1.</b> 위치 오차의 크기(교육용 모의). 회색 점선 = INS 단독, 청록 점 = GNSS 단독 해의 오차(잡음, 쌓이지 않음), 주황 = 통합항법. GNSS 가 올 때마다 오차가 깎여 톱니 모양이 되고, 끊기면 다시 커지지만 INS 단독보다 천천히 커진다(바이어스를 추정해 두었기 때문). 복구되면 곧 다시 깎인다.</figcaption>
+  </figure>
+  <div class="key">통합항법은 "두 값의 평균"이 아니라, GNSS 로 <em>INS 의 오차를 추정해서 고치는</em> 구조입니다. 그래서 출력은 INS 의 빠르기와 매끄러움을 가지면서 GNSS 의 장기 정확도를 가집니다.</div>
+</section>
+
+<section id="coupling">
+  <h2 data-short="결합 방식">결합 방식 — 약결합 · 강결합 · 초강결합</h2>
+  <p>결합 방식은 <b>GNSS 의 어느 단계 정보를 필터에 넣느냐</b>로 나뉩니다. 수신기 처리의 뒷단(완성된 위치)을 쓸수록 단순하고, 앞단(의사거리, 추적 루프)까지 들어갈수록 성능과 강건성이 좋아지지만 복잡해집니다.</p>
+  <figure class="fig" data-stepper id="ig-cpl">
+    <svg viewBox="0 0 1000 430" id="ig-cpl-svg" role="img" aria-label="약결합, 강결합, 초강결합 블록도 비교">
+      <!-- 공통 -->
+      <path class="ln w" d="M60 96 V70"/><path class="ln w" d="M42 70 H78"/>
+      <text class="tx-s mid" x="60" y="56">안테나</text>
+      <path class="ln ar" d="M60 96 V120 H118"/>
+      <rect class="bx" x="120" y="90" width="300" height="110" rx="4"/>
+      <text class="tx-b" x="136" y="116">GNSS 수신기</text>
+      <rect class="bx t" x="136" y="130" width="120" height="54" rx="3"/>
+      <text class="tx-s mid" x="196" y="153">상관기 ·</text><text class="tx-s mid" x="196" y="173">추적 루프</text>
+      <g data-s-only="1"><rect class="bx" x="282" y="130" width="122" height="54" rx="3"/><text class="tx-s mid" x="343" y="153">수신기 자체</text><text class="tx-s mid" x="343" y="173">항법해 · 필터</text><path class="ln ar" d="M256 157 H280"/></g>
+      <rect class="bx o" x="560" y="90" width="200" height="110" rx="4"/>
+      <text class="tx-b mid" x="660" y="132">통합 칼만필터</text>
+      <text class="tx-s mid" x="660" y="156">(오차상태)</text>
+      <text class="tx-s mid" x="660" y="180">INS 오차 · 바이어스 추정</text>
+      <rect class="bx" x="120" y="290" width="120" height="70" rx="4"/>
+      <text class="tx-b mid" x="180" y="321">IMU</text><text class="tx-s mid" x="180" y="343">ω · f</text>
+      <rect class="bx" x="300" y="290" width="200" height="70" rx="4"/>
+      <text class="tx-b mid" x="400" y="321">관성항법 계산</text><text class="tx-s mid" x="400" y="343">자세 → 속도 → 위치</text>
+      <path class="ln ar" d="M240 325 H298"/>
+      <rect class="bx f" x="820" y="290" width="150" height="70" rx="4"/>
+      <text class="tx-b tx-w mid" x="895" y="321">항법해</text><text class="tx-s tx-w mid" x="895" y="343">→ FLCC</text>
+      <path class="ln ar" d="M500 325 H818"/>
+      <path class="ln ar" d="M440 290 V230 H620 V202"/>
+      <text class="tx-s end" x="432" y="272">INS 예측값</text>
+      <path class="ln o d ar" d="M700 202 V250 H470 V288"/>
+      <text class="tx-s tx-o" x="710" y="250">오차 보정 (피드백)</text>
+      <!-- 측정 경로 -->
+      <g data-s-only="1"><path class="ln t ar w" d="M420 145 H558"/><text class="tx-b tx-t mid" x="490" y="132">위치 · 속도</text></g>
+      <g data-s-only="2,3"><path class="ln t ar w" d="M256 145 H558"/><text class="tx-b tx-t mid" x="490" y="132">의사거리 · 도플러</text></g>
+      <g data-s-only="3"><path class="ln o ar w" d="M600 88 V40 H246 V128"/><text class="tx-b tx-o" x="250" y="34">추적 루프 보조 — 코드 · 반송파 예측(NCO 제어)</text></g>
+      <g data-s-only="1"><text class="tx-s" x="560" y="410">GNSS 해를 그대로 측정값으로 — 위성 4개 이상일 때만 측정이 있음</text></g>
+      <g data-s-only="2"><text class="tx-s" x="560" y="410">위성별 측정을 직접 — 위성 1 – 3개여도 갱신 가능</text></g>
+      <g data-s-only="3"><text class="tx-s" x="560" y="410">INS 가 추적 루프를 돕고 필터가 루프를 닫음 — 재밍 · 기동에 강함</text></g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="약결합"><b>약결합(loosely coupled)</b>: 수신기가 스스로 계산한 <b>위치 · 속도 해</b>를 측정값으로 씁니다. 수신기를 상자째로 바꿔 끼울 수 있고 가장 단순합니다. 하지만 수신기 안에도 필터가 있어 두 필터가 이어지면(직렬 필터) 측정 잡음이 시간적으로 상관되어 칼만필터 가정이 깨질 수 있고, 위성이 4개 미만이면 수신기가 해를 못 내므로 <b>측정이 아예 없습니다</b>.</li>
+      <li data-label="강결합"><b>강결합(tightly coupled)</b>: 수신기에서 <b>위성별 의사거리 · 도플러</b>를 받아 통합 필터가 직접 씁니다. 필터 상태에 수신기 시계오차 · 드리프트가 추가됩니다. 위성이 1 – 3개만 보여도 그만큼의 정보로 갱신할 수 있고, 위성별로 이상 측정을 골라 거부할 수 있습니다. 위성 위치 계산 등 수신기 내부 처리를 통합항법 쪽이 해야 해서 더 복잡합니다.</li>
+      <li data-label="초강결합"><b>초강결합(deep / ultra-tightly coupled)</b>: 한 걸음 더 들어가 INS 가 알고 있는 운동으로 위성별 <b>도플러와 코드 위상을 예측해 수신기 추적 루프에 넣어 줍니다</b>. 기체 운동을 INS 가 대신 따라가 주므로 루프 대역폭을 아주 좁게 해 잡음 · 재밍에 강해지고(수 dB 이상 이득), 급기동에도 신호를 덜 놓칩니다. 수신기 내부까지 손대야 하므로 보통 한 업체가 수신기와 INS 를 함께 설계합니다.</li>
+    </ol>
+    <figcaption><b>그림 2.</b> 결합 방식별 블록도. 청록 = 필터에 들어가는 GNSS 측정, 주황 점선 = 필터가 INS 로 되먹이는 오차 보정. 단계 버튼으로 비교해 보세요.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>약결합</th><th>강결합</th><th>초강결합</th></tr></thead>
+    <tbody>
+      <tr><th>필터 측정값</th><td>GNSS 위치 · 속도</td><td>의사거리 · 도플러 (· 반송파 위상)</td><td>상관기 출력(I/Q) 또는 루프 오차</td></tr>
+      <tr><th>위성 4개 미만</th><td>측정 없음</td><td><b>가능</b></td><td><b>가능</b></td></tr>
+      <tr><th>위성별 이상 검출</th><td>어려움(수신기에 의존)</td><td>가능(혁신 검사)</td><td>가능</td></tr>
+      <tr class="hot"><th>재밍 · 고기동 강건성</th><td>수신기 수준</td><td>조금 좋아짐</td><td><b>가장 좋음</b></td></tr>
+      <tr><th>복잡도 · 결합도</th><td>낮음 — 상용 수신기 그대로</td><td>중간 — 원시 측정 출력 필요</td><td>높음 — 수신기 내부 설계 필요</td></tr>
+      <tr><th>대표 사용</th><td>저가 체계, 개조 통합</td><td>현대 항공기 EGI 다수</td><td>정밀 유도무기, 고재밍 환경</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="esk">
+  <h2 data-short="오차상태 필터">오차상태 칼만필터 — 피드백 보정과 바이어스 추정</h2>
+  <p>통합 필터는 위치 · 속도 · 자세 "값"이 아니라 관성항법 계산의 <b>오차</b>를 상태로 둡니다(→ <a href="kalman.html">칼만필터</a>의 오차상태 필터). 관성항법은 수백 Hz 로 혼자 계산을 계속하고, 필터는 GNSS 가 올 때 "지금 관성항법이 얼마나 틀렸는지"를 추정해 고쳐 줍니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 360" id="ig-esk" role="img" aria-label="오차상태 칼만필터의 피드백 보정 블록도">
+      <rect class="bx" x="30" y="60" width="110" height="64" rx="4"/><text class="tx-b mid" x="85" y="90">IMU</text><text class="tx-s mid" x="85" y="112">ω̃ · f̃</text>
+      <circle class="ln" cx="190" cy="92" r="16"/><text class="tx-b mid" x="190" y="98">−</text>
+      <path class="ln ar" d="M140 92 H172"/>
+      <rect class="bx" x="240" y="60" width="210" height="64" rx="4"/><text class="tx-b mid" x="345" y="88">관성항법 계산</text><text class="tx-s mid" x="345" y="110">수백 Hz</text>
+      <path class="ln ar" d="M206 92 H238"/>
+      <circle class="ln" cx="510" cy="92" r="16"/><text class="tx-b mid" x="510" y="98">−</text>
+      <path class="ln ar" d="M450 92 H492"/>
+      <rect class="bx f" x="820" y="60" width="150" height="64" rx="4"/><text class="tx-b tx-w mid" x="895" y="90">항법해</text><text class="tx-s tx-w mid" x="895" y="110">위치 · 속도 · 자세</text>
+      <path class="ln ar" d="M526 92 H818"/>
+      <text class="tx-s" x="560" y="80">보정된 출력</text>
+      <rect class="bx" x="30" y="250" width="160" height="64" rx="4"/><text class="tx-b mid" x="110" y="278">GNSS</text><text class="tx-s mid" x="110" y="300">위치 · 속도 (1 – 10 Hz)</text>
+      <circle class="ln" cx="300" cy="282" r="16"/><text class="tx-b mid" x="300" y="288">−</text>
+      <path class="ln ar" d="M190 282 H282"/>
+      <path class="ln ar" d="M380 124 V200 H300 V264"/>
+      <text class="tx-s" x="388" y="190">INS 위치 · 속도 (+ 레버암 보정)</text>
+      <rect class="bx o" x="400" y="250" width="240" height="64" rx="4"/><text class="tx-b mid" x="520" y="278">칼만필터</text><text class="tx-s mid" x="520" y="300">오차 상태 δx 추정 (15 + α)</text>
+      <path class="ln t ar" d="M316 282 H398"/><text class="tx-s tx-t mid" x="356" y="272">z</text>
+      <path class="ln o d ar" d="M640 282 H700 V150 H510 V110"/>
+      <text class="tx-s tx-o" x="710" y="220">위치 · 속도 · 자세 오차 → 계산에 되먹여 0 으로</text>
+      <path class="ln o d ar" d="M520 314 V346 H212 V140 H190 V110"/>
+      <text class="tx-s tx-o" x="226" y="334">자이로 · 가속도계 바이어스 → IMU 출력에서 뺌</text>
+    </svg>
+    <figcaption><b>그림 3.</b> 피드백형 오차상태 필터. 측정 z = (INS 가 계산한 위치 · 속도) − (GNSS 위치 · 속도). 필터가 추정한 오차는 관성항법 계산에 되먹여 즉시 고치고(그러면 필터의 오차 추정은 다시 0 에서 출발), 추정한 센서 바이어스는 다음 IMU 출력부터 빼 준다.</figcaption>
+  </figure>
+  <h3>필터 상태 — 무엇을 추정하나</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>상태</th><th>개수</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><th>위치 오차</th><td class="num">3</td><td>북 · 동 · 하(또는 위도 · 경도 · 고도) 오차</td></tr>
+      <tr><th>속도 오차</th><td class="num">3</td><td>북 · 동 · 하 속도 오차</td></tr>
+      <tr class="hot"><th>자세 오차</th><td class="num">3</td><td>롤 · 피치 · 방위 오차(오정렬각). 방위 오차는 기동이 있어야 잘 관측됨</td></tr>
+      <tr><th>자이로 바이어스</th><td class="num">3</td><td>각 축 자이로의 0점 오차</td></tr>
+      <tr><th>가속도계 바이어스</th><td class="num">3</td><td>각 축 가속도계의 0점 오차</td></tr>
+      <tr><th>(강결합) 수신기 시계</th><td class="num">2</td><td>시계오차 · 시계 드리프트</td></tr>
+      <tr><th>(선택) 기타</th><td class="num">+α</td><td>스케일 팩터, 레버암, 기압고도 바이어스, 다중 위성군 시스템 간 시간차 등</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>피드백 vs 피드포워드</b>: 추정 오차를 관성항법 계산에 되먹이면(피드백, closed-loop) 관성항법 값이 늘 작은 오차 범위에 머물러 선형화가 잘 맞습니다. 관성항법은 그대로 두고 출력에서만 빼는 방식(피드포워드, open-loop)은 오차가 커지면 선형화가 나빠지므로, 장시간 항법에는 피드백이 일반적입니다.</li>
+    <li><b>레버암</b>: GNSS 안테나(동체 위)와 IMU(동체 안)는 수 m 떨어져 있습니다. 기체가 회전하면 두 점의 속도가 다르므로, 자세 · 각속도로 이 차이를 보정한 뒤 비교해야 합니다.</li>
+    <li><b>시각 맞춤</b>: GNSS 해는 PPS 기준 특정 시각의 값이고 도착은 수십 ms 늦습니다. 관성항법 값을 그 시각으로 맞춰(버퍼에 저장해 두었다가) 비교합니다.</li>
+  </ul>
+  <h3>추정이 잘 되려면 — 기동과 이상 측정</h3>
+  <p>필터 상태 중 위치 · 속도 오차와 수평 자세 오차는 GNSS 로 비교적 빨리 잡히지만, <b>방위 오차와 일부 바이어스는 기체가 가속 · 선회해야</b> 측정에 드러납니다(관측 가능성, → <a href="kalman.html">칼만필터</a>). 등속 직진만 오래 하면 방위 추정의 σ 가 잘 줄지 않으므로, 정렬 직후 기동을 넣거나 방위 정확도 추정값을 보고 판단합니다.</p>
+  <p>또 GNSS 측정은 다중경로 · 간섭 · 스푸핑으로 틀릴 수 있으므로, 필터는 갱신 전에 혁신(GNSS − INS 예측)이 예상 범위 안인지 검사하고 벗어나면 거부합니다. INS 는 외부 신호의 영향을 받지 않으므로 이 검사가 <b>GNSS 이상을 잡는 기준선</b> 역할을 합니다. 거부가 이어지면 GNSS 를 배제하고 관성단독으로 넘어가며, 그 사실을 상태 정보로 알립니다.</p>
+</section>
+
+<section id="solution">
+  <h2 data-short="항법해의 구성">항법해의 구성 — 출력 항목</h2>
+  <p>장표 P10 의 마지막 문장 — "출력에는 상태값뿐 아니라 유효성 · 품질 · 고장정보도 담긴다" — 를 구체적으로 풀면 다음과 같습니다. 실제 항목과 형식은 체계별 ICD 가 정하며, 아래는 일반적인 구성의 교육용 예입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>분류</th><th>항목</th><th>설명 · 주의</th><th>갱신률 예</th></tr></thead>
+    <tbody>
+      <tr><th rowspan="2">위치</th><td>위도 · 경도</td><td>WGS84 측지위도 · 경도(→ <a href="geodesy.html">측지계</a>)</td><td class="num">10 – 50 Hz</td></tr>
+      <tr><td>고도</td><td><b>타원체고 h 인지 해발 H 인지</b> 명시. 관성 고도는 발산하므로 기압 · GNSS 로 붙잡은 혼합 고도</td><td class="num">10 – 50 Hz</td></tr>
+      <tr><th>속도</th><td>북 · 동 · 하(N/E/D) 속도, 지상속도 · 항적각</td><td>지면 기준 속도 — 대기속도가 아님(바람만큼 다름)</td><td class="num">50 Hz</td></tr>
+      <tr class="hot"><th rowspan="2">자세</th><td>롤 · 피치</td><td>국지 수평면 기준 오일러각(→ <a href="attitude.html">자세 표현</a>)</td><td class="num">50 – 100 Hz</td></tr>
+      <tr class="hot"><td>방위(헤딩)</td><td><b>진방위</b>(진북 기준)와 <b>자방위</b>(자북 기준, 자기 편각 모델로 계산). 어느 쪽인지 명시</td><td class="num">50 – 100 Hz</td></tr>
+      <tr><th>각속도 · 가속도</th><td>기체축 p · q · r, 기체축 가속도(비력) · 수직 가속도</td><td>바이어스 보정된 값. 제어 루프용은 지연 · 필터링 확인</td><td class="num">50 – 200 Hz</td></tr>
+      <tr><th>시간</th><td>UTC 또는 GPS 시, 날짜, PPS</td><td>GPS 시 = UTC + 18 초(2017년 이후). 시간 기준 명시</td><td class="num">1 Hz + PPS</td></tr>
+      <tr><th rowspan="2">정확도 추정</th><td>추정 정확도(1σ 또는 95%)</td><td>필터 공분산 P 의 대각 성분 → 수평 · 수직 위치, 속도, 자세 σ</td><td class="num">1 – 10 Hz</td></tr>
+      <tr><td>무결성: HPL · VPL</td><td>"이 이상 틀릴 확률이 아주 작다"는 보호 수준. 경보 한계(HAL · VAL)를 넘으면 그 비행 단계에 쓰지 말 것</td><td class="num">1 Hz</td></tr>
+      <tr class="hot"><th rowspan="2">상태 · 모드</th><td>항법 모드</td><td>정렬중 / 통합항법 / 관성단독 / GNSS 단독 / 고장 등</td><td class="num">1 – 10 Hz</td></tr>
+      <tr class="hot"><td>유효 비트 · 고장 정보</td><td>항목별(위치 · 속도 · 자세 · 방위 …) 유효 여부, BIT 결과, 사용 위성 수, 재밍 감지 등</td><td class="num">매 메시지</td></tr>
+      <tr><th>타임태그</th><td>측정 시각 · 측정 후 경과시간(데이터 최신성)</td><td>이 값이 <b>언제 기준인지</b>. 지연 보상과 유효성 판단에 사용</td><td class="num">매 메시지</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tip"><span class="h">HPL · VPL 과 정확도의 차이</span><p>정확도(예: 수평 1σ 3 m)는 "보통 이 정도 틀린다"이고, 보호 수준(HPL)은 "이보다 더 틀릴 확률이 예컨대 10<sup>−7</sup> 이하"라는 <b>상한</b>입니다. 위성 고장 같은 드문 사건까지 고려한 값이라 정확도보다 훨씬 큽니다. 비행 단계별로 경보 한계가 있어서 — 예컨대 항로 비행은 수 km, LPV 정밀접근은 수평 40 m · 수직 35 m 수준 — HPL · VPL 이 이를 넘으면 그 단계의 항법으로 쓸 수 없다고 알립니다.</p></div>
+</section>
+
+<section id="modes">
+  <h2 data-short="상태 · 모드">상태 · 모드 — 항법이 "계속된다"와 "정확하다"는 다르다</h2>
+  <p>통합항법 장비는 켜진 뒤 여러 모드를 거치고, 센서 상태에 따라 모드를 바꿉니다. 모드는 곧 "지금 출력이 어느 정도 믿을 만한가"를 알려 주는 정보입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 380" id="ig-modes" role="img" aria-label="통합항법 장비의 모드 전환 상태도">
+      <rect class="bx" x="30" y="150" width="130" height="64" rx="6"/><text class="tx-b mid" x="95" y="180">전원 투입</text><text class="tx-s mid" x="95" y="202">BIT</text>
+      <rect class="bx" x="220" y="150" width="150" height="64" rx="6"/><text class="tx-b mid" x="295" y="180">정렬중</text><text class="tx-s mid" x="295" y="202">자세 · 방위 결정</text>
+      <rect class="bx o" x="450" y="140" width="210" height="84" rx="6"/><text class="tx-b tx-o mid" x="555" y="174">통합항법</text><text class="tx-s mid" x="555" y="198">INS + GNSS · 모든 출력 유효</text>
+      <rect class="bx" x="760" y="40" width="210" height="70" rx="6"/><text class="tx-b mid" x="865" y="70">관성단독</text><text class="tx-s mid" x="865" y="92">GNSS 무효 · 오차 점차 증가</text>
+      <rect class="bx" x="760" y="250" width="210" height="70" rx="6"/><text class="tx-b mid" x="865" y="280">GNSS 단독 (축소)</text><text class="tx-s mid" x="865" y="302">IMU 고장 · 자세 무효</text>
+      <rect class="bx f" x="450" y="300" width="210" height="60" rx="6"/><text class="tx-b tx-w mid" x="555" y="336">고장 · 출력 무효</text>
+      <path class="ln ar" d="M160 182 H218"/>
+      <path class="ln ar" d="M370 182 H448"/>
+      <text class="tx-s mid" x="410" y="170">정렬 완료</text>
+      <path class="ln ar" d="M660 160 C 710 120 720 80 758 76"/>
+      <text class="tx-s end" x="650" y="112">GNSS 끊김</text>
+      <path class="ln ar" d="M760 100 C 720 130 700 160 662 186"/>
+      <text class="tx-s" x="712" y="160">복구</text>
+      <path class="ln ar" d="M660 206 C 710 240 720 280 758 286"/>
+      <text class="tx-s end" x="660" y="262">IMU 이상</text>
+      <path class="ln g ar" d="M555 224 V298"/>
+      <text class="tx-s end" x="546" y="276">치명 고장</text>
+      <text class="tx-s" x="30" y="40">값이 나온다 ≠ 정확하다</text>
+      <text class="tx-s" x="30" y="64">모드 · 유효 비트 · 정확도 추정을 함께 읽어야 한다</text>
+    </svg>
+    <figcaption><b>그림 4.</b> 모드 전환 예(단순화). 관성단독 모드에서도 위치 · 속도 · 자세는 계속 나오지만 정확도는 시간이 갈수록 나빠진다 — 장표 P10 의 "항법이 계속된다는 것과 정확하다는 것은 다르다".</figcaption>
+  </figure>
+  <p>특히 <b>관성단독</b> 모드가 중요합니다. 출력값은 매끄럽게 계속 나오므로 값만 보면 정상처럼 보입니다. 하지만 위치 오차는 커지고 있고, 일정 시간이 지나면 위치 유효 비트가 꺼질 수 있습니다. 반대로 자세와 각속도는 관성단독에서도 오래 쓸 만합니다(항법급 INS 라면). 그래서 유효 비트는 <b>항목별로</b> 따로 있어야 합니다.</p>
+</section>
+
+<section id="flcc">
+  <h2 data-short="FLCC 가 쓰는 것">비행제어는 무엇을 쓰고, 왜 유효 비트가 중요한가</h2>
+  <div class="grid3">
+    <div class="card hl"><span class="no">내부 루프 (안정화)</span><h4>각속도 · 자세 · 가속도</h4><p>빠른 갱신과 작은 지연이 핵심. 자세 · 각속도는 INS(또는 별도 자세 기준 장치)에서, 일부 체계는 FLCC 전용 각속도 센서를 따로 둡니다.</p></div>
+    <div class="card t"><span class="no">외부 루프 (경로)</span><h4>속도 · 고도 · 승강률 · 방위</h4><p>고도 유지, 방위 유지, 속도 제어. 통합항법 속도와 혼합 고도가 쓰이며, 대기자료(ADC)와 기준이 다른 점에 주의.</p></div>
+    <div class="card"><span class="no">유도 · 항법</span><h4>위치 · 시간 · 정확도</h4><p>경로점 추종, 유도. 위치 자체보다 "지금 위치를 믿어도 되는가"(정확도 추정 · HPL)가 모드 결정에 중요.</p></div>
+  </div>
+  <h3>유효 비트가 중요한 이유</h3>
+  <p>장표 P05 의 신호 흐름에서 "입력 유효성 확인"이 제어 계산보다 앞에 있습니다. 항법 데이터가 무효인데 그대로 쓰면, 제어법칙이 아무리 좋아도 틀린 상태를 고치려고 조종면을 움직입니다. FLCC 는 매 주기 다음을 확인합니다(→ 장표 P17, P18).</p>
+  <ol>
+    <li><b>유효 비트</b>: 항목별 유효 여부. 무효면 그 항목을 쓰는 기능을 내리거나 대체 신호로 전환</li>
+    <li><b>측정 후 경과시간(데이터 최신성)</b>: 메시지가 끊겨도 마지막 값의 유효 비트는 "유효"로 남아 있을 수 있습니다. 그래서 받은 쪽이 <b>스스로</b> 경과시간을 재서 한계를 넘으면 무효로 처리해야 합니다</li>
+    <li><b>범위 · 변화율 검사</b>: 물리적으로 불가능한 값이나 급격한 점프(필터 리셋 등) 검출</li>
+    <li><b>교차 비교</b>: 이중화된 다른 항법장비 · 대체 센서(대기자료 등)와 비교(→ <a href="redundancy.html">이중화 · 고장관리</a>)</li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="ig-fresh" role="img" aria-label="항법 메시지 도착, 측정 후 경과시간, 유효 판정의 움직이는 그림"></svg>
+    <div class="ctl">
+      <label><input type="checkbox" id="ig-drop" checked> 통신 끊김 주입</label>
+      <label>경과시간 한계 <input type="range" id="ig-lim" min="40" max="200" step="10" value="100" data-out="#ig-limo" data-unit=" ms"><output id="ig-limo"></output></label>
+    </div>
+    <figcaption><b>그림 5.</b> 항법 메시지(50 Hz, 청록 눈금)가 FLCC 에 도착한다. FLCC 는 매 주기 마지막 메시지의 측정 후 경과시간(주황)을 재고, 한계를 넘으면 메시지 안의 유효 비트와 관계없이 그 데이터를 무효로 처리한다. 끊김이 끝나도 몇 개의 정상 메시지를 확인한 뒤 복귀한다(교육용 예).</figcaption>
+  </figure>
+  <h3>갱신률과 지연 — 대표 예</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>데이터</th><th>갱신률 예</th><th>지연에서 주의할 점</th></tr></thead>
+    <tbody>
+      <tr><th>IMU 원시 측정 (장비 내부)</th><td class="num">200 – 2000 Hz</td><td>관성항법 계산 내부용</td></tr>
+      <tr><th>각속도 · 자세 (→ FLCC)</th><td class="num">50 – 200 Hz</td><td>제어 루프 위상 여유에 직접 영향 — 수 ms 단위로 관리</td></tr>
+      <tr><th>속도 · 위치 (→ FLCC)</th><td class="num">10 – 50 Hz</td><td>외부 루프 · 유도용</td></tr>
+      <tr><th>GNSS 측정 (→ 통합 필터)</th><td class="num">1 – 10 Hz</td><td>도착까지 수십 ms — 타임태그로 맞춤</td></tr>
+      <tr><th>상태 · 정확도 · 무결성</th><td class="num">1 – 10 Hz</td><td>모드 판단용</td></tr>
+      <tr><th>PPS · 시간 메시지</th><td class="num">1 Hz</td><td>장비 간 시간동기(→ <a href="databus.html">데이터버스와 시간동기</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="key">FLCC 입장에서 항법해는 <em>값 + 유효성 + 품질 + 시각</em>의 묶음입니다. 값만 받고 나머지를 버리면, 장비가 "이 값은 믿지 마라"라고 알려 줘도 들을 방법이 없습니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>GNSS 가 끊기면 통합항법은 얼마나 버티나요?</summary><div><p>IMU 등급과 끊기기 전에 바이어스를 얼마나 잘 추정해 두었는지에 달려 있습니다. 교육용 감으로, 항법급 INS 는 수십 분 – 1 시간에 수 km 이내(약 1 nmi/h), 전술급 MEMS 는 수 분 만에 수백 m 이상 커질 수 있습니다. 자세는 위치보다 훨씬 오래 쓸 만합니다. 그래서 "얼마 동안 어떤 항목을 믿을 수 있는가"를 체계 요구사항과 함께 정하고, 모드 · 유효 비트 · 정확도 추정으로 알려 줍니다(→ <a href="imu.html">IMU 등급</a>).</p></div></details>
+  <details><summary>EGI 는 무엇인가요?</summary><div><p>Embedded GPS/INS 의 약자로, GNSS 수신기와 INS 를 한 상자에 넣어 내부에서 통합항법까지 하는 장비입니다. 수신기와 IMU 를 한 회사가 설계하므로 강결합 · 초강결합을 구현하기 쉽고, 시간 맞춤 · 레버암 보정도 장비 안에서 처리합니다. 출력은 통합해 · INS 단독 해 · GNSS 단독 해를 따로 내주는 경우가 많습니다.</p></div></details>
+  <details><summary>통합항법 출력이 갑자기 "점프"하는 경우가 있나요?</summary><div><p>있습니다. 오랜 끊김 뒤 GNSS 가 복구되어 큰 오차를 한 번에 고칠 때, 필터 리셋, 모드 전환 때 위치 · 방위가 계단처럼 바뀔 수 있습니다. 위치 점프는 유도 명령의 점프로 이어질 수 있으므로, 장비가 점프를 천천히 반영하거나(보정 분산) 리셋 플래그를 주고, FLCC 쪽에서 변화율 검사와 명령 제한을 둡니다.</p></div></details>
+  <details><summary>진방위와 자방위는 왜 둘 다 필요한가요?</summary><div><p>INS 가 자이로컴퍼싱으로 찾는 것은 지구 자전축 기준의 <b>진북</b>이라 진방위가 기본입니다. 반면 항공 관제 · 활주로 방향 · 일부 절차는 전통적으로 <b>자북</b> 기준을 씁니다. 자방위는 진방위에 자기 편각(지역 · 연도마다 다름, 자기장 모델로 계산)을 더해 만듭니다. 극지방처럼 자기 편각이 크거나 불안정한 곳에서는 격자 방위를 쓰기도 합니다.</p></div></details>
+  <details><summary>통합항법이 있으면 기압고도는 필요 없나요?</summary><div><p>필요합니다. 관성 수직 채널은 본질적으로 불안정해(→ <a href="ins-mech.html">관성항법 계산</a>) 기압고도나 GNSS 로 붙잡아야 하고, 항공교통 고도 분리는 기압고도 기준으로 운용됩니다. 또 GNSS 가 끊기면 수직 채널을 지탱하는 것은 기압고도입니다. 서로 기준이 다르므로(→ <a href="geodesy.html">고도 기준</a>) 혼합할 때 바이어스를 상태로 추정합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+
+  /* ---- 그림 1 : 톱니 ---- */
+  (function(){
+    var svg = document.getElementById('ig-saw'), os = document.getElementById('ig-out');
+    var X0 = 70, X1 = 760, Y0 = 360, Y1 = 40, TM = 120, YM = 80, OS = 60, UP = 2;
+    function X(t){ return X0 + t / TM * (X1 - X0); }
+    function Y(e){ return Y0 - Math.min(YM, e) / YM * (Y0 - Y1); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' H' + X1 + ' M' + X0 + ' ' + Y0 + ' V' + Y1, 'class': 'axis'}, svg);
+    for(var e = 0; e <= 80; e += 20){ E('path', {d: 'M' + X0 + ' ' + Y(e) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 8, Y(e) + 5, e + ' m', 'tx-s end'); }
+    for(var t = 0; t <= 120; t += 20){ E('path', {d: 'M' + X(t) + ' ' + Y0 + ' v6', 'class': 'axis'}, svg); T(svg, X(t), Y0 + 24, t + ' s', 'tx-s mid'); }
+    T(svg, X0 + 6, Y1 - 10, '위치 오차', 'tx-s');
+    var gapR = E('rect', {y: Y1, height: Y0 - Y1, style: 'fill:rgba(17,17,17,.06)'}, svg);
+    var gapT = T(svg, 0, Y1 + 18, 'GNSS 끊김', 'tx-s mid');
+    var pIns = E('path', {'class': 'pl g'}, svg), pInt = E('path', {'class': 'pl o'}, svg);
+    var dots = E('g', {}, svg), dl = [];
+    for(var k = 0; k <= TM / UP; k++) dl.push(E('circle', {r: 3, 'class': 'dot t', style: 'opacity:0'}, dots));
+    var cur = E('path', {'class': 'ln g d th'}, svg);
+    var RX = 790;
+    E('path', {d: 'M' + RX + ' 60 h30', 'class': 'pl g'}, svg); T(svg, RX + 38, 66, 'INS 단독', 'tx-s');
+    E('circle', {cx: RX + 15, cy: 92, r: 4, 'class': 'dot t'}, svg); T(svg, RX + 38, 98, 'GNSS 단독', 'tx-s');
+    E('path', {d: 'M' + RX + ' 124 h30', 'class': 'pl o'}, svg); T(svg, RX + 38, 130, '통합항법', 'tx-s');
+    var v1 = T(svg, RX, 190, '', 'tx-b tx-g'), v2 = T(svg, RX, 220, '', 'tx-b tx-o'), v3 = T(svg, RX, 260, '', 'tx-s'), v4 = T(svg, RX, 284, '', 'tx-s');
+    var seed = 9; function rnd(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    var gn = []; for(var i = 0; i <= TM / UP; i++) gn.push(2 + 3 * Math.abs(rnd() + rnd() - 1));
+    function ins(t){ return 2.2 + 0.004 * t * t + 0.12 * t; }
+    function integ(t, L){
+      var post = 2.2, last = Math.floor(t / UP) * UP, inGap = function(s){ return L > 0 && s > OS && s < OS + L; };
+      var tl = last; while(tl > 0 && inGap(tl)) tl -= UP;
+      var tau = t - tl, base = (tl > OS && tl - OS < 4 * UP && L > 0) ? post + 1 : post;
+      var grow = tau <= UP ? 0.6 * tau * tau / (UP * UP) * 1.4 : 0.6 * 1.4 + 0.012 * (tau - UP) * (tau - UP) + 0.15 * (tau - UP);
+      return base + grow;
+    }
+    DP.anim(svg, function(tt){
+      var L = +os.value, tc = (tt * 9) % (TM + 15), tn = Math.min(TM, tc);
+      gapR.setAttribute('x', X(OS)); gapR.setAttribute('width', X(OS + L) - X(OS)); gapR.style.opacity = L > 0 ? 1 : 0;
+      gapT.setAttribute('x', X(OS + L / 2)); gapT.style.opacity = L >= 15 ? 1 : 0;
+      var d1 = '', d2 = '';
+      for(var s = 0; s <= tn; s += 0.25){ d1 += (s ? ' L' : 'M') + X(s).toFixed(1) + ' ' + Y(ins(s)).toFixed(1); }
+      var pts = [];
+      for(var s2 = 0; s2 <= tn + 1e-9; s2 += 0.1){
+        var sv = Math.round(s2 * 10) / 10, vv = integ(sv, L);
+        pts.push(X(sv).toFixed(1) + ' ' + Y(vv).toFixed(1));
+        var isUp = Math.abs(sv / UP - Math.round(sv / UP)) < 1e-6 && sv > 0 && !(L > 0 && sv > OS && sv < OS + L);
+        if(isUp) pts.push(X(sv).toFixed(1) + ' ' + Y(2.2).toFixed(1));
+      }
+      d2 = 'M' + pts.join(' L');
+      pIns.setAttribute('d', d1); pInt.setAttribute('d', d2);
+      dl.forEach(function(c, i){ var s = i * UP, on = s <= tn && !(L > 0 && s > OS && s < OS + L); c.style.opacity = on ? 0.8 : 0; c.setAttribute('cx', X(s)); c.setAttribute('cy', Y(gn[i])); });
+      cur.setAttribute('d', 'M' + X(tn) + ' ' + Y1 + ' V' + Y0);
+      v1.textContent = 'INS 단독 ' + ins(tn).toFixed(1) + ' m';
+      v2.textContent = '통합항법 ' + integ(tn, L).toFixed(1) + ' m';
+      var g = L > 0 && tn > OS && tn < OS + L;
+      v3.textContent = g ? 'GNSS 끊김 — 관성단독으로 이어 감' : (tn < OS ? 'GNSS 2 초마다 보정' : 'GNSS 복구 — 다시 보정');
+      v4.textContent = g ? '바이어스 추정 덕에 천천히 증가' : '';
+    });
+  })();
+
+  /* ---- 그림 5 : 측정 후 경과시간 ---- */
+  (function(){
+    var svg = document.getElementById('ig-fresh'), drop = document.getElementById('ig-drop'), lim = document.getElementById('ig-lim');
+    var X0 = 150, X1 = 960, W = 1.2, P = 0.02, D0 = 0.5, D1 = 0.78, NEED = 3;
+    function X(t){ return X0 + t / W * (X1 - X0); }
+    var YA = 80, YB = 260, YC = 340, AMX = 0.24;
+    function YAge(a){ return YB - Math.min(AMX, a) / AMX * 130; }
+    T(svg, 20, YA + 5, '항법 메시지', 'tx-s'); T(svg, 20, YA + 25, '(50 Hz)', 'tx-s');
+    T(svg, 20, YB - 60, '측정 후', 'tx-s'); T(svg, 20, YB - 40, '경과시간', 'tx-s');
+    T(svg, 20, YC + 5, 'FLCC 판정', 'tx-s');
+    E('path', {d: 'M' + X0 + ' ' + YA + ' H' + X1, 'class': 'ln s'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + YB + ' H' + X1 + ' M' + X0 + ' ' + YB + ' V' + (YB - 140), 'class': 'axis'}, svg);
+    T(svg, X0 - 8, YB + 5, '0', 'tx-s end');
+    var limL = E('path', {'class': 'ln o d'}, svg), limT = T(svg, X1, 0, '', 'tx-s tx-o end');
+    var ticks = E('g', {}, svg), tk = [];
+    for(var k = 0; k <= W / P; k++) tk.push(E('path', {d: 'M' + X(k * P) + ' ' + (YA - 18) + ' V' + (YA + 18), 'class': 'ln t w', style: 'opacity:0'}, ticks));
+    var age = E('path', {'class': 'pl o'}, svg);
+    var val = E('path', {'class': 'pl'}, svg);
+    T(svg, X0 - 8, YC - 14, '유효', 'tx-s end'); T(svg, X0 - 8, YC + 24, '무효', 'tx-s end');
+    var gapR = E('rect', {y: YA - 30, height: YC + 40 - (YA - 30), style: 'fill:rgba(17,17,17,.05)'}, svg);
+    var gapT = T(svg, 0, YA - 36, '통신 끊김', 'tx-s mid');
+    var cur = E('path', {'class': 'ln g d th'}, svg);
+    var st = T(svg, X0, 392, '', 'tx-b');
+    DP.anim(svg, function(tt){
+      var L = +lim.value / 1000, dr = drop.checked, tn = (tt * 0.25) % (W + 0.15);
+      tn = Math.min(W, tn);
+      limL.setAttribute('d', 'M' + X0 + ' ' + YAge(L) + ' H' + X1); limT.setAttribute('y', YAge(L) - 8); limT.textContent = '한계 ' + Math.round(L * 1000) + ' ms';
+      gapR.setAttribute('x', X(D0)); gapR.setAttribute('width', X(D1) - X(D0)); gapR.style.opacity = dr ? 1 : 0; gapT.setAttribute('x', X((D0 + D1) / 2)); gapT.style.opacity = dr ? 1 : 0;
+      function arrived(s){ return !(dr && s > D0 && s < D1); }
+      tk.forEach(function(e, k){ var s = k * P; e.style.opacity = (s <= tn && arrived(s)) ? 0.9 : 0; });
+      var da = '', dv = '', last = 0, okCnt = NEED, valid = true, vNow = true, aNow = 0;
+      for(var s = 0; s <= tn + 1e-9; s += 0.002){
+        var kk = Math.floor(s / P + 1e-9) * P;
+        if(arrived(kk) && kk > last + 1e-9){ if(kk - last > P + 1e-9) okCnt = 1; else okCnt++; last = kk; }
+        var a = s - last;
+        if(a > L) valid = false; else if(!valid && okCnt >= NEED) valid = true;
+        da += (s ? ' L' : 'M') + X(s).toFixed(1) + ' ' + YAge(a).toFixed(1);
+        dv += (s ? ' L' : 'M') + X(s).toFixed(1) + ' ' + (valid ? YC - 20 : YC + 18);
+        vNow = valid; aNow = a;
+      }
+      age.setAttribute('d', da); val.setAttribute('d', dv);
+      cur.setAttribute('d', 'M' + X(tn) + ' ' + (YA - 30) + ' V' + (YC + 40));
+      st.textContent = vNow ? '항법 입력 사용 · 경과시간 ' + Math.round(aNow * 1000) + ' ms' : '경과시간 ' + Math.round(aNow * 1000) + ' ms > 한계 → 무효 처리 · 대체 모드(마지막 값 유지 · 대체 센서)';
+      st.setAttribute('class', 'tx-b ' + (vNow ? '' : 'tx-o'));
+    });
+  })();
+})();
+</script>
+</body>
+</html>

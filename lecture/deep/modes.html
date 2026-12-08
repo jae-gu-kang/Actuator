@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>항공기 운동 모드 — 비행제어 개론 심화</title>
+<meta name="description" content="고유값과 고유모드, 극점 평면 읽는 법, 단주기 · 장주기 · 롤 감쇠 · 더치롤 · 나선 모드, 비행 품질 기준, 제어로 보강하는 법">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="modes" data-rel="eom,trim-lin,sas-cas,frequency">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>항공기 운동 모드</h1>
+  <p class="lead">장표 P22 는 항공기의 복잡한 움직임을 <b>다섯 가지 모드</b>로 나눠 보여 주고 "고유값 계산은 생략"했습니다. 이 페이지는 그 생략한 부분 — <b>고유값이 무엇이고, 극점 평면에서 주기와 감쇠를 어떻게 읽는지</b> — 를 먼저 설명한 뒤, 교육용 기준 항공기의 다섯 모드를 하나씩 움직여 보고, 비행 품질 기준과 비행제어로 모드를 고치는 방법까지 이어 갑니다.</p>
+</header>
+
+<section id="idea">
+  <h2 data-short="모드란">모드란 무엇인가 — 고유값과 고유벡터</h2>
+  <p>트림점 근처에서 운동방정식을 선형화하면 <span class="m">ẋ = A x</span> 꼴이 됩니다(→ <a href="trim-lin.html">트림 · 선형화</a>). 조종 입력 없이 한 번 툭 건드린 뒤의 움직임, 즉 <b>자연 응답</b>은 이 식의 해입니다. 이 해는 항상 몇 개의 "기본 움직임"의 합으로 쓸 수 있습니다.</p>
+  <div class="eq c"><i>x</i>(<i>t</i>) = <i>c</i><sub>1</sub> <b>v</b><sub>1</sub> <i>e</i><sup>λ<sub>1</sub><i>t</i></sup> + <i>c</i><sub>2</sub> <b>v</b><sub>2</sub> <i>e</i><sup>λ<sub>2</sub><i>t</i></sup> + … <span class="lb">A v = λ v</span></div>
+  <div class="grid2">
+    <div class="card hl"><span class="no">고유값 λ</span><h4>얼마나 빨리 · 어떤 모양으로</h4><p>λ 가 <b>실수</b>면 지수 함수(1차 응답) — 음수면 가라앉고 양수면 커집니다. λ 가 <b>복소수 쌍</b>(σ ± jω)이면 진동 — 실수부 σ 가 감쇠, 허수부 ω 가 진동 빠르기입니다.</p></div>
+    <div class="card t"><span class="no">고유벡터 v</span><h4>어떤 변수가 함께 움직이나</h4><p>그 모드에서 상태변수들이 어떤 비율 · 위상으로 같이 움직이는지(모드 형상). 예: 단주기 고유벡터는 α 와 q 가 크고 속도 u 는 거의 0 — 그래서 "속도 일정"이라고 말합니다.</p></div>
+  </div>
+  <p>종방향 4×4 모델은 고유값 4개 = 복소수 쌍 2개 → 진동 모드 2개(단주기 · 장주기)입니다. 횡방향 4×4 는 실수 2개 + 복소수 쌍 1개 → 롤 감쇠 · 나선(지수) + 더치롤(진동)입니다. P22 의 다섯 모드는 이렇게 나옵니다.</p>
+  <div class="key">모든 고유값의 실수부가 음수이면 안정입니다. <em>하나라도 양수</em>면 그 모드가 시간이 지나며 커집니다 — 장표 P21 의 "동적 불안정"이 바로 이것입니다.</div>
+</section>
+
+<section id="splane">
+  <h2 data-short="극점 평면 읽기">극점 평면에서 감쇠비 · 고유진동수 읽기</h2>
+  <p>복소수 고유값 쌍을 2차 시스템의 표준형으로 쓰면 두 숫자로 모든 것이 정해집니다.</p>
+  <div class="eq c">λ = −ζ ω<sub><i>n</i></sub> ± <i>j</i> ω<sub><i>n</i></sub>√(1 − ζ<sup>2</sup>)<span class="lb">ζ 감쇠비, ω<sub>n</sub> 고유진동수 [rad/s]</span></div>
+  <ul>
+    <li><b>원점까지 거리 = ω<sub>n</sub></b> — 멀수록 빠른 모드입니다.</li>
+    <li><b>허수축과 이루는 각</b>: sin<sup>−1</sup>ζ — 극점이 실수축 쪽으로 누울수록 감쇠가 큽니다. ζ = 0 이면 허수축 위(지속 진동), ζ &lt; 0 이면 오른쪽 반평면(발산).</li>
+    <li><b>실수부 σ = −ζω<sub>n</sub></b> — 진폭이 줄어드는 빠르기. 진폭이 절반이 되는 시간 <span class="m">t<sub>½</sub> = 0.693 / (ζω<sub>n</sub>)</span>.</li>
+    <li><b>허수부 ω<sub>d</sub></b> — 실제로 보이는 진동 빠르기. 주기 <span class="m">T = 2π / ω<sub>d</sub></span>.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="md-sp-svg" role="img" aria-label="극점 평면과 시간 응답 인터랙티브"></svg>
+    <div class="ctl">
+      <label>감쇠비 ζ <input type="range" id="md-z" min="-0.2" max="1.2" step="0.02" value="0.3" data-out="#md-zo" data-fmt="2"><output id="md-zo"></output></label>
+      <label>고유진동수 ω<sub>n</sub> <input type="range" id="md-w" min="0.6" max="3.4" step="0.1" value="2.0" data-out="#md-wo" data-fmt="1" data-unit=" rad/s"><output id="md-wo"></output></label>
+    </div>
+    <figcaption><b>그림 1.</b> 왼쪽: 극점 평면(가로 실수부 σ, 세로 허수부 ω). 주황 × 가 극점, 회색 점선은 ζ = 0.3 · 0.7 선, 청록 점선 원은 ω<sub>n</sub>. 오른쪽: 한 번 툭 친 뒤의 응답(임펄스 응답)이 그려진다. ζ 를 0 아래로 내리면 극점이 오른쪽으로 넘어가며 응답이 커진다. ζ ≥ 1 이면 극점이 실수축 위 둘로 갈라지고 진동이 사라진다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>읽을 것</th><th>식</th><th>ζ = 0.3, ω<sub>n</sub> = 2 rad/s 일 때</th></tr></thead>
+    <tbody>
+      <tr><td>감쇠 진동수</td><td><span class="m">ω<sub>d</sub> = ω<sub>n</sub>√(1−ζ²)</span></td><td class="num">1.91 rad/s</td></tr>
+      <tr><td>주기</td><td><span class="m">T = 2π/ω<sub>d</sub></span></td><td class="num">3.3 s</td></tr>
+      <tr><td>진폭 절반 시간</td><td><span class="m">t<sub>½</sub> = 0.693/(ζω<sub>n</sub>)</span></td><td class="num">1.16 s</td></tr>
+      <tr><td>한 주기당 진폭 비</td><td><span class="m">e<sup>−2πζ/√(1−ζ²)</sup></span></td><td class="num">0.14 (한 번 출렁이면 1/7)</td></tr>
+      <tr><td>실수 극점 λ</td><td>시정수 <span class="m">τ = −1/λ</span>, 불안정이면 배가 시간 <span class="m">t<sub>2</sub> = 0.693/λ</span></td><td>—</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="map">
+  <h2 data-short="기준기 극점 지도">교육용 기준 항공기의 극점 지도</h2>
+  <p>이 강의 심화 자료에서 함께 쓰는 교육용 기준 항공기(6 t 급, V = 100 m/s, 고도 약 2 km)의 종방향 · 횡방향 A 행렬 고유값을 극점 평면에 찍어 보겠습니다. A 행렬 자체는 <a href="trim-lin.html">트림 · 선형화</a>에 있습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="md-map-svg" role="img" aria-label="기준 항공기 다섯 모드의 극점 위치"></svg>
+    <figcaption><b>그림 2.</b> 다섯 모드의 극점. 주황 = 종방향, 청록 = 횡방향. 왼쪽은 전체(가로 · 세로 같은 눈금), 오른쪽은 원점 근처를 확대한 것 — 장주기와 나선 극점은 원점에 거의 붙어 있다(아주 느리다). 나선 극점은 오른쪽 반평면에 살짝 넘어가 있다(약간 불안정).</figcaption>
+  </figure>
+  <p>그림에서 가장 중요한 사실은 <b>시간 척도가 크게 갈라진다</b>는 점입니다. 단주기 · 롤 감쇠 · 더치롤은 원점에서 멀고(수 초), 장주기 · 나선은 원점에 붙어 있습니다(수십 – 수백 초). 그래서 조종사와 비행제어가 상대하는 방식도 다릅니다 — 빠른 모드는 <b>자동으로 감쇠</b>시키고, 느린 모드는 <b>조종사(또는 외부 루프)가 천천히 바로잡을 수</b> 있으면 됩니다.</p>
+</section>
+
+<section id="anim">
+  <h2 data-short="다섯 모드 보기">다섯 모드를 눈으로 보기</h2>
+  <p>아래 버튼으로 모드를 골라 보세요. 왼쪽은 기체 움직임(각도는 보기 쉽게 과장), 오른쪽은 그 모드에서 주로 움직이는 변수의 시간 응답(모양만 정규화)입니다. 느린 모드는 시간을 압축했습니다.</p>
+  <figure class="fig" data-stepper id="md-anim-fig">
+    <svg viewBox="0 0 1000 460" id="md-anim-svg" role="img" aria-label="다섯 운동 모드의 기체 움직임과 시간 응답">
+      <defs>
+        <g id="md-planeS">
+          <path style="fill:#F4F1E8;stroke:#111;stroke-width:2;stroke-linejoin:round" d="M-92 -26 L-80 -26 L-48 -6 L-70 -5 Z"/>
+          <path style="fill:#F4F1E8;stroke:#111;stroke-width:2;stroke-linejoin:round" d="M-96 -2 L-86 -7 L60 -9 Q92 -6 102 1 Q92 9 60 9 L-84 6 Z"/>
+          <path style="fill:none;stroke:#111;stroke-width:2" d="M-14 3 L34 3 M-98 1 L-72 1"/>
+        </g>
+        <g id="md-planeT">
+          <path style="fill:#F4F1E8;stroke:#111;stroke-width:2;stroke-linejoin:round" d="M10 -8 L-20 -110 L-40 -110 L-28 -8 Z M10 8 L-20 110 L-40 110 L-28 8 Z M-74 -5 L-92 -42 L-102 -42 L-96 -5 Z M-74 5 L-92 42 L-102 42 L-96 5 Z"/>
+          <path style="fill:#F4F1E8;stroke:#111;stroke-width:2;stroke-linejoin:round" d="M106 0 Q94 -9 64 -10 L-96 -7 L-104 0 L-96 7 L64 10 Q94 9 106 0 Z"/>
+        </g>
+        <g id="md-planeF">
+          <path style="fill:#F4F1E8;stroke:#111;stroke-width:2;stroke-linejoin:round" d="M-130 -4 L-14 4 L14 4 L130 -4 L130 2 L14 12 L-14 12 L-130 2 Z"/>
+          <path style="fill:#F4F1E8;stroke:#111;stroke-width:2;stroke-linejoin:round" d="M-4 -10 L-3 -56 L3 -56 L4 -10 Z"/>
+          <path style="fill:none;stroke:#111;stroke-width:2" d="M-44 -6 L44 -6"/>
+          <circle r="15" style="fill:#F4F1E8;stroke:#111;stroke-width:2"/>
+        </g>
+        <clipPath id="md-clipL"><rect x="10" y="10" width="560" height="440"/></clipPath>
+      </defs>
+      <path class="ln s" d="M580 20 V440"/>
+    </svg>
+    <ol class="st-src">
+      <li data-label="단주기"><b>단주기</b> — 기수가 2 – 3 번 끄덕이다 금방 가라앉습니다. 받음각과 피치 각속도가 주로 움직이고 <b>속도는 거의 그대로</b>입니다. 기준 항공기: 주기 2.3 s, ζ 0.48. 조종사가 승강타를 당겼을 때 "기수가 얼마나 빠르고 깔끔하게 따라오는가"를 정하는, 피치 조종성의 핵심 모드입니다.</li>
+      <li data-label="장주기"><b>장주기(퓨고이드)</b> — 내려가며 속도가 붙고, 붙은 속도로 다시 올라가며 속도를 잃습니다. 위치 에너지 ↔ 운동 에너지 교환. <b>받음각은 거의 일정</b>합니다. 기준 항공기: 주기 52 s, ζ 0.065 (그림은 약 8배 빠르게). 느려서 조종사가 무의식중에 바로잡습니다.</li>
+      <li data-label="롤 감쇠"><b>롤 감쇠(롤 모드)</b> — 보조익을 계단으로 넣으면 롤 각속도 p 가 진동 없이 1차로 일정값에 다가갑니다. 기준 항공기: 시정수 0.47 s. 날개가 돌면 내려가는 쪽 날개의 받음각이 커져 회전을 막는 힘(롤 감쇠 C<sub>lp</sub>)이 생기기 때문입니다.</li>
+      <li data-label="더치롤"><b>더치롤</b> — 기수가 좌우로 흔들리고(요), 그보다 조금 늦게 날개가 좌우로 기웁니다(롤). 옆미끄럼 β 가 함께 출렁입니다. 위에서 보면 기수가 S 자를 그리며 흔들립니다. 기준 항공기: 주기 4.2 s, <b>ζ 0.13 — 감쇠가 약함</b>. 그래서 요댐퍼로 보강합니다.</li>
+      <li data-label="나선"><b>나선</b> — 경사각이 아주 천천히 커지며 선회가 점점 조여듭니다. 기준 항공기: 배가 시간 약 174 s 의 <b>약한 불안정</b>(그림은 크게 압축). 조종사가 경사를 계속 바로잡아 주지 않으면 결국 급강하 나선에 들어갑니다. 계기 비행 중 공간정위 상실 사고와 관련이 깊습니다.</li>
+    </ol>
+    <figcaption><b>그림 3.</b> 다섯 모드의 움직임. 왼쪽 기체 그림과 오른쪽 그래프의 세로 점선(현재 시각)이 함께 움직인다. 그래프는 모양을 보이기 위한 정규화 값.</figcaption>
+  </figure>
+</section>
+
+<section id="long">
+  <h2 data-short="종방향 모드">종방향 모드 — 단주기와 장주기</h2>
+  <h3>단주기 (Short Period)</h3>
+  <p>받음각이 교란되면 정적 안정(C<sub>mα</sub> &lt; 0)이 기수를 되돌리고, 피치 감쇠(C<sub>mq</sub> &lt; 0)와 양력 변화가 그 진동을 줄입니다. 너무 빨라 속도가 변할 틈이 없으므로 <b>u = 일정</b>으로 두고 w(α) 와 q 두 식만 남기면 근사식이 나옵니다.</p>
+  <div class="eq c">
+    <span class="row">ω<sub><i>n</i>,sp</sub><sup>2</sup> ≈ −<i>M</i><sub>α</sub> + <i>M<sub>q</sub></i> <i>Z</i><sub>α</sub>/<i>V</i>, &nbsp;&nbsp; 2ζω<sub><i>n</i></sub> ≈ −(<i>M<sub>q</sub></i> + <i>Z</i><sub>α</sub>/<i>V</i> + <i>M</i><sub>α̇</sub>)</span>
+  </div>
+  <p>교육용 기준 항공기 값을 넣으면(M<sub>α</sub> = −7.5 /s², M<sub>q</sub> = −1.76 /s, Z<sub>α</sub>/V = −1.26 /s, M<sub>α̇</sub> 는 0 으로 둠):</p>
+  <div class="eq c">ω<sub><i>n</i></sub><sup>2</sup> ≈ 7.5 + 2.21 = 9.71 → ω<sub><i>n</i></sub> ≈ <b>3.12 rad/s</b>, &nbsp; ζ ≈ 3.02 / (2 × 3.12) ≈ <b>0.48</b><span class="lb">정확한 4×4 고유값과 거의 같다</span></div>
+  <p>정성적으로 읽으면: <b>정적 안정이 클수록(−M<sub>α</sub> 큼) 빠르고</b>, <b>피치 감쇠가 클수록 잘 가라앉습니다</b>. 두 값 모두 동압 q̄ 에 비례하므로, 고도가 높아 공기가 희박하면 단주기가 느려지고 감쇠도 줄어듭니다 — 비행조건마다 게인을 바꿔야 하는 이유입니다(→ <a href="gain-sched.html">게인 스케줄링</a>).</p>
+
+  <h3>장주기 · 퓨고이드 (Phugoid)</h3>
+  <p>란체스터(Lanchester)의 고전적 근사는 아주 간단한 가정에서 출발합니다 — <b>받음각 일정(C<sub>L</sub> 일정), 추력 = 항력, 에너지 보존</b>. 속도가 빨라지면 양력이 속도 제곱으로 커져 위로 휘고, 올라가면 속도를 잃어 양력이 줄고 다시 내려옵니다.</p>
+  <div class="eq c">
+    <span class="row"><i>V</i><sup>2</sup> + 2<i>g h</i> = 일정, &nbsp; <i>L</i>/<i>W</i> = (<i>V</i>/<i>V</i><sub>0</sub>)<sup>2</sup> &nbsp;⇒&nbsp; ω<sub>ph</sub> ≈ √2 · <span class="fr"><span><i>g</i></span><span><i>V</i><sub>0</sub></span></span>, &nbsp; ζ<sub>ph</sub> ≈ <span class="fr"><span>1</span><span>√2 (<i>L</i>/<i>D</i>)</span></span></span>
+  </div>
+  <p>숫자로: V = 100 m/s 면 ω ≈ 1.414 × 9.81 / 100 = 0.139 rad/s → <b>주기 약 45 s</b>. V = 200 m/s 면 주기가 두 배인 약 90 s. 주기가 <b>기체 형상과 무관하게 속도만으로</b> 거의 정해진다는 것이 놀라운 점입니다. 감쇠는 양항비에 반비례해서, 양항비 10 인 기준 항공기는 ζ ≈ 0.07 — 정확한 고유값(주기 52 s, ζ 0.065)과 잘 맞습니다. 공력이 깨끗한 항공기일수록 장주기 감쇠가 나쁩니다.</p>
+  <div class="tip"><span class="h">왜 장주기는 큰 문제가 안 되나</span><p>주기가 수십 초라 조종사가 거의 의식하지 못한 채 바로잡습니다. 하지만 자동조종의 고도 · 속도 유지 루프는 이 모드를 직접 다루므로, 외부 루프 설계에서는 장주기 감쇠가 중요합니다. 추력 제어(오토스로틀)와 피치 제어가 서로 싸우지 않게 하는 것도 장주기 문제입니다.</p></div>
+</section>
+
+<section id="lat">
+  <h2 data-short="횡 · 방향 모드">횡 · 방향 모드 — 롤 감쇠 · 더치롤 · 나선</h2>
+  <h3>롤 감쇠 (Roll Subsidence)</h3>
+  <p>롤 운동만 떼어 내면 <span class="m">ṗ = L<sub>p</sub> p + L<sub>δa</sub> δa</span> 하나의 1차 식이 됩니다. 시정수는 <span class="m">τ<sub>R</sub> ≈ −1/L<sub>p</sub></span>, 정상 롤 각속도는 <span class="m">p<sub>ss</sub> = −L<sub>δa</sub> δa / L<sub>p</sub></span>. 기준 항공기는 L<sub>p</sub> = −2.0 /s → τ ≈ 0.5 s(정확값 0.47 s). 조종사는 이것을 "보조익을 넣으면 롤이 바로 붙는다/굼뜨다"로 느낍니다.</p>
+  <h3>더치롤 (Dutch Roll)</h3>
+  <p>옆미끄럼이 생기면 방향 안정(C<sub>nβ</sub> &gt; 0)이 기수를 바람 쪽으로 돌립니다 — 풍향계처럼. 그런데 돌아오면서 지나치고, 동시에 상반각 효과(C<sub>lβ</sub> &lt; 0)가 옆미끄럼에 따라 날개를 기울입니다. 요와 롤이 위상을 달리하며 함께 흔들리는 이 운동이 더치롤입니다(네덜란드 스케이터가 좌우로 몸을 흔들며 나아가는 모습에서 왔다는 이름).</p>
+  <div class="eq c">ω<sub><i>n</i>,DR</sub><sup>2</sup> ≈ <i>N</i><sub>β</sub> + (<i>Y</i><sub>β</sub>/<i>V</i>) <i>N<sub>r</sub></i>, &nbsp; 2ζω<sub><i>n</i></sub> ≈ −(<i>N<sub>r</sub></i> + <i>Y</i><sub>β</sub>/<i>V</i>)<span class="lb">롤 결합을 뺀 근사</span></div>
+  <p>기준 항공기: ω<sub>n</sub> ≈ √2.05 = 1.43 rad/s, ζ ≈ 0.5 / 2.86 = 0.17(롤 결합까지 넣은 정확값 1.52 rad/s, 0.13). 요 감쇠 N<sub>r</sub> 가 작으면 더치롤 감쇠가 나빠지고, 상반각 효과가 방향 안정에 비해 크면(|C<sub>lβ</sub>| / C<sub>nβ</sub> 가 크면) 롤 성분이 커져 더 불쾌한 운동이 됩니다. 후퇴익 · 고고도 · 저속에서 특히 나빠집니다.</p>
+  <h3>나선 (Spiral)</h3>
+  <p>날개가 조금 기울면 양력이 옆으로 기울어 옆미끄럼과 선회가 생깁니다. 이때 두 효과가 경쟁합니다.</p>
+  <ul>
+    <li><b>상반각 효과 L<sub>β</sub></b>: 옆미끄럼이 날개를 수평으로 되돌림 → 안정 쪽</li>
+    <li><b>방향 안정 N<sub>β</sub> + 요 각속도에 의한 롤 L<sub>r</sub></b>: 기수가 선회 안쪽으로 돌고, 바깥 날개가 빨라져 양력이 커져 경사가 더 깊어짐 → 불안정 쪽</li>
+  </ul>
+  <div class="eq c">나선 안정 조건 &nbsp; <i>L</i><sub>β</sub> <i>N<sub>r</sub></i> − <i>N</i><sub>β</sub> <i>L<sub>r</sub></i> &gt; 0<span class="lb">기준 항공기: 1.4 − 1.6 = −0.2 → 약간 불안정</span></div>
+  <p>방향 안정을 키우면(수직꼬리를 키우면) 더치롤은 좋아지지만 나선은 나빠지고, 상반각을 키우면 나선은 좋아지지만 더치롤이 나빠집니다. 이 <b>설계상의 줄다리기</b> 때문에 많은 항공기가 약간 불안정한 나선 모드를 허용합니다. 배가 시간이 충분히 길면(기준 항공기 약 174 s) 조종사가 쉽게 바로잡을 수 있습니다.</p>
+</section>
+
+<section id="table">
+  <h2 data-short="모드 정리표">모드 한눈에 정리</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>모드</th><th>주로 움직이는 변수</th><th>기준 항공기 값</th><th>좌우하는 미분계수</th><th>조종사 체감</th><th>제어로 보강</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>단주기</th><td>α, q (속도 거의 일정)</td><td class="num">T 2.3 s · ζ 0.48</td><td>C<sub>mα</sub>, C<sub>mq</sub>, C<sub>Lα</sub></td><td>피치 응답의 빠르기 · 오버슈트, 승강타 감각</td><td>피치 댐퍼(q 되먹임), α 되먹임으로 정적 안정 보강, CAS</td></tr>
+      <tr><th>장주기</th><td>V, h, θ (α 거의 일정)</td><td class="num">T 52 s · ζ 0.065</td><td>C<sub>D</sub>, C<sub>L</sub>(양항비), 속도</td><td>느린 오르내림 — 거의 못 느낌</td><td>오토스로틀, 고도 · 속도 유지 외부 루프</td></tr>
+      <tr><th>롤 감쇠</th><td>p</td><td class="num">τ 0.47 s</td><td>C<sub>lp</sub>, C<sub>lδa</sub></td><td>롤이 얼마나 빨리 붙는가</td><td>롤 각속도 명령 CAS, 롤 댐퍼</td></tr>
+      <tr class="hot"><th>더치롤</th><td>β, r, p, φ</td><td class="num">T 4.2 s · ζ 0.13</td><td>C<sub>nβ</sub>, C<sub>nr</sub>, C<sub>lβ</sub></td><td>꼬리가 흔들리는 불쾌한 진동, 조준 · 승차감 저하</td><td><b>요댐퍼</b>(r 되먹임 → 방향타)</td></tr>
+      <tr><th>나선</th><td>φ, ψ</td><td class="num">배가 174 s (불안정)</td><td>C<sub>lβ</sub> 대 C<sub>nr</sub>, C<sub>nβ</sub>, C<sub>lr</sub> 의 균형</td><td>손을 놓으면 서서히 경사가 깊어짐</td><td>경사각 유지(자세 유지) 루프</td></tr>
+    </tbody>
+  </table></div>
+  <p>각 미분계수가 무엇이고 어떤 부품에서 나오는지는 <a href="derivatives.html">안정 미분계수</a>에서 다룹니다.</p>
+</section>
+
+<section id="hq">
+  <h2 data-short="비행 품질 기준">비행 품질 기준 — 모드에 숫자 기준을 붙이다</h2>
+  <p>"좋은 항공기"를 숫자로 정의하려는 노력이 비행 품질(Flying Qualities) 규격입니다. 미군 규격 <b>MIL-F-8785C</b>(1980)와 그 후속 <b>MIL-STD-1797</b> 이 대표적이며, 모드마다 고유진동수 · 감쇠비 · 시정수의 허용 범위를 <b>Level 1 · 2 · 3</b> 으로 정합니다.</p>
+  <div class="grid3">
+    <div class="card hl"><span class="no">Level 1</span><h4>임무 수행에 충분</h4><p>조종사 부담이 작고 임무를 제대로 수행할 수 있음. 정상 상태의 설계 목표.</p></div>
+    <div class="card"><span class="no">Level 2</span><h4>수행 가능, 부담 증가</h4><p>임무는 가능하나 조종사 부담이 늘거나 성능이 떨어짐. 일부 고장 상태에서 허용.</p></div>
+    <div class="card"><span class="no">Level 3</span><h4>안전하게 제어 가능</h4><p>임무 효율은 떨어지지만 안전하게 통제 · 귀환 가능. 드문 고장 상태의 하한.</p></div>
+  </div>
+  <p>아래는 MIL-F-8785C 의 기준 몇 가지를 <b>예시</b>로 옮긴 것입니다. 실제 적용 시에는 항공기 등급(Class), 비행 단계(Category), 개정판을 반드시 규격 원문으로 확인해야 합니다. Category A 는 빠른 기동 · 정밀 추적(공중전, 편대), B 는 순항 · 상승 같은 완만한 단계, C 는 이착륙입니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>모드 · 항목</th><th>Level 1</th><th>Level 2</th><th>Level 3</th><th>기준 항공기</th></tr></thead>
+    <tbody>
+      <tr><th>단주기 감쇠비 ζ<sub>sp</sub> (Cat. A · C)</th><td class="num">0.35 – 1.30</td><td class="num">0.25 – 2.0</td><td class="num">≥ 0.15</td><td class="num">0.48 → Level 1</td></tr>
+      <tr><th>단주기 감쇠비 ζ<sub>sp</sub> (Cat. B)</th><td class="num">0.30 – 2.0</td><td class="num">0.20 – 2.0</td><td class="num">≥ 0.15</td><td class="num">Level 1</td></tr>
+      <tr><th>장주기 감쇠비 ζ<sub>ph</sub></th><td class="num">≥ 0.04</td><td class="num">≥ 0</td><td class="num">배가 시간 ≥ 55 s</td><td class="num">0.065 → Level 1</td></tr>
+      <tr class="hot"><th>더치롤 (Class IV, Cat. A) ζ · ζω<sub>n</sub> · ω<sub>n</sub> 최소</th><td class="num">0.19 · 0.35 · 1.0</td><td class="num">0.02 · 0.05 · 0.4</td><td class="num">0 · — · 0.4</td><td class="num">0.13 · 0.19 · 1.52 → Level 2</td></tr>
+      <tr><th>롤 모드 시정수 τ<sub>R</sub> 최대 (Class IV, Cat. A)</th><td class="num">1.0 s</td><td class="num">1.4 s</td><td class="num">10 s</td><td class="num">0.47 s → Level 1</td></tr>
+      <tr><th>나선 배가 시간 최소 (Cat. B)</th><td class="num">20 s</td><td class="num">8 s</td><td class="num">4 s</td><td class="num">174 s → Level 1</td></tr>
+    </tbody>
+  </table></div>
+  <p>기준 항공기를 전투기급(Class IV)으로 본다면 <b>더치롤만 Level 2</b>입니다. 기체 형상을 바꾸지 않고 이것을 Level 1 로 끌어올리는 것이 다음 절의 요댐퍼입니다. 오늘날 규격은 고유값 기준 외에도 대역폭 · 위상 지연, C* 시간 응답 같은 <b>고차 · 증강 기체용 기준</b>을 함께 씁니다(→ <a href="sas-cas.html">SAS · CAS</a>, <a href="frequency.html">주파수영역 해석</a>).</p>
+</section>
+
+<section id="aug">
+  <h2 data-short="제어로 보강">비행제어로 모드를 고친다 — 요댐퍼 예</h2>
+  <p>되먹임 제어는 A 행렬을 바꿉니다. 요 각속도 r 을 재서 방향타로 되먹이면(<span class="m">δr = K<sub>r</sub> r</span>), 요 감쇠 미분계수가 커진 것과 같아집니다 — <span class="m">N<sub>r</sub> → N<sub>r</sub> − K<sub>r</sub>N<sub>δr</sub></span>. 극점이 왼쪽으로 옮겨 가고 더치롤이 빨리 가라앉습니다. 아래에서는 그 효과를 "등가 N<sub>r</sub> 증가량 K"로 바로 넣었습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="md-yd-svg" role="img" aria-label="요댐퍼 이득에 따른 더치롤 극점 이동과 옆미끄럼 응답"></svg>
+    <div class="ctl">
+      <label>요댐퍼 이득 (등가 ΔN<sub>r</sub>) <input type="range" id="md-k" min="0" max="2" step="0.05" value="0" data-out="#md-ko" data-fmt="2" data-unit=" /s"><output id="md-ko"></output></label>
+      <span class="g">0 = 요댐퍼 끔</span>
+    </div>
+    <figcaption><b>그림 4.</b> 왼쪽: 횡방향 4개 극점(청록)과 이득에 따른 더치롤 극점의 이동 경로(회색). 오른쪽: 옆바람으로 β = 2° 가 생긴 뒤 20 초 동안의 β(주황) · 경사각 φ(청록) 응답. 이득을 올리면 더치롤 ζ 가 0.13 → 0.4 이상으로 커져 Level 1 기준(예: ζ ≥ 0.19, ζω<sub>n</sub> ≥ 0.35)을 넘는다.</figcaption>
+  </figure>
+  <div class="warn"><span class="h">요댐퍼에는 워시아웃이 필요</span><p>정상 선회 중에는 r 이 계속 0 이 아닙니다(→ <a href="eom.html">운동방정식</a>의 선회 예). 순수한 r 되먹임은 이 정상 r 까지 막아 선회를 방해하므로, 실제 요댐퍼는 r 의 <b>변하는 성분만</b> 통과시키는 워시아웃(고역통과) 필터를 거칩니다. 마찬가지로 피치 댐퍼 · 롤 댐퍼도 원하는 조종 응답을 해치지 않게 설계해야 합니다(→ <a href="sas-cas.html">SAS · CAS</a>).</p></div>
+  <p>정리하면, 비행제어 설계자의 일 상당 부분은 <b>극점을 원하는 영역(비행 품질 Level 1)으로 옮기는 것</b>입니다. 비행조건마다 극점이 달라지므로 여러 트림점에서 반복하고, 이득을 스케줄합니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>고유값은 실제로 어떻게 계산하나요?</summary><div><p>트림점에서 비선형 모델을 선형화해 A 행렬을 얻고(수치 섭동법이 흔함), MATLAB <code>eig(A)</code> 같은 함수로 고유값을 구합니다. 고유벡터로 모드 형상을 보고 어느 모드인지 이름을 붙입니다. 비행영역의 수십 – 수백 개 트림점에서 이를 반복해 모드가 어떻게 변하는지 지도를 그립니다(→ <a href="trim-lin.html">트림 · 선형화 · 상태공간</a>).</p></div></details>
+  <details><summary>나선 모드가 불안정한데 비행해도 괜찮나요?</summary><div><p>배가 시간이 충분히 길면 괜찮습니다. 기준 항공기는 약 174 초에 경사가 두 배가 되는데, 조종사는 이보다 훨씬 자주 자세를 바로잡습니다. 규격도 일정 배가 시간 이상의 불안정을 허용합니다(예: Cat. B Level 1 에서 20 s 이상). 다만 구름 속에서 수평 감각을 잃으면 위험해지므로, 자동조종의 경사각 유지가 이를 막아 줍니다.</p></div></details>
+  <details><summary>단주기와 장주기는 하나의 식에서 나오는데 왜 따로 근사할 수 있나요?</summary><div><p>두 모드의 고유진동수가 20배 이상 차이 나기 때문입니다(3.12 대 0.12 rad/s). 단주기가 진행되는 몇 초 동안 속도는 거의 변하지 않고, 장주기가 진행되는 수십 초 동안 단주기는 이미 가라앉아 받음각이 거의 일정합니다. 이렇게 시간 척도가 갈라지는 경우에 각각 다른 변수를 고정해 근사할 수 있습니다. 시간 척도가 가까워지면(예: 아주 느린 비행) 근사가 나빠집니다.</p></div></details>
+  <details><summary>모드의 감쇠가 좋으면 조종성도 좋은 건가요?</summary><div><p>필요조건일 뿐입니다. 감쇠가 좋아도 너무 느리거나(대역폭 부족) 시간 지연이 크면 조종사가 앞질러 조종하다 PIO(조종사 유도 진동)가 생길 수 있습니다. 그래서 현대 규격은 고유값 기준 외에 대역폭 · 위상 지연 같은 주파수영역 기준을 함께 씁니다. 장표 P21 의 "안정성 ≠ 조종성"과 같은 이야기입니다.</p></div></details>
+  <details><summary>더치롤이라는 이름은 왜 붙었나요?</summary><div><p>네덜란드 사람들이 얼음 위에서 스케이트를 탈 때 몸을 좌우로 기울이며 미끄러져 나아가는 동작과 닮았다는 데서 왔다고 알려져 있습니다. 요와 롤이 위상차를 두고 번갈아 나타나는 모습을 가리킵니다.</p></div></details>
+  <details><summary>비행조건이 바뀌면 모드는 어떻게 변하나요?</summary><div><p>공력 모멘트는 동압에 비례하므로 단주기 · 더치롤의 고유진동수는 대략 동압의 제곱근에 비례해 커집니다. 고도가 높아지면 같은 동압에서도 공기 감쇠가 상대적으로 줄어 ζ 가 작아집니다. 장주기 주기는 속도에 비례해 길어집니다. 무게중심이 뒤로 가면 정적 여유가 줄어 단주기가 느려지고, 결국 불안정해집니다. 이 변화를 보상하는 것이 게인 스케줄링입니다(→ <a href="gain-sched.html">게인 스케줄링</a>).</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D2R = Math.PI / 180;
+
+  /* ---- 그림 1 : 극점 평면 ---- */
+  (function(){
+    var svg = document.getElementById('md-sp-svg'), zI = document.getElementById('md-z'), wI = document.getElementById('md-w');
+    var OX = 340, OY = 210, K = 52;
+    E('rect', {x: OX, y: 30, width: 460 - OX, height: 360, 'class': 'area-o'}, svg);
+    E('path', {d: 'M20 ' + OY + ' H460 M' + OX + ' 30 V390', 'class': 'axis'}, svg);
+    for(var i = -6; i <= 2; i++){ if(i){ E('path', {d: 'M' + (OX + i * K) + ' ' + (OY - 5) + ' v10', 'class': 'axis'}, svg); T(svg, OX + i * K, OY + 24, String(i), 'tx-s mid'); } }
+    for(var j = -3; j <= 3; j++){ if(j){ E('path', {d: 'M' + (OX - 5) + ' ' + (OY - j * K) + ' h10', 'class': 'axis'}, svg); T(svg, OX - 10, OY - j * K + 5, String(j), 'tx-s end'); } }
+    T(svg, 455, OY - 10, 'σ', 'tx-m end'); T(svg, OX + 10, 46, 'jω', 'tx-m');
+    T(svg, 452, 384, '불안정', 'tx-s tx-o end');
+    T(svg, 28, 52, '안정 (왼쪽 반평면)', 'tx-s');
+    [0.3, 0.7].forEach(function(z){
+      var a = Math.asin(z), L = 190;
+      E('path', {d: 'M' + OX + ' ' + OY + ' l' + (-L * Math.sin(a)).toFixed(1) + ' ' + (-L * Math.cos(a)).toFixed(1) + ' M' + OX + ' ' + OY + ' l' + (-L * Math.sin(a)).toFixed(1) + ' ' + (L * Math.cos(a)).toFixed(1), 'class': 'ln g d th'}, svg);
+      T(svg, OX - L * Math.sin(a) - 4, OY - L * Math.cos(a) + 16, 'ζ=' + z, 'tx-s end');
+    });
+    var circ = E('circle', {cx: OX, cy: OY, 'class': 'ln t d', fill: 'none'}, svg);
+    var px = [0, 1].map(function(){ return E('path', {'class': 'ln o w'}, svg); });
+    function mark(p, x, y){ p.setAttribute('d', 'M' + (x - 9) + ' ' + (y - 9) + ' l18 18 M' + (x + 9) + ' ' + (y - 9) + ' l-18 18'); }
+    /* 응답 */
+    var GX = 510, GW = 460, GY = 210, GH = 150, TM = 10;
+    E('path', {d: 'M' + GX + ' ' + GY + ' H' + (GX + GW) + ' M' + GX + ' ' + (GY - GH) + ' V' + (GY + GH), 'class': 'axis'}, svg);
+    for(var k = 2; k <= 10; k += 2){ E('path', {d: 'M' + (GX + k / TM * GW) + ' ' + GY + ' v6', 'class': 'axis'}, svg); T(svg, GX + k / TM * GW, GY + 24, k + ' s', 'tx-s mid'); }
+    T(svg, GX + 8, GY - GH + 4, '임펄스 응답 (정규화)', 'tx-s');
+    var env1 = E('path', {'class': 'pl g'}, svg), env2 = E('path', {'class': 'pl g'}, svg);
+    var resp = E('path', {'class': 'pl o'}, svg), dot = E('circle', {r: 7, 'class': 'dot'}, svg);
+    var info1 = T(svg, GX + 8, GY + GH + 6, '', 'tx-b'), info2 = T(svg, GX + 8, GY + GH + 30, '', 'tx-s');
+    function y(t, z, w){
+      if(z < 1){ var wd = w * Math.sqrt(1 - z * z); return Math.exp(-z * w * t) * Math.sin(wd * t) * w / wd; }
+      if(z === 1) return w * t * Math.exp(-w * t);
+      var r = Math.sqrt(z * z - 1), a = -w * (z - r), b = -w * (z + r);
+      return w * (Math.exp(a * t) - Math.exp(b * t)) / (2 * w * r);
+    }
+    function Yp(v){ return GY - Math.max(-1.25, Math.min(1.25, v)) * GH * 0.8; }
+    function setup(){
+      var z = +zI.value, w = +wI.value;
+      circ.setAttribute('r', w * K);
+      if(z < 1){
+        var s = -z * w, wd = w * Math.sqrt(1 - z * z);
+        mark(px[0], OX + s * K, OY - wd * K); mark(px[1], OX + s * K, OY + wd * K);
+        info1.textContent = 'λ = ' + s.toFixed(2) + ' ± j' + wd.toFixed(2) + '   주기 ' + (2 * Math.PI / wd).toFixed(1) + ' s';
+        info2.textContent = Math.abs(s) < 1e-6 ? '감쇠 0 — 진폭이 그대로 유지' : (s < 0 ? '진폭 절반 시간 ' + (0.693 / -s).toFixed(2) + ' s' : '진폭 두 배 시간 ' + (0.693 / s).toFixed(2) + ' s — 발산');
+      } else {
+        var r = Math.sqrt(z * z - 1), a = -w * (z - r), b = -w * (z + r);
+        mark(px[0], OX + Math.max(-6.4, a) * K, OY); mark(px[1], OX + Math.max(-6.4, b) * K, OY);
+        info1.textContent = 'λ = ' + a.toFixed(2) + ', ' + b.toFixed(2) + '  (실수 두 개)';
+        info2.textContent = '진동 없음 — 과감쇠, 느린 극점이 응답을 지배';
+      }
+      var e1 = '', e2 = '';
+      if(z > 0 && z < 1){
+        for(var i = 0; i <= 100; i++){ var t = i / 100 * TM, A = Math.exp(-z * w * t) * w / (w * Math.sqrt(1 - z * z)); e1 += (i ? 'L' : 'M') + (GX + t / TM * GW).toFixed(1) + ' ' + Yp(A).toFixed(1); e2 += (i ? 'L' : 'M') + (GX + t / TM * GW).toFixed(1) + ' ' + Yp(-A).toFixed(1); }
+      }
+      env1.setAttribute('d', e1); env2.setAttribute('d', e2);
+    }
+    var nrm = 1;
+    var h = DP.anim(svg, function(t){
+      var z = +zI.value, w = +wI.value, tt = t % (TM + 1.5), tl = Math.min(tt, TM);
+      var mx = 0; for(var i = 0; i <= 200; i++){ mx = Math.max(mx, Math.abs(y(i / 200 * 3, z, w))); }
+      nrm = mx || 1;
+      var d = '', n = Math.max(2, Math.round(tl / TM * 300));
+      for(var k = 0; k <= n; k++){ var s = k / n * tl; d += (k ? 'L' : 'M') + (GX + s / TM * GW).toFixed(1) + ' ' + Yp(y(s, z, w) / nrm).toFixed(1); }
+      resp.setAttribute('d', d);
+      dot.setAttribute('cx', GX + tl / TM * GW); dot.setAttribute('cy', Yp(y(tl, z, w) / nrm));
+    });
+    [zI, wI].forEach(function(el){ el.addEventListener('input', function(){ setup(); h.reset(); }); });
+    setup();
+  })();
+
+  /* ---- 그림 2 : 극점 지도 ---- */
+  (function(){
+    var svg = document.getElementById('md-map-svg');
+    var P = [
+      {re: -1.510, im: 2.727, n: '단주기', c: 'o'},
+      {re: -0.0080, im: 0.1216, n: '장주기', c: 'o'},
+      {re: -2.118, im: 0, n: '롤 감쇠', c: 't'},
+      {re: -0.193, im: 1.512, n: '더치롤', c: 't'},
+      {re: 0.0040, im: 0, n: '나선', c: 't'}
+    ];
+    function panel(x0, y0, w, h, ox, oy, k, ky){
+      E('rect', {x: x0, y: y0, width: w, height: h, 'class': 'bx soft'}, svg);
+      E('path', {d: 'M' + x0 + ' ' + oy + ' H' + (x0 + w) + ' M' + ox + ' ' + y0 + ' V' + (y0 + h), 'class': 'axis'}, svg);
+      return function(re, im){ return [ox + re * k, oy - im * (ky || k)]; };
+    }
+    var A = panel(30, 30, 560, 380, 480, 220, 60);
+    T(svg, 40, 54, '전체 (1 칸 = 1 /s)', 'tx-s');
+    for(var i = -7; i <= 1; i++){ if(i && 480 + i * 60 > 40){ E('path', {d: 'M' + (480 + i * 60) + ' 215 v10', 'class': 'axis'}, svg); T(svg, 480 + i * 60, 242, String(i), 'tx-s mid'); } }
+    for(var j = -3; j <= 3; j++){ if(j){ E('path', {d: 'M475 ' + (220 - j * 60) + ' h10', 'class': 'axis'}, svg); T(svg, 470, 225 - j * 60, j + 'j', 'tx-s end'); } }
+    var B = panel(640, 30, 340, 380, 840, 220, 2400, 1300);
+    T(svg, 650, 400, '원점 근처 확대 (가로 ×40, 세로 ×22)', 'tx-s');
+    [-0.05, 0.05].forEach(function(v){ E('path', {d: 'M' + (840 + v * 2400) + ' 215 v10', 'class': 'axis'}, svg); T(svg, 840 + v * 2400, 242, String(v), 'tx-s mid'); });
+    [-0.1, 0.1].forEach(function(v){ E('path', {d: 'M835 ' + (220 - v * 1300) + ' h10', 'class': 'axis'}, svg); T(svg, 830, 225 - v * 1300, v + 'j', 'tx-s end'); });
+    E('rect', {x: 480 - 6, y: 220 - 6, width: 12, height: 12, 'class': 'ln g d', fill: 'none'}, svg);
+    E('path', {d: 'M486 214 L640 80', 'class': 'ln g d th'}, svg);
+    function cross(p, c){ E('path', {d: 'M' + (p[0] - 8) + ' ' + (p[1] - 8) + ' l16 16 M' + (p[0] + 8) + ' ' + (p[1] - 8) + ' l-16 16', 'class': 'ln w ' + c}, svg); }
+    P.forEach(function(m){
+      var pts = m.im ? [[m.re, m.im], [m.re, -m.im]] : [[m.re, 0]];
+      var big = Math.abs(m.re) > 0.1 || Math.abs(m.im) > 0.5;
+      pts.forEach(function(q){ var p = (big ? A : B)(q[0], q[1]); cross(p, m.c); });
+      var p0 = (big ? A : B)(m.re, m.im);
+      var lab = m.n + (m.im ? '  ' + m.re.toFixed(m.re > -0.1 ? 3 : 2) + ' ± ' + m.im.toFixed(m.im < 1 ? 3 : 2) + 'j' : '  ' + m.re.toFixed(m.re > -0.1 ? 4 : 2));
+      var lx = p0[0] + 14, ly = p0[1] - 12, cls = 'tx-b ' + (m.c === 'o' ? 'tx-o' : 'tx-t');
+      if(m.n === '단주기'){ lx = p0[0] - 16; ly = p0[1] + 6; cls += ' end'; }
+      if(m.n === '롤 감쇠'){ lx = p0[0] - 10; ly = p0[1] - 18; cls += ' mid'; }
+      if(m.n === '더치롤'){ lx = p0[0] - 14; cls += ' end'; }
+      if(m.n === '나선'){ lx = p0[0] + 10; ly = p0[1] + 34; }
+      if(m.n === '장주기'){ T(svg, p0[0] + 16, p0[1] + 22, '−0.008 ± 0.122j', 'tx-s tx-o'); lab = '장주기'; lx = p0[0] + 16; ly = p0[1] - 2; }
+      T(svg, lx, ly, lab, cls);
+    });
+    T(svg, 840 + 0.004 * 2400 + 10, 300, '오른쪽 반평면', 'tx-s tx-o');
+  })();
+
+  /* ---- 그림 3 : 모드 움직임 ---- */
+  (function(){
+    var fig = document.getElementById('md-anim-fig'), svg = document.getElementById('md-anim-svg');
+    var stage = E('g', {'clip-path': 'url(#md-clipL)'}, svg);
+    var mode = 1, t0 = 0, tNow = 0;
+    var GX = 610, GW = 360, GY = 240, GH = 150;
+    E('path', {d: 'M' + GX + ' ' + GY + ' H' + (GX + GW) + ' M' + GX + ' ' + (GY - GH) + ' V' + (GY + GH), 'class': 'axis'}, svg);
+    var gT = T(svg, GX, 50, '', 'tx-b'), gL1 = T(svg, GX, 74, '', 'tx-s tx-o'), gL2 = T(svg, GX + 180, 74, '', 'tx-s tx-t');
+    var gTime = T(svg, GX + GW, GY + GH + 30, '', 'tx-s end');
+    var p1 = E('path', {'class': 'pl o'}, svg), p2 = E('path', {'class': 'pl t'}, svg), cur = E('path', {'class': 'ln g d'}, svg);
+    var cap = T(svg, 30, 446, '', 'tx-s');
+    /* 장면 요소 */
+    var horizon = E('path', {'class': 'ln s d', d: 'M10 250 H570'}, stage);
+    var trail = E('path', {'class': 'ln t', fill: 'none'}, stage);
+    var trail2 = E('path', {'class': 'ln o d', fill: 'none'}, stage);
+    var side = E('g', {}, stage); E('use', {href: '#md-planeS'}, side);
+    var top = E('g', {}, stage); E('use', {href: '#md-planeT'}, top);
+    var frontBox = E('g', {}, stage);
+    E('rect', {x: 380, y: 300, width: 180, height: 120, 'class': 'bx'}, frontBox);
+    var frontLab = T(frontBox, 390, 320, '뒤에서 본 경사', 'tx-s');
+    var front = E('g', {}, frontBox); E('use', {href: '#md-planeF', transform: 'scale(0.55)'}, front);
+    var frontHz = E('path', {d: 'M390 370 H550', 'class': 'ln s d'}, frontBox);
+    var bigFront = E('g', {}, stage); E('use', {href: '#md-planeF', transform: 'scale(1.5)'}, bigFront);
+    var vArr = E('path', {'class': 'ln o ar w'}, stage);
+    var wind = E('path', {'class': 'ln g ar'}, stage);
+    var windT = T(stage, 480, 112, '상대풍 (앞에서)', 'tx-s');
+    var lbl = T(stage, 30, 40, '', 'tx-s');
+    var lbl2 = T(stage, 30, 64, '', 'tx-s tx-o');
+    var ail = E('path', {'class': 'ln o w'}, stage);
+    function show(el, on){ el.style.display = on ? '' : 'none'; }
+    var M = {
+      1: {T: 6, g: '단주기 — 몇 초', a: 'Δα', b: 'q', comp: '실제 시간',
+          f: function(t){ var s = 1.51, w = 2.73, e = Math.exp(-s * t); return [e * Math.sin(w * t), e * (Math.cos(w * t) * w - s * Math.sin(w * t)) / 3.1]; }},
+      2: {T: 7, g: '장주기 — 수십 초', a: 'ΔV', b: 'Δh', comp: '약 8배 빠르게',
+          f: function(t){ var w = 2 * Math.PI / 6.5, e = Math.exp(-0.06 * t); return [-e * Math.cos(w * t), e * Math.sin(w * t)]; }},
+      3: {T: 5, g: '롤 감쇠 — 1차 응답', a: 'p (롤 각속도)', b: 'φ (경사각)', comp: '실제 시간',
+          f: function(t){ var tau = 0.47, p = 0, ph = 0; if(t > 0.5){ var u = Math.min(t, 2.5) - 0.5; p = 1 - Math.exp(-u / tau); ph = u - tau * (1 - Math.exp(-u / tau)); if(t > 2.5){ var v = t - 2.5, p0 = p; p = p0 * Math.exp(-v / tau); ph += p0 * tau * (1 - Math.exp(-v / tau)); } } return [p, ph / 2.2]; }},
+      4: {T: 13, g: '더치롤 — 몇 초 주기', a: 'β', b: 'φ', comp: '실제 시간',
+          f: function(t){ var s = 0.193, w = 1.512, e = Math.exp(-s * t); return [e * Math.cos(w * t), -0.8 * e * Math.sin(w * t - 0.7)]; }},
+      5: {T: 9, g: '나선 — 수백 초', a: 'φ (경사각)', b: 'ψ (방위 변화)', comp: '크게 압축',
+          f: function(t){ var ph = 0.12 * Math.exp(0.32 * t); return [Math.min(ph, 1.2), Math.min(1.2, (Math.exp(0.32 * t) - 1) * 0.12)]; }}
+    };
+    function graph(){
+      var m = M[mode], d1 = '', d2 = '';
+      for(var i = 0; i <= 240; i++){
+        var t = i / 240 * m.T, v = m.f(t);
+        var X = (GX + t / m.T * GW).toFixed(1);
+        d1 += (i ? 'L' : 'M') + X + ' ' + (GY - Math.max(-1.2, Math.min(1.2, v[0])) * GH * 0.8).toFixed(1);
+        d2 += (i ? 'L' : 'M') + X + ' ' + (GY - Math.max(-1.2, Math.min(1.2, v[1])) * GH * 0.8).toFixed(1);
+      }
+      p1.setAttribute('d', d1); p2.setAttribute('d', d2);
+      gT.textContent = m.g; gL1.textContent = '— ' + m.a; gL2.textContent = '— ' + m.b;
+      gTime.textContent = '시간 → (' + m.comp + ')';
+    }
+    function scene(t){
+      var m = M[mode], v = m.f(t);
+      show(side, mode <= 2); show(top, mode >= 4); show(frontBox, mode >= 4); show(bigFront, mode === 3);
+      show(horizon, mode !== 4 && mode !== 5); show(trail, mode === 2 || mode === 5 || mode === 4); show(trail2, false);
+      show(wind, mode === 4); show(windT, mode === 4); show(ail, false); show(vArr, mode === 2 || mode === 1);
+      lbl2.textContent = '';
+      if(mode === 1){
+        var th = v[0] * 12;
+        side.setAttribute('transform', 'translate(270 250) rotate(' + (-th) + ') scale(1.6)');
+        vArr.setAttribute('d', 'M450 250 H540');
+        lbl.textContent = '기수 각도는 과장 — 진행 방향(주황)은 거의 그대로';
+        cap.textContent = '받음각이 빠르게 출렁이다 가라앉는다';
+      } else if(mode === 2){
+        var w = 2 * Math.PI / 6.5, e = Math.exp(-0.06 * t), x = 40 + (t / m.T) * 470;
+        function hY(tt){ return 250 - 110 * Math.exp(-0.06 * tt) * Math.sin(w * tt); }
+        var y = hY(t), dy = (hY(t + 0.01) - y) / 0.01, dx = 470 / m.T;
+        side.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (Math.atan2(dy, dx) / D2R).toFixed(1) + ') scale(0.7)');
+        var spd = 1 - 0.55 * v[0];
+        var ang = Math.atan2(dy, dx);
+        vArr.setAttribute('d', 'M' + (x + 80 * Math.cos(ang)).toFixed(1) + ' ' + (y + 80 * Math.sin(ang)).toFixed(1) + ' l' + (60 * spd * Math.cos(ang)).toFixed(1) + ' ' + (60 * spd * Math.sin(ang)).toFixed(1));
+        var d = ''; for(var i = 0; i <= 80; i++){ var tt = i / 80 * t; d += (i ? 'L' : 'M') + (40 + tt / m.T * 470).toFixed(1) + ' ' + hY(tt).toFixed(1); }
+        trail.setAttribute('d', d);
+        lbl.textContent = '고도(세로)와 속도 화살표 길이 — 낮을수록 빠르다';
+        cap.textContent = '내려가며 속도가 붙고, 올라가며 속도를 잃는다';
+      } else if(mode === 3){
+        var phi = v[1] * 75;
+        bigFront.setAttribute('transform', 'translate(290 240) rotate(' + phi.toFixed(1) + ')');
+        var on = t > 0.5 && t < 2.5;
+        ail.setAttribute('d', on ? 'M90 120 h70 M90 120 v-14' : '');
+        lbl.textContent = '뒤에서 본 모습 — 오른쪽 날개가 내려가는 롤';
+        lbl2.textContent = on ? '보조익 입력 중' : (t <= 0.5 ? '보조익 중립' : '보조익 중립 — p 가 1차로 0 으로');
+        cap.textContent = 'p 는 진동 없이 지수적으로 일정값에 붙는다 (τ ≈ 0.47 s)';
+      } else if(mode === 4){
+        var psi = -v[0] * 14, phi2 = v[1] * 30;
+        top.setAttribute('transform', 'translate(250 200) rotate(' + psi.toFixed(1) + ') scale(0.95)');
+        wind.setAttribute('d', 'M560 130 H470');
+        front.setAttribute('transform', 'translate(470 375) rotate(' + phi2.toFixed(1) + ')');
+        var d4 = ''; for(var k = 0; k <= 60; k++){ var tk = t - 3 + k / 60 * 3; if(tk < 0) continue; var vv = M[4].f(tk); d4 += (d4 ? 'L' : 'M') + (360 - (t - tk) * 100).toFixed(1) + ' ' + (200 + vv[0] * 50).toFixed(1); }
+        trail.setAttribute('d', d4);
+        lbl.textContent = '위에서 본 모습 — 기수가 좌우로 흔들림 (청록: 기수 끝의 궤적)';
+        cap.textContent = '요(기수)와 롤(오른쪽 아래)이 위상을 달리하며 함께 흔들린다';
+      } else {
+        var phi3 = v[0] * 50, R = 170 - 110 * Math.min(1, (Math.exp(0.32 * t) - 1) / (Math.exp(0.32 * m.T) - 1));
+        var ang3 = t * 1.1;
+        var cx = 230 + R * Math.cos(ang3), cy = 220 + R * 0.7 * Math.sin(ang3);
+        top.setAttribute('transform', 'translate(' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ') rotate(' + (ang3 / D2R + 90).toFixed(1) + ') scale(0.35)');
+        var d5 = ''; for(var k2 = 0; k2 <= 120; k2++){ var tt2 = k2 / 120 * t, R2 = 170 - 110 * Math.min(1, (Math.exp(0.32 * tt2) - 1) / (Math.exp(0.32 * m.T) - 1)); d5 += (k2 ? 'L' : 'M') + (230 + R2 * Math.cos(tt2 * 1.1)).toFixed(1) + ' ' + (220 + R2 * 0.7 * Math.sin(tt2 * 1.1)).toFixed(1); }
+        trail.setAttribute('d', d5);
+        front.setAttribute('transform', 'translate(470 375) rotate(' + phi3.toFixed(1) + ')');
+        lbl.textContent = '위에서 본 비행 경로 — 선회 반경이 점점 줄어든다';
+        cap.textContent = '경사가 서서히 깊어지며 선회가 조여든다';
+      }
+      var X = GX + Math.min(t, m.T) / m.T * GW;
+      cur.setAttribute('d', 'M' + X.toFixed(1) + ' ' + (GY - GH) + ' V' + (GY + GH));
+    }
+    DP.anim(svg, function(t){
+      tNow = t;
+      var m = M[mode], tt = (t - t0) % (m.T + 1);
+      scene(Math.min(tt, m.T));
+    });
+    fig.addEventListener('dp:step', function(e){ mode = e.detail; t0 = tNow; graph(); scene(0); });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 4 : 요댐퍼 ---- */
+  (function(){
+    var svg = document.getElementById('md-yd-svg'), kI = document.getElementById('md-k');
+    var U = 100, g = 9.81, Yb = -15, Lb = -4, Lp = -2, Lr = 0.8, Nb = 2, Np = -0.1, Nr = -0.35;
+    function Amat(K){ return [[Yb / U, 0, -1, g / U], [Lb, Lp, Lr, 0], [Nb, Np, Nr - K, 0], [0, 1, 0, 0]]; }
+    function mul(A, B){ var n = A.length, C = []; for(var i = 0; i < n; i++){ C.push([]); for(var j = 0; j < n; j++){ var s = 0; for(var k = 0; k < n; k++) s += A[i][k] * B[k][j]; C[i].push(s); } } return C; }
+    function charpoly(A){ /* Faddeev-LeVerrier: λ^4 + c1 λ^3 + ... */
+      var n = 4, Mk = [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], c = [1];
+      for(var k = 1; k <= n; k++){
+        var AM = mul(A, Mk);
+        for(var i = 0; i < n; i++) AM[i][i] += c[k - 1];
+        Mk = AM; var AM2 = mul(A, Mk), tr = 0; for(var j = 0; j < n; j++) tr += AM2[j][j];
+        c.push(-tr / k);
+      }
+      return c;
+    }
+    function roots(c){ /* Durand-Kerner, 복소수 [re, im] */
+      var n = c.length - 1, z = [];
+      for(var i = 0; i < n; i++){ var a = 2 * Math.PI * i / n + 0.4; z.push([0.9 * Math.cos(a), 0.9 * Math.sin(a)]); }
+      function cm(a, b){ return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }
+      function cd(a, b){ var d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; }
+      for(var it = 0; it < 300; it++){
+        for(var i2 = 0; i2 < n; i2++){
+          var p = [c[0], 0]; for(var k = 1; k <= n; k++){ p = cm(p, z[i2]); p[0] += c[k]; }
+          var q = [1, 0]; for(var j = 0; j < n; j++) if(j !== i2) q = cm(q, [z[i2][0] - z[j][0], z[i2][1] - z[j][1]]);
+          var dz = cd(p, q); z[i2] = [z[i2][0] - dz[0], z[i2][1] - dz[1]];
+        }
+      }
+      return z;
+    }
+    var OX = 400, OY = 210, Kx = 140, Ky = 100;
+    E('path', {d: 'M30 ' + OY + ' H460 M' + OX + ' 40 V380', 'class': 'axis'}, svg);
+    [-2, -1].forEach(function(v){ E('path', {d: 'M' + (OX + v * Kx) + ' ' + (OY - 5) + ' v10', 'class': 'axis'}, svg); T(svg, OX + v * Kx, OY + 24, String(v), 'tx-s mid'); });
+    [-1.5, 1.5].forEach(function(v){ E('path', {d: 'M' + (OX - 5) + ' ' + (OY - v * Ky) + ' h10', 'class': 'axis'}, svg); T(svg, OX + 12, OY - v * Ky + (v > 0 ? 22 : 5), v + 'j', 'tx-s'); });
+    T(svg, 455, OY - 10, 'σ', 'tx-m end'); T(svg, OX + 12, 30, 'jω', 'tx-m');
+    var line19 = Math.asin(0.19);
+    E('path', {d: 'M' + OX + ' ' + OY + ' l' + (-190 * Math.sin(line19) * Kx / Ky).toFixed(1) + ' ' + (-190 * Math.cos(line19)).toFixed(1), 'class': 'ln g d th'}, svg);
+    T(svg, OX - 190 * Math.sin(line19) * Kx / Ky - 6, OY - 190 * Math.cos(line19) + 4, 'ζ = 0.19', 'tx-s end');
+    var path = '';
+    for(var K = 0; K <= 2.0001; K += 0.05){ var r = roots(charpoly(Amat(K))); r.forEach(function(z){ if(z[1] > 0.3) path += (path ? 'L' : 'M') + (OX + z[0] * Kx).toFixed(1) + ' ' + (OY - z[1] * Ky).toFixed(1); }); }
+    E('path', {d: path, 'class': 'pl g'}, svg);
+    var marks = [0, 1, 2, 3].map(function(){ return E('path', {'class': 'ln t w'}, svg); });
+    var iA = T(svg, 40, 60, '', 'tx-b'), iB = T(svg, 40, 84, '', 'tx-s'), iC = T(svg, 40, 374, '', 'tx-b tx-o');
+    /* 응답 */
+    var GX = 520, GW = 450, GY = 210, GH = 150, TM = 20;
+    E('path', {d: 'M' + GX + ' ' + GY + ' H' + (GX + GW) + ' M' + GX + ' ' + (GY - GH) + ' V' + (GY + GH), 'class': 'axis'}, svg);
+    for(var k = 5; k <= 20; k += 5){ E('path', {d: 'M' + (GX + k / TM * GW) + ' ' + GY + ' v6', 'class': 'axis'}, svg); T(svg, GX + k / TM * GW, GY + 24, k + ' s', 'tx-s mid'); }
+    T(svg, GX + 8, GY - GH + 4, 'β [°] (주황) · φ [°] (청록)', 'tx-s');
+    [-2, 2].forEach(function(v){ T(svg, GX - 6, GY - v / 2.5 * GH + 5, String(v), 'tx-s end'); E('path', {d: 'M' + GX + ' ' + (GY - v / 2.5 * GH) + ' H' + (GX + GW), 'class': 'grid'}, svg); });
+    var pb = E('path', {'class': 'pl o'}, svg), pp = E('path', {'class': 'pl t'}, svg);
+    var sim = [];
+    function simulate(K){
+      var A = Amat(K), x = [2 * D2R, 0, 0, 0], out = [], h = 0.02;
+      function f(s){ return A.map(function(row){ return row[0] * s[0] + row[1] * s[1] + row[2] * s[2] + row[3] * s[3]; }); }
+      function add(a, b, c){ return a.map(function(v, i){ return v + b[i] * c; }); }
+      for(var i = 0; i <= TM / h; i++){
+        out.push([i * h, x[0] / D2R, x[3] / D2R]);
+        var k1 = f(x), k2 = f(add(x, k1, h / 2)), k3 = f(add(x, k2, h / 2)), k4 = f(add(x, k3, h));
+        x = x.map(function(v, j){ return v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]); });
+      }
+      return out;
+    }
+    function setup(){
+      var K = +kI.value, r = roots(charpoly(Amat(K)));
+      r.forEach(function(z, i){ var x = OX + Math.max(-2.6, z[0]) * Kx, y = OY - z[1] * Ky; marks[i].setAttribute('d', 'M' + (x - 8) + ' ' + (y - 8) + ' l16 16 M' + (x + 8) + ' ' + (y - 8) + ' l-16 16'); });
+      var dr = r.filter(function(z){ return z[1] > 0.3; })[0];
+      if(dr){
+        var wn = Math.hypot(dr[0], dr[1]), z = -dr[0] / wn;
+        iA.textContent = '더치롤 ζ = ' + z.toFixed(2) + ', ω_n = ' + wn.toFixed(2) + ' rad/s';
+        iB.textContent = 'ζω_n = ' + (z * wn).toFixed(2) + ' /s';
+        iC.textContent = (z >= 0.19 && z * wn >= 0.35 && wn >= 1.0) ? '예시 기준 Level 1 충족' : '예시 기준 Level 2 (요댐퍼 필요)';
+      }
+      sim = simulate(K);
+    }
+    var h = DP.anim(svg, function(t){
+      var tl = Math.min(t % (TM / 2 + 1.5) * 2, TM), d1 = '', d2 = '';
+      sim.forEach(function(s, i){ if(s[0] > tl) return; var X = (GX + s[0] / TM * GW).toFixed(1); d1 += (i ? 'L' : 'M') + X + ' ' + (GY - s[1] / 2.5 * GH).toFixed(1); d2 += (i ? 'L' : 'M') + X + ' ' + (GY - s[2] / 2.5 * GH).toFixed(1); });
+      pb.setAttribute('d', d1); pp.setAttribute('d', d2);
+    });
+    kI.addEventListener('input', function(){ setup(); h.reset(); });
+    setup();
+  })();
+})();
+</script>
+</body>
+</html>

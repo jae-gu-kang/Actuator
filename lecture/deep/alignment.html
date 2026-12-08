@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>초기정렬 — 비행제어 개론 심화</title>
+<meta name="description" content="수평정렬 · 자이로컴퍼싱 · 정밀정렬 · 전이정렬, 정렬 정확도의 한계">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="alignment" data-rel="imu,imu-errors,kalman,ins-gnss">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>초기정렬</h1>
+  <p class="lead">관성항법은 적분입니다. 적분은 <b>출발값</b>이 있어야 시작할 수 있고, 출발값이 틀리면 끝까지 틀립니다. 위치는 입력하거나 GNSS 로 받으면 되지만, <b>기체가 어느 쪽으로 얼마나 기울어 있고 어디를 향하는지</b>는 INS 가 스스로 알아내야 합니다. 정지한 INS 가 중력과 지구 자전만으로 자기 자세를 찾아내는 과정이 초기정렬입니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 필요한가">왜 필요한가 — 적분의 초기값</h2>
+  <p>INS 는 자이로 각속도를 적분해 자세를, 그 자세로 비력을 항법좌표계로 돌린 뒤 적분해 속도 · 위치를 구합니다(→ <a href="ins-mech.html">관성항법 계산</a>). 적분을 시작하려면 세 가지 초기값이 필요합니다.</p>
+  <div class="grid3">
+    <div class="card"><span class="no">위치</span><h4>위도 · 경도 · 고도</h4><p>조종사 입력, 주기장 좌표, GNSS 로 받습니다. 정렬 계산에도 위도가 필요합니다.</p></div>
+    <div class="card"><span class="no">속도</span><h4>지상 정지 = 0</h4><p>지상에서는 0 으로 둡니다. 움직이는 함정 · 비행 중에는 외부 기준이 필요합니다.</p></div>
+    <div class="card hl"><span class="no">자세</span><h4>롤 · 피치 · 방위</h4><p>외부에서 받기 어렵습니다. <b>INS 가 스스로 찾아야</b> 하는 값 — 이것이 정렬의 핵심입니다.</p></div>
+  </div>
+  <p>자세 초기값이 왜 그렇게 중요할까요? 기울기가 <span class="m">δ</span> 만큼 틀리면, 중력 <span class="m">g</span> 가 수평 가속도로 <span class="m">g·δ</span> 만큼 새어 들어갑니다. 1 mrad(0.057°)만 틀려도 0.0098 m/s² — 1 mg 가속도계 바이어스와 같은 크기의 오차가 처음부터 들어간 채로 출발하는 셈입니다. 방위가 틀리면 북쪽으로 간 거리를 북동쪽으로 간 것처럼 계산해 위치 오차가 거리에 비례해 커집니다.</p>
+  <figure class="fig" data-stepper id="fig-steps">
+    <svg viewBox="0 0 1000 420" role="img" aria-label="초기정렬의 단계: 수평정렬, 자이로컴퍼싱, 정밀정렬">
+      <!-- 패널 1 -->
+      <g data-s="1">
+        <rect class="bx" x="20" y="30" width="300" height="270" rx="4"/>
+        <text class="tx-b" x="40" y="62">① 수평정렬</text>
+        <ellipse class="bx soft" cx="170" cy="225" rx="120" ry="26"/>
+        <g transform="rotate(-8 170 180)"><rect class="bx t" x="125" y="160" width="90" height="44" rx="3"/><text class="tx-s mid" x="170" y="188">IMU</text></g>
+        <path class="ln o ar w" d="M170 160 V88"/>
+        <text class="tx-s tx-o" x="182" y="100">비력 f (위로 1 g)</text>
+        <text class="tx-s" x="40" y="280">가속도계 → 롤 φ · 피치 θ</text>
+      </g>
+      <!-- 패널 2 -->
+      <g data-s="2">
+        <rect class="bx" x="350" y="30" width="300" height="270" rx="4"/>
+        <text class="tx-b" x="370" y="62">② 자이로컴퍼싱</text>
+        <circle class="ln" cx="500" cy="170" r="80"/>
+        <text class="tx-b mid" x="500" y="80">N</text>
+        <path class="ln o ar w" d="M500 170 V100"/>
+        <text class="tx-s tx-o" x="512" y="120">Ω cos L</text>
+        <path class="ln ar w" d="M500 170 L556 118"/>
+        <text class="tx-s" x="560" y="140">기수</text>
+        <path class="ln g" d="M500 140 A30 30 0 0 1 522 150"/>
+        <text class="tx-m" x="510" y="135" style="font-size:16px">ψ</text>
+        <text class="tx-s" x="370" y="280">자이로(지구 자전) → 방위 ψ</text>
+      </g>
+      <!-- 패널 3 -->
+      <g data-s="3">
+        <rect class="bx" x="680" y="30" width="300" height="270" rx="4"/>
+        <text class="tx-b" x="700" y="62">③ 정밀정렬</text>
+        <rect class="bx" x="705" y="90" width="250" height="44" rx="3"/><text class="tx-s mid" x="830" y="117">측정: 속도 = 0 (정지해 있다)</text>
+        <path class="ln ar" d="M830 134 V158"/>
+        <rect class="bx o" x="740" y="160" width="180" height="44" rx="3"/><text class="tx-b mid" x="830" y="188">칼만필터</text>
+        <path class="ln ar" d="M830 204 V228"/>
+        <text class="tx-s mid" x="830" y="248">자세 오차 · 센서 바이어스 추정</text>
+        <text class="tx-s" x="700" y="280">오차를 줄이며 수렴</text>
+      </g>
+      <!-- 시간 막대 -->
+      <text class="tx-s" x="20" y="340">시간 (교육용 대표)</text>
+      <rect class="bx soft" x="20" y="352" width="960" height="26"/>
+      <rect class="bx fo" x="20" y="352" width="90" height="26" data-s-only="1"/>
+      <rect class="bx fo" x="110" y="352" width="250" height="26" data-s-only="2"/>
+      <rect class="bx fo" x="360" y="352" width="560" height="26" data-s-only="3"/>
+      <rect class="bx ft" x="920" y="352" width="60" height="26" data-s-only="4"/>
+      <text class="tx-s" x="20" y="404">0</text><text class="tx-s mid" x="110" y="404">~30 s</text><text class="tx-s mid" x="360" y="404">~1 – 2 분</text><text class="tx-s end" x="920" y="404">수 분 – 10 분</text>
+      <text class="tx-b tx-t end" x="980" y="340" data-s-only="4">항법 모드 — 이동 가능</text>
+    </svg>
+    <ol class="st-src">
+      <li data-label="수평정렬">정지해 있으면 가속도계는 <b>위쪽 1 g</b>만 잽니다. 이 1 g 가 세 축에 어떻게 나뉘어 들어왔는지로 롤과 피치를 계산합니다. 수 초 – 수십 초면 됩니다.</li>
+      <li data-label="자이로컴퍼싱">수평을 알면 자이로가 잰 <b>지구 자전</b>의 수평 성분이 어느 쪽을 향하는지로 진북을 찾습니다. 신호가 아주 작아 오래 평균해야 합니다.</li>
+      <li data-label="정밀정렬">"정지해 있으므로 속도는 0 이어야 한다"를 측정으로 삼아 칼만필터가 자세 오차와 일부 센서 바이어스를 추정하며 줄여 갑니다. 방위가 가장 늦게 수렴합니다.</li>
+      <li data-label="항법 모드">정렬이 끝나면 INS 가 항법 모드로 넘어가고, 그때부터 기체가 움직여도 됩니다. 정렬 중에 기체를 크게 움직이면 정렬을 다시 해야 합니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 지상 정렬의 단계. 조략 정렬(coarse: ① + ②)로 대략의 자세를 구하고, 정밀 정렬(fine: ③)로 다듬습니다. 시간은 항법급 INS 의 교육용 대표값입니다.</figcaption>
+  </figure>
+</section>
+
+<section id="level">
+  <h2 data-short="수평정렬">수평정렬 — 가속도계로 롤 · 피치 찾기</h2>
+  <p>기체가 정지해 있으면 실제 가속도가 0 이므로, 가속도계 출력(비력)은 정확히 <b>중력의 반대 방향, 크기 1 g</b> 입니다(→ <a href="imu.html">가속도계가 재는 비력</a>). 이 벡터를 기체축으로 나눠 보면 기울기가 드러납니다.</p>
+  <p>좌표 규약을 먼저 정합니다. 항법좌표계는 <b>NED</b>(북 · 동 · 아래), 기체축은 <b>x 앞 · y 오른쪽 날개 · z 아래</b>, 자세는 요 → 피치 → 롤(3-2-1) 순서의 오일러각입니다(→ <a href="frames.html">좌표변환</a>). NED 에서 정지 시 비력은 (0, 0, −g) — z 가 아래이므로 위쪽을 향하는 비력은 음수입니다. 이것을 기체축으로 옮기면</p>
+  <div class="eq c"><span class="row"><i>f<sub>x</sub></i> = <i>g</i> sin θ, &nbsp;&nbsp; <i>f<sub>y</sub></i> = −<i>g</i> sin φ cos θ, &nbsp;&nbsp; <i>f<sub>z</sub></i> = −<i>g</i> cos φ cos θ</span></div>
+  <p>거꾸로 풀면 롤과 피치가 나옵니다. 방위 ψ 는 식에 들어 있지 않습니다 — 중력은 수직 방향이라 <b>기체가 제자리에서 돌아도 바뀌지 않기</b> 때문입니다.</p>
+  <div class="eq c"><span class="row">φ = atan2(−<i>f<sub>y</sub></i>, −<i>f<sub>z</sub></i>)</span><span class="row">θ = atan2( <i>f<sub>x</sub></i>, √(<i>f<sub>y</sub></i><sup>2</sup> + <i>f<sub>z</sub></i><sup>2</sup>) )</span></div>
+  <p><b>숫자 예시</b>: 가속도계가 f = (0.855, 0.511, −9.756) m/s² 를 읽었다면, φ = atan2(−0.511, 9.756) = <b>−3.0°</b>(왼쪽 날개 아래), θ = atan2(0.855, 9.769) = <b>+5.0°</b>(기수 위) 입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="lv-svg" role="img" aria-label="수평정렬: 기울어진 기체에서 비력이 기체축으로 나뉘는 모습"></svg>
+    <div class="ctl">
+      <label>피치 θ <input type="range" id="lv-th" min="-20" max="20" step="1" value="5" data-out="#lv-tho" data-unit="°"><output id="lv-tho"></output></label>
+      <label>롤 φ <input type="range" id="lv-ph" min="-30" max="30" step="1" value="-3" data-out="#lv-pho" data-unit="°"><output id="lv-pho"></output></label>
+      <label>x 가속도계 바이어스 <input type="range" id="lv-b" min="0" max="2000" step="50" value="100" data-out="#lv-bo" data-unit=" µg"><output id="lv-bo"></output></label>
+    </div>
+    <figcaption><b>그림 2.</b> 왼쪽: 옆에서 본 모습(피치), 가운데: 뒤에서 본 모습(롤). 주황 화살표는 가속도계가 재는 비력(위로 1 g), 청록 선분은 기체축 성분. 오른쪽: 세 가속도계 값과 계산한 각도. 바이어스를 넣으면 계산 피치가 b/g 만큼 틀어진다.</figcaption>
+  </figure>
+  <h3>정확도의 한계 — 바이어스와 기울기는 구별이 안 된다</h3>
+  <p>x 가속도계에 바이어스 <span class="m">b</span> 가 있으면 출력은 <span class="m">g sinθ + b</span> 입니다. 정지 상태에서 이것은 피치가 <span class="m">b/g</span> 만큼 더 큰 것과 <b>똑같아 보입니다</b>. 그래서 수평정렬 오차는 가속도계 바이어스로 정해집니다.</p>
+  <div class="eq c">δθ ≈ <span class="fr"><span><i>b</i><sub>a</sub></span><span><i>g</i></span></span><span class="lb">100 µg → 10<sup>−4</sup> rad = 0.0057°</span></div>
+  <div class="key">수평정렬은 가속도계 바이어스를 <em>기울기로 흡수</em>합니다. 그 덕분에 정지해 있는 동안에는 수평 속도 오차가 생기지 않지만, 바이어스 자체는 <em>지상에서는 추정할 수 없습니다</em>. 기체가 방향을 바꾸거나 가속해야 비로소 둘이 갈라집니다.</div>
+</section>
+
+<section id="gyrocompass">
+  <h2 data-short="자이로컴퍼싱">자이로컴퍼싱 — 지구 자전으로 북쪽 찾기</h2>
+  <p>방위는 중력으로는 알 수 없습니다. 그래서 <b>지구 자전</b>을 씁니다. 지구는 하루(항성일 23 시간 56 분)에 한 바퀴, 즉 <b>Ω<sub>e</sub> = 15.04 °/h</b>(7.292 × 10<sup>−5</sup> rad/s)로 돕니다. 지상에 가만히 놓인 자이로도 이 회전을 느낍니다.</p>
+  <p>지구 자전 벡터는 자전축과 나란합니다. 위도 <span class="m">L</span> 인 지점에서 이 벡터를 수평 · 수직으로 나누면, <b>수평 성분은 언제나 정북을 향합니다</b>.</p>
+  <div class="eq c"><span class="row">수평(북쪽) 성분 = Ω<sub><i>e</i></sub> cos <i>L</i>, &nbsp;&nbsp; 수직(위쪽) 성분 = Ω<sub><i>e</i></sub> sin <i>L</i></span><span class="lb">L = 37° → 12.01 °/h, 9.05 °/h</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 500" id="er-svg" role="img" aria-label="지구 자전 벡터를 정렬 지점에서 북쪽과 위쪽 성분으로 나누는 그림"></svg>
+    <div class="ctl">
+      <label>위도 L <input type="range" id="er-lat" min="0" max="85" step="1" value="37" data-out="#er-lato" data-unit="°"><output id="er-lato"></output></label>
+      <label>자이로 바이어스 <select id="er-bias"><option value="0.001">0.001 °/h (전략급)</option><option value="0.01" selected>0.01 °/h (항법급)</option><option value="0.1">0.1 °/h</option><option value="1">1 °/h (전술급)</option><option value="10">10 °/h (MEMS)</option></select></label>
+    </div>
+    <figcaption><b>그림 3.</b> 왼쪽: 자전하는 지구를 자오선 단면으로 본 모습. 정렬 지점(검정 점)에서 지구 자전 Ω(검정)을 북쪽 수평 성분(주황)과 위쪽 성분(청록)으로 나눈다. 오른쪽 위: 두 성분의 크기. 오른쪽 아래: 위도에 따른 방위 정렬 오차 ε/(Ω cos L) — 고위도로 갈수록 급격히 커진다.</figcaption>
+  </figure>
+  <h3>계산</h3>
+  <p>수평정렬로 롤 · 피치를 알았으므로, 자이로가 잰 각속도를 <b>수평면으로 돌려 놓을</b> 수 있습니다(기수 방향 수평축 h<sub>x</sub>, 그 오른쪽 수평축 h<sub>y</sub>). 기수가 정북에서 ψ 만큼 돌아가 있으면, 북쪽 성분 Ω cos L 이 두 수평축에 이렇게 나뉩니다.</p>
+  <div class="eq c"><span class="row">ω<sub>hx</sub> = Ω<sub><i>e</i></sub> cos <i>L</i> cos ψ, &nbsp;&nbsp; ω<sub>hy</sub> = −Ω<sub><i>e</i></sub> cos <i>L</i> sin ψ</span><span class="row">⇒ &nbsp;ψ = atan2(−ω<sub>hy</sub>, ω<sub>hx</sub>)</span></div>
+  <p><b>숫자 예시</b>: 위도 37°, 수평면 자이로 값이 ω<sub>hx</sub> = 6.00 °/h, ω<sub>hy</sub> = −10.40 °/h 이면 ψ = atan2(10.40, 6.00) = <b>60°</b> 입니다. 실제 계산에서는 중력 벡터와 지구 자전 벡터 두 개로 좌표 축 세 개(아래, 북, 동 = 아래 × 북)를 한꺼번에 만드는 방식으로 자세행렬 전체를 바로 구하기도 합니다.</p>
+  <h3>정확도 — 자이로 바이어스가 방위 오차가 된다</h3>
+  <p>신호가 12 °/h 인데 동쪽 축 자이로에 바이어스 ε 이 있으면, 그만큼 북쪽 성분이 옆으로 기운 것처럼 보입니다. 방위 오차는 대략</p>
+  <div class="eq c">δψ ≈ <span class="fr"><span>ε<sub>동</sub></span><span>Ω<sub><i>e</i></sub> cos <i>L</i></span></span><span class="lb">ε: 동쪽 축 자이로 바이어스</span></div>
+  <ul>
+    <li>항법급 0.01 °/h, 위도 37°: 0.01 / 12.01 = 8.3 × 10<sup>−4</sup> rad ≈ <b>0.05°</b></li>
+    <li>같은 센서, 위도 70°: Ω cos L = 5.1 °/h → 약 <b>0.11°</b></li>
+    <li>전술급 1 °/h, 위도 37°: 1 / 12.01 rad ≈ <b>4.8°</b> — 쓸 수는 있지만 거칠다</li>
+    <li>MEMS 10 °/h: 바이어스가 신호와 비슷 → <b>방위를 정할 수 없음</b></li>
+  </ul>
+  <div class="warn"><span class="h">MEMS 는 왜 자이로컴퍼싱이 안 되는가</span><p>전술급 MEMS 의 바이어스(1 – 10 °/h)와 켤 때마다 바뀌는 값은 찾으려는 신호(최대 15 °/h)와 같은 자릿수입니다. 잡음도 커서, 몇 분 평균해도 °/h 이하로 내려가지 않습니다. 그래서 MEMS 자세 장치(AHRS)는 방위를 <b>자기 센서, GNSS, 비행 중 정렬</b>로 얻습니다(아래 <a href="#moving">이동 중 정렬</a>).</p></div>
+</section>
+
+<section id="fine">
+  <h2 data-short="정밀정렬">정밀정렬 — 칼만필터로 오차를 줄여 가기</h2>
+  <p>조략 정렬 값은 잡음과 기체 흔들림 때문에 거칩니다. 정밀정렬은 INS 를 <b>항법 계산을 돌리는 상태</b>로 두고, "기체는 정지해 있으므로 계산된 속도는 0 이어야 한다"를 측정값으로 삼는 칼만필터(→ <a href="kalman.html">칼만필터</a>)를 돌립니다. 이것을 영속도 갱신(ZUPT)이라고도 합니다.</p>
+  <ol>
+    <li><b>기울기 오차</b>가 남아 있으면 중력이 수평으로 새어 계산 속도가 <span class="m">g·δ</span> 의 기울기로 커집니다 → 필터가 금방 알아채고 고칩니다(수십 초).</li>
+    <li><b>방위 오차 δψ</b> 가 남아 있으면, 계산상의 "북쪽"이 실제와 어긋나 지구 자전 수평 성분의 일부(Ω cos L · δψ)가 <b>동쪽 축 기울기를 천천히 바꿉니다</b>. 그 기울기가 다시 속도 오차를 만들고, 필터는 그 느린 신호로 δψ 를 역산합니다 → 신호가 작아 수 분이 걸립니다.</li>
+    <li>필터 상태에 센서 바이어스도 넣지만, 정지 상태에서 <b>구별할 수 없는 쌍</b>은 끝까지 남습니다: 수평 가속도계 바이어스 ↔ 기울기, 동쪽 자이로 바이어스 ↔ 방위.</li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="cv-svg" role="img" aria-label="정렬 오차 수렴 그래프"></svg>
+    <div class="ctl">
+      <label>위도 L <input type="range" id="cv-lat" min="0" max="85" step="1" value="37" data-out="#cv-lato" data-unit="°"><output id="cv-lato"></output></label>
+      <label>가속도계 바이어스 <input type="range" id="cv-ba" min="10" max="1000" step="10" value="100" data-out="#cv-bao" data-unit=" µg"><output id="cv-bao"></output></label>
+      <label>자이로 바이어스 <select id="cv-bg"><option value="0.003">0.003 °/h</option><option value="0.01" selected>0.01 °/h</option><option value="0.1">0.1 °/h</option><option value="1">1 °/h</option></select></label>
+    </div>
+    <figcaption><b>그림 4.</b> 정렬 오차의 수렴(로그 눈금, 교육용 개념 곡선). ① 수평정렬, ② 자이로컴퍼싱, ③ 정밀정렬. 청록: 수평(롤 · 피치) 오차, 주황: 방위 오차(②부터 값이 생김). 점선은 정지 정렬로는 더 줄일 수 없는 바닥 — 수평은 b<sub>a</sub>/g, 방위는 ε/(Ω cos L). 위도를 높이면 방위 바닥이 올라가고 수렴도 느려진다.</figcaption>
+  </figure>
+  <p>정밀 정렬이 끝날 때의 방위 오차를 조금 더 정확히 쓰면 가속도계 항도 들어갑니다: δψ ≈ ε<sub>동</sub>/(Ω cos L) + (b<sub>동</sub>/g)·tan L. 보통 자이로 항이 크지만, 고위도에서는 tan L 때문에 가속도계 항도 커집니다.</p>
+</section>
+
+<section id="limits">
+  <h2 data-short="한계 · 시간 · 흔들림">정렬 정확도 · 시간 · 실제 조건</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>항목</th><th>결정 요인</th><th>대략의 식</th><th>항법급 예</th><th>전술급 MEMS 예</th></tr></thead>
+    <tbody>
+      <tr><th>롤 · 피치</th><td>수평 가속도계 바이어스</td><td class="num">b<sub>a</sub> / g</td><td class="num">50 µg → 0.003°</td><td class="num">1 mg → 0.06°</td></tr>
+      <tr class="hot"><th>방위</th><td>동쪽 자이로 바이어스, 위도</td><td class="num">ε / (Ω cos L)</td><td class="num">0.01 °/h, 37° → 0.05°</td><td class="num">불가 (외부 보조)</td></tr>
+      <tr><th>방위(잡음 한계)</th><td>자이로 ARW, 정렬 시간 T</td><td class="num">N / (Ω cos L · √T)</td><td class="num">0.002 °/√h, 5 분 → 0.03°</td><td class="num">—</td></tr>
+    </tbody>
+  </table></div>
+  <h3>정렬 시간</h3>
+  <p>마지막 줄이 정렬 시간을 정합니다. 방위 오차의 잡음 몫은 √T 로만 줄어들므로, 정확도를 2 배 올리려면 시간이 4 배 필요합니다. 그래서 항법급 INS 의 지상 정렬은 보통 <b>수 분 – 10 분</b> 정도이고, 고위도에서는 더 깁니다. 빨리 출격해야 하는 경우를 위해 지난번 종료 때 저장한 방위를 그대로 쓰는 <b>저장 방위 정렬</b>(기체가 그동안 움직이지 않았다는 전제), 정확도를 낮춘 <b>빠른 정렬</b> 같은 모드를 둡니다.</p>
+  <h3>고위도에서 어려운 이유</h3>
+  <ul>
+    <li>신호가 cos L 로 작아집니다. 위도 60° 에서 반, 80° 에서 1/6, 극에서는 0 — <b>극에서는 자이로컴퍼싱이 원리적으로 불가능</b>합니다.</li>
+    <li>tan L 이 커져 가속도계 바이어스의 영향도 커집니다.</li>
+    <li>극 근처에서는 "북쪽" 자체가 급하게 변해서, 항법도 진북 대신 격자 방위(grid heading)를 쓰는 방식으로 바꿉니다.</li>
+  </ul>
+  <h3>지상의 흔들림 — 바람, 탑승, 급유</h3>
+  <p>정렬 중 기체는 생각보다 많이 흔들립니다. 바람에 날개가 출렁이고, 승무원이 타고, 연료가 들어가며 타이어와 착륙장치 완충기가 눌립니다. 0.1° 진폭의 1 Hz 흔들림만 해도 각속도는 약 0.6 °/s = <b>2000 °/h</b> 로, 찾으려는 지구 자전(12 °/h)의 수백 배입니다.</p>
+  <p>다행히 이런 흔들림은 <b>평균이 0 인 왕복 운동</b>이고, INS 는 정렬 중에도 자이로를 적분해 자세 변화를 따라가므로 대부분 걸러 낼 수 있습니다. 칼만필터는 흔들림을 측정 잡음(정지 가정이 조금 틀리는 것)으로 보고 측정 신뢰도를 낮춰 반영합니다. 다만 견인처럼 <b>한쪽으로 움직이는</b> 운동은 정지 가정 자체를 깨므로, INS 는 정렬을 중단하거나 다시 시작하라고 표시합니다.</p>
+</section>
+
+<section id="moving">
+  <h2 data-short="이동 중 정렬">이동 중 정렬 — 전이정렬 · GNSS · 자기 방위</h2>
+  <p>정지할 수 없는 경우가 있습니다. 흔들리는 <b>항공모함 갑판</b> 위의 함재기, 날아가는 항공기 날개에 달린 <b>무장의 INS</b>, 비행 중 재시동한 INS 가 그렇습니다. 이때는 지구 자전보다 훨씬 큰 운동이 있으므로 자이로컴퍼싱을 쓸 수 없고, <b>이미 정렬된 다른 기준</b>과 비교합니다.</p>
+  <h3>전이정렬 (transfer alignment)</h3>
+  <p>정확한 <b>모기(master) INS</b> 의 항법해를 받아, 정렬할 <b>자기(slave) INS</b> 의 계산값과 비교해 칼만필터로 자세 오차를 추정합니다. 함재기는 함정의 INS 가, 무장은 탑재 항공기의 INS 가 모기 역할을 합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" data-smil id="ta-svg" role="img" aria-label="전이정렬: 항공기 INS 에서 무장 INS 로 항법 정보가 흐르는 그림">
+      <!-- 날개와 동체 -->
+      <path class="bx" d="M60 150 H420 L940 210 V232 L420 200 H60 Z" style="fill:rgba(17,17,17,.05)"/>
+      <text class="tx-s" x="80" y="138">동체</text>
+      <text class="tx-s" x="760" y="186">날개 (휨 · 진동)</text>
+      <rect class="bx t" x="120" y="160" width="150" height="34" rx="3"/><text class="tx-b mid" x="195" y="183">모기 INS</text>
+      <!-- 파일런과 무장 -->
+      <path class="ln w" d="M700 222 V262"/>
+      <path class="bx" d="M560 262 H840 L870 280 L840 298 H560 L540 290 V270 Z"/>
+      <rect class="bx o" x="610" y="266" width="120" height="28" rx="3"/><text class="tx-b mid" x="670" y="286">무장 INS</text>
+      <text class="tx-s" x="560" y="322">무장 (자기 INS)</text>
+      <!-- 데이터 경로 -->
+      <path id="ta-p1" class="ln g d" d="M270 177 C 380 177 420 90 560 90 H640"/>
+      <rect class="bx" x="640" y="66" width="200" height="48" rx="3"/><text class="tx-b mid" x="740" y="88">칼만필터</text><text class="tx-s mid" x="740" y="106">속도 차 · 자세 차</text>
+      <path id="ta-p2" class="ln g d" d="M740 114 V140 H670 V266"/>
+      <text class="tx-s" x="300" y="80">기준 속도 · 자세 (데이터버스)</text>
+      <text class="tx-s" x="756" y="150">자세 오차 · 바이어스 보정</text>
+      <circle r="7" class="dot t"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#ta-p1"/></animateMotion></circle>
+      <circle r="7" class="dot t"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite"><mpath href="#ta-p1"/></animateMotion></circle>
+      <circle r="7" class="dot"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#ta-p2"/></animateMotion></circle>
+      <!-- 지렛대 팔 -->
+      <path class="ln ar" d="M195 194 L660 300" style="opacity:.35"/>
+      <text class="tx-s" x="300" y="262">지렛대 팔 r (위치 차이)</text>
+      <!-- 기동 -->
+      <path class="ln o ar" d="M920 300 A 60 60 0 0 1 920 380"/>
+      <path class="ln o ar" d="M890 380 A 60 60 0 0 1 890 300"/>
+      <text class="tx-s tx-o end" x="870" y="372">윙 록 · S 선회</text>
+    </svg>
+    <figcaption><b>그림 5.</b> 전이정렬. 모기 INS 의 속도 · 자세(청록 점)를 데이터버스로 받아, 무장 INS 계산값과의 차이로 칼만필터가 무장 INS 의 자세 오차를 추정해 보정한다(주황 점). 두 INS 위치가 다르므로 회전할 때 생기는 속도 차(ω × r)와 날개 휨을 보정해야 한다.</figcaption>
+  </figure>
+  <div class="grid2">
+    <div class="card"><span class="no">속도 정합</span><h4>velocity matching</h4><p>두 INS 의 속도를 비교합니다. 자세가 틀리면 가속할 때 속도 차가 벌어지므로, 그 차로 자세 오차를 역산합니다. 날개 휨에 덜 민감하지만 <b>기동이 있어야</b> 방위가 드러납니다.</p></div>
+    <div class="card"><span class="no">자세 정합</span><h4>attitude matching</h4><p>두 INS 의 자세를 직접 비교합니다. 빠르지만, 날개가 휘고 진동하면 그 각도가 그대로 오차가 됩니다. 실제로는 두 방법을 섞고, 휨을 필터 상태로 넣기도 합니다.</p></div>
+  </div>
+  <p>속도 정합으로 방위를 빨리 드러내기 위해 탑재기가 날개를 좌우로 흔드는 <b>윙 록</b>(wing rock)이나 S 자 선회를 하기도 합니다. 일정한 속도로 똑바로 날면 방위 오차가 속도 차를 만들지 않아 추정이 되지 않습니다.</p>
+  <h3>GNSS 를 이용한 비행 중 정렬</h3>
+  <p>GNSS 속도 · 위치를 기준으로 쓰면 비행 중에도 정렬할 수 있습니다(→ <a href="ins-gnss.html">통합항법</a>). 원리는 속도 정합과 같습니다. 방위가 δψ 틀리면 수평 가속도 <span class="m">a</span> 가 옆으로 δψ 만큼 돌아간 것처럼 계산되어 속도 오차가 <span class="m">a·δψ</span> 의 기울기로 쌓이므로, <b>선회 · 가감속</b>이 있을 때 방위가 빨리 수렴합니다.</p>
+  <h3>방위를 직접 주는 보조 센서</h3>
+  <div class="grid2">
+    <div class="card t"><span class="no">GNSS 헤딩</span><h4>안테나 두 개의 반송파 위상</h4><p>1 – 2 m 떨어진 두 안테나의 반송파 위상 차로 기선 방향을 잽니다. 정지해 있어도 방위가 나오고, 기선이 길수록 정확합니다(대략 0.1 – 0.2° 수준). 위성 신호가 막히거나 재밍되면 쓸 수 없습니다.</p></div>
+    <div class="card"><span class="no">자기 방위</span><h4>지자기 센서 · 플럭스 밸브</h4><p>지구 자기장의 수평 성분으로 자북을 찾습니다. 진북과의 차이(자기 편차)를 지도 값으로 보정하고, 기체 자체의 자기장(자차)을 보상해야 합니다. 정확도는 대략 1 – 2° 수준이고, 고위도 · 철 구조물 근처에서 나빠집니다.</p></div>
+  </div>
+  <div class="key">정지 정렬은 <em>중력과 지구 자전</em>이라는 공짜 기준을 쓰고, 이동 중 정렬은 <em>다른 항법해</em>(모기 INS, GNSS)를 기준으로 씁니다. 어느 쪽이든 방위는 신호가 약해서 가장 오래 걸리고, <em>기동</em>이 있어야 잘 드러납니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>정렬 중에 사람이 타거나 바람이 불면 정렬이 틀어지나요?</summary><div><p>대부분 괜찮습니다. 흔들림은 평균이 0 인 왕복 운동이고, INS 는 정렬 중에도 자이로를 적분해 자세 변화를 따라가므로 칼만필터가 잡음처럼 걸러 냅니다. 다만 흔들림이 크면 수렴이 늦어지고, 견인처럼 한쪽으로 이동하면 "정지" 가정이 깨져 정렬을 다시 해야 합니다. 그래서 정렬 중에는 기체 이동을 금지하고, INS 는 과도한 운동을 감지하면 경고를 냅니다.</p></div></details>
+  <details><summary>GNSS 가 있으면 정렬 없이 바로 쓸 수 있지 않나요?</summary><div><p>GNSS 수신기 하나는 위치와 속도만 주고 <b>자세는 주지 않습니다</b>. 롤 · 피치는 가속도계로 금방 구하지만, 방위는 따로 얻어야 합니다. GNSS 만으로 방위를 얻으려면 안테나 두 개를 쓰는 GNSS 헤딩이 필요하거나, 비행하면서 가감속 · 선회로 방위를 드러내는 비행 중 정렬을 해야 합니다. 정렬이 끝나기 전에는 방위 오차가 커서 항법 · 비행제어에 그대로 쓰기 어렵습니다.</p></div></details>
+  <details><summary>극지방에서는 어떻게 정렬하나요?</summary><div><p>지구 자전 수평 성분이 0 에 가까워 자이로컴퍼싱 정확도가 크게 떨어집니다. 정렬 시간을 늘리고, 그래도 부족하면 저장 방위, 외부 기준(측량된 기준선, GNSS 헤딩), 비행 중 정렬로 보완합니다. 항법은 진북이 아니라 격자 방위로 전환해 극 근처에서 방위가 급변하는 문제를 피합니다.</p></div></details>
+  <details><summary>가속도계 바이어스는 정렬로 추정되지 않나요?</summary><div><p>정지 상태에서는 수평 가속도계 바이어스와 기울기가 똑같은 출력을 만들어 <b>구별할 수 없습니다</b>. 정렬은 바이어스를 기울기로 흡수한 채로 끝납니다. 수직 가속도계 바이어스는 중력 크기와 비교해 일부 드러납니다. 수평 바이어스는 이륙 후 선회 등으로 기체 방향이 바뀌면 GNSS 통합 필터에서 추정됩니다.</p></div></details>
+  <details><summary>저장 방위 정렬은 왜 빠르고, 언제 쓰면 안 되나요?</summary><div><p>지난번 INS 를 끌 때의 방위를 저장해 두었다가 그대로 초기값으로 쓰므로, 가장 오래 걸리는 방위 탐색 단계를 건너뜁니다. 수평정렬과 짧은 정밀정렬만 하면 됩니다. 하지만 꺼 둔 사이 기체가 견인되었거나 정비로 INS 를 떼었다 달았다면 저장값이 틀리므로 쓰면 안 됩니다. 그래서 조건을 확인하는 절차를 둡니다.</p></div></details>
+  <details><summary>방위 오차 0.05° 는 항법에 얼마나 영향을 주나요?</summary><div><p>방위가 δψ 틀리면 이동 거리 D 에 대해 옆으로 대략 D·δψ 만큼 위치 오차가 생깁니다. 0.05° = 8.7 × 10<sup>−4</sup> rad 이므로 100 km 를 가면 약 87 m 입니다. 순수 관성항법에서는 다른 오차(자이로 바이어스에 의한 누적)와 합쳐지고, GNSS 통합 중에는 필터가 계속 추정해 줄여 갑니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D2R = Math.PI / 180, OM = 15.041;
+
+  /* 단계 그림 첫 장면 */
+  (function(){ var f = document.getElementById('fig-steps'); f._setStep(1); })();
+
+  /* ---- 그림 2 : 수평정렬 ---- */
+  (function(){
+    var svg = document.getElementById('lv-svg'), sT = document.getElementById('lv-th'), sP = document.getElementById('lv-ph'), sB = document.getElementById('lv-b');
+    var G = 9.80665;
+    /* 옆 모습 */
+    var C1 = [180, 230], C2 = [470, 230];
+    T(svg, 180, 34, '옆에서 본 모습 (피치)', 'tx-b mid');
+    T(svg, 470, 34, '뒤에서 본 모습 (롤)', 'tx-b mid');
+    E('path', {d: 'M40 350 H320', 'class': 'ln g'}, svg); E('path', {d: 'M340 350 H600', 'class': 'ln g'}, svg);
+    var side = E('g', {}, svg), back = E('g', {}, svg);
+    /* 옆: 동체 + 꼬리, 기체축 x(앞) z(아래) */
+    E('path', {d: 'M-110 0 C-80 -16 60 -16 110 0 C60 14 -80 14 -110 0 Z', 'class': 'bx'}, side);
+    E('path', {d: 'M-90 -6 L-110 -48 L-80 -48 L-60 -8', 'class': 'bx'}, side);
+    E('path', {d: 'M0 0 H150', 'class': 'ln t ar'}, side); T(side, 156, 6, 'x', 'tx-m tx-t');
+    E('path', {d: 'M0 0 V95', 'class': 'ln t ar'}, side); T(side, 8, 106, 'z', 'tx-m tx-t');
+    /* 뒤: 날개 + 동체 원 + 꼬리, y(오른쪽) z(아래) */
+    E('path', {d: 'M-120 0 H120', 'class': 'ln w'}, back);
+    E('circle', {cx: 0, cy: 0, r: 18, 'class': 'bx'}, back);
+    E('path', {d: 'M0 -18 V-56', 'class': 'ln w'}, back);
+    E('path', {d: 'M0 0 H140', 'class': 'ln t ar'}, back); T(back, 140, -10, 'y', 'tx-m tx-t');
+    E('path', {d: 'M0 0 V95', 'class': 'ln t ar'}, back); T(back, 8, 106, 'z', 'tx-m tx-t');
+    /* 비력 화살표 (화면 위쪽, 고정) */
+    var f1 = E('path', {'class': 'ln o ar w', d: 'M' + C1[0] + ' ' + C1[1] + ' V' + (C1[1] - 120)}, svg);
+    var f2 = E('path', {'class': 'ln o ar w', d: 'M' + C2[0] + ' ' + C2[1] + ' V' + (C2[1] - 120)}, svg);
+    T(svg, C1[0] + 10, C1[1] - 126, 'f (1 g)', 'tx-s tx-o');
+    T(svg, C2[0] + 10, C2[1] - 126, 'f (1 g)', 'tx-s tx-o');
+    var pr1 = E('path', {'class': 'ln g d'}, svg), pr2 = E('path', {'class': 'ln g d'}, svg);
+    var cx1 = E('path', {'class': 'ln t w'}, svg), cy2 = E('path', {'class': 'ln t w'}, svg);
+    /* 오른쪽 표 */
+    var RX = 650;
+    E('rect', {x: RX, y: 50, width: 330, height: 300, 'class': 'bx'}, svg);
+    T(svg, RX + 20, 84, '가속도계 출력 [m/s²]', 'tx-s');
+    var tfx = T(svg, RX + 20, 116, '', 'tx-b'), tfy = T(svg, RX + 20, 144, '', 'tx-b'), tfz = T(svg, RX + 20, 172, '', 'tx-b');
+    T(svg, RX + 20, 214, '계산 결과', 'tx-s');
+    var tph = T(svg, RX + 20, 246, '', 'tx-b tx-t'), tth = T(svg, RX + 20, 274, '', 'tx-b tx-t');
+    var ter = T(svg, RX + 20, 316, '', 'tx-b tx-o');
+    function up(){
+      var th = +sT.value * D2R, ph = +sP.value * D2R, b = +sB.value * 1e-6 * G;
+      side.setAttribute('transform', 'translate(' + C1[0] + ' ' + C1[1] + ') rotate(' + (-th / D2R) + ')');
+      back.setAttribute('transform', 'translate(' + C2[0] + ' ' + C2[1] + ') rotate(' + (ph / D2R) + ')');
+      /* 화면에서 비력(위쪽 길이 120)의 x 축 성분: 옆 그림 */
+      var L = 120, ux = [Math.cos(th), -Math.sin(th)], k1 = L * Math.sin(th);
+      var px = [C1[0] + ux[0] * k1, C1[1] + ux[1] * k1];
+      pr1.setAttribute('d', 'M' + C1[0] + ' ' + (C1[1] - L) + ' L' + px[0] + ' ' + px[1]);
+      cx1.setAttribute('d', 'M' + C1[0] + ' ' + C1[1] + ' L' + px[0] + ' ' + px[1]);
+      var uy = [Math.cos(ph), Math.sin(ph)], k2 = -L * Math.sin(ph);
+      var py = [C2[0] + uy[0] * k2, C2[1] + uy[1] * k2];
+      pr2.setAttribute('d', 'M' + C2[0] + ' ' + (C2[1] - L) + ' L' + py[0] + ' ' + py[1]);
+      cy2.setAttribute('d', 'M' + C2[0] + ' ' + C2[1] + ' L' + py[0] + ' ' + py[1]);
+      var fx = G * Math.sin(th) + b, fy = -G * Math.sin(ph) * Math.cos(th), fz = -G * Math.cos(ph) * Math.cos(th);
+      tfx.textContent = 'f_x = ' + fx.toFixed(3) + (b ? '  (바이어스 포함)' : '');
+      tfy.textContent = 'f_y = ' + fy.toFixed(3);
+      tfz.textContent = 'f_z = ' + fz.toFixed(3);
+      var phc = Math.atan2(-fy, -fz) / D2R, thc = Math.atan2(fx, Math.sqrt(fy * fy + fz * fz)) / D2R;
+      tph.textContent = 'φ = atan2(−f_y, −f_z) = ' + phc.toFixed(3) + '°';
+      tth.textContent = 'θ = ' + thc.toFixed(3) + '°';
+      ter.textContent = '피치 오차 ' + (thc - th / D2R).toFixed(4) + '° ≈ b/g';
+    }
+    [sT, sP, sB].forEach(function(s){ s.addEventListener('input', up); }); up();
+  })();
+
+  /* ---- 그림 3 : 지구 자전 벡터 ---- */
+  (function(){
+    var svg = document.getElementById('er-svg'), sL = document.getElementById('er-lat'), sE = document.getElementById('er-bias');
+    var cx = 230, cy = 290, R = 160;
+    E('path', {d: 'M' + cx + ' ' + (cy - R - 50) + ' V' + (cy + R + 30), 'class': 'ln g d'}, svg);
+    T(svg, cx - 12, cy - R - 36, '자전축', 'tx-s end');
+    E('path', {d: 'M' + (cx - 40) + ' ' + (cy + R + 14) + ' A 40 10 0 0 0 ' + (cx + 40) + ' ' + (cy + R + 14), 'class': 'ln ar'}, svg);
+    var mer = E('g', {}, svg);
+    E('circle', {cx: cx, cy: cy, r: R, 'class': 'ln w'}, svg);
+    [-60, -30, 0, 30, 60].forEach(function(la){ var y = cy - R * Math.sin(la * D2R), hw = R * Math.cos(la * D2R); E('path', {d: 'M' + (cx - hw) + ' ' + y + ' H' + (cx + hw), 'class': 'ln s'}, svg); });
+    T(svg, cx - R - 8, cy + 5, '적도', 'tx-s end');
+    var rad = E('path', {'class': 'ln g d'}, svg), eqr = E('path', {d: 'M' + cx + ' ' + cy + ' H' + (cx + R), 'class': 'ln g d'}, svg);
+    var arc = E('path', {'class': 'ln g'}, svg), arcT = T(svg, 0, 0, 'L', 'tx-m');
+    var site = E('circle', {r: 7, 'class': 'dot k'}, svg);
+    var vO = E('path', {'class': 'ln ar w'}, svg), vN = E('path', {'class': 'ln o ar w'}, svg), vU = E('path', {'class': 'ln t ar w'}, svg);
+    var gN = E('path', {'class': 'ln s'}, svg), gU = E('path', {'class': 'ln s'}, svg);
+    var tO = T(svg, 0, 0, 'Ω', 'tx-m'), tN = T(svg, 0, 0, 'Ω cos L', 'tx-s tx-o end'), tU = T(svg, 0, 0, 'Ω sin L', 'tx-s tx-t');
+    /* 오른쪽: 막대 */
+    var BX = 560, BW = 380;
+    T(svg, BX, 40, '정렬 지점에서 자이로가 느끼는 지구 자전', 'tx-b');
+    var bN = E('rect', {x: BX, y: 62, height: 24, 'class': 'bx fo'}, svg), bU = E('rect', {x: BX, y: 112, height: 24, 'class': 'bx ft'}, svg);
+    var lN = T(svg, BX, 104, '', 'tx-s tx-o'), lU = T(svg, BX, 154, '', 'tx-s tx-t');
+    E('path', {d: 'M' + (BX + BW) + ' 56 V142', 'class': 'ln g d'}, svg); T(svg, BX + BW, 172, '15.04 °/h', 'tx-s end');
+    /* 오른쪽 아래: 위도별 방위 오차 */
+    var PX0 = 600, PX1 = 960, PY0 = 220, PY1 = 440;
+    function PX(l){ return PX0 + l / 85 * (PX1 - PX0); }
+    function PY(v){ var lv = Math.log10(Math.max(1e-3, Math.min(100, v))); return PY1 - (lv + 3) / 5 * (PY1 - PY0); }
+    [-3, -2, -1, 0, 1, 2].forEach(function(e){ E('path', {d: 'M' + PX0 + ' ' + PY(Math.pow(10, e)) + ' H' + PX1, 'class': 'grid'}, svg); T(svg, PX0 - 8, PY(Math.pow(10, e)) + 5, ['0.001°', '0.01°', '0.1°', '1°', '10°', '100°'][e + 3], 'tx-s end'); });
+    E('path', {d: 'M' + PX0 + ' ' + PY0 + ' V' + PY1 + ' H' + PX1, 'class': 'axis'}, svg);
+    [0, 20, 40, 60, 80].forEach(function(l){ T(svg, PX(l), PY1 + 22, l + '°', 'tx-s mid'); });
+    T(svg, PX1, PY1 + 46, '위도', 'tx-s end');
+    T(svg, PX0 - 60, PY0 - 14, '방위 정렬 오차 ε / (Ω cos L)', 'tx-s');
+    var cv = E('path', {'class': 'pl o'}, svg), mk = E('circle', {r: 7, 'class': 'dot k'}, svg), mkT = T(svg, 0, 0, '', 'tx-b');
+    function geo(){
+      var L = +sL.value * D2R, eps = +sE.value;
+      var p = [cx + R * Math.cos(L), cy - R * Math.sin(L)];
+      site.setAttribute('cx', p[0]); site.setAttribute('cy', p[1]);
+      rad.setAttribute('d', 'M' + cx + ' ' + cy + ' L' + p[0] + ' ' + p[1]);
+      var ar = 50; arc.setAttribute('d', 'M' + (cx + ar) + ' ' + cy + ' A' + ar + ' ' + ar + ' 0 0 0 ' + (cx + ar * Math.cos(L)) + ' ' + (cy - ar * Math.sin(L)));
+      arcT.setAttribute('x', cx + 62 * Math.cos(L / 2) + 4); arcT.setAttribute('y', cy - 62 * Math.sin(L / 2) + 6);
+      var S = 95, up = [Math.cos(L), -Math.sin(L)], no = [-Math.sin(L), -Math.cos(L)];
+      var cN = Math.cos(L), cU = Math.sin(L);
+      vO.setAttribute('d', 'M' + p[0] + ' ' + p[1] + ' v' + (-S));
+      var nEnd = [p[0] + no[0] * S * cN, p[1] + no[1] * S * cN], uEnd = [p[0] + up[0] * S * cU, p[1] + up[1] * S * cU];
+      vN.setAttribute('d', 'M' + p[0] + ' ' + p[1] + ' L' + nEnd[0] + ' ' + nEnd[1]); vN.style.opacity = cN > 0.05 ? 1 : 0;
+      vU.setAttribute('d', 'M' + p[0] + ' ' + p[1] + ' L' + uEnd[0] + ' ' + uEnd[1]); vU.style.opacity = cU > 0.05 ? 1 : 0;
+      gN.setAttribute('d', 'M' + nEnd[0] + ' ' + nEnd[1] + ' L' + p[0] + ' ' + (p[1] - S));
+      gU.setAttribute('d', 'M' + uEnd[0] + ' ' + uEnd[1] + ' L' + p[0] + ' ' + (p[1] - S));
+      tO.setAttribute('x', p[0] + 10); tO.setAttribute('y', p[1] - S + 4);
+      tN.setAttribute('x', nEnd[0] - 8); tN.setAttribute('y', nEnd[1] - 8);
+      tU.setAttribute('x', uEnd[0] + 10); tU.setAttribute('y', uEnd[1] + 16);
+      bN.setAttribute('width', BW * cN); bU.setAttribute('width', BW * cU);
+      lN.textContent = '북쪽(수평) ' + (OM * cN).toFixed(2) + ' °/h — 방위를 알려 주는 신호';
+      lU.textContent = '위쪽(수직) ' + (OM * cU).toFixed(2) + ' °/h';
+      var d = '';
+      for(var i = 0; i <= 85; i++){ var v = eps / (OM * Math.cos(i * D2R)) / D2R; d += (i ? 'L' : 'M') + PX(i).toFixed(1) + ' ' + PY(v).toFixed(1); }
+      cv.setAttribute('d', d);
+      var v0 = eps / (OM * cN) / D2R;
+      mk.setAttribute('cx', PX(+sL.value)); mk.setAttribute('cy', PY(v0));
+      mkT.textContent = v0 > 45 ? '방위 결정 불가' : '≈ ' + (v0 < 0.1 ? v0.toFixed(3) : v0.toFixed(2)) + '°';
+      var right = PX(+sL.value) > 840;
+      mkT.setAttribute('x', PX(+sL.value) + (right ? -12 : 12)); mkT.setAttribute('y', PY(v0) + (v0 > 30 ? 26 : -12)); mkT.setAttribute('text-anchor', right ? 'end' : 'start');
+    }
+    sL.addEventListener('input', geo); sE.addEventListener('change', geo); geo();
+    var NM = 8;
+    DP.anim(svg, function(t){
+      while(mer.firstChild) mer.removeChild(mer.firstChild);
+      for(var k = 0; k < NM; k++){
+        var lam = (k / NM * 360 + t * 20) * D2R, sx = Math.sin(lam), front = Math.cos(lam) > 0;
+        var d = '';
+        for(var j = 0; j <= 24; j++){ var la = (-90 + j * 7.5) * D2R; d += (j ? 'L' : 'M') + (cx + R * Math.cos(la) * sx).toFixed(1) + ' ' + (cy - R * Math.sin(la)).toFixed(1); }
+        E('path', {d: d, 'class': front ? 'ln g th' : 'ln s'}, mer);
+      }
+    });
+  })();
+
+  /* ---- 그림 4 : 정렬 수렴 ---- */
+  (function(){
+    var svg = document.getElementById('cv-svg'), sL = document.getElementById('cv-lat'), sA = document.getElementById('cv-ba'), sG = document.getElementById('cv-bg');
+    var X0 = 110, X1 = 950, Y0 = 60, Y1 = 400, TT = 600;
+    function X(t){ return X0 + t / TT * (X1 - X0); }
+    function Y(v){ var lv = Math.log10(Math.max(1e-3, Math.min(10, v))); return Y1 - (lv + 3) / 4 * (Y1 - Y0); }
+    E('rect', {x: X0, y: Y0, width: X(20) - X0, height: Y1 - Y0, 'class': 'bx soft'}, svg);
+    E('rect', {x: X(20), y: Y0, width: X(90) - X(20), height: Y1 - Y0, 'style': 'fill:rgba(17,17,17,.03)'}, svg);
+    T(svg, X(10), Y1 - 12, '①', 'tx-s mid'); T(svg, X(55), Y1 - 12, '②', 'tx-s mid'); T(svg, X(345), Y1 - 12, '③ 정밀정렬 (칼만필터)', 'tx-s mid');
+    [-3, -2, -1, 0, 1].forEach(function(e){ E('path', {d: 'M' + X0 + ' ' + Y(Math.pow(10, e)) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(Math.pow(10, e)) + 5, ['0.001°', '0.01°', '0.1°', '1°', '10°'][e + 3], 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' V' + Y1 + ' H' + X1, 'class': 'axis'}, svg);
+    for(var s = 0; s <= 600; s += 120) T(svg, X(s), Y1 + 24, s === 0 ? '0' : (s / 60) + ' 분', 'tx-s mid');
+    T(svg, X0, 36, '정렬 오차 (로그 눈금)', 'tx-s');
+    var fT = E('path', {'class': 'ln t d'}, svg), fH = E('path', {'class': 'ln o d'}, svg);
+    var cT = E('path', {'class': 'pl t'}, svg), cH = E('path', {'class': 'pl o'}, svg);
+    var lT = T(svg, 0, 0, '', 'tx-s tx-t end'), lH = T(svg, 0, 0, '', 'tx-s tx-o end');
+    var cur = E('path', {'class': 'ln s'}, svg);
+    var rd = T(svg, X1 - 180, 36, '', 'tx-b end');
+    var seed = 9; function rnd(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; }
+    var NZ = []; for(var i = 0; i <= 600; i++) NZ.push([rnd(), rnd()]);
+    var lastT = 0;
+    function draw(tt){
+      lastT = tt;
+      var L = +sL.value * D2R, ba = +sA.value, bg = +sG.value;
+      var fTilt = ba * 1e-6 / D2R, fHead = Math.min(60, bg / (OM * Math.cos(L)) / D2R);
+      var tauH = 60 / Math.max(0.1, Math.cos(L));
+      function tilt(t){ return fTilt + 3 * Math.exp(-t / 4) + 0.08 * Math.exp(-t / 30); }
+      function head(t){ return t < 20 ? NaN : fHead + 25 * Math.exp(-(t - 20) / 12) + 2 * Math.exp(-(t - 20) / tauH) / Math.max(0.15, Math.cos(L)); }
+      var n = Math.floor(Math.min(TT, tt)), dT = '', dH = '', startH = true;
+      for(var k = 0; k <= n; k++){
+        var a = tilt(k) * (1 + 0.35 * NZ[k][0] * Math.exp(-k / 200));
+        dT += (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(a).toFixed(1);
+        var h = head(k);
+        if(!isNaN(h)){ h *= (1 + 0.35 * NZ[k][1] * Math.exp(-k / 300)); dH += (startH ? 'M' : 'L') + X(k).toFixed(1) + ' ' + Y(h).toFixed(1); startH = false; }
+      }
+      cT.setAttribute('d', dT); cH.setAttribute('d', dH);
+      fT.setAttribute('d', 'M' + X(20) + ' ' + Y(fTilt) + ' H' + X1); fH.setAttribute('d', 'M' + X(20) + ' ' + Y(fHead) + ' H' + X1);
+      var hb = fHead < fTilt;
+      lT.setAttribute('x', X1 - 6); lT.setAttribute('y', Y(fTilt) + (hb ? -10 : 22)); lT.textContent = '수평 바닥 b/g = ' + fTilt.toFixed(4) + '°';
+      lH.setAttribute('x', X1 - 6); lH.setAttribute('y', Y(fHead) + (hb ? 22 : -10)); lH.textContent = '방위 바닥 ε/(Ω cos L) = ' + (fHead < 0.1 ? fHead.toFixed(3) : fHead.toFixed(2)) + '°';
+      cur.setAttribute('d', 'M' + X(n) + ' ' + Y0 + ' V' + Y1);
+      rd.textContent = 't = ' + (n < 60 ? n + ' s' : (n / 60).toFixed(1) + ' 분');
+    }
+    DP.anim(svg, function(t){ draw(Math.min(600, (t * 45) % 720)); });
+    [sL, sA].forEach(function(s){ s.addEventListener('input', function(){ draw(lastT); }); });
+    sG.addEventListener('change', function(){ draw(lastT); });
+  })();
+})();
+</script>
+</body>
+</html>

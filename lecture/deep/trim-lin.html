@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>트림 · 선형화 · 상태공간 — 비행제어 개론 심화</title>
+<meta name="description" content="평형점 찾기(트림), 트림점 주변 선형화, 상태공간 A · B 행렬과 고유값 · 전달함수, 게인 스케줄링 연결">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="trim-lin" data-rel="eom,derivatives,modes,gain-sched,frequency,simulation">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>트림 · 선형화 · 상태공간</h1>
+  <p class="lead">항공기 운동방정식은 비선형이라 그대로는 제어기를 설계하기 어렵습니다. 그래서 먼저 <b>평형 상태(트림)</b>를 찾고, 그 근처의 <b>작은 흔들림만</b> 직선으로 근사해 <b>ẋ = Ax + Bu</b> 라는 선형 모델을 만듭니다. 이 페이지는 장표 P28 의 네 단계 — 비선형 모델 → 트림 → 선형화 → 비선형 재평가 — 를 하나의 교육용 항공기로 숫자를 넣어 따라갑니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 필요한가">왜 트림과 선형화가 필요한가</h2>
+  <p>제어법칙 설계에 쓰는 도구 — 고유값, 전달함수, Bode 선도, 이득 · 위상 여유, 근궤적 — 는 모두 <b>선형 시스템</b>에서만 성립합니다. 그런데 항공기의 실제 운동방정식(<a href="eom.html">6자유도 운동방정식</a>)은 비선형입니다.</p>
+  <ul>
+    <li>공기력은 동압 <span class="m">q̄ = ½ρV²</span> 에 비례 — 속도의 <b>제곱</b>입니다.</li>
+    <li>중력 성분은 <span class="m">g sinθ</span>, <span class="m">g cosθ cosφ</span> 처럼 <b>삼각함수</b>로 들어갑니다.</li>
+    <li>동체축에서 쓰면 <span class="m">qw − rv</span> 같은 <b>곱하기 항</b>이 생깁니다.</li>
+    <li>공력 계수 자체가 받음각 · 마하수에 따라 <b>곡선</b>으로 변하고, 실속 근처에서는 급하게 꺾입니다.</li>
+  </ul>
+  <p>해결 방법은 "전체를 한 번에 풀지 말고, <b>한 비행조건 근처만</b> 보자"입니다. 먼저 그 조건에서 항공기가 스스로 유지되는 상태 — <b>트림(평형점)</b> — 를 찾고, 거기서 조금 벗어난 양 <span class="m">Δx</span> 만 다룹니다. 작은 범위에서는 어떤 곡선도 직선(접선)으로 잘 근사되므로 선형 모델을 얻습니다.</p>
+  <div class="grid4">
+    <div class="card"><span class="no">1단계</span><h4>비선형 모델</h4><p>상태 · 조종 입력 · 비행환경의 관계 <span class="m">ẋ = f(x, u)</span></p></div>
+    <div class="card hl"><span class="no">2단계</span><h4>트림</h4><p>정해진 비행조건을 만족하는 기준 상태 <span class="m">x₀</span> 와 입력 <span class="m">u₀</span></p></div>
+    <div class="card hl"><span class="no">3단계</span><h4>선형화</h4><p>기준 근처 작은 변화 <span class="m">Δẋ = AΔx + BΔu</span></p></div>
+    <div class="card t"><span class="no">4단계</span><h4>비선형 재평가</h4><p>선형 모델로 설계한 제어법칙을 반드시 비선형 모델에서 다시 확인</p></div>
+  </div>
+  <div class="key">선형 모델은 <em>그 운용점 주변에서만</em> 맞는 지도입니다. 지도를 여러 장 만들어 이어 붙이는 것이 <em>게인 스케줄링</em>이고, 지도의 가장자리를 확인하는 것이 <em>비선형 재평가</em>입니다.</div>
+  <p class="g">이 페이지의 숫자는 모두 하나의 교육용 항공기(질량 6000 kg, 날개면적 30 m², 평균공력시위 c̄ = 2.5 m, I<sub>yy</sub> = 40 000 kg·m², 공기밀도 1.0 kg/m³ ≈ 고도 2 km)로 계산했습니다. 다른 심화 페이지(<a href="derivatives.html">미분계수</a>, <a href="modes.html">운동 모드</a>)도 같은 항공기를 씁니다.</p>
+</section>
+
+<section id="trim">
+  <h2 data-short="트림이란">트림이란 — 힘과 모멘트의 합이 0 인 정상 상태</h2>
+  <p><b>트림(trim)</b> 은 조종 입력을 고정해 두었을 때 항공기가 <b>그 상태를 스스로 유지하는</b> 조건입니다. 가장 쉬운 예는 수평 직선 비행입니다. 이때 동체에 걸리는 힘과 모멘트가 모두 균형을 이룹니다.</p>
+  <div class="eq c"><span class="row"><i>L</i> = <i>W</i> &nbsp;&nbsp; <span class="lb">양력 = 무게</span></span><span class="row"><i>T</i> = <i>D</i> &nbsp;&nbsp; <span class="lb">추력 = 항력</span></span><span class="row"><i>M</i> = 0 &nbsp;&nbsp; <span class="lb">무게중심 둘레 피칭 모멘트 = 0</span></span></div>
+  <p>세 식에 들어 있는 공력 계수를 펼치면 무엇을 풀어야 하는지 보입니다.</p>
+  <div class="eq c"><span class="row"><i>q̄ S</i> (<i>C</i><sub>L0</sub> + <i>C</i><sub>Lα</sub> α + <i>C</i><sub>Lδe</sub> δe) = <i>W</i></span><span class="row"><i>C</i><sub>m0</sub> + <i>C</i><sub>mα</sub> α + <i>C</i><sub>mδe</sub> δe = 0</span><span class="row"><i>T</i> = <i>q̄ S C</i><sub>D</sub>(α, δe)</span></div>
+  <p>속도 · 고도(그래서 <span class="m">q̄</span>)와 무게는 <b>우리가 정하는 조건</b>이고, 받음각 <span class="m">α</span>, 승강타 <span class="m">δe</span>, 추력(스로틀) <span class="m">T</span> 가 <b>풀어서 얻는 미지수</b>입니다. 방정식 3개, 미지수 3개입니다.</p>
+  <figure class="fig" data-stepper id="tl-f1">
+    <svg viewBox="0 0 1000 400" role="img" aria-label="트림의 종류: 수평 직선, 정상 상승, 정상 선회">
+      <g data-s-only="1" id="tl-g1"></g>
+      <g data-s-only="2" id="tl-g2"></g>
+      <g data-s-only="3" id="tl-g3"></g>
+      <g data-s-only="4" id="tl-g4"></g>
+      <rect class="bx" x="560" y="40" width="410" height="320"/>
+      <g id="tl-r1" data-s-only="1"></g>
+      <g id="tl-r2" data-s-only="2"></g>
+      <g id="tl-r3" data-s-only="3"></g>
+      <g id="tl-r4" data-s-only="4"></g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="수평 직선"><b>수평 직선 비행</b>: 네 힘이 짝지어 상쇄되고 모멘트도 0 입니다. 속도 · 받음각 · 자세 · 고도가 모두 일정 — 모든 상태 변화율이 0 인 가장 단순한 트림입니다.</li>
+      <li data-label="정상 상승"><b>정상 상승</b>: 경로각 γ 를 일정하게 유지합니다. 무게가 경로 방향 성분 W sinγ 를 가지므로 추력이 그만큼 더 필요합니다. 속도 · 자세는 일정하지만 <b>고도는 계속 변합니다</b>. 그래도 트림입니다.</li>
+      <li data-label="정상 선회"><b>정상 선회</b>(뒤에서 본 모습): 경사각 φ 로 기울인 양력의 수평 성분이 구심력이 됩니다. 방위각 ψ 는 계속 변하고 동체축 각속도 p · q · r 도 0 이 아닌 <b>일정한 값</b>입니다. 장표 P28 대본의 "트림이 항상 모든 상태변화율이 0 인 상태는 아니다"가 이것입니다.</li>
+      <li data-label="무엇을 푸나"><b>정해 주는 것과 푸는 것</b>: 비행조건(속도 · 고도 · 경로각 · 선회율)과 질량 · 무게중심을 주고, 그 조건을 만족하는 자세 · 조종면 · 스로틀을 구합니다. 종방향만이면 미지수 3개, 횡 · 방향까지 넣으면 β · δa · δr · φ 가 더해집니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 여러 가지 트림. 단계 버튼으로 바꿔 보세요. "트림 = 정지"가 아니라 "트림 = 조건이 일정하게 유지되는 상태"입니다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">조종석의 "트림"과 같은 말인가</span><p>같은 뜻입니다. 조종사가 트림 휠 · 트림 스위치로 수평안정판이나 트림 탭을 움직이는 것은, 지금 비행조건의 평형 승강타 위치를 <b>조종간 힘 없이</b> 유지하도록 맞추는 일입니다. 플라이바이와이어 항공기에서는 제어법칙의 적분기가 이 역할을 자동으로 합니다(자동 트림).</p></div>
+</section>
+
+<section id="solve">
+  <h2 data-short="트림 계산법">트림 계산법 — 비선형 방정식을 수치로 풀기</h2>
+  <p>위 예처럼 계수가 직선이면 손으로도 풀립니다. 하지만 실제 모델은 공력 데이터가 <b>표(table)</b>로 들어 있고, 엔진 모델 · 작동기 한계 · 무게중심 이동까지 얽혀 식으로 풀 수 없습니다. 그래서 <b>수치적으로 반복해서</b> 풉니다.</p>
+  <h3>방법 1 — 뉴턴법 (Newton-Raphson)</h3>
+  <p>미지수 벡터 <span class="m">z = (α, δe, T)</span>, 잔차(남은 힘 · 모멘트) 벡터 <span class="m">r(z) = (ΣF<sub>x</sub>, ΣF<sub>z</sub>, ΣM)</span> 라 하면 트림은 <span class="m">r(z) = 0</span> 의 해입니다.</p>
+  <ol>
+    <li>추정값 <span class="m">z<sub>k</sub></span> 에서 잔차 <span class="m">r(z<sub>k</sub>)</span> 를 계산합니다(시뮬레이션 모델을 한 번 부르는 것과 같습니다).</li>
+    <li>미지수를 하나씩 조금 흔들어 잔차가 얼마나 변하는지 재서 <b>야코비안</b> <span class="m">J = ∂r/∂z</span> 를 만듭니다(뒤의 수치 선형화와 같은 방법).</li>
+    <li>"잔차가 직선으로 변한다면 어디서 0 이 될까"를 계산해 다음 추정값으로 갑니다.</li>
+  </ol>
+  <div class="eq c"><i>z</i><sub>k+1</sub> = <i>z</i><sub>k</sub> − <i>J</i><sup>−1</sup> <i>r</i>(<i>z</i><sub>k</sub>)<span class="lb">잔차가 충분히 작아질 때까지 반복</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="tl-nt" role="img" aria-label="뉴턴 반복에서 잔차가 0 으로 수렴하고 기체 자세가 트림으로 다가가는 움직임"></svg>
+    <div class="ctl">
+      <label>트림 속도 V <input type="range" id="tl-ntv" min="55" max="160" step="5" value="100" data-out="#tl-ntvo" data-fmt="0" data-unit=" m/s"><output id="tl-ntvo"></output></label>
+      <span class="g">초기 추정 α = 0, δe = 0, T = 0 에서 출발</span>
+    </div>
+    <figcaption><b>그림 2.</b> 뉴턴 반복. 왼쪽: 세 잔차(검정 ΣF<sub>x</sub>, 주황 ΣF<sub>z</sub>, 청록 ΣM/c̄ — 모두 N)의 크기를 로그 눈금으로. 한 번 반복할 때마다 자릿수가 두 배씩 줄어드는 <b>2차 수렴</b>이 보입니다. 오른쪽: 반복마다 바뀌는 받음각(자세)과 승강타(주황, 3배 과장). 수평 비행이므로 피치각 θ = α.</figcaption>
+  </figure>
+  <p>V = 100 m/s 에서 세 번 반복하면 <b>α = 1.56°, δe = +0.69°, T = 5.65 kN</b> 으로 수렴합니다. 다음 절의 간단한 연립 풀이(α = 1.58°)와 0.02° 다른 것은, 여기서는 추력의 위쪽 성분 <span class="m">T sinα</span> 까지 넣었기 때문입니다. 무엇을 모델에 넣느냐에 따라 트림이 조금씩 달라집니다.</p>
+  <h3>방법 2 — 최적화</h3>
+  <p>잔차의 제곱합 <span class="m">J = Σ w<sub>i</sub> r<sub>i</sub><sup>2</sup></span> 을 최소로 만드는 미지수를 찾습니다. 미지수가 방정식보다 많을 때(예: 스로틀과 수평안정판을 함께 쓸 때) 추가 조건을 비용으로 넣을 수 있고, 조종면 한계 같은 <b>제약</b>도 넣을 수 있어 실무 도구(예: Simulink 의 trim · findop 계열 함수)가 이 방식을 많이 씁니다. 수렴은 뉴턴법보다 느리지만 초기값에 덜 민감합니다.</p>
+  <div class="warn"><span class="h">트림이 안 풀릴 때</span><p>반복이 수렴하지 않으면 먼저 <b>그 조건에서 트림이 존재하는지</b> 의심합니다. 너무 느리면 필요한 받음각이 실속을 넘고, 무게중심이 너무 앞이면 승강타가 한계에 닿고, 너무 빠르거나 높으면 추력이 모자랍니다. 계산기의 문제가 아니라 <b>비행영역 밖</b>이라는 신호일 수 있습니다.</p></div>
+</section>
+
+<section id="speed">
+  <h2 data-short="속도별 트림">속도에 따라 트림이 어떻게 바뀌나</h2>
+  <p>교육용 항공기의 공력 모델은 다음처럼 단순한 직선입니다(받음각 · 승강타 단위는 rad).</p>
+  <div class="eq c"><span class="row"><i>C</i><sub>L</sub> = 0.25 + 5.0 α + 0.4 δe</span><span class="row"><i>C</i><sub>m</sub> = 0.04 − 0.8 α − 1.5 δe</span><span class="row"><i>C</i><sub>D</sub> = 0.03 + 0.05 <i>C</i><sub>L</sub><sup>2</sup></span></div>
+  <p>수평 비행 트림은 필요한 양력계수 <span class="m">C<sub>L</sub> = W / (q̄S)</span> 를 먼저 구하고, 위 두 식(양력 · 모멘트)을 α 와 δe 에 대한 2×2 연립방정식으로 풉니다. V = 100 m/s 를 넣어 한 번 해 보겠습니다.</p>
+  <ol>
+    <li><span class="m">q̄ = ½ × 1.0 × 100² = 5000 Pa</span>, <span class="m">C<sub>L</sub> = 58 860 / (5000 × 30) = 0.392</span></li>
+    <li>모멘트 식에서 <span class="m">δe = (0.04 − 0.8α) / 1.5</span></li>
+    <li>양력 식에 대입: <span class="m">0.25 + 5α + 0.4(0.04 − 0.8α)/1.5 = 0.392</span> → <span class="m">α = 0.0275 rad = 1.58°</span></li>
+    <li><span class="m">δe = (0.04 − 0.022)/1.5 = 0.0120 rad = +0.69°</span>, 추력 <span class="m">T = D = q̄S(0.03 + 0.05 × 0.392²) = 5.65 kN</span></li>
+  </ol>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="tl-sp" role="img" aria-label="속도별 트림 받음각과 승강타 곡선, 기체 자세"></svg>
+    <div class="ctl">
+      <label>속도 V <input type="range" id="tl-spv" min="45" max="165" step="1" value="100" data-out="#tl-spvo" data-fmt="0" data-unit=" m/s"><output id="tl-spvo"></output></label>
+      <span class="g">느려질수록 받음각이 커지고 승강타는 뒷전 위(−)로</span>
+    </div>
+    <figcaption><b>그림 3.</b> 속도별 트림. 왼쪽: 트림 받음각(주황)과 트림 승강타(청록). 회색 영역은 필요한 받음각이 실속 받음각(교육용 14°)을 넘어 수평 트림이 없는 속도. 오른쪽: 그 속도의 자세(2배 과장)와 승강타(3배 과장).</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>속도 V</th><th>동압 q̄</th><th>필요 C<sub>L</sub></th><th>트림 α</th><th>트림 δe</th><th>추력 T = D</th></tr></thead>
+    <tbody>
+      <tr><td class="num">60 m/s</td><td class="num">1800 Pa</td><td class="num">1.090</td><td class="num">9.93°</td><td class="num">−3.77°</td><td class="num">4.83 kN</td></tr>
+      <tr><td class="num">70 m/s</td><td class="num">2450 Pa</td><td class="num">0.801</td><td class="num">6.47°</td><td class="num">−1.92°</td><td class="num">4.56 kN</td></tr>
+      <tr><td class="num">80 m/s</td><td class="num">3200 Pa</td><td class="num">0.613</td><td class="num">4.22°</td><td class="num">−0.72°</td><td class="num">4.68 kN</td></tr>
+      <tr class="hot"><td class="num">100 m/s</td><td class="num">5000 Pa</td><td class="num">0.392</td><td class="num">1.58°</td><td class="num">+0.69°</td><td class="num">5.65 kN</td></tr>
+      <tr><td class="num">120 m/s</td><td class="num">7200 Pa</td><td class="num">0.273</td><td class="num">0.14°</td><td class="num">+1.45°</td><td class="num">7.28 kN</td></tr>
+      <tr><td class="num">140 m/s</td><td class="num">9800 Pa</td><td class="num">0.200</td><td class="num">−0.72°</td><td class="num">+1.91°</td><td class="num">9.41 kN</td></tr>
+      <tr><td class="num">160 m/s</td><td class="num">12 800 Pa</td><td class="num">0.153</td><td class="num">−1.29°</td><td class="num">+2.21°</td><td class="num">11.97 kN</td></tr>
+    </tbody>
+  </table></div>
+  <p>표에서 세 가지를 읽을 수 있습니다.</p>
+  <ul>
+    <li><b>속도 ↓ → 받음각 ↑</b>: 동압이 줄어든 만큼 양력계수를 키워야 합니다.</li>
+    <li><b>속도 ↓ → 승강타 뒷전 위(−)</b>: 받음각이 커지면 기수 내림 모멘트(<span class="m">C<sub>mα</sub> &lt; 0</span>)가 커지므로 승강타로 기수를 들어 줘야 합니다. 느려질수록 조종간을 당겨야 하는 것 — <b>속도 안정성</b>의 근거입니다.</li>
+    <li><b>추력은 U 자</b>: 느리면 유도항력(<span class="m">C<sub>L</sub><sup>2</sup></span> 항), 빠르면 형상항력(<span class="m">V<sup>2</sup></span>)이 커서 중간 속도(약 70 m/s)에서 가장 적습니다.</li>
+  </ul>
+</section>
+
+<section id="lin">
+  <h2 data-short="선형화">선형화 — 트림점에서 접선 긋기</h2>
+  <p>트림점 <span class="m">(x₀, u₀)</span> 을 찾았으면 그 근처의 작은 변화 <span class="m">Δx = x − x₀</span>, <span class="m">Δu = u − u₀</span> 만 봅니다. 비선형 함수를 테일러 전개하고 <b>1차 항까지만</b> 남깁니다.</p>
+  <div class="eq c"><i>f</i>(<i>x</i>₀ + Δ<i>x</i>, <i>u</i>₀ + Δ<i>u</i>) ≈ <i>f</i>(<i>x</i>₀, <i>u</i>₀) + <span class="fr"><span>∂<i>f</i></span><span>∂<i>x</i></span></span> Δ<i>x</i> + <span class="fr"><span>∂<i>f</i></span><span>∂<i>u</i></span></span> Δ<i>u</i></div>
+  <p>트림점에서는 <span class="m">f(x₀, u₀) = 0</span>(또는 일정)이므로 첫 항이 사라지고, 남은 편미분 묶음이 바로 <b>A 행렬</b>(<span class="m">∂f/∂x</span>)과 <b>B 행렬</b>(<span class="m">∂f/∂u</span>)입니다. 그림으로 보면 곡선 위 한 점에서 <b>접선</b>을 긋는 것입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="tl-ln" role="img" aria-label="비선형 피칭 모멘트 곡선과 트림점 접선, 섭동에 따른 오차"></svg>
+    <div class="ctl">
+      <label>승강타 δe <input type="range" id="tl-lnd" min="-4" max="2" step="0.1" value="0" data-out="#tl-lndo" data-fmt="1" data-unit="°"><output id="tl-lndo"></output></label>
+      <label>섭동 크기 |Δα| <input type="range" id="tl-lna" min="1" max="10" step="0.5" value="3" data-out="#tl-lnao" data-fmt="1" data-unit="°"><output id="tl-lnao"></output></label>
+    </div>
+    <figcaption><b>그림 4.</b> 교육용 가상 곡선 C<sub>m</sub>(α). 받음각 9° 를 넘으면 실속 전 피치업으로 기울기가 바뀝니다. 검정 점은 실제 값, 주황 점은 접선(선형 모델)의 예측, 그 사이 세로선이 선형화 오차. 승강타를 −(뒷전 위)로 당겨 트림 받음각을 키우고 섭동을 크게 하면 오차가 급격히 커집니다.</figcaption>
+  </figure>
+  <h3>작은 섭동 가정이 깨지는 경우</h3>
+  <div class="grid2">
+    <div class="card hl"><h4>공력이 꺾이는 곳</h4><p>실속 근처, 천음속(충격파), 조종면이 큰 각도로 꺾여 흐름이 떨어질 때. 기울기(미분계수)가 짧은 범위 안에서 크게 변합니다.</p></div>
+    <div class="card hl"><h4>큰 기동</h4><p>큰 경사각 · 큰 피치각에서는 sin · cos 근사가 맞지 않고, 빠른 롤 중에는 종 · 횡 운동이 관성으로 결합합니다(관성 결합).</p></div>
+    <div class="card"><h4>속도가 크게 변할 때</h4><p>모든 미분계수가 동압에 비례하므로, 속도가 크게 바뀌면 A 행렬 자체가 바뀝니다. 그래서 여러 점에서 선형화합니다.</p></div>
+    <div class="card"><h4>포화 · 속도제한</h4><p>작동기의 변위 한계 · 속도 한계, 적분기 와인드업은 본질적으로 비선형입니다. 선형 모델에는 나타나지 않으므로 비선형 시뮬레이션에서 따로 봅니다.</p></div>
+  </div>
+</section>
+
+<section id="ss">
+  <h2 data-short="상태공간">상태공간 — A · B · C · D 의 뜻</h2>
+  <p>선형화한 결과를 행렬로 묶은 것이 <b>상태공간 모델</b>입니다. 장표 P28 의 식 그대로입니다(Δ 는 보통 생략해서 씁니다).</p>
+  <div class="eq c"><span class="row">Δ<i>ẋ</i> = <i>A</i> Δ<i>x</i> + <i>B</i> Δ<i>u</i></span><span class="row">Δ<i>y</i> = <i>C</i> Δ<i>x</i> + <i>D</i> Δ<i>u</i></span></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>행렬</th><th>크기</th><th>뜻</th><th>항공기에서</th></tr></thead>
+    <tbody>
+      <tr><th>A (시스템)</th><td>n × n</td><td>상태가 상태를 어떻게 바꾸는가</td><td>안정 미분계수 · 중력 · 운동학 항 — 항공기 고유의 성질, 운동 모드를 결정</td></tr>
+      <tr><th>B (입력)</th><td>n × m</td><td>입력이 상태 변화율을 얼마나 만드는가</td><td>조종 미분계수(<span class="m">Z<sub>δe</sub></span>, <span class="m">M<sub>δe</sub></span> …) — 조종면의 효율</td></tr>
+      <tr><th>C (출력)</th><td>p × n</td><td>센서 · 관심 출력이 상태로 어떻게 표현되나</td><td>예: <span class="m">α = w/U₀</span>, 피치 각속도 q, 수직 가속도 n<sub>z</sub></td></tr>
+      <tr><th>D (직달)</th><td>p × m</td><td>입력이 출력에 바로 나타나는 몫</td><td>보통 0. 단 <b>가속도 출력</b>은 승강타가 꼬리 양력을 바로 바꾸므로 D ≠ 0</td></tr>
+    </tbody>
+  </table></div>
+  <h3>종방향 4 × 4 예 (V = 100 m/s 트림, 안정축)</h3>
+  <p>상태 <span class="m">x = (Δu, Δw, q, Δθ)</span> [m/s, m/s, rad/s, rad], 입력 <span class="m">u = Δδe</span> [rad] 입니다. 안정축은 트림 상태의 속도 벡터에 x 축을 맞춘 동체 고정 축이라 트림에서 <span class="m">w₀ = 0</span> 이 되어 식이 간단해집니다(→ <a href="eom.html">운동방정식</a>).</p>
+  <div class="eq c"><span class="fr"><span>d</span><span>d<i>t</i></span></span><span class="mat"><table><tr><td>Δ<i>u</i></td></tr><tr><td>Δ<i>w</i></td></tr><tr><td><i>q</i></td></tr><tr><td>Δθ</td></tr></table></span> = <span class="mat"><table><tr><td>−0.0188</td><td>0.0491</td><td>0</td><td class="o">−9.81</td></tr><tr><td>−0.196</td><td>−1.259</td><td class="o">100</td><td>0</td></tr><tr><td>0</td><td class="o">−0.075</td><td class="o">−1.758</td><td>0</td></tr><tr><td>0</td><td>0</td><td>1</td><td>0</td></tr></table></span><span class="mat"><table><tr><td>Δ<i>u</i></td></tr><tr><td>Δ<i>w</i></td></tr><tr><td><i>q</i></td></tr><tr><td>Δθ</td></tr></table></span> + <span class="mat"><table><tr><td>0</td></tr><tr><td>−10.0</td></tr><tr><td>−14.06</td></tr><tr><td>0</td></tr></table></span> Δδe</div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>원소</th><th>값</th><th>기호</th><th>물리적 의미</th></tr></thead>
+    <tbody>
+      <tr><td>A<sub>11</sub></td><td class="num">−0.0188</td><td>X<sub>u</sub></td><td>속도가 늘면 항력이 늘어 다시 줄어든다 — 장주기 감쇠의 주원인</td></tr>
+      <tr><td>A<sub>12</sub></td><td class="num">0.0491</td><td>X<sub>w</sub></td><td>받음각이 늘면 양력 벡터가 앞으로 기울어 전방 힘 성분이 생긴다</td></tr>
+      <tr><td>A<sub>14</sub></td><td class="num">−9.81</td><td>−g cosθ₀</td><td>기수가 들리면 무게의 뒤쪽 성분이 속도를 줄인다 — 속도 ↔ 고도 교환의 고리</td></tr>
+      <tr><td>A<sub>21</sub></td><td class="num">−0.196</td><td>Z<sub>u</sub></td><td>속도가 늘면 양력이 늘어 위(−z)로 가속 — 장주기의 다른 고리</td></tr>
+      <tr><td>A<sub>22</sub></td><td class="num">−1.259</td><td>Z<sub>w</sub></td><td>받음각이 늘면 양력이 늘어 w 를 되돌린다 (C<sub>Lα</sub>)</td></tr>
+      <tr><td>A<sub>23</sub></td><td class="num">100</td><td>U₀</td><td>기체가 피치로 돌면 동체축이 돌아 w 가 생긴다 — 운동학 항</td></tr>
+      <tr class="hot"><td>A<sub>32</sub></td><td class="num">−0.075</td><td>M<sub>w</sub></td><td>받음각 ↑ → 기수 내림 모멘트. 정적 세로 안정(C<sub>mα</sub>), 단주기 진동수</td></tr>
+      <tr class="hot"><td>A<sub>33</sub></td><td class="num">−1.758</td><td>M<sub>q</sub></td><td>피치 회전에 맞서는 감쇠(C<sub>mq</sub>, 주로 수평꼬리) — 단주기 감쇠</td></tr>
+      <tr><td>A<sub>43</sub></td><td class="num">1</td><td>—</td><td>θ̇ = q (날개 수평일 때)</td></tr>
+      <tr><td>B<sub>2</sub>, B<sub>3</sub></td><td class="num">−10.0, −14.06</td><td>Z<sub>δe</sub>, M<sub>δe</sub></td><td>승강타가 만드는 꼬리 양력과 피칭 모멘트(C<sub>mδe</sub>) — 조종 효율</td></tr>
+    </tbody>
+  </table></div>
+  <p>각 원소는 <a href="derivatives.html">안정 미분계수</a>(무차원 계수)에 동압 · 면적 · 길이를 곱하고 질량이나 관성모멘트로 나눈 <b>차원 미분계수</b>입니다. 예: <span class="m">M<sub>α</sub> = q̄ S c̄ C<sub>mα</sub> / I<sub>yy</sub> = 5000 × 30 × 2.5 × (−0.8) / 40 000 = −7.5 s<sup>−2</sup></span>, 이를 U₀ 로 나누면 <span class="m">M<sub>w</sub> = −0.075</span>.</p>
+  <p>출력 예: 받음각 <span class="m">Δα = Δw / U₀</span> 이므로 C 의 한 행은 <span class="m">[0, 0.01, 0, 0]</span>. 수직 하중계수 <span class="m">Δn<sub>z</sub> ≈ −(Z<sub>u</sub>Δu + Z<sub>w</sub>Δw + Z<sub>δe</sub>Δδe)/g</span> 는 승강타가 직접 들어가서 <span class="m">D = −Z<sub>δe</sub>/g ≈ 1.02</span> 가 됩니다.</p>
+</section>
+
+<section id="eig">
+  <h2 data-short="고유값 · 전달함수">고유값 → 모드, 전달함수 q/δe</h2>
+  <p>A 행렬의 <b>고유값</b>은 입력이 없을 때 항공기가 스스로 어떻게 움직이는지(자연 응답)를 알려 줍니다. 위 A 의 고유값 4개는 복소수 쌍 둘로 나옵니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>모드</th><th>고유값</th><th>고유진동수 ω<sub>n</sub></th><th>감쇠비 ζ</th><th>주기</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>단주기</th><td class="num">−1.51 ± 2.73j</td><td class="num">3.12 rad/s</td><td class="num">0.48</td><td class="num">2.3 s</td></tr>
+      <tr><th>장주기 (퓨고이드)</th><td class="num">−0.0080 ± 0.1216j</td><td class="num">0.122 rad/s</td><td class="num">0.065</td><td class="num">51.7 s</td></tr>
+    </tbody>
+  </table></div>
+  <p>실수부가 음수이면 감쇠(안정), 허수부가 진동 각주파수입니다. 두 모드가 20배 이상 떨어져 있어서 따로 근사할 수 있습니다. 예를 들어 단주기 근사는 <span class="m">ω<sub>n</sub><sup>2</sup> ≈ Z<sub>w</sub>M<sub>q</sub> − U₀M<sub>w</sub> = 2.21 + 7.5 = 9.71</span> → 3.12 rad/s, <span class="m">2ζω<sub>n</sub> ≈ −(Z<sub>w</sub> + M<sub>q</sub>) = 3.02</span> → ζ ≈ 0.48 로 정확값과 거의 같습니다. 장주기의 란체스터 근사 <span class="m">√2 g/V = 0.139 rad/s</span>(주기 45 s)는 거칠지만 크기는 맞습니다. 각 모드가 어떻게 보이는지는 <a href="modes.html">운동 모드</a>에서 다룹니다.</p>
+  <h3>전달함수 — 승강타에서 피치 각속도까지</h3>
+  <p>상태공간을 라플라스 변환하면 <span class="m">G(s) = C(sI − A)<sup>−1</sup>B + D</span>. 출력을 q 로 잡으면</p>
+  <div class="eq c"><span class="fr"><span><i>q</i>(<i>s</i>)</span><span>δe(<i>s</i>)</span></span> = <span class="fr"><span>−14.06 <i>s</i> (<i>s</i> + 1.20)(<i>s</i> + 0.027)</span><span>(<i>s</i><sup>2</sup> + 3.02<i>s</i> + 9.72)(<i>s</i><sup>2</sup> + 0.016<i>s</i> + 0.0149)</span></span></div>
+  <p>분모의 두 2차식이 단주기 · 장주기 모드 그대로입니다(분모 = A 의 특성다항식). 단주기만 남긴 근사는 <span class="m">q/δe ≈ −14.06(s + 1.21)/(s² + 3.02s + 9.71)</span> 로, 몇 초 동안의 응답은 이것으로 충분합니다 — 피치 자세 제어기를 설계할 때 주로 쓰는 모델입니다. 분자의 <span class="m">s</span> 는 "승강타를 계속 당기고 있어도 결국 새 트림 상태로 가서 피치 각속도는 0 으로 돌아온다"는 뜻입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 460" id="tl-eg" role="img" aria-label="고유값 평면과 승강타 계단 입력에 대한 피치 각속도와 속도 응답"></svg>
+    <figcaption><b>그림 5.</b> 왼쪽: 고유값 평면(× = 극점). 단주기는 왼쪽 멀리, 장주기는 원점에 바짝 붙어 있습니다. 오른쪽: 승강타 −1°(뒷전 위) 계단 입력. 위 — 처음 8 초의 피치 각속도(검정 4차 전체, 회색 점선 단주기 근사: 둘이 거의 겹침). 아래 — 150 초 동안의 속도 변화: 느린 장주기 진동이 천천히 가라앉으며 더 느린 새 트림 속도(약 −15 m/s)로 갑니다. 변화가 이만큼 크면 선형 가정 밖이므로 비선형 모델로 다시 확인해야 합니다.</figcaption>
+  </figure>
+  <p>전달함수와 주파수 응답(Bode 선도), 지연이 위상에 미치는 영향은 <a href="frequency.html">주파수영역 해석</a>에서 이어집니다.</p>
+</section>
+
+<section id="numlin">
+  <h2 data-short="수치 선형화">수치 선형화 — 섭동법</h2>
+  <p>실제 시뮬레이션 모델은 공력 표 · 엔진 모델 · 대기 모델이 얽혀 있어 손으로 편미분할 수 없습니다. 그래서 모델을 <b>블랙박스</b>로 두고 상태를 하나씩 <b>조금 흔들어</b> 변화율을 잽니다(→ <a href="simulation.html">비행 시뮬레이션 모델</a>).</p>
+  <div class="eq c"><i>A</i><sub>ij</sub> ≈ <span class="fr"><span><i>f</i><sub>i</sub>(<i>x</i>₀ + δ<i>e</i><sub>j</sub>, <i>u</i>₀) − <i>f</i><sub>i</sub>(<i>x</i>₀ − δ<i>e</i><sub>j</sub>, <i>u</i>₀)</span><span>2δ</span></span><span class="lb">중앙 차분 — j 번째 상태만 ±δ</span></div>
+  <p><b>예시 계산 — A<sub>32</sub> = ∂q̇/∂w</b>: 트림에서 w 만 ±0.1 m/s 흔듭니다.</p>
+  <ol>
+    <li>받음각 변화 <span class="m">Δα = ±0.1/100 = ±0.001 rad</span> → <span class="m">ΔC<sub>m</sub> = −0.8 × (±0.001) = ∓0.0008</span></li>
+    <li>모멘트 변화 <span class="m">ΔM = q̄ S c̄ ΔC<sub>m</sub> = 375 000 × (∓0.0008) = ∓300 N·m</span> → <span class="m">q̇ = ΔM / I<sub>yy</sub> = ∓0.0075 rad/s²</span></li>
+    <li><span class="m">A<sub>32</sub> ≈ (−0.0075 − 0.0075) / (2 × 0.1) = −0.075</span> — 위 행렬과 같습니다.</li>
+  </ol>
+  <p>입력에 대해서도 같은 방법으로 B 를 얻습니다. 상태 4개 + 입력 1개라면 모델을 10번(양쪽 차분) 부르면 끝납니다.</p>
+  <div class="warn"><span class="h">섭동 크기 δ 고르기</span><p><b>너무 크면</b> 곡선의 휘어짐(2차 이상 항)이 섞이고, <b>너무 작으면</b> 계산 반올림 오차가 커집니다. 공력 표가 꺾은선 보간이면 표 칸 경계를 넘나드는 δ 에서 기울기가 갑자기 바뀝니다. 실무에서는 상태마다 크기를 정해 두고(예: 속도 0.1 m/s, 각도 0.1° 안팎), δ 를 두세 번 바꿔도 결과가 같은지 확인합니다.</p></div>
+</section>
+
+<section id="sched">
+  <h2 data-short="여러 비행점">여러 비행점에서 반복 → 게인 스케줄링</h2>
+  <p>하나의 트림 · 선형 모델은 하나의 비행조건만 대표합니다. 비행영역 전체를 다루려면 속도 · 고도(그리고 무게 · 무게중심 · 형상)의 격자점마다 <b>트림 → 선형화 → 설계</b>를 반복합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="tl-en" role="img" aria-label="비행영역 격자점을 차례로 트림하고 선형화해 단주기 극점이 바뀌는 움직임"></svg>
+    <figcaption><b>그림 6.</b> 왼쪽: 속도-고도 비행영역의 격자점(주황 = 지금 계산 중, 속 빈 회색 = 실속 받음각을 넘어 트림 불가, 점선 = 교육용 실속 경계). 오른쪽: 각 점에서 선형화한 단주기 극점. 같은 항공기인데 비행조건에 따라 극점이 크게 움직입니다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>고도</th><th>속도</th><th>트림 α</th><th>단주기 ω<sub>n</sub></th><th>단주기 ζ</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0 km</td><td class="num">100 m/s</td><td class="num">0.7°</td><td class="num">3.54 rad/s</td><td class="num">0.52</td></tr>
+      <tr class="hot"><td class="num">2 km</td><td class="num">100 m/s</td><td class="num">1.5°</td><td class="num">3.13 rad/s</td><td class="num">0.49</td></tr>
+      <tr><td class="num">8 km</td><td class="num">100 m/s</td><td class="num">5.8°</td><td class="num">2.13 rad/s</td><td class="num">0.37</td></tr>
+      <tr><td class="num">2 km</td><td class="num">60 m/s</td><td class="num">9.8°</td><td class="num">1.88 rad/s</td><td class="num">0.49</td></tr>
+      <tr><td class="num">2 km</td><td class="num">160 m/s</td><td class="num">−1.3°</td><td class="num">5.01 rad/s</td><td class="num">0.49</td></tr>
+    </tbody>
+  </table></div>
+  <p class="g">단주기 근사식으로 계산, 표준대기 밀도 사용. 2 km 행은 위 본문의 ρ = 1.0 대신 표준대기 1.006 kg/m³ 이라 약간 다릅니다.</p>
+  <p>속도에 따라 단주기 고유진동수가 2.7배 가까이 변하고(대략 <span class="m">√q̄</span> 에 비례), 고도가 높아지면 공기가 희박해져 감쇠가 줄어듭니다. 한 벌의 고정 게인으로는 모든 점에서 같은 응답을 내기 어렵습니다. 그래서 점마다 설계한 게인을 동압 · 마하수 등의 함수로 표에 담아 보간해 쓰는 것이 <a href="gain-sched.html">게인 스케줄링</a>입니다.</p>
+</section>
+
+<section id="caution">
+  <h2 data-short="실무 주의">실무에서 주의할 것</h2>
+  <div class="grid2">
+    <div class="card hl"><span class="no">트림 실패 영역</span><h4>해가 없거나 둘 이상</h4><p>비행영역 가장자리(저속 · 고고도 · 극단적 무게중심)에서는 트림이 없거나, 같은 조건에서 받음각이 다른 해가 둘 나오기도 합니다(그림 4 의 피치업 영역). 초기값을 바꿔 가며 어떤 해를 잡았는지 확인합니다.</p></div>
+    <div class="card hl"><span class="no">실속 근처</span><h4>미분계수가 빠르게 변함</h4><p>트림 자체는 풀려도 조금만 흔들면 기울기가 크게 바뀌어 선형 모델의 예측이 틀립니다. 이 영역의 설계는 비선형 시뮬레이션과 보호 기능(받음각 제한 등)으로 따로 다룹니다.</p></div>
+    <div class="card"><span class="no">일관성</span><h4>축 · 단위 · 부호</h4><p>안정축과 동체축, rad 와 °, 승강타 부호 규약이 섞이면 A · B 의 부호가 뒤집힙니다. 선형 모델의 계단 응답을 비선형 모델의 작은 입력 응답과 겹쳐 그려 확인하는 것이 가장 확실합니다.</p></div>
+    <div class="card"><span class="no">재평가</span><h4>비선형 모델로 다시</h4><p>선형 분석이 끝나면 반드시 비선형 6자유도 모델(→ <a href="simulation.html">시뮬레이션</a>)에서 큰 입력, 비행조건 전환, 포화를 넣어 다시 확인합니다. 장표 P28 의 4단계입니다.</p></div>
+  </div>
+  <div class="key">트림은 <em>"어디서"</em>, 선형화는 <em>"그 근처에서 어떻게"</em>를 알려 줍니다. 둘 다 그 비행조건에 묶여 있다는 사실을 잊지 않는 것이 가장 중요합니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>선형 모델이 근사라면 처음부터 비선형 모델로 설계하면 안 되나요?</summary><div><p>할 수는 있지만(비선형 동적 역변환 NDI 같은 기법), 안정 여유 · 대역폭 · 감쇠 같은 <b>설계 요구와 인증 기준이 대부분 선형 개념</b>으로 정의되어 있습니다. 이득 · 위상 여유를 재려면 선형 모델이 필요합니다. 그래서 실무는 "선형 모델로 설계 · 분석 → 비선형 모델로 확인"을 반복합니다. 비선형 기법을 쓰더라도 결국 각 점에서 선형화해 여유를 확인합니다.</p></div></details>
+  <details><summary>트림 계산이 수렴하지 않으면 어떻게 하나요?</summary><div><p>세 가지를 차례로 봅니다. ① 그 조건에서 트림이 물리적으로 존재하는가 — 필요한 받음각 · 승강타 · 추력이 한계 안인가. ② 초기값이 너무 먼가 — 가까운 속도의 트림 결과에서 출발하면(연속법) 대부분 풀립니다. ③ 모델이 매끄러운가 — 공력 표의 불연속, 조종면 한계에서 잘리는 함수가 있으면 야코비안이 엉뚱해집니다. 최적화 방식으로 바꾸면 해가 없을 때도 "가장 가까운 상태"를 알려 줘서 원인을 찾기 쉽습니다.</p></div></details>
+  <details><summary>A 행렬의 고유값이 비행시험에서 얻은 값과 다르면요?</summary><div><p>대개 미분계수(풍동 · CFD · 경험식 추정)의 오차입니다. 비행시험에서 입력과 응답을 기록해 미분계수를 다시 추정하는 <b>시스템 식별</b>을 하고, 그 결과로 공력 모델을 갱신한 뒤 트림 · 선형화를 다시 돌립니다(→ <a href="flight-test.html">지상시험과 비행시험</a>). 설계 단계에서는 이런 불확실성을 감안해 미분계수를 ±몇십 % 흔들어도 여유가 남는지(강건성) 확인합니다.</p></div></details>
+  <details><summary>트림점에서 A 를 구했는데 가속 중이거나 선회 중이면 어떻게 하나요?</summary><div><p>정상 선회 · 정상 상승처럼 "일정하게 변하는" 상태는 그 자체로 트림이므로, 그 트림점에서 선형화하면 됩니다. 다만 그 상태에서는 종 · 횡 운동이 결합해 행렬이 꽉 찹니다. 가속처럼 조건이 계속 바뀌는 상황은 트림이 아니므로, 지나가는 여러 트림점의 선형 모델로 근사하고(스케줄링) 전환 과도를 비선형 시뮬레이션으로 확인합니다.</p></div></details>
+  <details><summary>왜 동체축이 아니라 안정축으로 선형화하나요?</summary><div><p>안정축은 트림 속도 벡터에 x 축을 맞춰서 트림에서 w₀ = 0 이 되므로 식이 짧아지고, 미분계수를 양력 · 항력 방향으로 해석하기 쉽습니다. 다만 트림점마다 축이 달라지므로, 센서(동체축 IMU)와 연결하거나 여러 점을 비교할 때는 동체축 모델로 바꾸는 경우가 많습니다. 어느 축이든 고유값(모드)은 같습니다.</p></div></details>
+  <details><summary>섭동법 말고 해석적으로 미분하는 방법은 없나요?</summary><div><p>모델 식이 닫힌 형태라면 손 · 기호계산으로 미분할 수 있고, 최근에는 자동미분(automatic differentiation)도 씁니다. 반올림 오차와 δ 선택 문제가 없다는 장점이 있습니다. 하지만 표 보간 · 조건문이 많은 실제 비행 모델에서는 섭동법이 여전히 표준이고, 결과를 다른 방법과 교차 확인합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  var G = 9.81, S = 30, CB = 2.5, MASS = 6000, IYY = 40000, W = MASS * G;
+  var D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  function $(id){ return document.getElementById(id); }
+  function aero(V, a, d, rho){
+    rho = rho || 1.0;
+    var qb = 0.5 * rho * V * V, CL = 0.25 + 5 * a + 0.4 * d, CD = 0.03 + 0.05 * CL * CL, Cm = 0.04 - 0.8 * a - 1.5 * d;
+    return {qb: qb, CL: CL, CD: CD, L: qb * S * CL, D: qb * S * CD, M: qb * S * CB * Cm};
+  }
+  /* 단순 2×2 트림 (L = W, M = 0) */
+  function trimSimple(V, rho){
+    rho = rho || 1.0;
+    var qb = 0.5 * rho * V * V, CL = W / (qb * S), det = 5 * (-1.5) - 0.4 * (-0.8);
+    var r1 = CL - 0.25, r2 = -0.04;
+    var a = (r1 * (-1.5) - 0.4 * r2) / det, d = (5 * r2 + 0.8 * r1) / det;
+    return {a: a, d: d, CL: CL, qb: qb, T: qb * S * (0.03 + 0.05 * CL * CL)};
+  }
+  var SUPD = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
+  function pow10(e){ return '10' + String(e).split('').map(function(c){ return SUPD[c]; }).join(''); }
+  /* 옆에서 본 기체 — 기수 +x, 원점 = 무게중심 */
+  function plane(par){
+    var g = E('g', {}, par);
+    E('path', {'class': 'bx', d: 'M-96 -5 L-112 -44 L-92 -44 L-64 -9'}, g);
+    E('path', {'class': 'bx', d: 'M-104 -4 L-60 -10 L55 -12 Q92 -10 106 0 Q92 9 55 11 L-60 7 L-104 2 Z'}, g);
+    E('path', {'class': 'bx f', d: 'M-14 2 Q6 -6 40 1 Q6 6 -14 2 Z'}, g);
+    E('path', {'class': 'ln w', d: 'M-100 -1 L-82 -1'}, g);
+    var el = E('path', {'class': 'ln o w'}, g);
+    return {g: g, set: function(x, y, s, th, de){
+      g.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + (-th) + ') scale(' + s + ')');
+      var r = de * D2R;
+      el.setAttribute('d', 'M-100 -1 L' + (-100 - 22 * Math.cos(r)).toFixed(1) + ' ' + (-1 + 22 * Math.sin(r)).toFixed(1));
+    }};
+  }
+  function txt(par, x, y, s, cls, st){ var t = T(par, x, y, s, cls); if(st) t.setAttribute('style', st); return t; }
+
+  /* ---- 그림 1 : 트림의 종류 (단계) ---- */
+  (function(){
+    var fig = $('tl-f1');
+    /* 1 수평 */
+    var g1 = $('tl-g1');
+    plane(g1).set(270, 210, 1.15, 2, 0);
+    E('path', {'class': 'ln o ar w', d: 'M270 196 V72'}, g1); txt(g1, 286, 86, 'L 양력', 'tx-b tx-o');
+    E('path', {'class': 'ln ar w', d: 'M270 226 V350'}, g1); txt(g1, 286, 346, 'W = mg', 'tx-b');
+    E('path', {'class': 'ln t ar w', d: 'M396 212 H476'}, g1); txt(g1, 404, 246, 'T 추력', 'tx-b tx-t');
+    E('path', {'class': 'ln g ar w', d: 'M150 250 H70'}, g1); txt(g1, 70, 278, 'D 항력', 'tx-b tx-g');
+    E('circle', {cx: 270, cy: 210, r: 6, 'class': 'dot t'}, g1);
+    txt(g1, 40, 60, '무게중심 둘레 모멘트 합 M = 0', 'tx-s');
+    var r1 = $('tl-r1');
+    txt(r1, 585, 84, '수평 직선 비행', 'tx-l');
+    txt(r1, 585, 136, 'L = W', 'tx-m', 'font-size:28px');
+    txt(r1, 585, 178, 'T = D', 'tx-m', 'font-size:28px');
+    txt(r1, 585, 220, 'M = 0', 'tx-m', 'font-size:28px');
+    txt(r1, 585, 278, '→ u̇ = ẇ = q̇ = 0', 'tx-s');
+    txt(r1, 585, 306, '속도 · 받음각 · 자세 · 고도 모두 일정', 'tx-s');
+    /* 2 상승 */
+    var g2 = $('tl-g2'), gm = 12 * D2R;
+    E('path', {'class': 'ln t d', d: 'M90 ' + (220 + 180 * Math.tan(gm)).toFixed(0) + ' L500 ' + (220 - 230 * Math.tan(gm)).toFixed(0)}, g2);
+    txt(g2, 420, 150, '비행경로 γ = 12°', 'tx-s tx-t');
+    plane(g2).set(270, 220, 1.15, 14, 0);
+    E('path', {'class': 'ln o ar w', d: 'M266 205 L' + (266 - 125 * Math.sin(gm)).toFixed(0) + ' ' + (205 - 125 * Math.cos(gm)).toFixed(0)}, g2);
+    txt(g2, 214, 90, 'L', 'tx-b tx-o');
+    E('path', {'class': 'ln ar w', d: 'M270 236 V355'}, g2); txt(g2, 286, 350, 'W', 'tx-b');
+    E('path', {'class': 'ln t ar w', d: 'M400 194 L' + (400 + 80 * Math.cos(gm)).toFixed(0) + ' ' + (194 - 80 * Math.sin(gm)).toFixed(0)}, g2);
+    txt(g2, 440, 220, 'T', 'tx-b tx-t');
+    E('path', {'class': 'ln g ar w', d: 'M140 268 L' + (140 - 80 * Math.cos(gm)).toFixed(0) + ' ' + (268 + 80 * Math.sin(gm)).toFixed(0)}, g2);
+    txt(g2, 52, 270, 'D', 'tx-b tx-g');
+    var r2 = $('tl-r2');
+    txt(r2, 585, 84, '정상 상승 (γ 일정)', 'tx-l');
+    txt(r2, 585, 136, 'L = W cos γ', 'tx-m', 'font-size:28px');
+    txt(r2, 585, 178, 'T = D + W sin γ', 'tx-m', 'font-size:28px');
+    txt(r2, 585, 220, 'M = 0', 'tx-m', 'font-size:28px');
+    txt(r2, 585, 278, '→ 고도는 계속 변한다 (ḣ = V sin γ 일정)', 'tx-s');
+    txt(r2, 585, 306, '속도 · 자세는 일정 — 그래도 트림', 'tx-s');
+    /* 3 선회 (뒤에서 본 모습) */
+    var g3 = $('tl-g3'), ph = 30;
+    var fv = E('g', {transform: 'translate(270 220) rotate(' + ph + ')'}, g3);
+    E('path', {'class': 'ln w', d: 'M-165 0 H165'}, fv);
+    E('path', {'class': 'ln', d: 'M-55 -34 H55'}, fv);
+    E('path', {'class': 'bx', d: 'M-4 -14 L-4 -66 L4 -66 L6 -14 Z'}, fv);
+    E('circle', {r: 17, 'class': 'bx'}, fv);
+    var lx = 270 + 135 * Math.sin(ph * D2R), ly = 205 - 135 * Math.cos(ph * D2R);
+    E('path', {'class': 'ln o ar w', d: 'M270 205 L' + lx.toFixed(0) + ' ' + ly.toFixed(0)}, g3);
+    txt(g3, lx + 10, ly - 4, 'L', 'tx-b tx-o');
+    E('path', {'class': 'ln g d', d: 'M270 205 V' + ly.toFixed(0) + ' H' + lx.toFixed(0)}, g3);
+    txt(g3, 262, ly + 60, 'L cos φ', 'tx-s end');
+    E('path', {'class': 'ln t ar', d: 'M' + (lx + 30).toFixed(0) + ' ' + (ly + 40).toFixed(0) + ' H500'}, g3);
+    txt(g3, lx + 34, ly + 66, 'L sin φ → 선회 중심', 'tx-s tx-t');
+    E('path', {'class': 'ln ar w', d: 'M270 240 V360'}, g3); txt(g3, 286, 356, 'W', 'tx-b');
+    txt(g3, 40, 60, '뒤에서 본 모습 · 경사각 φ = 30°', 'tx-s');
+    var r3 = $('tl-r3');
+    txt(r3, 585, 84, '정상 선회 (φ 일정)', 'tx-l');
+    txt(r3, 585, 136, 'L cos φ = W', 'tx-m', 'font-size:28px');
+    txt(r3, 585, 178, 'L sin φ = m V ψ̇', 'tx-m', 'font-size:28px');
+    txt(r3, 585, 220, 'ψ̇ = g tan φ / V', 'tx-m', 'font-size:28px');
+    txt(r3, 585, 278, '→ 방위각 ψ 는 계속 변하고', 'tx-s');
+    txt(r3, 585, 306, 'p · q · r 은 0 이 아닌 일정값', 'tx-s');
+    txt(r3, 585, 334, '하중계수 n = 1/cos φ = 1.15 g', 'tx-s');
+    /* 4 무엇을 푸나 */
+    var g4 = $('tl-g4');
+    E('rect', {'class': 'bx', x: 40, y: 50, width: 470, height: 110}, g4);
+    txt(g4, 60, 82, '정해 주는 조건', 'tx-b');
+    txt(g4, 60, 112, '속도 V · 고도 h · 경로각 γ · 선회율(또는 φ)', 'tx-s');
+    txt(g4, 60, 138, '질량 · 무게중심 · 형상(플랩 · 기어)', 'tx-s');
+    E('path', {'class': 'ln o ar w', d: 'M275 166 V206'}, g4);
+    E('rect', {'class': 'bx o', x: 40, y: 212, width: 470, height: 110}, g4);
+    txt(g4, 60, 244, '풀어서 얻는 미지수', 'tx-b tx-o');
+    txt(g4, 60, 274, '받음각 α (= 자세) · 승강타 δe · 스로틀 T', 'tx-s');
+    txt(g4, 60, 300, '횡 · 방향: β · 보조익 δa · 방향타 δr · φ', 'tx-s');
+    txt(g4, 40, 360, '조건을 바꾸면 트림도 바뀐다 → 비행조건마다 다시 계산', 'tx-s');
+    var r4 = $('tl-r4');
+    txt(r4, 585, 84, '방정식 3 = 미지수 3', 'tx-l');
+    txt(r4, 585, 136, 'ΣFx = 0', 'tx-m', 'font-size:28px');
+    txt(r4, 585, 178, 'ΣFz = 0', 'tx-m', 'font-size:28px');
+    txt(r4, 585, 220, 'ΣM = 0', 'tx-m', 'font-size:28px');
+    txt(r4, 585, 278, '6자유도 전체 트림은', 'tx-s');
+    txt(r4, 585, 306, '보통 미지수 6 ~ 8개 · 같은 수의 방정식', 'tx-s');
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 2 : 뉴턴 반복 ---- */
+  (function(){
+    var svg = $('tl-nt'), vs = $('tl-ntv');
+    var X0 = 100, X1 = 500, Y0 = 360, Y1 = 60, LMIN = -10, LMAX = 6, KMAX = 5;
+    function X(k){ return X0 + k / KMAX * (X1 - X0); }
+    function Y(v){ var l = Math.log10(Math.max(v, Math.pow(10, LMIN))); return Y0 - (Math.min(l, LMAX) - LMIN) / (LMAX - LMIN) * (Y0 - Y1); }
+    for(var e = LMIN; e <= LMAX; e += 2){
+      E('path', {d: 'M' + X0 + ' ' + Y(Math.pow(10, e)) + ' H' + X1, 'class': 'grid'}, svg);
+      T(svg, X0 - 10, Y(Math.pow(10, e)) + 5, pow10(e), 'tx-s end');
+    }
+    for(var k = 0; k <= KMAX; k++){ E('path', {d: 'M' + X(k) + ' ' + Y0 + ' v6', 'class': 'axis'}, svg); T(svg, X(k), Y0 + 26, String(k), 'tx-s mid'); }
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    T(svg, X0 - 60, 36, '잔차 크기 [N] (로그 눈금)', 'tx-s');
+    T(svg, X1, Y0 + 52, '반복 횟수 k', 'tx-s end');
+    T(svg, X0, Y0 + 52, '10⁻¹⁰ 아래 = ≈ 0 (계산 정밀도 한계)', 'tx-s');
+    var cls = ['pl', 'pl o', 'pl t'], dcls = ['dot k', 'dot', 'dot t'];
+    var lines = cls.map(function(c){ return E('path', {'class': c}, svg); });
+    var dots = [0, 1, 2].map(function(i){ var a = []; for(var k = 0; k <= KMAX; k++) a.push(E('circle', {r: 5, 'class': dcls[i]}, svg)); return a; });
+    /* 오른쪽 */
+    E('path', {d: 'M600 150 H960', 'class': 'ln s'}, svg);
+    T(svg, 960, 140, '수평선', 'tx-s end');
+    var pl = plane(svg);
+    var rk = T(svg, 590, 272, '', 'tx-l');
+    var ra = T(svg, 590, 306, '', 'tx-b tx-o'), rd = T(svg, 790, 306, '', 'tx-b tx-t');
+    var rt = T(svg, 590, 336, '', 'tx-b');
+    var rr = T(svg, 590, 370, '', 'tx-s');
+    var rs = T(svg, 590, 396, '', 'tx-s');
+    T(svg, 590, 44, '자세 2배 · 승강타 3배 과장', 'tx-s');
+    function res(x, V){
+      var A = aero(V, x[0], x[1]);
+      return [x[2] * Math.cos(x[0]) - A.D, A.L + x[2] * Math.sin(x[0]) - W, A.M / CB];
+    }
+    function solve3(J, r){
+      var M = J.map(function(row, i){ return row.concat([r[i]]); });
+      for(var c = 0; c < 3; c++){
+        var p = c; for(var i = c + 1; i < 3; i++) if(Math.abs(M[i][c]) > Math.abs(M[p][c])) p = i;
+        var tmp = M[c]; M[c] = M[p]; M[p] = tmp;
+        for(i = c + 1; i < 3; i++){ var f = M[i][c] / M[c][c]; for(var j = c; j < 4; j++) M[i][j] -= f * M[c][j]; }
+      }
+      var x = [0, 0, 0];
+      for(i = 2; i >= 0; i--){ var s = M[i][3]; for(j = i + 1; j < 3; j++) s -= M[i][j] * x[j]; x[i] = s / M[i][i]; }
+      return x;
+    }
+    var list = [];
+    function run(){
+      var V = +vs.value, x = [0, 0, 0], h = [1e-5, 1e-5, 1];
+      list = [];
+      for(var k = 0; k <= KMAX; k++){
+        var r = res(x, V);
+        list.push({x: x.slice(), r: r});
+        var J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        for(var j = 0; j < 3; j++){
+          var xp = x.slice(), xm = x.slice(); xp[j] += h[j]; xm[j] -= h[j];
+          var rp = res(xp, V), rm = res(xm, V);
+          for(var i = 0; i < 3; i++) J[i][j] = (rp[i] - rm[i]) / (2 * h[j]);
+        }
+        var dx = solve3(J, r);
+        x = [x[0] - dx[0], x[1] - dx[1], x[2] - dx[2]];
+      }
+    }
+    function fe(v){ v = Math.abs(v); return v < 1e-9 ? '≈0' : v.toExponential(1).replace('e+', 'e'); }
+    var STEP = 1.3, HOLD = 3;
+    run();
+    var a = DP.anim(svg, function(t){
+      var cyc = (KMAX + 1) * STEP + HOLD, p = t % cyc;
+      var k = Math.min(KMAX, Math.floor(p / STEP)), f = Math.min(1, (p - k * STEP) / 0.6);
+      for(var i = 0; i < 3; i++){
+        var d = '';
+        for(var j = 0; j <= KMAX; j++){
+          var on = j <= k, yy = Y(Math.abs(list[j].r[i]));
+          dots[i][j].setAttribute('cx', X(j)); dots[i][j].setAttribute('cy', yy);
+          dots[i][j].style.opacity = on ? 1 : 0;
+          if(on) d += (j ? 'L' : 'M') + X(j).toFixed(1) + ' ' + yy.toFixed(1);
+        }
+        lines[i].setAttribute('d', d);
+      }
+      var x0 = list[Math.max(0, k - 1)].x, x1 = list[k].x, ee = k === 0 ? 1 : (1 - Math.pow(1 - f, 3));
+      var al = (x0[0] + (x1[0] - x0[0]) * ee) * R2D, de = (x0[1] + (x1[1] - x0[1]) * ee) * R2D;
+      pl.set(780, 150, 1.25, 2 * al, 3 * de);
+      var c = list[k];
+      rk.textContent = '반복 k = ' + k + (k === KMAX ? '  (수렴)' : '');
+      ra.textContent = 'α = ' + (c.x[0] * R2D).toFixed(4) + '°';
+      rd.textContent = 'δe = ' + (c.x[1] * R2D >= 0 ? '+' : '') + (c.x[1] * R2D).toFixed(4) + '°';
+      rt.textContent = 'T = ' + c.x[2].toFixed(1) + ' N';
+      rr.textContent = '|ΣFx| ' + fe(c.r[0]) + ' · |ΣFz| ' + fe(c.r[1]) + ' · |ΣM|/c̄ ' + fe(c.r[2]) + ' (N)';
+      rs.textContent = (c.x[0] * R2D > 14 && k === KMAX) ? '주의: 받음각이 실속(14°)을 넘음 — 이 모델 밖' : '잔차 = 아직 남은 힘 · 모멘트';
+    });
+    vs.addEventListener('input', function(){ run(); a.reset(); });
+    a.reset();
+  })();
+
+  /* ---- 그림 3 : 속도별 트림 ---- */
+  (function(){
+    var svg = $('tl-sp'), vs = $('tl-spv');
+    var X0 = 90, X1 = 540, Y0 = 360, Y1 = 50, VMIN = 45, VMAX = 165, AMIN = -6, AMAX = 18;
+    function X(v){ return X0 + (v - VMIN) / (VMAX - VMIN) * (X1 - X0); }
+    function Y(a){ return Y0 - (a - AMIN) / (AMAX - AMIN) * (Y0 - Y1); }
+    var CLMAX = 0.25 + 5 * 14 * D2R + 0.4 * ((0.04 - 0.8 * 14 * D2R) / 1.5);
+    var VS = Math.sqrt(2 * W / (1.0 * S * CLMAX));
+    E('rect', {x: X0, y: Y1, width: X(VS) - X0, height: Y0 - Y1, 'class': 'bx soft'}, svg);
+    T(svg, X0 + 8, Y1 + 24, '트림 불가', 'tx-s');
+    for(var a = AMIN; a <= AMAX; a += 2){ E('path', {d: 'M' + X0 + ' ' + Y(a) + ' H' + X1, 'class': 'grid'}, svg); if(a % 4 === 0) T(svg, X0 - 10, Y(a) + 5, a + '°', 'tx-s end'); }
+    for(var v = 60; v <= 160; v += 20){ E('path', {d: 'M' + X(v) + ' ' + Y0 + ' v6', 'class': 'axis'}, svg); T(svg, X(v), Y0 + 26, String(v), 'tx-s mid'); }
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y(0) + ' H' + X1, 'class': 'ln s'}, svg);
+    T(svg, X1, Y0 + 50, '속도 V [m/s]', 'tx-s end');
+    E('path', {d: 'M' + X0 + ' ' + Y(14) + ' H' + X1, 'class': 'ln g d'}, svg);
+    T(svg, X1, Y(14) - 8, '실속 받음각 14° (교육용)', 'tx-s end');
+    var da = '', dd = '';
+    for(var i = 0; i <= 120; i++){
+      var V = VS + (VMAX - VS) * i / 120, tr = trimSimple(V);
+      da += (i ? 'L' : 'M') + X(V).toFixed(1) + ' ' + Y(tr.a * R2D).toFixed(1);
+      dd += (i ? 'L' : 'M') + X(V).toFixed(1) + ' ' + Y(tr.d * R2D).toFixed(1);
+    }
+    E('path', {d: da, 'class': 'pl o'}, svg); E('path', {d: dd, 'class': 'pl t'}, svg);
+    T(svg, X(150), Y(-1.3) + 28, '트림 α', 'tx-b tx-o mid');
+    T(svg, X(150), Y(2.1) - 14, '트림 δe', 'tx-b tx-t mid');
+    var cur = E('path', {'class': 'ln d'}, svg);
+    var pa = E('circle', {r: 7, 'class': 'dot'}, svg), pd = E('circle', {r: 7, 'class': 'dot t'}, svg);
+    /* 오른쪽 */
+    E('path', {d: 'M610 160 H970', 'class': 'ln s'}, svg);
+    var vel = E('path', {'class': 'ln g ar', d: 'M880 200 H960'}, svg);
+    T(svg, 960, 226, '비행 방향', 'tx-s end');
+    var pl = plane(svg);
+    var t1 = T(svg, 600, 280, '', 'tx-b'), t2 = T(svg, 600, 310, '', 'tx-b tx-o'), t3 = T(svg, 600, 340, '', 'tx-b tx-t'), t4 = T(svg, 600, 370, '', 'tx-b'), t5 = T(svg, 600, 400, '', 'tx-s');
+    function up(){
+      var V = +vs.value, tr = trimSimple(V), ok = V >= VS;
+      cur.setAttribute('d', 'M' + X(V) + ' ' + Y1 + ' V' + Y0);
+      pa.setAttribute('cx', X(V)); pa.setAttribute('cy', Y(Math.min(AMAX, tr.a * R2D)));
+      pd.setAttribute('cx', X(V)); pd.setAttribute('cy', Y(Math.max(AMIN, tr.d * R2D)));
+      pa.style.opacity = pd.style.opacity = ok ? 1 : 0;
+      pl.set(770, 160, 1.3, 2 * Math.min(18, tr.a * R2D), 3 * tr.d * R2D);
+      t1.textContent = 'V = ' + V + ' m/s · q̄ = ' + Math.round(tr.qb) + ' Pa · C_L = ' + tr.CL.toFixed(3);
+      t2.textContent = '트림 α = ' + (tr.a * R2D).toFixed(2) + '°';
+      t3.textContent = '트림 δe = ' + (tr.d >= 0 ? '+' : '') + (tr.d * R2D).toFixed(2) + '° (' + (tr.d >= 0 ? '뒷전 아래' : '뒷전 위') + ')';
+      t4.textContent = '추력 T = D = ' + (tr.T / 1000).toFixed(2) + ' kN';
+      t5.textContent = ok ? '' : '필요 받음각이 실속을 넘음 — 수평 트림 없음 (V < ' + VS.toFixed(1) + ' m/s)';
+    }
+    vs.addEventListener('input', up); up();
+  })();
+
+  /* ---- 그림 4 : 선형화 ---- */
+  (function(){
+    var svg = $('tl-ln'), ds = $('tl-lnd'), as = $('tl-lna');
+    var X0 = 90, X1 = 620, Y0 = 370, Y1 = 50, AMIN = -6, AMAX = 26, CMIN = -0.3, CMAX = 0.3;
+    function X(a){ return X0 + (a - AMIN) / (AMAX - AMIN) * (X1 - X0); }
+    function Y(c){ return Y0 - (Math.max(CMIN, Math.min(CMAX, c)) - CMIN) / (CMAX - CMIN) * (Y0 - Y1); }
+    function cm(a, d){ var e = Math.max(0, a - 0.16); return 0.04 - 0.8 * a - 1.5 * d + 3.5 * e * e; }
+    function dcm(a){ return -0.8 + 7 * Math.max(0, a - 0.16); }
+    E('rect', {x: X(9.17), y: Y1, width: X1 - X(9.17), height: Y0 - Y1, 'class': 'bx soft'}, svg);
+    T(svg, X(9.17) + 8, Y1 + 22, '피치업 영역 (실속 근처)', 'tx-s');
+    for(var a = -5; a <= 25; a += 5){ E('path', {d: 'M' + X(a) + ' ' + Y1 + ' V' + Y0, 'class': 'grid'}, svg); T(svg, X(a), Y0 + 24, a + '°', 'tx-s mid'); }
+    [-0.2, -0.1, 0, 0.1, 0.2].forEach(function(c){ T(svg, X0 - 10, Y(c) + 5, c.toFixed(1), 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + Y(0) + ' H' + X1, 'class': 'axis'}, svg);
+    T(svg, X1, Y0 + 48, '받음각 α', 'tx-s end');
+    T(svg, X0 - 40, 34, '피칭 모멘트 계수 C_m', 'tx-s');
+    var curve = E('path', {'class': 'pl'}, svg), tan = E('path', {'class': 'pl t'}, svg);
+    var err = E('path', {'class': 'ln o w'}, svg);
+    var p0 = E('circle', {r: 8, 'class': 'dot t'}, svg);
+    var pt = E('circle', {r: 7, 'class': 'dot k'}, svg), pln = E('circle', {r: 7, 'class': 'dot'}, svg);
+    var none = T(svg, X(4), Y(0.22), '', 'tx-b tx-o');
+    var R0 = 660;
+    E('rect', {x: R0 - 10, y: 50, width: 330, height: 320, 'class': 'bx'}, svg);
+    var r = [];
+    for(var i = 0; i < 7; i++) r.push(T(svg, R0 + 10, 88 + i * 40, '', i === 0 ? 'tx-b' : i >= 5 ? 'tx-b tx-o' : 'tx-s'));
+    var st = {};
+    function setup(){
+      var d = +ds.value * D2R;
+      var cd = '';
+      for(var i = 0; i <= 200; i++){ var aa = (AMIN + (AMAX - AMIN) * i / 200) * D2R; cd += (i ? 'L' : 'M') + X(aa * R2D).toFixed(1) + ' ' + Y(cm(aa, d)).toFixed(1); }
+      curve.setAttribute('d', cd);
+      st.ok = cm(0.274, d) < 0;
+      if(st.ok){
+        var lo = -0.5, hi = 0.274;
+        for(i = 0; i < 60; i++){ var m = (lo + hi) / 2; if(cm(m, d) > 0) lo = m; else hi = m; }
+        st.a0 = (lo + hi) / 2; st.k = dcm(st.a0); st.d = d;
+        var aL = AMIN * D2R, aR = AMAX * D2R;
+        tan.setAttribute('d', 'M' + X(aL * R2D) + ' ' + Y(st.k * (aL - st.a0)) + ' L' + X(aR * R2D) + ' ' + Y(st.k * (aR - st.a0)));
+        p0.setAttribute('cx', X(st.a0 * R2D)); p0.setAttribute('cy', Y(0));
+      }
+      [tan, p0, pt, pln, err].forEach(function(e){ e.style.opacity = st.ok ? 1 : 0; });
+      none.textContent = st.ok ? '' : '이 승강타로는 트림점 없음';
+    }
+    var an = DP.anim(svg, function(t){
+      if(!st.ok){ r.forEach(function(x){ x.textContent = ''; }); r[0].textContent = '트림점 없음'; return; }
+      var A = +as.value * D2R, da = A * Math.sin(2 * Math.PI * t / 4), a = st.a0 + da;
+      var tru = cm(a, st.d), lin = st.k * da;
+      pt.setAttribute('cx', X(a * R2D)); pt.setAttribute('cy', Y(tru));
+      pln.setAttribute('cx', X(a * R2D)); pln.setAttribute('cy', Y(lin));
+      err.setAttribute('d', 'M' + X(a * R2D) + ' ' + Y(tru) + ' V' + Y(lin));
+      var e = Math.abs(da) > 1e-4 ? Math.abs((lin - tru) / (Math.abs(tru) > 1e-6 ? tru : 1e-6)) * 100 : 0;
+      r[0].textContent = '트림 α₀ = ' + (st.a0 * R2D).toFixed(2) + '°';
+      r[1].textContent = '접선 기울기 C_mα = ' + st.k.toFixed(2) + ' /rad';
+      r[2].textContent = 'Δα = ' + (da * R2D >= 0 ? '+' : '') + (da * R2D).toFixed(1) + '°';
+      r[3].textContent = '실제 ΔC_m = ' + tru.toFixed(4);
+      r[4].textContent = '선형 예측 = ' + lin.toFixed(4);
+      r[5].textContent = '오차 ' + (Math.abs(da) > 1e-3 ? Math.min(999, e).toFixed(0) + ' %' : '—');
+      r[6].textContent = e > 20 && Math.abs(da) > 1e-3 ? '작은 섭동 가정이 깨짐' : '접선이 잘 맞는 범위';
+    });
+    ds.addEventListener('input', function(){ setup(); an.reset(); });
+    as.addEventListener('input', function(){ an.reset(); });
+    setup(); an.reset();
+  })();
+
+  /* ---- 그림 5 : 고유값 평면 + 계단 응답 ---- */
+  (function(){
+    var svg = $('tl-eg');
+    var A = [[-0.0188, 0.0491, 0, -9.81], [-0.196, -1.259, 100, 0], [0, -0.075, -1.758, 0], [0, 0, 1, 0]], B = [0, -10.0, -14.06, 0];
+    var poles = [[-1.51, 2.727], [-1.51, -2.727], [-0.008, 0.1216], [-0.008, -0.1216]];
+    /* s 평면 */
+    var SX0 = 60, SX1 = 400, SY0 = 60, SY1 = 400, RE0 = -2.2, RE1 = 0.6, IM = 3.5;
+    function sx(re){ return SX0 + (re - RE0) / (RE1 - RE0) * (SX1 - SX0); }
+    function sy(im){ return (SY0 + SY1) / 2 - im / IM * (SY1 - SY0) / 2; }
+    E('rect', {x: sx(0), y: SY0, width: SX1 - sx(0), height: SY1 - SY0, 'class': 'area-o'}, svg);
+    T(svg, sx(0) + 30, SY0 + 20, '불안정', 'tx-s tx-o');
+    E('path', {d: 'M' + SX0 + ' ' + sy(0) + ' H' + SX1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + sx(0) + ' ' + SY0 + ' V' + SY1, 'class': 'axis'}, svg);
+    [-2, -1].forEach(function(v){ E('path', {d: 'M' + sx(v) + ' ' + sy(0) + ' v6', 'class': 'axis'}, svg); T(svg, sx(v), sy(0) + 24, String(v), 'tx-s mid'); });
+    [-3, -2, -1, 1, 2, 3].forEach(function(v){ T(svg, sx(0) + 8, sy(v) + 5, v + 'j', 'tx-s'); });
+    T(svg, sx(0) - 10, sy(0) + 46, '실수부', 'tx-s end');
+    T(svg, SX0, 36, '고유값 평면 s', 'tx-b');
+    poles.forEach(function(p, i){
+      var x = sx(p[0]), y = sy(p[1]);
+      E('path', {d: 'M' + (x - 8) + ' ' + (y - 8) + ' L' + (x + 8) + ' ' + (y + 8) + ' M' + (x - 8) + ' ' + (y + 8) + ' L' + (x + 8) + ' ' + (y - 8), 'class': i < 2 ? 'ln o w' : 'ln t w'}, svg);
+    });
+    T(svg, sx(-1.51), sy(2.727) - 16, '단주기 −1.51 ± 2.73j', 'tx-s tx-o mid');
+    T(svg, sx(-1.51), sy(-2.727) + 28, 'ζ 0.48 · ω_n 3.12', 'tx-s tx-o mid');
+    E('path', {d: 'M' + (sx(0) - 30) + ' ' + (sy(0.12) - 40) + ' L' + (sx(0) - 8) + ' ' + (sy(0.12) - 6), 'class': 'ln t ar'}, svg);
+    T(svg, sx(0) - 34, sy(0.12) - 48, '장주기 (원점 근처)', 'tx-s tx-t end');
+    /* 시뮬레이션 */
+    function f4(x, u){ var d = []; for(var i = 0; i < 4; i++){ var s = B[i] * u; for(var j = 0; j < 4; j++) s += A[i][j] * x[j]; d.push(s); } return d; }
+    function rk(fn, x, u, h){
+      var k1 = fn(x, u), x2 = x.map(function(v, i){ return v + h / 2 * k1[i]; }), k2 = fn(x2, u);
+      var x3 = x.map(function(v, i){ return v + h / 2 * k2[i]; }), k3 = fn(x3, u);
+      var x4 = x.map(function(v, i){ return v + h * k3[i]; }), k4 = fn(x4, u);
+      return x.map(function(v, i){ return v + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]); });
+    }
+    function fsp(x, u){ return [-1.259 * x[0] + 100 * x[1] - 10 * u, -0.075 * x[0] - 1.758 * x[1] - 14.06 * u]; }
+    var U = -1 * D2R;
+    var q4 = [], qs = [], uu = [];
+    var x = [0, 0, 0, 0], xs = [0, 0];
+    for(var n = 0; n <= 800; n++){ q4.push(x[2] * R2D); qs.push(xs[1] * R2D); x = rk(f4, x, U, 0.01); xs = rk(fsp, xs, U, 0.01); }
+    x = [0, 0, 0, 0];
+    for(n = 0; n <= 1500; n++){ uu.push(x[0]); x = rk(f4, x, U, 0.1); }
+    var PX0 = 480, PX1 = 970;
+    /* 위 그래프 q */
+    var QY0 = 200, QY1 = 50, qmax = Math.max.apply(null, q4) * 1.15;
+    function qy(v){ return QY0 - v / qmax * (QY0 - QY1); }
+    E('path', {d: 'M' + PX0 + ' ' + QY1 + ' V' + QY0 + ' H' + PX1, 'class': 'axis'}, svg);
+    for(var s = 0; s <= 8; s += 2){ T(svg, PX0 + s / 8 * (PX1 - PX0), QY0 + 22, s + ' s', 'tx-s mid'); }
+    T(svg, PX0 + 10, QY1 - 14, '피치 각속도 q [°/s] — 처음 8 초', 'tx-s');
+    T(svg, PX0 - 8, qy(0) + 5, '0', 'tx-s end');
+    var gv = Math.round(qmax * 0.8 * 10) / 10;
+    E('path', {d: 'M' + PX0 + ' ' + qy(gv) + ' H' + PX1, 'class': 'grid'}, svg); T(svg, PX0 - 8, qy(gv) + 5, gv.toFixed(1), 'tx-s end');
+    /* 아래 그래프 u */
+    var UY0 = 400, UY1 = 270, umin = Math.min.apply(null, uu), umax = Math.max.apply(null, uu), urng = Math.max(Math.abs(umin), Math.abs(umax)) * 1.1;
+    function uy(v){ return (UY0 + UY1) / 2 - v / urng * (UY0 - UY1) / 2; }
+    E('path', {d: 'M' + PX0 + ' ' + UY1 + ' V' + UY0, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + PX0 + ' ' + uy(0) + ' H' + PX1, 'class': 'axis'}, svg);
+    for(s = 0; s <= 150; s += 50){ T(svg, PX0 + s / 150 * (PX1 - PX0), UY0 + 22, s + ' s', 'tx-s mid'); }
+    T(svg, PX0 + 10, UY1 - 14, '속도 변화 Δu [m/s] — 150 초', 'tx-s');
+    var gu = Math.round(urng * 0.8);
+    [gu, -gu].forEach(function(v){ E('path', {d: 'M' + PX0 + ' ' + uy(v) + ' H' + PX1, 'class': 'grid'}, svg); T(svg, PX0 - 8, uy(v) + 5, (v > 0 ? '+' : '') + v, 'tx-s end'); });
+    var lq = E('path', {'class': 'pl'}, svg), ls = E('path', {'class': 'pl g'}, svg), lu = E('path', {'class': 'pl t'}, svg);
+    T(svg, PX1, QY1 + 18, '검정 4차 · 회색 단주기 근사', 'tx-s end');
+    function path(arr, n, xf, yf){ var d = ''; for(var i = 0; i <= n; i++) d += (i ? 'L' : 'M') + xf(i).toFixed(1) + ' ' + yf(arr[i]).toFixed(1); return d; }
+    DP.anim(svg, function(t){
+      var f = Math.min(1, (t % 10) / 6);
+      var n1 = Math.round(f * 800), n2 = Math.round(f * 1500);
+      lq.setAttribute('d', path(q4, n1, function(i){ return PX0 + i / 800 * (PX1 - PX0); }, qy));
+      ls.setAttribute('d', path(qs, n1, function(i){ return PX0 + i / 800 * (PX1 - PX0); }, qy));
+      lu.setAttribute('d', path(uu, n2, function(i){ return PX0 + i / 1500 * (PX1 - PX0); }, uy));
+    });
+  })();
+
+  /* ---- 그림 6 : 비행영역 격자 → 단주기 극점 ---- */
+  (function(){
+    var svg = $('tl-en');
+    function rho(h){ return 1.225 * Math.pow(1 - 2.2558e-5 * h, 4.2559); }
+    var CLMAX = 0.25 + 5 * 14 * D2R + 0.4 * ((0.04 - 0.8 * 14 * D2R) / 1.5);
+    var X0 = 90, X1 = 540, Y0 = 360, Y1 = 60, VMIN = 50, VMAX = 170, HMAX = 9000;
+    function X(v){ return X0 + (v - VMIN) / (VMAX - VMIN) * (X1 - X0); }
+    function Y(h){ return Y0 - h / HMAX * (Y0 - Y1); }
+    E('path', {d: 'M' + X0 + ' ' + Y1 + ' V' + Y0 + ' H' + X1, 'class': 'axis'}, svg);
+    [60, 80, 100, 130, 160].forEach(function(v){ T(svg, X(v), Y0 + 24, String(v), 'tx-s mid'); });
+    [0, 2, 4, 6, 8].forEach(function(h){ T(svg, X0 - 10, Y(h * 1000) + 5, h + ' km', 'tx-s end'); });
+    T(svg, X1, Y0 + 50, '속도 V [m/s]', 'tx-s end');
+    T(svg, X0 - 50, 36, '고도', 'tx-s');
+    var bd = '';
+    for(var h = 0; h <= HMAX; h += 100){ var vs = Math.sqrt(2 * W / (rho(h) * S * CLMAX)); if(vs < VMIN) continue; bd += (bd ? 'L' : 'M') + X(vs).toFixed(1) + ' ' + Y(h).toFixed(1); }
+    E('path', {d: bd, 'class': 'ln g d'}, svg);
+    T(svg, X(68), Y1 - 6, '← 실속 경계', 'tx-s tx-g');
+    /* s 평면 (같은 눈금) */
+    var SX0 = 690, SX1 = 950, SYB = 360, PX = 60, RE0 = -3.8;
+    function sx(re){ return SX1 - 40 + (re) * PX; }
+    function sy(im){ return SYB - im * PX; }
+    E('path', {d: 'M' + (sx(RE0) ) + ' ' + SYB + ' H' + SX1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + sx(0) + ' ' + SYB + ' V' + sy(5), 'class': 'axis'}, svg);
+    [-3, -2, -1].forEach(function(v){ T(svg, sx(v), SYB + 24, String(v), 'tx-s mid'); });
+    [1, 2, 3, 4, 5].forEach(function(v){ T(svg, sx(0) + 8, sy(v) + 5, v + 'j', 'tx-s'); });
+    [0.35, 0.5, 0.7].forEach(function(z){
+      var ang = Math.acos(z), L = 5.3;
+      E('path', {d: 'M' + sx(0) + ' ' + SYB + ' L' + sx(-L * z) + ' ' + sy(L * Math.sin(ang)), 'class': 'ln s'}, svg);
+      T(svg, sx(-L * z) - 4, sy(L * Math.sin(ang)) - 6, 'ζ ' + z, 'tx-s mid');
+    });
+    T(svg, 620, 36, '단주기 극점 (위쪽 절반)', 'tx-b');
+    var pts = [];
+    [0, 2000, 4000, 6000, 8000].forEach(function(hh){
+      [60, 80, 100, 130, 160].forEach(function(V){
+        var r = rho(hh), qb = 0.5 * r * V * V, CL = W / (qb * S), CD = 0.03 + 0.05 * CL * CL;
+        var tr = trimSimple(V, r), ok = tr.a * R2D <= 14;
+        var Zw = -qb * S * (5 + CD) / (MASS * V), Mw = qb * S * CB * (-0.8) / (IYY * V), Mq = qb * S * CB * (-15) * (CB / (2 * V)) / IYY;
+        var b = -(Zw + Mq), c = Zw * Mq - V * Mw, wn = Math.sqrt(c), z = b / (2 * wn);
+        var p = {V: V, h: hh, ok: ok, wn: wn, z: z, re: -z * wn, im: wn * Math.sqrt(1 - z * z), a: tr.a * R2D, qb: qb};
+        E('circle', {cx: X(V), cy: Y(hh), r: 8, 'class': ok ? 'dot k' : 'bx', style: ok ? 'opacity:.35' : 'stroke:var(--grey)'}, svg);
+        if(ok){ p.ghost = E('circle', {cx: sx(p.re), cy: sy(p.im), r: 5, 'class': 'dot k', style: 'opacity:0'}, svg); pts.push(p); }
+      });
+    });
+    var cur = E('circle', {r: 12, 'class': 'dot'}, svg), cp = E('circle', {r: 10, 'class': 'dot'}, svg);
+    var info1 = T(svg, 600, 400, '', 'tx-b'), info2 = T(svg, 600, 424, '', 'tx-s');
+    var an = DP.anim(svg, function(t){
+      var per = 0.9, n = pts.length, k = Math.floor(t / per) % (n + 3);
+      var kk = Math.min(k, n - 1), p = pts[kk];
+      pts.forEach(function(q, i){ q.ghost.style.opacity = i < kk || k >= n ? 0.35 : 0; });
+      cur.setAttribute('cx', X(p.V)); cur.setAttribute('cy', Y(p.h));
+      cp.setAttribute('cx', sx(p.re)); cp.setAttribute('cy', sy(p.im));
+      info1.textContent = 'h ' + (p.h / 1000) + ' km · V ' + p.V + ' m/s · q̄ ' + Math.round(p.qb) + ' Pa · 트림 α ' + p.a.toFixed(1) + '°';
+      info2.textContent = '단주기 ω_n = ' + p.wn.toFixed(2) + ' rad/s,  ζ = ' + p.z.toFixed(2);
+    });
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>자세 표현: 오일러각 · DCM · 쿼터니언 — 비행제어 개론 심화</title>
+<meta name="description" content="오일러각과 짐벌락, 방향 코사인 행렬, 쿼터니언 — 왜 내부 계산에 오일러각을 쓰지 않는가">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="attitude" data-rel="ins-mech,simulation">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>자세 표현: 오일러각 · DCM · 쿼터니언</h1>
+  <p class="lead">자세는 자유도가 3 개인데, 그것을 숫자로 적는 방법은 여러 가지입니다. 조종사와 표시장치는 <b>오일러각</b>(롤 · 피치 · 헤딩)을 쓰지만, INS 와 시뮬레이터 내부는 대개 <b>쿼터니언</b>이나 <b>회전행렬(DCM)</b>로 계산합니다. 이유는 오일러각에 피치 ±90° 에서 계산이 무너지는 <b>짐벌락</b>이 있기 때문입니다. 세 표현의 장단점과, 실제 시스템에서 어떻게 나눠 쓰는지 설명합니다.</p>
+</header>
+
+<section id="three">
+  <h2 data-short="세 가지 표현">자세를 숫자로 — 세 가지 방법</h2>
+  <div class="grid3">
+    <div class="card"><span class="no">3 개 숫자</span><h4>오일러각 (φ, θ, ψ)</h4><p>세 번 차례로 돌린 각도. 사람이 바로 읽을 수 있습니다. 피치 ±90° 에서 특이점.</p></div>
+    <div class="card t"><span class="no">9 개 숫자</span><h4>방향 코사인 행렬 C</h4><p>기체축 세 개를 NED 로 쓴 3×3 행렬. 특이점 없음, 벡터 변환에 바로 사용. 숫자가 많고 제약이 6 개.</p></div>
+    <div class="card hl"><span class="no">4 개 숫자</span><h4>쿼터니언 q</h4><p>회전축과 회전각을 4 개 숫자에 담은 것. 특이점 없음, 계산 가볍고 정규화 쉬움. 직관적이지 않음.</p></div>
+  </div>
+  <p>세 표현은 <b>같은 자세를 다르게 적은 것</b>일 뿐이라 서로 바꿀 수 있습니다. 차이는 (1) 사람이 읽기 쉬운가, (2) 각속도로 적분할 때 계산이 안정적이고 가벼운가에 있습니다. 좌표계와 회전행렬의 기초는 <a href="frames.html">좌표계와 좌표변환</a>을 먼저 보면 좋습니다.</p>
+</section>
+
+<section id="euler">
+  <h2 data-short="오일러각">오일러각 — 요 · 피치 · 롤 순서로 세 번 돌리기</h2>
+  <p>항공에서는 NED 축에서 출발해 아래 순서로 돌려 기체축을 만드는 <b>3-2-1 오일러각</b>을 씁니다. 순서가 바뀌면 다른 자세가 되므로 순서가 정의의 일부입니다.</p>
+  <ol>
+    <li><b>요(헤딩) ψ</b>: D 축(연직) 둘레로 돌립니다. 범위 0 – 360° (또는 ±180°).</li>
+    <li><b>피치 θ</b>: ①에서 생긴 <b>새 y 축</b> 둘레로 돌립니다. 기수가 수평면에서 들린 각. 범위 <b>−90° ~ +90°</b>.</li>
+    <li><b>롤(뱅크) φ</b>: ②에서 생긴 <b>새 x 축</b>(= 기체 x 축) 둘레로 돌립니다. 범위 ±180°.</li>
+  </ol>
+  <figure class="fig" data-stepper id="fig-eu">
+    <svg viewBox="0 0 1000 440" id="eu-svg" role="img" aria-label="3-2-1 오일러각 단계별 회전">
+      <g data-s-only="1"><text class="tx-b" x="640" y="80">시작</text><text class="tx-s" x="640" y="112">기체축 = NED</text><text class="tx-s" x="640" y="138">기수 북쪽, 날개 수평</text></g>
+      <g data-s-only="2"><text class="tx-b tx-o" x="640" y="80">① 요 ψ = 40°</text><text class="tx-s" x="640" y="112">회전축: D (연직, 주황 점선)</text><text class="tx-s" x="640" y="138">기수가 북동쪽으로 — 수평 유지</text></g>
+      <g data-s-only="3"><text class="tx-b tx-o" x="640" y="80">② 피치 θ = 25°</text><text class="tx-s" x="640" y="112">회전축: ①에서 생긴 새 y 축</text><text class="tx-s" x="640" y="138">기수가 수평면에서 25° 들림</text></g>
+      <g data-s-only="4"><text class="tx-b tx-o" x="640" y="80">③ 롤 φ = 30°</text><text class="tx-s" x="640" y="112">회전축: 새 x 축 = 기체 x 축</text><text class="tx-s" x="640" y="138">오른쪽 날개가 30° 내려감</text></g>
+      <text class="tx-s" x="640" y="200">회색 그림: 바로 전 단계의 자세</text>
+      <text class="tx-s" x="640" y="226">주황 · 청록 · 검정: 지금의 x · y · z 축</text>
+    </svg>
+    <ol class="st-src">
+      <li data-label="시작">NED 축과 기체축이 겹친 상태에서 시작합니다. 수평으로 북쪽을 향한 기체입니다.</li>
+      <li data-label="요 ψ">연직축(D) 둘레로 ψ 만큼 돌립니다. 아직 수평이고, 기수 방향만 바뀝니다. 이것이 헤딩입니다.</li>
+      <li data-label="피치 θ">돌아간 기체의 <b>새 y 축</b>(오른쪽 날개 방향, 아직 수평) 둘레로 θ 만큼 기수를 듭니다. 그래서 θ 는 언제나 "기수가 수평면에서 들린 각"입니다.</li>
+      <li data-label="롤 φ">마지막으로 기체 자신의 x 축 둘레로 φ 만큼 굴립니다. 그래서 φ 는 "기수 축을 중심으로 날개가 기운 각"입니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 3-2-1 오일러각. 단계 버튼으로 요 → 피치 → 롤을 차례로 적용해 보세요. 각 회전은 <b>직전 단계에서 만들어진 축</b> 둘레로 일어납니다.</figcaption>
+  </figure>
+  <p>오일러각의 가장 큰 장점은 <b>직관성</b>입니다. 자세계(ADI)의 수평선 기울기가 φ, 피치 눈금이 θ, 나침반이 ψ 로 그대로 대응하고, 조종사 · 제어 엔지니어가 "피치 5°, 뱅크 30°" 라고 말하면 누구나 같은 자세를 떠올립니다. 그래서 <b>표시 · 기록 · 명령</b>에는 거의 언제나 오일러각을 씁니다.</p>
+</section>
+
+<section id="rates">
+  <h2 data-short="각속도 관계식">기체 각속도와 오일러각 변화율은 다르다</h2>
+  <p>자이로는 기체축 둘레의 각속도 <span class="m">(p, q, r)</span> 을 잽니다. 그런데 오일러각의 세 회전축(D 축, 중간 y 축, 기체 x 축)은 서로 직각이 아니고 기체축과도 다릅니다. 그래서 장표 P19 의 말처럼 <b>(p, q, r) ≠ (φ̇, θ̇, ψ̇)</b> 입니다. 둘의 관계는 다음과 같습니다.</p>
+  <div class="eq c"><span class="row">φ̇ = <i>p</i> + (<i>q</i> sin φ + <i>r</i> cos φ) <span class="o">tan θ</span></span><span class="row">θ̇ = <i>q</i> cos φ − <i>r</i> sin φ</span><span class="row">ψ̇ = (<i>q</i> sin φ + <i>r</i> cos φ) <span class="o">/ cos θ</span></span></div>
+  <p><b>숫자 예시 — 표준 선회</b>: 30° 경사로 고도를 유지하며 3 °/s 로 헤딩을 바꾸는 선회(φ = 30°, θ = 0, φ̇ = θ̇ = 0, ψ̇ = 3 °/s)를 생각합시다. 위 식을 거꾸로 풀면 p = 0, q = ψ̇ sin φ = <b>1.5 °/s</b>, r = ψ̇ cos φ = <b>2.6 °/s</b> 입니다. 헤딩만 바뀌는데도 자이로는 피치 축과 요 축 둘 다에서 회전을 잽니다 — 기울어진 기체가 수평으로 돌고 있기 때문입니다.</p>
+  <p>문제는 주황색 항입니다. <span class="m">tan θ</span> 와 <span class="m">1/cos θ</span> 는 θ → ±90° 에서 <b>무한대로 발산</b>합니다. 기체가 아주 작은 각속도로 돌아도, 기수가 거의 수직이면 계산상 φ̇ 와 ψ̇ 는 엄청나게 커집니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="dv-svg" role="img" aria-label="피치가 90도에 가까워질 때 오일러각 변화율이 발산하는 그래프"></svg>
+    <div class="ctl">
+      <label>피치 θ <input type="range" id="dv-th" min="0" max="89.9" step="0.1" value="60" data-out="#dv-tho" data-fmt="1" data-unit="°"><output id="dv-tho"></output></label>
+      <label>요 각속도 r <input type="range" id="dv-r" min="0.5" max="10" step="0.5" value="2" data-out="#dv-ro" data-fmt="1" data-unit=" °/s"><output id="dv-ro"></output></label>
+      <label>롤 φ <input type="range" id="dv-ph" min="-60" max="60" step="5" value="0" data-out="#dv-pho" data-unit="°"><output id="dv-pho"></output></label>
+    </div>
+    <figcaption><b>그림 2.</b> 기체가 일정한 요 각속도 r(p = q = 0)로 돌 때, 오일러각 변화율 계산값. 주황: ψ̇ = r cosφ / cosθ, 청록: φ̇ = r cosφ tanθ. θ 를 89° 이상으로 올려 보세요 — 실제 회전은 그대로인데 계산값만 수백 °/s 로 치솟는다.</figcaption>
+  </figure>
+  <div class="key">θ = ±90° 에서 오일러각 변화율 식은 <em>분모가 0</em>이 됩니다. 오일러각을 직접 적분하는 프로그램은 수직 근처에서 수치가 폭주하고, 정확히 90° 에서는 멈춥니다.</div>
+</section>
+
+<section id="gimbal">
+  <h2 data-short="짐벌락">짐벌락 — 두 회전축이 겹치는 순간</h2>
+  <p>이 특이점은 계산만의 문제가 아니라 <b>물리적 실체</b>가 있습니다. 옛 짐벌식 관성항법장치는 센서 판을 고리 세 개(짐벌)에 매달아 기체가 어떻게 돌든 판이 수평 · 북쪽을 유지하게 했습니다. 고리 세 개의 축이 바로 3-2-1 오일러각의 세 축입니다: 바깥 고리 = 요, 가운데 고리 = 피치, 안쪽 고리 = 롤.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 480" id="gb-svg" role="img" aria-label="3축 짐벌이 피치 90도에 가까워지면 롤 축과 요 축이 겹치는 움직임"></svg>
+    <figcaption><b>그림 3.</b> 3 축 짐벌. 검정 고리는 요(연직축, 회색 점선) 둘레로, 청록 고리는 피치 축 둘레로, 주황 고리는 롤 축 둘레로 돈다. 피치가 90° 에 다가가면 <b>주황 롤 축이 연직 요 축과 겹쳐</b> 두 고리가 같은 회전만 하게 되고, 회색 화살표 방향의 회전은 어느 고리로도 만들 수 없다.</figcaption>
+  </figure>
+  <p>피치가 90° 가 되면 롤 축이 연직으로 서서 요 축과 <b>같은 직선</b>이 됩니다. 이제 롤 고리를 돌리든 요 고리를 돌리든 똑같은 회전입니다. 3 개였던 회전 자유도가 2 개로 줄어든 것입니다. 이때 기체가 잃어버린 방향(그림의 회색 화살표)으로 돌면 짐벌은 따라가지 못하고, 고리가 갑자기 크게 돌거나 판이 기울어집니다. 실제로 짐벌식 장비를 쓰던 시절에는 이를 피하려고 운용 자세를 제한하거나, 네 번째 고리를 더하기도 했습니다.</p>
+  <h3>수식에서 보는 짐벌락</h3>
+  <p>θ = 90° 를 회전행렬(→ <a href="frames.html">C<sub>b</sub><sup>n</sup></a>)에 넣어 보면, 행렬 원소에 φ 와 ψ 가 따로 나오지 않고 <b>(φ − ψ) 의 조합으로만</b> 남습니다. 즉 φ = 10°, ψ = 0° 인 자세와 φ = 30°, ψ = 20° 인 자세가 <b>같은 자세</b>입니다. 자세는 멀쩡히 하나로 정해지는데, 오일러각 세 숫자로는 유일하게 적을 수 없는 것입니다.</p>
+  <h3>왜 수직 기동에서 문제인가 — 루프 예</h3>
+  <p>북쪽으로 날다가 기수를 계속 들어 루프를 그리면 오일러각은 이렇게 됩니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>루프 위치</th><th>실제 모습</th><th class="num">θ</th><th class="num">φ</th><th class="num">ψ</th></tr></thead>
+    <tbody>
+      <tr><td>시작</td><td>수평, 북쪽</td><td class="num">0°</td><td class="num">0°</td><td class="num">0°</td></tr>
+      <tr><td>1/4</td><td>수직 상승 중</td><td class="num">→ 90°</td><td class="num">?</td><td class="num">?</td></tr>
+      <tr class="hot"><td>1/4 직후</td><td>배면으로 넘어가는 중</td><td class="num">89° ↓</td><td class="num">180°</td><td class="num">180°</td></tr>
+      <tr><td>정점</td><td>뒤집혀서 남쪽으로</td><td class="num">0°</td><td class="num">180°</td><td class="num">180°</td></tr>
+      <tr><td>끝</td><td>수평, 북쪽</td><td class="num">0°</td><td class="num">0°</td><td class="num">0°</td></tr>
+    </tbody>
+  </table></div>
+  <p>θ 는 −90 ~ +90° 로 정의되므로 수직을 지나면 다시 줄어들고, 그 순간 <b>φ 와 ψ 가 한꺼번에 180° 뛰어오릅니다</b>. 기체는 부드럽게 돌고 있는데 표시되는 헤딩과 뱅크가 불연속으로 튀는 것입니다. 수직 상승 · 루프 · 임멜만 같은 기동을 하는 전투기, 수직 이착륙기, 발사체, 그리고 그런 기동을 시험하는 시뮬레이터가 내부 계산에 오일러각을 쓰지 않는 이유입니다.</p>
+</section>
+
+<section id="dcm">
+  <h2 data-short="DCM">방향 코사인 행렬(DCM) — 9 개 숫자, 특이점 없음</h2>
+  <p>DCM <span class="m">C<sub>b</sub><sup>n</sup></span> 은 기체축 세 개를 NED 로 쓴 3×3 행렬입니다(→ <a href="frames.html">좌표변환</a>). 각속도로 바로 적분할 수 있습니다.</p>
+  <div class="eq c"><i>Ċ</i><sub><i>b</i></sub><sup><i>n</i></sup> = <i>C</i><sub><i>b</i></sub><sup><i>n</i></sup> [<b>ω</b>×], &nbsp;&nbsp; [<b>ω</b>×] = <span class="mat"><table><tr><td>0</td><td>−<i>r</i></td><td><i>q</i></td></tr><tr><td><i>r</i></td><td>0</td><td>−<i>p</i></td></tr><tr><td>−<i>q</i></td><td><i>p</i></td><td>0</td></tr></table></span><span class="lb">지구 자전 · 수송률 무시한 단순형</span></div>
+  <ul>
+    <li><b>삼각함수가 없습니다</b>. 곱셈과 덧셈뿐이라 빠르고, 분모가 0 이 되는 곳이 없습니다 — <b>모든 자세에서 같은 품질</b>로 적분됩니다.</li>
+    <li>적분 결과를 그대로 벡터 변환(f<sup>n</sup> = C f<sup>b</sup>)에 쓸 수 있어 항법 계산과 잘 맞습니다.</li>
+    <li>대신 숫자가 9 개이고, 자유도는 3 개뿐이라 <b>제약이 6 개</b>(열이 단위벡터, 열끼리 직각) 있습니다. 수치 적분을 오래 하면 반올림 · 이산화 오차로 직교성이 조금씩 깨지므로, 주기적으로 <b>정규직교화</b>(예: C ← C − ½ C(CᵀC − I))를 해 줍니다.</li>
+  </ul>
+</section>
+
+<section id="quat">
+  <h2 data-short="쿼터니언">쿼터니언 — 회전축과 회전각을 4 개 숫자로</h2>
+  <p>어떤 자세든 <b>한 축 둘레로 한 번 돌려서</b> 만들 수 있습니다(오일러의 회전 정리). 그 회전축의 단위벡터를 <span class="m">e</span>, 회전각을 <span class="m">μ</span> 라 하면 쿼터니언은</p>
+  <div class="eq c"><b>q</b> = ( <i>q</i><sub>0</sub>, <i>q</i><sub>1</sub>, <i>q</i><sub>2</sub>, <i>q</i><sub>3</sub> ) = ( cos <span class="fr"><span>μ</span><span>2</span></span>, &nbsp;<b>e</b> sin <span class="fr"><span>μ</span><span>2</span></span> ), &nbsp;&nbsp; |<b>q</b>| = 1</div>
+  <p>숫자 4 개에 제약 1 개(크기 = 1)뿐입니다. <b>반각</b>(μ/2)을 쓰는 것이 특징이라, 한 바퀴(μ = 360°) 돌면 <b>q 는 부호만 바뀝니다</b> — q 와 −q 는 같은 자세입니다. 예: 연직축(D) 둘레로 90° 돌린 자세(ψ = 90°)는 q = (0.707, 0, 0, 0.707) 입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 460" id="qt-svg" role="img" aria-label="한 축 둘레 회전과 쿼터니언 성분 변화"></svg>
+    <div class="ctl">
+      <label>회전축 e <select id="qt-ax"><option value="d">D 축 (연직)</option><option value="n">N 축 (수평, 북)</option><option value="t" selected>기울어진 축 (1, 1, −1)/√3</option></select></label>
+    </div>
+    <figcaption><b>그림 4.</b> 주황 점선 축 둘레로 회전각 μ 를 0 → 720° 까지 키우는 동안의 자세(왼쪽)와 쿼터니언 네 성분(오른쪽). q<sub>0</sub> = cos(μ/2), (q<sub>1</sub>, q<sub>2</sub>, q<sub>3</sub>) = e sin(μ/2). 360° 에서 자세는 처음과 같지만 q 는 −1 배 — 720° 에서야 원래 값으로 돌아온다.</figcaption>
+  </figure>
+  <h3>각속도로 적분하기</h3>
+  <p>혼동을 피하려고 각속도를 ω = (ω<sub>x</sub>, ω<sub>y</sub>, ω<sub>z</sub>) = (p, q, r) 로 쓰면, 쿼터니언 미분식은 쿼터니언 곱(⊗)으로 아주 간단히 쓰입니다.</p>
+  <div class="eq c"><span class="row"><b>q̇</b> = <span class="fr"><span>1</span><span>2</span></span> <b>q</b> ⊗ (0, <b>ω</b>)</span><span class="row" style="font-size:24px"><i>q̇</i><sub>0</sub> = ½(−ω<sub>x</sub><i>q</i><sub>1</sub> − ω<sub>y</sub><i>q</i><sub>2</sub> − ω<sub>z</sub><i>q</i><sub>3</sub>), &nbsp; <i>q̇</i><sub>1</sub> = ½(ω<sub>x</sub><i>q</i><sub>0</sub> + ω<sub>z</sub><i>q</i><sub>2</sub> − ω<sub>y</sub><i>q</i><sub>3</sub>)</span><span class="row" style="font-size:24px"><i>q̇</i><sub>2</sub> = ½(ω<sub>y</sub><i>q</i><sub>0</sub> − ω<sub>z</sub><i>q</i><sub>1</sub> + ω<sub>x</sub><i>q</i><sub>3</sub>), &nbsp; <i>q̇</i><sub>3</sub> = ½(ω<sub>z</sub><i>q</i><sub>0</sub> + ω<sub>y</sub><i>q</i><sub>1</sub> − ω<sub>x</sub><i>q</i><sub>2</sub>)</span></div>
+  <ul>
+    <li>DCM 처럼 <b>선형이고 삼각함수 · 나눗셈이 없어</b> 특이점이 없습니다.</li>
+    <li>식이 4 개뿐이라 DCM(9 개)보다 가볍습니다.</li>
+    <li>오차로 크기가 1 에서 벗어나면 <b>크기로 나누기만 하면</b> 됩니다(q ← q/|q|). DCM 의 정규직교화보다 훨씬 간단합니다.</li>
+  </ul>
+  <h3>오일러각 · DCM 과 바꾸기</h3>
+  <p>표시용 오일러각(3-2-1)은 쿼터니언에서 바로 계산합니다.</p>
+  <div class="eq c"><span class="row">φ = atan2( 2(<i>q</i><sub>0</sub><i>q</i><sub>1</sub> + <i>q</i><sub>2</sub><i>q</i><sub>3</sub>), 1 − 2(<i>q</i><sub>1</sub><sup>2</sup> + <i>q</i><sub>2</sub><sup>2</sup>) )</span><span class="row">θ = asin( 2(<i>q</i><sub>0</sub><i>q</i><sub>2</sub> − <i>q</i><sub>3</sub><i>q</i><sub>1</sub>) )</span><span class="row">ψ = atan2( 2(<i>q</i><sub>0</sub><i>q</i><sub>3</sub> + <i>q</i><sub>1</sub><i>q</i><sub>2</sub>), 1 − 2(<i>q</i><sub>2</sub><sup>2</sup> + <i>q</i><sub>3</sub><sup>2</sup>) )</span></div>
+  <p><b>숫자 예시</b>: (φ, θ, ψ) = (10°, 20°, 30°) 의 쿼터니언은 q = (0.9515, 0.0381, 0.1893, 0.2393) 입니다(제곱합 = 1). 거꾸로 넣으면 θ = asin(2(0.9515×0.1893 − 0.2393×0.0381)) = asin(0.342) = 20.0° 가 나옵니다. θ 가 ±90° 이면 φ, ψ 식의 두 인자가 모두 0 이 되어 정해지지 않습니다 — 짐벌락은 <b>오일러각으로 바꾸는 단계에서만</b> 나타나고, 쿼터니언 자체에는 문제가 없습니다.</p>
+  <h3>회전 합성과 보간</h3>
+  <p>회전 두 개를 이어 붙일 때 DCM 은 행렬을 곱하고(27 번 곱셈), 쿼터니언은 쿼터니언 곱 ⊗ 을 합니다(16 번 곱셈). 첨자 규칙은 DCM 과 같습니다: <span class="m">q<sub>b</sub><sup>n</sup> = q<sub>m</sub><sup>n</sup> ⊗ q<sub>b</sub><sup>m</sup></span>. 또 두 자세 사이를 매끄럽게 잇는 보간(slerp, 구면 선형 보간)이 쉬워서, 자세 명령을 부드럽게 바꾸거나 기록 데이터를 다시 표본화할 때 유용합니다. 오일러각을 성분별로 보간하면 같은 두 자세라도 경로가 엉뚱하게 꺾일 수 있습니다.</p>
+  <h3>실제 갱신은 "각도 증분"으로</h3>
+  <p>실제 INS 는 각속도를 그대로 쓰지 않고, 한 갱신 주기 동안 자이로가 잰 <b>각도 증분 Δθ</b>(RLG 는 펄스 수 그대로)를 씁니다. Δθ 를 회전벡터로 보고, 그 회전에 해당하는 작은 쿼터니언 (cos(|Δθ|/2), Δθ/|Δθ| · sin(|Δθ|/2)) 을 현재 쿼터니언에 곱합니다. 주기 안에서 회전축이 움직이는 효과(원뿔 운동)는 별도로 보상합니다(→ <a href="ins-mech.html">관성항법 계산</a>).</p>
+  <p>DCM 이 필요하면(비력 좌표변환 등) 쿼터니언의 2 차식으로 바로 만듭니다: 예를 들어 C<sub>11</sub> = q<sub>0</sub>² + q<sub>1</sub>² − q<sub>2</sub>² − q<sub>3</sub>², C<sub>21</sub> = 2(q<sub>1</sub>q<sub>2</sub> + q<sub>0</sub>q<sub>3</sub>), C<sub>31</sub> = 2(q<sub>1</sub>q<sub>3</sub> − q<sub>0</sub>q<sub>2</sub>).</p>
+</section>
+
+<section id="compare">
+  <h2 data-short="비교와 실무">세 표현 비교와 실무에서의 쓰임</h2>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th></th><th>오일러각</th><th>DCM</th><th>쿼터니언</th></tr></thead>
+    <tbody>
+      <tr><th>숫자 개수</th><td class="num">3</td><td class="num">9</td><td class="num">4</td></tr>
+      <tr><th>제약 조건</th><td>없음</td><td>6 개 (정규직교)</td><td>1 개 (크기 1)</td></tr>
+      <tr class="hot"><th>특이점</th><td>θ = ±90° (짐벌락)</td><td>없음</td><td>없음</td></tr>
+      <tr><th>미분식</th><td>비선형, tan · sec 포함</td><td>선형 (9 식)</td><td>선형 (4 식)</td></tr>
+      <tr><th>적분 1 회 계산량</th><td>삼각함수 여러 번</td><td>곱셈 약 27 회</td><td>곱셈 약 16 회</td></tr>
+      <tr><th>오차 정리</th><td>필요 없음</td><td>정규직교화 (무거움)</td><td>정규화 (나누기 한 번)</td></tr>
+      <tr><th>벡터 변환</th><td>행렬로 바꿔야 함</td><td>바로 곱함</td><td>행렬로 바꾸거나 q⊗v⊗q*</td></tr>
+      <tr><th>직관성</th><td>매우 좋음</td><td>보통 (열 = 축)</td><td>낮음</td></tr>
+      <tr><th>모호성</th><td>θ = ±90° 에서 무수히 많음</td><td>없음 (유일)</td><td>q 와 −q 가 같은 자세</td></tr>
+    </tbody>
+  </table></div>
+  <h3>실무: 계산은 쿼터니언 · DCM, 보여 주는 것은 오일러각</h3>
+  <ul>
+    <li><b>INS · AHRS 내부</b>: 자이로 각도 증분으로 쿼터니언(또는 DCM)을 갱신하고, 비력 변환에는 DCM 을 씁니다(→ <a href="ins-mech.html">관성항법 계산</a>).</li>
+    <li><b>출력</b>: 데이터버스로 내보내는 자세는 보통 롤 · 피치 · 헤딩(오일러각)입니다. FLCC 와 표시장치가 그것을 받습니다.</li>
+    <li><b>6 자유도 시뮬레이터</b>: 자세 상태변수로 쿼터니언을 적분하고, 출력 · 기록용으로 오일러각을 계산합니다. 수직 기동 · 배면 비행 시험에서도 문제없이 돌게 하기 위해서입니다(→ <a href="simulation.html">비행 시뮬레이션 모델</a>).</li>
+    <li><b>제어법칙</b>: 자세 유지 · 명령은 오일러각 오차로 만드는 경우가 많지만, 큰 자세 기동을 다루는 경우에는 쿼터니언 오차나 기체축 각속도 명령으로 설계합니다. 오일러각을 쓰는 법칙은 피치 ±90° 근처 처리(제한, 다른 법칙으로 전환)를 따로 정의해 둡니다.</li>
+  </ul>
+  <div class="key">짐벌락은 <em>표현의 문제</em>이지 자세 자체의 문제가 아닙니다. 그래서 <em>계산은 특이점 없는 표현으로, 사람에게 보여 줄 때만 오일러각으로</em> 바꾸는 것이 표준 방식입니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>스트랩다운 INS 에는 짐벌이 없는데 짐벌락이 생기나요?</summary><div><p>물리적인 짐벌락은 없습니다. 하지만 소프트웨어가 오일러각 변화율 식을 적분하면 똑같은 특이점이 <b>수치적으로</b> 생깁니다. 그래서 스트랩다운 INS 는 쿼터니언이나 DCM 으로 적분합니다. 그렇게 해도 출력할 때 오일러각으로 바꾸면 수직 근처에서 헤딩 · 롤 표시가 불안정해지는 것은 남습니다 — 이것은 표시 규칙(예: 수직 근처에서 헤딩 고정)으로 처리합니다.</p></div></details>
+  <details><summary>쿼터니언에 물리적 의미가 있나요?</summary><div><p>있습니다. 첫 성분은 회전각의 절반의 코사인, 나머지 세 성분은 회전축 방향에 회전각 절반의 사인을 곱한 것입니다. 즉 "어느 축으로 몇 도 돌리면 이 자세가 되는가"를 담고 있습니다. 반각을 쓰는 것은 회전을 합성(곱)할 때 식이 깔끔해지도록 하기 위한 것입니다.</p></div></details>
+  <details><summary>루프를 하면 헤딩 표시가 갑자기 180° 바뀌는데 고장인가요?</summary><div><p>고장이 아니라 오일러각 정의 때문입니다. θ 를 −90 ~ +90° 로 정했으므로, 기수가 수직을 넘어 배면이 되면 같은 자세를 "θ 가 다시 줄고, φ 와 ψ 가 180°" 로 적을 수밖에 없습니다. 내부 쿼터니언은 연속적으로 변하고 있습니다. 표시장치와 기록을 분석할 때 이 불연속을 알고 있어야 합니다.</p></div></details>
+  <details><summary>쿼터니언 q 와 −q 가 같은 자세라면 문제는 없나요?</summary><div><p>자세를 나타내는 데는 문제없지만, 두 쿼터니언의 차이로 자세 오차를 계산할 때 주의해야 합니다. q 와 −q 를 다른 것으로 보면 "거의 같은 자세"인데 오차가 360° 가까이로 계산될 수 있습니다. 그래서 오차 계산 전에 q<sub>0</sub> ≥ 0 이 되도록 부호를 맞추거나, 두 쿼터니언의 내적 부호를 확인합니다.</p></div></details>
+  <details><summary>그럼 비행제어법칙은 왜 아직 오일러각을 많이 쓰나요?</summary><div><p>일반 항공기의 비행영역에서는 피치가 ±90° 근처로 가지 않고, 조종사 명령 · 비행 규정 · 표시가 모두 롤 · 피치 · 헤딩으로 되어 있어 설계와 검증이 직관적이기 때문입니다. 또 내부 루프는 대부분 기체축 각속도(p, q, r)로 닫히므로 특이점의 영향을 받지 않습니다. 고기동기 · 무인기 · 발사체처럼 큰 자세 변화를 다루면 쿼터니언 기반 제어를 씁니다.</p></div></details>
+  <details><summary>DCM 과 쿼터니언 중 어느 것이 더 정확한가요?</summary><div><p>같은 갱신 알고리즘 차수라면 정확도는 비슷합니다. 차이는 계산량과 정규화의 간편함이고, 그래서 쿼터니언이 널리 쓰입니다. 실제 정확도는 표현보다 <b>갱신 알고리즘</b>(원뿔 보상, 회전벡터 방식, 갱신률)이 좌우합니다(→ <a href="ins-mech.html">관성항법 계산</a>).</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D2R = Math.PI / 180;
+
+  /* ---------- 3D 도우미 (z 위쪽 좌표) ---------- */
+  function cam(A, El){
+    A *= D2R; El *= D2R;
+    var c = [Math.cos(El) * Math.cos(A), Math.cos(El) * Math.sin(A), Math.sin(El)];
+    var r = [-Math.sin(A), Math.cos(A), 0];
+    var u = [c[1] * r[2] - c[2] * r[1], c[2] * r[0] - c[0] * r[2], c[0] * r[1] - c[1] * r[0]];
+    return {c: c, r: r, u: u};
+  }
+  function dot(a, b){ return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function mv(M, v){ return [M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2], M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2], M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2]]; }
+  function mm(A, B){ var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for(var i = 0; i < 3; i++) for(var j = 0; j < 3; j++) for(var k = 0; k < 3; k++) C[i][j] += A[i][k] * B[k][j]; return C; }
+  function proj(K, ox, oy, s, p){ return [ox + s * dot(p, K.r), oy - s * dot(p, K.u), dot(p, K.c)]; }
+  var N2U = [[0, 1, 0], [1, 0, 0], [0, 0, -1]];          /* NED → z 위쪽 */
+  function n2u(v){ return [v[1], v[0], -v[2]]; }
+  function cbn(ph, th, ps){
+    var cf = Math.cos(ph), sf = Math.sin(ph), ct = Math.cos(th), st = Math.sin(th), cp = Math.cos(ps), sp = Math.sin(ps);
+    return [[ct * cp, sf * st * cp - cf * sp, cf * st * cp + sf * sp], [ct * sp, sf * st * sp + cf * cp, cf * st * sp - sf * cp], [-st, sf * ct, cf * ct]];
+  }
+  var PLANE = {
+    wing: [[0.32, 0, 0], [-0.28, 1.1, 0], [-0.48, 1.1, 0], [-0.36, 0, 0], [-0.48, -1.1, 0], [-0.28, -1.1, 0]],
+    htail: [[-0.8, 0, 0], [-1.02, 0.42, 0], [-1.14, 0.42, 0], [-1.1, 0, 0], [-1.14, -0.42, 0], [-1.02, -0.42, 0]],
+    vtail: [[-0.75, 0, 0], [-1.08, 0, -0.46], [-1.18, 0, -0.46], [-1.12, 0, 0]],
+    fus: [[1.25, 0, 0], [-1.15, 0, 0]]
+  };
+  function drawPlane(g, C, P, ghost){
+    var polys = ['wing', 'htail', 'vtail'].map(function(k){
+      var pts = PLANE[k].map(function(v){ return P(mv(C, v)); });
+      return {pts: pts, dz: pts.reduce(function(a, p){ return a + p[2]; }, 0) / pts.length};
+    }).sort(function(a, b){ return a.dz - b.dz; });
+    var f = PLANE.fus.map(function(v){ return P(mv(C, v)); });
+    polys.forEach(function(o){
+      E('path', {d: 'M' + o.pts.map(function(p){ return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L') + ' Z', 'class': ghost ? 'ln s' : 'bx', style: ghost ? '' : 'fill:rgba(244,241,232,.82)'}, g);
+    });
+    E('path', {d: 'M' + f[0][0] + ' ' + f[0][1] + ' L' + f[1][0] + ' ' + f[1][1], 'class': ghost ? 'ln s' : 'ln w'}, g);
+    if(!ghost){ var tip = P(mv(C, [-0.38, 1.1, 0])); E('circle', {cx: tip[0], cy: tip[1], r: 6, 'class': 'dot t'}, g); }
+  }
+  function clear(g){ while(g.firstChild) g.removeChild(g.firstChild); }
+  function line(g, a, b, cls){ return E('path', {d: 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ' L' + b[0].toFixed(1) + ' ' + b[1].toFixed(1), 'class': cls}, g); }
+
+  /* ---- 그림 1 : 오일러각 단계 ---- */
+  (function(){
+    var svg = document.getElementById('eu-svg'), fig = document.getElementById('fig-eu');
+    var K = cam(-50, 22), OX = 300, OY = 235, S = 140;
+    function P(v){ return proj(K, OX, OY, S, v); }
+    var O = P([0, 0, 0]);
+    for(var i = -2; i <= 2; i++){
+      var a = P(n2u([i * 0.6, -1.2, 0])), b = P(n2u([i * 0.6, 1.2, 0])), c = P(n2u([-1.2, i * 0.6, 0])), d = P(n2u([1.2, i * 0.6, 0]));
+      E('path', {d: 'M' + a[0] + ' ' + a[1] + ' L' + b[0] + ' ' + b[1] + ' M' + c[0] + ' ' + c[1] + ' L' + d[0] + ' ' + d[1], 'class': 'grid'}, svg);
+    }
+    [[[1.6, 0, 0], 'N'], [[0, 1.6, 0], 'E'], [[0, 0, 1.3], 'D']].forEach(function(v){ var p = P(n2u(v[0])); line(svg, O, p, 'ln s ar'); T(svg, p[0] - 10, p[1] + (v[1] === 'D' ? 4 : -8), v[1], 'tx-s end'); });
+    var gh = E('g', {}, svg), rot = E('g', {}, svg), pl = E('g', {}, svg), ax = E('g', {}, svg);
+    var STEPS = [[0, 0, 0], [0, 0, 40], [0, 25, 40], [30, 25, 40]];
+    var cur = [0, 0, 0], prev = [0, 0, 0], raf = null, step = 1;
+    function render(e){
+      var C = cbn(e[0] * D2R, e[1] * D2R, e[2] * D2R), CU = mm(N2U, C);
+      clear(pl); clear(ax); clear(rot);
+      drawPlane(pl, CU, P);
+      [[[1.45, 0, 0], 'x', 'ln o ar w', 'tx-b tx-o'], [[0, 1.25, 0], 'y', 'ln t ar w', 'tx-b tx-t'], [[0, 0, 1.0], 'z', 'ln ar', 'tx-b']].forEach(function(a){
+        var p = P(mv(CU, a[0])); line(ax, O, p, a[2]); T(ax, p[0] + 8, p[1] + 6, a[1], a[3]);
+      });
+      /* 이번 단계의 회전축 */
+      var axv = null;
+      if(step === 2) axv = n2u([0, 0, 1]);
+      if(step === 3){ var C1 = cbn(0, 0, 40 * D2R); axv = mv(N2U, mv(C1, [0, 1, 0])); }
+      if(step === 4){ var C2 = cbn(0, 25 * D2R, 40 * D2R); axv = mv(N2U, mv(C2, [1, 0, 0])); }
+      if(axv){ var pa = P([axv[0] * 1.9, axv[1] * 1.9, axv[2] * 1.9]), pb = P([-axv[0] * 1.9, -axv[1] * 1.9, -axv[2] * 1.9]); line(rot, pb, pa, 'ln o d'); }
+    }
+    function ghost(e){ clear(gh); if(step > 1){ var C = cbn(e[0] * D2R, e[1] * D2R, e[2] * D2R); drawPlane(gh, mm(N2U, C), P, true); } }
+    fig.addEventListener('dp:step', function(ev){
+      step = ev.detail;
+      var from = cur.slice(), to = STEPS[step - 1], t0 = null;
+      prev = STEPS[Math.max(0, step - 2)];
+      ghost(prev);
+      if(raf) cancelAnimationFrame(raf);
+      if(DP.reduce){ cur = to.slice(); render(cur); return; }
+      function tick(now){
+        if(t0 === null) t0 = now;
+        var u = Math.min(1, (now - t0) / 900), s = u * u * (3 - 2 * u);
+        cur = [0, 1, 2].map(function(i){ return from[i] + (to[i] - from[i]) * s; });
+        render(cur);
+        raf = u < 1 ? requestAnimationFrame(tick) : null;
+      }
+      raf = requestAnimationFrame(tick);
+    });
+    fig._setStep(1);
+    render(cur);
+  })();
+
+  /* ---- 그림 2 : 발산 그래프 ---- */
+  (function(){
+    var svg = document.getElementById('dv-svg'), sT = document.getElementById('dv-th'), sR = document.getElementById('dv-r'), sP = document.getElementById('dv-ph');
+    var X0 = 100, X1 = 640, Y0 = 50, Y1 = 380, YM = 200;
+    function X(th){ return X0 + th / 90 * (X1 - X0); }
+    function Y(v){ return Y1 - Math.max(-5, Math.min(YM * 1.05, v)) / YM * (Y1 - Y0); }
+    var clip = E('clipPath', {id: 'dv-clip'}, svg); E('rect', {x: X0, y: Y0 - 6, width: X1 - X0, height: Y1 - Y0 + 6}, clip);
+    for(var v = 0; v <= 200; v += 50){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(v) + 5, String(v), 'tx-s end'); }
+    for(var t = 0; t <= 90; t += 15){ T(svg, X(t), Y1 + 24, t + '°', 'tx-s mid'); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' V' + Y1 + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X(90) + ' ' + Y0 + ' V' + Y1, 'class': 'ln o d'}, svg);
+    T(svg, X0, 32, '계산된 오일러각 변화율 [°/s]', 'tx-s');
+    T(svg, X1, Y1 + 48, '피치 θ', 'tx-s end');
+    var G = E('g', {'clip-path': 'url(#dv-clip)'}, svg);
+    var cP = E('path', {'class': 'pl o'}, G), cF = E('path', {'class': 'pl t'}, G);
+    var mP = E('circle', {r: 7, 'class': 'dot'}, svg), mF = E('circle', {r: 7, 'class': 'dot t'}, svg);
+    var cur = E('path', {'class': 'ln s'}, svg);
+    /* 오른쪽 숫자 */
+    var RX = 680;
+    E('rect', {x: RX, y: 50, width: 300, height: 330, 'class': 'bx'}, svg);
+    T(svg, RX + 20, 84, '실제 기체 회전 (자이로)', 'tx-s');
+    var tR = T(svg, RX + 20, 114, '', 'tx-b');
+    T(svg, RX + 20, 160, '계산한 오일러각 변화율', 'tx-s');
+    var tPs = T(svg, RX + 20, 192, '', 'tx-l tx-o'), tPh = T(svg, RX + 20, 226, '', 'tx-l tx-t');
+    var tC = T(svg, RX + 20, 270, '', 'tx-s');
+    var tW = T(svg, RX + 20, 320, '', 'tx-b tx-o'), tW2 = T(svg, RX + 20, 346, '', 'tx-s');
+    function up(){
+      var th = +sT.value, r = +sR.value, ph = +sP.value * D2R, k = r * Math.cos(ph), dP = '', dF = '';
+      for(var i = 0; i <= 400; i++){
+        var x = i / 400 * 89.95, c = Math.cos(x * D2R);
+        dP += (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(k / c).toFixed(1);
+        dF += (i ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(k * Math.tan(x * D2R)).toFixed(1);
+      }
+      cP.setAttribute('d', dP); cF.setAttribute('d', dF);
+      var c0 = Math.cos(th * D2R), vP = k / c0, vF = k * Math.tan(th * D2R);
+      mP.setAttribute('cx', X(th)); mP.setAttribute('cy', Y(vP)); mF.setAttribute('cx', X(th)); mF.setAttribute('cy', Y(vF));
+      mP.style.opacity = vP <= YM * 1.05 ? 1 : 0; mF.style.opacity = vF <= YM * 1.05 ? 1 : 0;
+      cur.setAttribute('d', 'M' + X(th) + ' ' + Y0 + ' V' + Y1);
+      tR.textContent = 'r = ' + r.toFixed(1) + ' °/s  (p = q = 0)';
+      tPs.textContent = 'ψ̇ = ' + vP.toFixed(1) + ' °/s';
+      tPh.textContent = 'φ̇ = ' + vF.toFixed(1) + ' °/s';
+      tC.textContent = '1 / cos θ = ' + (1 / c0).toFixed(1) + '  배';
+      tW.textContent = th >= 85 ? '수직 근처 — 계산값 폭주' : th >= 70 ? '커지기 시작' : '';
+      tW2.textContent = th >= 85 ? '실제 회전은 ' + r.toFixed(1) + ' °/s 그대로' : '';
+    }
+    [sT, sR, sP].forEach(function(s){ s.addEventListener('input', up); }); up();
+  })();
+
+  /* ---- 그림 3 : 짐벌 ---- */
+  (function(){
+    var svg = document.getElementById('gb-svg');
+    var K = cam(-55, 18), OX = 330, OY = 245, S = 120;
+    function P(v){ return proj(K, OX, OY, S, v); }
+    var base = E('g', {}, svg), back = E('g', {}, svg), mid = E('g', {}, svg), front = E('g', {}, svg);
+    /* 받침과 연직축 */
+    var top = P(n2u([0, 0, -2.0])), bot = P(n2u([0, 0, 2.0]));
+    line(base, top, bot, 'ln g d');
+    T(svg, top[0] + 10, top[1] + 4, '요 축 (연직)', 'tx-s');
+    var pb = P(n2u([0, 0, 1.75]));
+    E('rect', {x: pb[0] - 70, y: pb[1] + 18, width: 140, height: 14, 'class': 'bx soft'}, base);
+    /* 오른쪽 글 */
+    var RX = 660;
+    T(svg, RX, 60, '짐벌 각도', 'tx-b');
+    var tPs = T(svg, RX, 94, '', 'tx-s'), tTh = T(svg, RX, 122, '', 'tx-b tx-t'), tPh = T(svg, RX, 150, '', 'tx-s');
+    T(svg, RX, 196, '롤 축(주황)과 요 축(회색) 사이 각', 'tx-s');
+    var tAng = T(svg, RX, 236, '', 'tx-l');
+    var bar = E('rect', {x: RX, y: 252, height: 14, 'class': 'bx fo'}, svg);
+    E('rect', {x: RX, y: 252, width: 300, height: 14, 'class': 'ln s', style: 'fill:none'}, svg);
+    var tSt = T(svg, RX, 306, '', 'tx-b'), tSt2 = T(svg, RX, 334, '', 'tx-s'), tSt3 = T(svg, RX, 358, '', 'tx-s');
+    function ring(g0, g1, ctr, a, b, R, cls, clsB){
+      var dF = '', dB = '', pf = null;
+      for(var i = 0; i <= 72; i++){
+        var u = i / 72 * 2 * Math.PI, v = [ctr[0] + R * (Math.cos(u) * a[0] + Math.sin(u) * b[0]), ctr[1] + R * (Math.cos(u) * a[1] + Math.sin(u) * b[1]), ctr[2] + R * (Math.cos(u) * a[2] + Math.sin(u) * b[2])];
+        var p = P(v), f = p[2] >= 0, cmd = p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+        if(f) dF += (pf === true ? 'L' : 'M') + cmd; else dB += (pf === false ? 'L' : 'M') + cmd;
+        pf = f;
+      }
+      E('path', {d: dB, 'class': clsB}, g0); E('path', {d: dF, 'class': cls}, g1);
+    }
+    DP.anim(svg, function(t){
+      var ps = 30 * D2R, th = 88 * (1 - Math.cos(2 * Math.PI * t / 12)) / 2 * D2R, ph = 20 * D2R;
+      [back, mid, front].forEach(clear);
+      /* NED 에서의 축 */
+      var x1 = [Math.cos(ps), Math.sin(ps), 0], y1 = [-Math.sin(ps), Math.cos(ps), 0], Dn = [0, 0, 1];
+      var x2 = [x1[0] * Math.cos(th) - Dn[0] * Math.sin(th), x1[1] * Math.cos(th) - Dn[1] * Math.sin(th), -Math.sin(th)];
+      var z2 = [x1[0] * Math.sin(th), x1[1] * Math.sin(th), Math.cos(th)];
+      var y3 = [y1[0] * Math.cos(ph) + z2[0] * Math.sin(ph), y1[1] * Math.cos(ph) + z2[1] * Math.sin(ph), z2[2] * Math.sin(ph)];
+      var z3 = [-y1[0] * Math.sin(ph) + z2[0] * Math.cos(ph), -y1[1] * Math.sin(ph) + z2[1] * Math.cos(ph), z2[2] * Math.cos(ph)];
+      var U = function(v){ return n2u(v); }, O = [0, 0, 0];
+      /* 고리: 바깥(요) — 평면 (y1, D), 가운데(피치) — (x2, y1), 안쪽(롤) — (x2, z3) */
+      ring(back, front, O, U(y1), U(Dn), 1.65, 'ln w', 'ln s');
+      ring(back, front, O, U(x2), U(y1), 1.38, 'ln t w', 'ln s');
+      ring(back, front, O, U(x2), U(z3), 1.12, 'ln o w', 'ln s');
+      /* 축 */
+      var pa = P(U([y1[0] * 1.9, y1[1] * 1.9, 0])), pb2 = P(U([-y1[0] * 1.9, -y1[1] * 1.9, 0]));
+      line(mid, pb2, pa, 'ln t d');
+      var ra = P(U([x2[0] * 1.9, x2[1] * 1.9, x2[2] * 1.9])), rb = P(U([-x2[0] * 1.9, -x2[1] * 1.9, -x2[2] * 1.9]));
+      line(mid, rb, ra, 'ln o d');
+      T(mid, pa[0] + 8, pa[1] + 4, '피치 축', 'tx-s tx-t');
+      T(mid, ra[0] + 10, ra[1] + 16, '롤 축', 'tx-s tx-o');
+      /* 기체 (안쪽 고리에 고정) */
+      var Cb = [[x2[0], y3[0], z3[0]], [x2[1], y3[1], z3[1]], [x2[2], y3[2], z3[2]]];
+      var g = E('g', {}, front);
+      drawPlane(g, mm(N2U, Cb), function(v){ return P([v[0] * 0.55, v[1] * 0.55, v[2] * 0.55]); });
+      var gap = 90 - th / D2R;
+      if(gap < 12){
+        var lz = U(z3), q1 = P([lz[0] * 1.5, lz[1] * 1.5, lz[2] * 1.5]);
+        var o = P([0, 0, 0]); line(front, o, q1, 'ln g ar w');
+        T(front, q1[0] + 8, q1[1] + 4, '이 축 둘레로 못 돈다', 'tx-s tx-g');
+      }
+      tPs.textContent = '요 ψ = 30°  ·  롤 φ = 20°';
+      tTh.textContent = '피치 θ = ' + (th / D2R).toFixed(1) + '°';
+      tPh.textContent = '';
+      tAng.textContent = gap.toFixed(1) + '°';
+      bar.setAttribute('width', 300 * gap / 90);
+      tSt.textContent = gap < 5 ? '짐벌락 — 두 축이 거의 겹침' : gap < 20 ? '두 축이 가까워지는 중' : '세 축이 독립 — 어느 방향으로도 회전 가능';
+      tSt.setAttribute('class', gap < 20 ? 'tx-b tx-o' : 'tx-b');
+      tSt2.textContent = gap < 5 ? '롤 고리와 요 고리가 같은 회전을 한다' : '';
+      tSt3.textContent = gap < 5 ? '→ 회전 자유도 3 개 중 1 개를 잃음' : '';
+    });
+  })();
+
+  /* ---- 그림 4 : 쿼터니언 ---- */
+  (function(){
+    var svg = document.getElementById('qt-svg'), sel = document.getElementById('qt-ax');
+    var K = cam(-50, 22), OX = 260, OY = 240, S = 130;
+    function P(v){ return proj(K, OX, OY, S, v); }
+    var O = P([0, 0, 0]);
+    [[[1.5, 0, 0], 'N'], [[0, 1.5, 0], 'E'], [[0, 0, 1.25], 'D']].forEach(function(v){ var p = P(n2u(v[0])); line(svg, O, p, 'ln s ar'); T(svg, p[0] - 10, p[1] + (v[1] === 'D' ? 4 : -8), v[1], 'tx-s end'); });
+    var axG = E('g', {}, svg), pl = E('g', {}, svg);
+    var tMu = T(svg, 40, 40, '', 'tx-l');
+    /* 막대 */
+    var BX = 560, BW = 380, BZ = BX + BW / 2;
+    T(svg, BX, 40, '쿼터니언 성분', 'tx-b');
+    E('path', {d: 'M' + BZ + ' 60 V330', 'class': 'axis'}, svg);
+    T(svg, BX, 352, '−1', 'tx-s'); T(svg, BZ, 352, '0', 'tx-s mid'); T(svg, BX + BW, 352, '+1', 'tx-s end');
+    var names = ['q₀ = cos(μ/2)', 'q₁ = e₁ sin(μ/2)', 'q₂ = e₂ sin(μ/2)', 'q₃ = e₃ sin(μ/2)'], cls = ['bx f', 'bx fo', 'bx ft', 'bx fo'];
+    var bars = names.map(function(n, i){
+      var y = 76 + i * 64;
+      T(svg, BX, y - 6, n, 'tx-s');
+      return [E('rect', {y: y, height: 26, 'class': cls[i]}, svg), T(svg, BX + BW + 10, y + 20, '', 'tx-b')];
+    });
+    var tNote = T(svg, BX, 396, '', 'tx-b tx-o'), tNote2 = T(svg, BX, 424, '', 'tx-s');
+    function axis(){ var v = sel.value; return v === 'd' ? [0, 0, 1] : v === 'n' ? [1, 0, 0] : [1 / Math.sqrt(3), 1 / Math.sqrt(3), -1 / Math.sqrt(3)]; }
+    DP.anim(svg, function(t){
+      var mu = (t * 60) % 720, e = axis(), h = mu / 2 * D2R;
+      var q = [Math.cos(h), e[0] * Math.sin(h), e[1] * Math.sin(h), e[2] * Math.sin(h)];
+      /* q → C_b^n */
+      var a = q[0], b = q[1], c = q[2], d = q[3];
+      var C = [[a * a + b * b - c * c - d * d, 2 * (b * c - a * d), 2 * (b * d + a * c)], [2 * (b * c + a * d), a * a - b * b + c * c - d * d, 2 * (c * d - a * b)], [2 * (b * d - a * c), 2 * (c * d + a * b), a * a - b * b - c * c + d * d]];
+      clear(axG); clear(pl);
+      var eu = n2u(e), p1 = P([eu[0] * 1.9, eu[1] * 1.9, eu[2] * 1.9]), p2 = P([-eu[0] * 1.9, -eu[1] * 1.9, -eu[2] * 1.9]);
+      line(axG, p2, p1, 'ln o d'); E('path', {d: 'M' + O[0] + ' ' + O[1] + ' L' + p1[0] + ' ' + p1[1], 'class': 'ln o ar'}, axG);
+      T(axG, p1[0] + 8, p1[1] - 4, 'e', 'tx-m tx-o');
+      drawPlane(pl, mm(N2U, C), P);
+      tMu.textContent = 'μ = ' + mu.toFixed(0) + '°';
+      q.forEach(function(v, i){
+        var w = Math.abs(v) * BW / 2;
+        bars[i][0].setAttribute('x', v >= 0 ? BZ : BZ - w); bars[i][0].setAttribute('width', w);
+        bars[i][1].textContent = (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+      });
+      tNote.textContent = mu >= 330 && mu <= 390 ? 'μ ≈ 360° : 자세는 처음과 같은데 q ≈ −(1, 0, 0, 0)' : mu >= 690 ? 'μ = 720° : q 도 원래대로' : '';
+      tNote2.textContent = '|q| = ' + Math.sqrt(a * a + b * b + c * c + d * d).toFixed(3) + ' (항상 1)';
+    });
+  })();
+})();
+</script>
+</body>
+</html>

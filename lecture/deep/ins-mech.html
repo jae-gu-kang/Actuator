@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>스트랩다운 관성항법 계산과 오차 전파 — 비행제어 개론 심화</title>
+<meta name="description" content="자세 → 속도 → 위치 적분, 원뿔 · 스컬링 보상, 수직 채널 불안정, 슐러 주기, 오차가 커지는 이유">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="ins-mech" data-rel="imu,imu-errors,ins-gnss,kalman,adc">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>스트랩다운 관성항법 계산과 오차 전파</h1>
+  <p class="lead">INS 는 자이로와 가속도계 값만으로 자세 · 속도 · 위치를 계산합니다. 계산 자체는 <b>적분 세 번</b>이지만, 지구가 둥글고 돈다는 사실 때문에 보정 항이 붙습니다. 그리고 그 둥근 지구 덕분에 수평 오차는 <b>84 분 주기로 출렁이며</b> 묶이고, 고도 오차는 반대로 <b>저절로 발산</b>합니다. 계산 흐름과 오차가 커지는 방식을 차례로 봅니다.</p>
+</header>
+
+<section id="flow">
+  <h2 data-short="계산 흐름">계산 흐름 — 자세, 속도, 위치</h2>
+  <p>장표 P09 의 설명 그대로입니다. "자이로의 각속도를 적분해 자세를 갱신하고, 그 자세로 가속도계의 비력을 항법좌표계로 옮긴 다음 중력을 보상한다. 한 번 적분하면 속도, 두 번 적분하면 위치." 여기에 지구 모델이 되먹임으로 붙습니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" data-smil id="flow-svg" role="img" aria-label="스트랩다운 관성항법 계산 블록도와 데이터 흐름">
+      <!-- 센서 -->
+      <rect class="bx t" x="20" y="60" width="150" height="66" rx="3"/><text class="tx-b mid" x="95" y="90">자이로</text><text class="tx-s mid" x="95" y="113">Δθ (각도 증분)</text>
+      <rect class="bx t" x="20" y="200" width="150" height="66" rx="3"/><text class="tx-b mid" x="95" y="230">가속도계</text><text class="tx-s mid" x="95" y="253">Δv (속도 증분)</text>
+      <!-- 자세 -->
+      <rect class="bx o" x="230" y="54" width="200" height="78" rx="3"/><text class="tx-b mid" x="330" y="84">① 자세 갱신</text><text class="tx-s mid" x="330" y="106">쿼터니언 / C<tspan dy="4" style="font-size:11px">b</tspan><tspan dy="-12" style="font-size:11px">n</tspan></text><text class="tx-s tx-o mid" x="330" y="44">수백 Hz 이상</text>
+      <!-- 좌표변환 -->
+      <rect class="bx" x="230" y="200" width="200" height="66" rx="3"/><text class="tx-b mid" x="330" y="228">② 비력 좌표변환</text><text class="tx-s mid" x="330" y="251">f ⁿ = C · f ᵇ</text>
+      <!-- 합산 -->
+      <circle class="bx" cx="490" cy="233" r="22"/><text class="tx-b mid" x="490" y="240">+</text>
+      <text class="tx-s mid" x="490" y="196">③ 중력 · 코리올리</text>
+      <!-- 속도 · 위치 -->
+      <rect class="bx" x="550" y="200" width="180" height="66" rx="3"/><text class="tx-b mid" x="640" y="228">④ 속도 적분</text><text class="tx-s mid" x="640" y="251">v<tspan dy="4" style="font-size:11px">N</tspan><tspan dy="-4">, v</tspan><tspan dy="4" style="font-size:11px">E</tspan><tspan dy="-4">, v</tspan><tspan dy="4" style="font-size:11px">D</tspan></text>
+      <rect class="bx" x="790" y="200" width="180" height="66" rx="3"/><text class="tx-b mid" x="880" y="228">⑤ 위치 적분</text><text class="tx-s mid" x="880" y="251">위도 · 경도 · 고도</text>
+      <text class="tx-s tx-o mid" x="760" y="290">수십 – 100 Hz</text>
+      <!-- 지구 모델 -->
+      <rect class="bx soft" x="550" y="350" width="420" height="80" rx="3"/><text class="tx-b mid" x="760" y="380">지구 모델</text><text class="tx-s mid" x="760" y="406">중력 g(위도, 고도) · 지구 자전 Ω · 수송률 v/R</text>
+      <!-- 출력 -->
+      <path class="ln ar" d="M430 93 H560"/><text class="tx-s" x="570" y="98">자세 출력 φ, θ, ψ → FLCC · 표시</text>
+      <path class="ln ar" d="M970 233 H990" style="opacity:0"/>
+      <!-- 연결선 -->
+      <path id="fl-g" class="ln ar" d="M170 93 H230"/>
+      <path id="fl-a" class="ln ar" d="M170 233 H230"/>
+      <path id="fl-c" class="ln ar" d="M330 132 V200"/><text class="tx-s" x="340" y="174">C<tspan dy="4" style="font-size:11px">b</tspan><tspan dy="-12" style="font-size:11px">n</tspan></text>
+      <path id="fl-t" class="ln ar" d="M430 233 H468"/>
+      <path id="fl-s" class="ln ar" d="M512 233 H550"/>
+      <path id="fl-v" class="ln ar" d="M730 233 H790"/>
+      <path id="fl-p" class="ln g ar" d="M880 266 V350"/>
+      <path id="fl-vv" class="ln g ar" d="M640 266 V350"/>
+      <path id="fl-e1" class="ln g ar" d="M550 390 H490 V255"/>
+      <path id="fl-e2" class="ln g ar" d="M550 412 H200 V170 H300 V132"/>
+      <text class="tx-s" x="206" y="320">자전 · 수송률 보정</text>
+      <text class="tx-s end" x="482" y="320">g − 코리올리</text>
+      <!-- 움직이는 점 -->
+      <circle r="6" class="dot t"><animateMotion dur="1s" repeatCount="indefinite"><mpath href="#fl-g"/></animateMotion></circle>
+      <circle r="6" class="dot t"><animateMotion dur="1s" repeatCount="indefinite"><mpath href="#fl-a"/></animateMotion></circle>
+      <circle r="6" class="dot"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#fl-c"/></animateMotion></circle>
+      <circle r="6" class="dot"><animateMotion dur="0.8s" repeatCount="indefinite"><mpath href="#fl-t"/></animateMotion></circle>
+      <circle r="6" class="dot"><animateMotion dur="0.8s" repeatCount="indefinite"><mpath href="#fl-s"/></animateMotion></circle>
+      <circle r="6" class="dot"><animateMotion dur="1.2s" repeatCount="indefinite"><mpath href="#fl-v"/></animateMotion></circle>
+      <circle r="5" class="dot k"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#fl-p"/></animateMotion></circle>
+      <circle r="5" class="dot k"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#fl-vv"/></animateMotion></circle>
+      <circle r="5" class="dot k"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#fl-e1"/></animateMotion></circle>
+      <circle r="5" class="dot k"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#fl-e2"/></animateMotion></circle>
+    </svg>
+    <figcaption><b>그림 1.</b> 스트랩다운 관성항법 계산 블록도. 청록 점: 센서 측정, 주황 점: 매 주기 계산 흐름, 검정 점: 위치 · 속도로 다시 계산하는 지구 모델 되먹임(느린 주기). 자세를 알아야 비력을 옮길 수 있고, 위치를 알아야 중력과 지구 자전을 계산할 수 있다.</figcaption>
+  </figure>
+  <div class="key">INS 는 <em>열린 적분기의 사슬</em>입니다. 자세 오차는 속도로, 속도 오차는 위치로 넘어가고, 되먹임이 있는 곳에서만 오차가 묶입니다(수평 — 슐러) 또는 발산합니다(수직).</div>
+  <h3>출발점과 출력</h3>
+  <p>적분을 시작하려면 자세 · 속도 · 위치의 초기값이 있어야 합니다. 위치는 입력이나 GNSS 로, 속도는 정지 상태 0 으로 주고, 자세는 INS 가 중력과 지구 자전으로 스스로 찾습니다(→ <a href="alignment.html">초기정렬</a>). 이후 출력은 두 갈래입니다. 비행제어(FLCC)는 자세 · 기체축 각속도 · 가속도를 빠른 주기로 받아 쓰고, 항법 · 임무 계통은 속도 · 위치를 받아 씁니다. 같은 계산에서 나오지만, 앞쪽은 <b>지연과 단기 정확도</b>가, 뒤쪽은 <b>장기 누적 오차</b>가 중요합니다.</p>
+</section>
+
+<section id="eqs">
+  <h2 data-short="단계별 식">단계별 식 — NED 항법방정식</h2>
+  <p>항법좌표계를 NED 로 두면(→ <a href="frames.html">좌표계</a>) 계산은 아래 세 식입니다. 처음에는 색 없는 부분만 보고, 회색 항은 "지구가 돌고 둥글어서 붙는 보정"이라고 생각하면 됩니다.</p>
+  <h3>① 자세</h3>
+  <div class="eq c"><i>Ċ</i><sub><i>b</i></sub><sup><i>n</i></sup> = <i>C</i><sub><i>b</i></sub><sup><i>n</i></sup> [<b>ω</b><sub><i>ib</i></sub><sup><i>b</i></sup> ×] <span class="gr">− [(<b>ω</b><sub><i>ie</i></sub><sup><i>n</i></sup> + <b>ω</b><sub><i>en</i></sub><sup><i>n</i></sup>) ×] <i>C</i><sub><i>b</i></sub><sup><i>n</i></sup></span><span class="lb">실제로는 쿼터니언으로 같은 계산</span></div>
+  <p>첫 항은 자이로가 잰 회전으로 자세를 돌리는 것입니다. 회색 항은 <b>NED 축 자체가 관성 공간에서 돌고 있으므로</b> 그만큼 빼 주는 것입니다. 지구 자전 <b>ω<sub>ie</sub></b> 는 15.04 °/h, 수송률 <b>ω<sub>en</sub></b>(이동하면서 지역 수평면이 기울어지는 속도 ≈ v/R)은 250 m/s 에서 약 <b>8 °/h</b> — 항법급 자이로 바이어스(0.01 °/h)의 수백 배라 절대 빼먹으면 안 됩니다. 표현 방법은 <a href="attitude.html">자세 표현</a>을 보세요.</p>
+  <h3>② · ③ · ④ 속도</h3>
+  <div class="eq c"><b>v̇</b><sup><i>n</i></sup> = <i>C</i><sub><i>b</i></sub><sup><i>n</i></sup> <b>f</b><sup><i>b</i></sup> + <b>g</b><sup><i>n</i></sup> <span class="gr">− (2<b>ω</b><sub><i>ie</i></sub><sup><i>n</i></sup> + <b>ω</b><sub><i>en</i></sub><sup><i>n</i></sup>) × <b>v</b><sup><i>n</i></sup></span><span class="lb">비력 회전 + 중력 − 코리올리 · 구심 항</span></div>
+  <p>가속도계가 재는 비력 f = a − g 이므로(→ <a href="imu.html">비력</a>) 좌표변환한 비력에 <b>중력을 다시 더해야</b> 실제 가속도가 됩니다. 중력 g<sup>n</sup> 은 위도 · 고도의 함수(중력 모델)로 계산하며, 지구 자전에 의한 원심력도 포함한 값을 씁니다. 회색 항은 회전하는 지구 위에서 움직일 때 생기는 코리올리 효과로, 250 m/s 에서 2Ωv ≈ 0.036 m/s² ≈ <b>3.7 mg</b> — 항법급 가속도계 바이어스(100 µg)의 37 배입니다.</p>
+  <h3>⑤ 위치</h3>
+  <div class="eq c"><span class="row"><i>L̇</i> = <span class="fr"><span><i>v</i><sub>N</sub></span><span><i>R</i><sub>N</sub> + <i>h</i></span></span>, &nbsp; <i>λ̇</i> = <span class="fr"><span><i>v</i><sub>E</sub></span><span>(<i>R</i><sub>E</sub> + <i>h</i>) cos <i>L</i></span></span>, &nbsp; <i>ḣ</i> = −<i>v</i><sub>D</sub></span><span class="lb">R<sub>N</sub>, R<sub>E</sub>: 타원체 곡률 반지름 (→ 측지)</span></div>
+  <p>북쪽 속도를 지구 반지름으로 나누면 위도 변화율, 동쪽 속도를 위도원의 반지름으로 나누면 경도 변화율입니다. 곡률 반지름은 <a href="geodesy.html">타원체 · 측지계</a>에서 다룹니다.</p>
+  <div class="tip"><span class="h">단순화한 모양</span><p>지구를 평평하고 돌지 않는다고 보면 회색 항이 모두 사라져 <b>v̇ = C f + g, ṗ = v</b> 가 됩니다. 짧은 시간의 비행제어 시뮬레이션이나 개념 설명에는 이 형태로 충분하지만, 몇 분 이상의 항법에는 위 보정이 모두 필요합니다.</p></div>
+</section>
+
+<section id="rate">
+  <h2 data-short="갱신률 · 원뿔 · 스컬링">갱신률과 원뿔 · 스컬링 보상</h2>
+  <p>INS 계산은 보통 빠르기가 다른 몇 개의 루프로 나뉩니다(교육용 대표값).</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>루프</th><th>주기</th><th>하는 일</th></tr></thead>
+    <tbody>
+      <tr class="hot"><td>센서 증분 처리</td><td class="num">수백 Hz – 수 kHz</td><td>자이로 Δθ, 가속도계 Δv 를 받아 원뿔 · 스컬링 보정 항 누적</td></tr>
+      <tr><td>자세 · 속도 · 위치 갱신</td><td class="num">수십 – 수백 Hz</td><td>쿼터니언 갱신, 비력 변환, 속도 · 위치 적분</td></tr>
+      <tr><td>지구 모델 항</td><td class="num">수 Hz</td><td>중력, 지구 자전, 수송률, 곡률 반지름 (천천히 변함)</td></tr>
+      <tr><td>필터(통합항법)</td><td class="num">1 – 수 Hz</td><td>GNSS 등과 비교해 오차 추정 · 보정 (→ <a href="ins-gnss.html">통합항법</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <h3>원뿔 운동(coning)</h3>
+  <p>3 차원 회전은 순서를 바꾸면 결과가 다릅니다(→ <a href="frames.html#order">회전 순서</a>). 한 갱신 주기 동안 회전축이 고정되어 있으면 세 자이로의 각도 증분을 그대로 회전벡터로 써도 되지만, <b>주기 안에서 회전축 자체가 움직이면</b> 단순 합이 실제 회전과 달라집니다.</p>
+  <p>대표적인 경우가 <b>원뿔 운동</b>입니다. x 축과 y 축이 같은 주파수, 90° 위상차로 흔들리면 기체의 한 축이 원뿔을 그립니다. 각 자이로의 평균은 0 인데도, 단순 합산한 회전과 실제 회전은 <b>원뿔 축(z) 방향으로 계속 어긋납니다</b>. 그 차이의 크기는 대략 ½ α² Ω (α: 원뿔 반각, Ω: 진동 각진동수)입니다.</p>
+  <p><b>숫자 예시</b>: 반각 0.1°(1.75 mrad)의 50 Hz 진동이면 ½ × (1.75×10<sup>−3</sup>)² × 2π·50 ≈ 4.8×10<sup>−4</sup> rad/s ≈ <b>100 °/h</b>. 항법급 자이로 바이어스(0.01 °/h)의 만 배입니다. 진동 환경의 기체에서 이 효과를 놓치면 IMU 가 아무리 좋아도 자세가 흐릅니다. 그래서 빠른 루프에서 연속한 증분들의 외적(Δθ<sub>앞</sub> × Δθ<sub>뒤</sub>)에 비례하는 <b>원뿔 보상</b> 항을 더합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 450" id="cone-svg" role="img" aria-label="원뿔 운동과 보상 여부에 따른 자세 오차"></svg>
+    <div class="ctl">
+      <label><input type="checkbox" id="cone-on"> 원뿔 보상 사용</label>
+      <label>원뿔 반각 (과장) <input type="range" id="cone-a" min="2" max="20" step="1" value="10" data-out="#cone-ao" data-unit="°"><output id="cone-ao"></output></label>
+    </div>
+    <figcaption><b>그림 2.</b> 왼쪽: 기체의 한 축(주황)이 원뿔을 그리는 운동. 오른쪽 위: x · y 자이로 출력 — 평균 0 인 사인파가 90° 위상차. 오른쪽 아래: 단순 합산 방식의 z 축 자세 오차(주황)는 계속 커지고, 원뿔 보상을 켜면(청록) 거의 0 으로 유지된다. 크기 · 속도는 과장했다.</figcaption>
+  </figure>
+  <h3>스컬링(sculling)</h3>
+  <p>가속도 쪽의 짝입니다. 한 축의 <b>각 진동</b>과 다른 축의 <b>선 진동</b>이 같은 주파수 · 위상으로 겹치면(노 젓는 동작과 비슷해 붙은 이름), 비력을 좌표변환하는 동안 자세가 같이 흔들려 평균이 0 이어야 할 속도에 한쪽으로 치우친 값이 쌓입니다. 이것을 Δθ × Δv 에 비례하는 <b>스컬링 보상</b> 항으로 막습니다. 두 보상 모두 "주기 안에서 일어난 회전과 가속의 순서"를 고려하는 것이며, 갱신률을 무한히 높이는 대신 쓰는 계산 기법입니다.</p>
+</section>
+
+<section id="vertical">
+  <h2 data-short="수직 채널 불안정">수직 채널 — 고도 오차는 저절로 발산한다</h2>
+  <p>중력은 높이 올라갈수록 약해집니다. 대략 <span class="m">g(h) ≈ g<sub>0</sub>(1 − 2h/R)</span> 입니다. INS 는 자기가 계산한 고도로 중력을 계산하므로, 고도가 실제보다 <b>δh 만큼 높게</b> 계산되면 중력을 <b>(2g/R)·δh 만큼 작게</b> 뺍니다. 그러면 위로 가속하는 것처럼 계산되어 고도가 더 높아지고, 중력은 더 작게 계산되고… 양의 되먹임입니다.</p>
+  <div class="eq c">δ<i>ḧ</i> = + <span class="fr"><span>2<i>g</i></span><span><i>R</i></span></span> δ<i>h</i> &nbsp;⇒&nbsp; δ<i>h</i> ∝ e<sup><i>t</i>/τ</sup>, &nbsp; τ = √(<i>R</i> / 2<i>g</i>) ≈ 570 s ≈ 9.5 분</div>
+  <p><b>숫자 예시</b>: 가속도계 바이어스 100 µg 이면 고도 오차는 b τ²(cosh(t/τ) − 1) 로, 10 분에 약 190 m(단순 이중적분 ½bt² ≈ 180 m 와 비슷), 30 분에 약 3.4 km, 1 시간에 약 <b>88 km</b> 입니다. 초기 고도 오차 10 m 만으로도 1 시간 뒤 약 2.8 km 가 됩니다. 순수 관성 수직 채널은 쓸 수 없다는 뜻입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="vc-svg" role="img" aria-label="수직 채널 고도 오차 발산 그래프"></svg>
+    <div class="ctl">
+      <label>가속도계 바이어스 <input type="range" id="vc-b" min="0" max="300" step="10" value="100" data-out="#vc-bo" data-unit=" µg"><output id="vc-bo"></output></label>
+      <label>초기 고도 오차 <input type="range" id="vc-h" min="0" max="50" step="1" value="10" data-out="#vc-ho" data-unit=" m"><output id="vc-ho"></output></label>
+    </div>
+    <figcaption><b>그림 3.</b> 고도 오차(로그 눈금). 회색 점선: 중력 되먹임이 없는 단순 이중적분. 주황: 실제 순수 관성 수직 채널 — 약 9.5 분 시정수로 지수 발산. 청록: 기압고도로 보조한 경우(개념) — 기압고도 자체의 오차 수준에서 묶인다.</figcaption>
+  </figure>
+  <p>그래서 INS 의 고도는 <b>기압고도</b>(→ <a href="adc.html">ADC</a>)나 GNSS 고도로 계속 보조합니다. 전통적으로는 기압고도와 관성 수직가속을 섞는 3 차 기압-관성 루프를 쓰고, 통합항법에서는 칼만필터가 같은 역할을 합니다. 기압고도는 단기 응답이 느리고 대기 상태에 따라 편차가 있지만 발산하지 않고, 관성은 단기 응답이 빠르지만 발산하므로 둘을 섞으면 서로의 약점을 덮습니다 — 매끄러운 승강률과 안정된 고도가 함께 나옵니다.</p>
+</section>
+
+<section id="schuler">
+  <h2 data-short="슐러 진동">수평 오차와 슐러 진동 — 84.4 분</h2>
+  <p>수평 방향은 반대로 <b>음의 되먹임</b>이 있습니다. 위치가 북쪽으로 δx 만큼 틀렸다고 합시다. INS 는 자기가 δx 만큼 북쪽에 있다고 믿으므로, 그곳의 연직(지구 중심 방향)으로 수평면을 잡습니다. 둥근 지구에서 δx 떨어진 곳의 연직은 실제 연직과 <b>δx/R 만큼 기울어</b> 있습니다. 그 기울기만큼 중력이 수평으로 새어 들어오는데, 방향이 마침 <b>오차를 줄이는 쪽</b>입니다.</p>
+  <div class="eq c">δ<i>ẍ</i> = − <span class="fr"><span><i>g</i></span><span><i>R</i></span></span> δ<i>x</i> + <i>b</i> &nbsp;⇒&nbsp; ω<sub>s</sub> = √(<i>g</i>/<i>R</i>), &nbsp; <i>T</i><sub>s</sub> = 2π √(<i>R</i>/<i>g</i>) = 2π √(6.371×10<sup>6</sup> / 9.807) ≈ 5064 s ≈ <b>84.4 분</b></div>
+  <p>용수철에 매달린 추와 같은 단순 조화 진동입니다. 이것을 <b>슐러 진동</b>이라고 부릅니다. 슐러(Schuler)는 "길이가 지구 반지름인 진자는 받침점이 어떻게 가속해도 늘 지구 중심을 가리킨다"는 사실을 밝혔고, 그 진자의 주기가 84.4 분입니다. 관성항법 계산은 자연스럽게 이 가상의 진자가 됩니다.</p>
+  <ul>
+    <li><b>가속도계 바이어스 b</b>: δx = (bR/g)(1 − cos ω<sub>s</sub>t). 100 µg 이면 bR/g = 637 m — 위치 오차가 0 과 <b>1.27 km</b> 사이를 84 분 주기로 오갈 뿐 발산하지 않습니다(단순 이중적분이면 1 시간에 6.4 km).</li>
+    <li><b>초기 기울기 오차 δ<sub>0</sub></b>: 가속도계 바이어스와 같은 모양, 진폭 Rδ<sub>0</sub>.</li>
+    <li><b>자이로 바이어스 ε</b>: 기울기가 계속 커지려 하므로 δx ≈ Rε(t − sin ω<sub>s</sub>t / ω<sub>s</sub>) — 평균적으로 <b>시간에 비례</b>해 커지고 그 위에 슐러 출렁임이 얹힙니다. 0.01 °/h 이면 Rε = 0.31 m/s ≈ <b>0.6 nmi/h</b>.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="sch-svg" role="img" aria-label="슐러 진동 시뮬레이션: 가속도계 바이어스와 자이로 바이어스에 의한 위치 오차"></svg>
+    <div class="ctl">
+      <label>가속도계 바이어스 <input type="range" id="sch-b" min="0" max="300" step="10" value="100" data-out="#sch-bo" data-unit=" µg"><output id="sch-bo"></output></label>
+      <label>자이로 바이어스 <input type="range" id="sch-e" min="0" max="0.03" step="0.001" value="0.01" data-out="#sch-eo" data-fmt="3" data-unit=" °/h"><output id="sch-eo"></output></label>
+    </div>
+    <figcaption><b>그림 4.</b> 4 시간 동안의 수평 위치 오차(한 축, 단순화한 1 차원 모델). 회색 점선: 지구를 평면으로 본 단순 이중적분(½bt²). 주황: 가속도계 바이어스만 있을 때 — 84.4 분 주기로 출렁이며 묶인다. 청록: 자이로 바이어스만 있을 때 — 시간에 비례해 커지며 출렁임이 얹힌다. 지구 자전과의 결합(24 시간 주기 성분)은 생략했다.</figcaption>
+  </figure>
+  <div class="key">둥근 지구가 수평 오차를 <em>84 분 진자</em>로 묶어 줍니다. 그래서 가속도계 바이어스는 위치를 무한히 키우지 못하고, 장기 위치 오차는 <em>자이로 바이어스</em>가 정합니다. 항법급 INS 가 무엇보다 자이로 품질을 따지는 이유입니다.</div>
+</section>
+
+<section id="chain">
+  <h2 data-short="오차 연쇄 · 1 nmi/h">오차의 연쇄와 "1 nmi/h"</h2>
+  <p>장표 P09 의 "자이로 바이어스는 자세 오차를 만들고, 그 자세로 가속도를 옮기니까 위치 오차가 더 빠르게 커진다" 를 단계별로 따라가 봅니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 300" id="chain-svg" role="img" aria-label="자이로 바이어스에서 위치 오차까지의 연쇄"></svg>
+    <figcaption><b>그림 5.</b> 자이로 바이어스 0.01 °/h 가 10 분 뒤 만드는 오차의 연쇄(평면 근사). 아래 회색 화살표는 위치 오차가 다시 기울기를 바꾸는 슐러 되먹임 — 수십 분 이후 이 고리가 오차를 출렁이게 만든다.</figcaption>
+  </figure>
+  <h3>예시 계산 — 시간에 따른 수평 위치 오차 (한 축)</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>원인</th><th class="num">1 분</th><th class="num">10 분</th><th class="num">30 분</th><th class="num">1 시간</th></tr></thead>
+    <tbody>
+      <tr><td>가속도계 100 µg (슐러)</td><td class="num">1.8 m</td><td class="num">169 m</td><td class="num">1.03 km</td><td class="num">0.79 km</td></tr>
+      <tr class="hot"><td>자이로 0.01 °/h (슐러)</td><td class="num">0.02 m</td><td class="num">17 m</td><td class="num">360 m</td><td class="num">1.35 km</td></tr>
+      <tr><td>가속도계 1 mg (MEMS)</td><td class="num">18 m</td><td class="num">1.7 km</td><td class="num">10 km</td><td class="num">7.9 km</td></tr>
+      <tr><td>자이로 10 °/h (MEMS)</td><td class="num">17 m</td><td class="num">17 km</td><td class="num">—</td><td class="num">—</td></tr>
+    </tbody>
+  </table></div>
+  <p>표에서 보듯 가속도계 몫은 30 분 근처(슐러 반주기 42 분)에서 최대가 되고 다시 줄어드는 반면, 자이로 몫은 계속 커집니다. MEMS 자이로는 10 분 만에 수십 km 가 되어 순수 관성항법으로는 의미가 없습니다(자세 오차가 수 도를 넘어 위 근사도 깨집니다).</p>
+  <h3>1 nmi/h 의 뜻</h3>
+  <p>항법급 INS 의 대표 사양 "<b>1 nmi/h</b>" 는 GNSS 등 외부 보조 없이 비행했을 때 수평 위치 오차가 시간당 1 해리(1.852 km) 정도씩 커진다는 뜻입니다. 보통 CEP(오차가 그 반지름 안에 들 확률 50%) 기준의 통계값이며, 여러 비행의 결과를 비행시간으로 나눈 "오차 증가율"로 표시합니다. 위 계산처럼 자이로 바이어스 0.01 °/h 가 축당 약 0.6 nmi/h 를 만들고, 두 수평축과 다른 오차를 합치면 1 nmi/h 안팎이 됩니다. 이것이 "항법급 = 자이로 0.01 °/h = 1 nmi/h" 라는 관용 표현의 근거입니다(→ <a href="imu.html">IMU 등급</a>, <a href="imu-errors.html">오차 모델</a>).</p>
+  <div class="warn"><span class="h">선형으로만 늘지는 않는다</span><p>실제 오차는 84 분 슐러 진동, 지구 자전과의 결합으로 생기는 24 시간 주기 성분, 방위 오차와 이동 거리의 곱 등이 겹쳐 단순한 직선이 아닙니다. "10 시간이면 10 nmi" 같은 계산은 대략의 감으로만 씁니다.</p></div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>슐러 진동 때문에 오차가 줄어든다면 좋은 것 아닌가요?</summary><div><p>가속도계 바이어스 · 초기 기울기 오차를 묶어 준다는 점에서는 좋습니다. 하지만 "없어지는" 것은 아니고 84 분 주기로 오가며, 진동은 감쇠하지 않습니다. 또 자이로 바이어스에 의한 오차는 묶지 못합니다. 외부 속도 정보(GNSS, 도플러 레이더)를 쓰면 이 진동을 감쇠시킬 수 있고, 통합항법 필터가 그 역할을 합니다.</p></div></details>
+  <details><summary>수직 채널은 왜 수평처럼 묶이지 않나요?</summary><div><p>수평에서는 위치 오차가 연직 방향을 기울여 중력이 <b>오차를 되돌리는 쪽</b>으로 새어 들어옵니다. 수직에서는 고도 오차가 중력의 <b>크기</b>를 바꾸는데, 높게 계산하면 중력을 작게 빼서 더 높아지는 쪽으로 작용합니다. 되먹임의 부호가 반대라서 진동 대신 지수 발산이 됩니다. 그래서 거의 모든 INS 가 기압고도나 GNSS 고도로 수직 채널을 보조합니다.</p></div></details>
+  <details><summary>갱신률을 더 높이면 INS 오차가 줄어드나요?</summary><div><p>알고리즘 오차(원뿔 · 스컬링, 적분 근사)는 줄어듭니다. 하지만 장기 항법 오차를 정하는 것은 대부분 센서 오차(바이어스, 랜덤워크)라서, 일정 수준 이상에서는 갱신률을 높여도 성능이 좋아지지 않습니다. 실제 설계는 진동 환경에서 알고리즘 오차가 센서 오차보다 충분히 작아지는 수준으로 갱신률과 보상 차수를 정합니다.</p></div></details>
+  <details><summary>지구 자전 항을 빼먹으면 얼마나 틀리나요?</summary><div><p>정지해 있어도 자세가 15 °/h 로 틀어집니다. 이것은 항법급 자이로 바이어스의 1500 배로, 몇 분 만에 수 km 오차가 됩니다. 코리올리 항(250 m/s 에서 3.7 mg)도 마찬가지로 가속도계 바이어스보다 훨씬 큽니다. 시뮬레이션에서 평면 · 비회전 지구 모델을 쓰는 것은 짧은 비행제어 시험에서만 괜찮습니다.</p></div></details>
+  <details><summary>84.4 분이라는 숫자는 다른 데서도 나오나요?</summary><div><p>지표면 바로 위 원궤도를 도는 가상 위성의 공전 주기도 2π√(R/g) ≈ 84.4 분입니다. 수평 위치 오차가 지구 중심을 향한 중력 하나로 되돌려지는 구조가 원궤도 운동과 같은 식이기 때문입니다. INS 오차를 볼 때 "84 분짜리 출렁임"이 보이면 슐러 진동으로 보면 됩니다.</p></div></details>
+  <details><summary>FLCC 가 쓰는 자세도 이 계산에서 나오나요?</summary><div><p>네. INS(또는 AHRS)가 계산한 자세(롤 · 피치 · 헤딩)와 기체축 각속도 · 가속도가 FLCC 로 갑니다. 비행제어에서는 위치보다 <b>자세와 각속도의 정확도 · 지연</b>이 중요하고, 이 값들은 슐러 · 수직 채널 문제와 상관없이 짧은 시간에도 정확합니다. 다만 자세에는 위 오차 연쇄의 기울기 오차가 포함되므로, GNSS 통합으로 기울기 오차를 계속 잡아 주는 것이 좋습니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D2R = Math.PI / 180;
+  var R = 6.371e6, G = 9.80665, WS = Math.sqrt(G / R);
+  function clear(g){ while(g.firstChild) g.removeChild(g.firstChild); }
+
+  /* ---- 그림 2 : 원뿔 운동 ---- */
+  (function(){
+    var svg = document.getElementById('cone-svg'), on = document.getElementById('cone-on'), sa = document.getElementById('cone-a');
+    /* 왼쪽 원뿔 (간단한 투영: 원뿔 축은 화면 위쪽, 바닥 원은 납작한 타원) */
+    var AX = 210, AY = 330, H = 230, RY = 0.28;
+    var base = E('g', {}, svg);
+    var tip = E('circle', {r: 9, 'class': 'dot'}, svg), rod = E('path', {'class': 'ln o w'}, svg);
+    var trail = E('path', {'class': 'ln o th', style: 'opacity:.5'}, svg);
+    E('path', {d: 'M' + AX + ' ' + AY + ' V' + (AY - H - 40), 'class': 'ln g d ar'}, svg);
+    T(svg, AX + 10, AY - H - 34, '원뿔 축 (z)', 'tx-s');
+    E('circle', {cx: AX, cy: AY, r: 6, 'class': 'dot k'}, svg);
+    T(svg, AX, AY + 34, '기체의 한 축이 원뿔을 그림', 'tx-s mid');
+    T(svg, AX, AY + 58, '(x · y 축이 90° 위상차로 흔들림)', 'tx-s mid');
+    /* 오른쪽 위: 자이로 출력 */
+    var GX = 470, GW = 490, G1 = 110;
+    T(svg, GX, 40, '자이로 출력 (평균 0)', 'tx-s');
+    E('path', {d: 'M' + GX + ' ' + G1 + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    var pX = E('path', {'class': 'pl o'}, svg), pY = E('path', {'class': 'pl t'}, svg);
+    T(svg, GX + GW, 58, 'ω_x', 'tx-s tx-o end'); T(svg, GX + GW, 168, 'ω_y', 'tx-s tx-t end');
+    /* 오른쪽 아래: z 자세 오차 */
+    var EY0 = 230, EY1 = 400;
+    T(svg, GX, EY0 - 14, 'z 축 자세 오차 (단순 합산 − 실제)', 'tx-s');
+    E('path', {d: 'M' + GX + ' ' + EY0 + ' V' + EY1 + ' H' + (GX + GW), 'class': 'axis'}, svg);
+    T(svg, GX + GW, EY1 + 24, '시간', 'tx-s end');
+    var eN = E('path', {'class': 'pl o'}, svg), eC = E('path', {'class': 'pl t'}, svg);
+    var lbN = T(svg, 0, 0, '보상 없음', 'tx-s tx-o'), lbC = T(svg, 0, 0, '원뿔 보상', 'tx-s tx-t');
+    var hist = [], acc = 0, accC = 0, lastT = 0, TW = 16;
+    DP.anim(svg, function(t, dt){
+      if(t < lastT || t - (hist.length ? hist[0][0] : t) > TW){ hist = []; acc = 0; accC = 0; }
+      lastT = t;
+      var a = +sa.value * D2R, w = 2 * Math.PI * 0.7, ph = w * t;
+      var r = H * Math.tan(a) * 2.2;
+      var px = AX + r * Math.cos(ph), py = AY - H + r * RY * Math.sin(ph);
+      rod.setAttribute('d', 'M' + AX + ' ' + AY + ' L' + px + ' ' + py); tip.setAttribute('cx', px); tip.setAttribute('cy', py);
+      clear(base);
+      E('ellipse', {cx: AX, cy: AY - H, rx: r, ry: r * RY, 'class': 'ln s'}, base);
+      E('path', {d: 'M' + AX + ' ' + AY + ' L' + (AX - r) + ' ' + (AY - H) + ' M' + AX + ' ' + AY + ' L' + (AX + r) + ' ' + (AY - H), 'class': 'ln s'}, base);
+      var rate = 0.5 * a * a * w;                      /* 원뿔 효과 크기 */
+      acc += rate * dt; accC += rate * dt * 0.03;
+      hist.push([t, Math.sin(ph), Math.cos(ph), acc, accC]);
+      var t0 = hist[0][0], dx = '', dy = '', dn = '', dc = '';
+      var sc = 1 / (0.5 * Math.pow(20 * D2R, 2) * w * TW);   /* 최대 반각 기준 눈금 */
+      hist.forEach(function(h, i){
+        var X = GX + (h[0] - t0) / TW * GW, c = i ? 'L' : 'M';
+        dx += c + X.toFixed(1) + ' ' + (G1 - 40 * h[1] * a / (20 * D2R) - 4).toFixed(1);
+        dy += c + X.toFixed(1) + ' ' + (G1 - 40 * h[2] * a / (20 * D2R) + 4).toFixed(1);
+        dn += c + X.toFixed(1) + ' ' + (EY1 - Math.min(1, h[3] * sc) * (EY1 - EY0 - 10)).toFixed(1);
+        dc += c + X.toFixed(1) + ' ' + (EY1 - Math.min(1, h[4] * sc) * (EY1 - EY0 - 10)).toFixed(1);
+      });
+      pX.setAttribute('d', dx); pY.setAttribute('d', dy);
+      eN.setAttribute('d', dn); eN.style.opacity = on.checked ? 0.25 : 1;
+      eC.setAttribute('d', dc); eC.style.opacity = on.checked ? 1 : 0;
+      var last = hist[hist.length - 1], LX = GX + (last[0] - t0) / TW * GW;
+      lbN.setAttribute('x', Math.min(LX + 8, GX + GW - 70)); lbN.setAttribute('y', EY1 - Math.min(1, last[3] * sc) * (EY1 - EY0 - 10) - 10);
+      lbC.setAttribute('x', Math.min(LX + 8, GX + GW - 70)); lbC.setAttribute('y', EY1 - 14); lbC.style.opacity = on.checked ? 1 : 0;
+    });
+  })();
+
+  /* ---- 그림 3 : 수직 채널 ---- */
+  (function(){
+    var svg = document.getElementById('vc-svg'), sb = document.getElementById('vc-b'), sh = document.getElementById('vc-h');
+    var X0 = 110, X1 = 950, Y0 = 50, Y1 = 380, TT = 3600, TAU = Math.sqrt(R / 2 / G);
+    function X(t){ return X0 + t / TT * (X1 - X0); }
+    function Y(v){ var lv = Math.log10(Math.max(0.1, Math.min(1e5, v))); return Y1 - (lv + 1) / 6 * (Y1 - Y0); }
+    [0.1, 1, 10, 100, 1e3, 1e4, 1e5].forEach(function(v, i){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(v) + 5, ['0.1 m', '1 m', '10 m', '100 m', '1 km', '10 km', '100 km'][i], 'tx-s end'); });
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' V' + Y1 + ' H' + X1, 'class': 'axis'}, svg);
+    for(var m = 0; m <= 60; m += 10) T(svg, X(m * 60), Y1 + 24, m + ' 분', 'tx-s mid');
+    T(svg, X0, 32, '고도 오차 (로그 눈금)', 'tx-s');
+    var cN = E('path', {'class': 'pl g'}, svg), cI = E('path', {'class': 'pl o'}, svg), cB = E('path', {'class': 'pl t'}, svg);
+    var lI = T(svg, 0, 0, '순수 관성 (발산)', 'tx-s tx-o end'), lN = T(svg, 0, 0, '단순 이중적분', 'tx-s tx-g'), lB = T(svg, 0, 0, '기압고도 보조', 'tx-s tx-t end');
+    var cur = E('path', {'class': 'ln s'}, svg), rd = T(svg, X1 - 180, 32, '', 'tx-b end');
+    var lastT = 0;
+    function f(t){ var b = +sb.value * 1e-6 * G, h0 = +sh.value, c = Math.cosh(t / TAU);
+      return [h0 + 0.5 * b * t * t, h0 * c + b * TAU * TAU * (c - 1), 8 + h0 * Math.exp(-t / 40) + 4 * Math.sin(t / 300)]; }
+    function draw(tt){
+      lastT = tt;
+      var n = Math.min(TT, tt), dN = '', dI = '', dB = '', k = 0;
+      for(var t = 0; t <= n; t += 20, k++){ var v = f(t), c = k ? 'L' : 'M';
+        dN += c + X(t).toFixed(1) + ' ' + Y(v[0]).toFixed(1); dI += c + X(t).toFixed(1) + ' ' + Y(v[1]).toFixed(1); dB += c + X(t).toFixed(1) + ' ' + Y(v[2]).toFixed(1); }
+      cN.setAttribute('d', dN); cI.setAttribute('d', dI); cB.setAttribute('d', dB);
+      var v = f(n);
+      var vi = f(2100), vn = f(2700);
+      lI.setAttribute('x', X(2100) - 10); lI.setAttribute('y', Y(vi[1]) - 12); lI.style.opacity = n >= 2100 ? 1 : 0;
+      lN.setAttribute('x', X(2700) + 10); lN.setAttribute('y', Y(vn[0]) + 26); lN.style.opacity = n >= 2700 ? 1 : 0;
+      lB.setAttribute('x', Math.max(X0 + 120, X(n) - 10)); lB.setAttribute('y', Y(v[2]) + 24);
+      cur.setAttribute('d', 'M' + X(n) + ' ' + Y0 + ' V' + Y1);
+      rd.textContent = (n / 60).toFixed(0) + ' 분 : 관성 ' + (v[1] >= 1000 ? (v[1] / 1000).toFixed(1) + ' km' : v[1].toFixed(0) + ' m');
+    }
+    DP.anim(svg, function(t){ draw(Math.min(TT, (t * 400) % 4400)); });
+    [sb, sh].forEach(function(s){ s.addEventListener('input', function(){ draw(lastT); }); });
+  })();
+
+  /* ---- 그림 4 : 슐러 ---- */
+  (function(){
+    var svg = document.getElementById('sch-svg'), sb = document.getElementById('sch-b'), se = document.getElementById('sch-e');
+    var X0 = 110, X1 = 950, Y0 = 50, Y1 = 400, TT = 4 * 3600, YM = 8000;
+    function X(t){ return X0 + t / TT * (X1 - X0); }
+    function Y(v){ return Y1 - Math.max(-200, Math.min(YM * 1.04, v)) / YM * (Y1 - Y0); }
+    var clip = E('clipPath', {id: 'sch-clip'}, svg); E('rect', {x: X0, y: Y0 - 8, width: X1 - X0, height: Y1 - Y0 + 8}, clip);
+    for(var v = 0; v <= YM; v += 2000){ E('path', {d: 'M' + X0 + ' ' + Y(v) + ' H' + X1, 'class': 'grid'}, svg); T(svg, X0 - 10, Y(v) + 5, (v / 1000) + ' km', 'tx-s end'); }
+    for(var h = 0; h <= 4; h++) T(svg, X(h * 3600), Y1 + 24, h + ' h', 'tx-s mid');
+    for(var k = 1; k <= 2; k++){ E('path', {d: 'M' + X(k * 5064) + ' ' + Y0 + ' V' + Y1, 'class': 'ln s d'}, svg); T(svg, X(k * 5064) + 4, Y0 + 16, k === 1 ? '84.4 분' : '168.8 분', 'tx-s'); }
+    E('path', {d: 'M' + X0 + ' ' + Y0 + ' V' + Y1 + ' H' + X1, 'class': 'axis'}, svg);
+    T(svg, X0, 32, '수평 위치 오차', 'tx-s');
+    var Gc = E('g', {'clip-path': 'url(#sch-clip)'}, svg);
+    var cN = E('path', {'class': 'pl g'}, Gc), cA = E('path', {'class': 'pl o'}, Gc), cE = E('path', {'class': 'pl t'}, Gc);
+    var lN = T(svg, 0, 0, '단순 이중적분 ½bt²', 'tx-s tx-g'), lA = T(svg, 0, 0, '가속도계 바이어스 (슐러)', 'tx-s tx-o'), lE = T(svg, 0, 0, '자이로 바이어스 (슐러)', 'tx-s tx-t end');
+    var cur = E('path', {'class': 'ln s'}, svg), rd = T(svg, X1 - 180, 32, '', 'tx-b end');
+    var lastT = 0;
+    function f(t){ var b = +sb.value * 1e-6 * G, e = +se.value * D2R / 3600;
+      return [0.5 * b * t * t, b / (WS * WS) * (1 - Math.cos(WS * t)), R * e * (t - Math.sin(WS * t) / WS)]; }
+    function draw(tt){
+      lastT = tt;
+      var n = Math.min(TT, tt), dN = '', dA = '', dE = '', k = 0;
+      for(var t = 0; t <= n; t += 40, k++){ var v = f(t), c = k ? 'L' : 'M';
+        dN += c + X(t).toFixed(1) + ' ' + Y(v[0]).toFixed(1); dA += c + X(t).toFixed(1) + ' ' + Y(v[1]).toFixed(1); dE += c + X(t).toFixed(1) + ' ' + Y(v[2]).toFixed(1); }
+      cN.setAttribute('d', dN); cA.setAttribute('d', dA); cE.setAttribute('d', dE);
+      /* 이름표: 전체 곡선 기준 고정 위치 */
+      var b = +sb.value * 1e-6 * G, tN = Math.sqrt(2 * YM * 0.8 / Math.max(b, 1e-9));
+      lN.setAttribute('x', Math.min(X(Math.min(tN, TT)) + 10, X1 - 150)); lN.setAttribute('y', Y0 + 26);
+      lN.style.opacity = n > Math.min(tN, TT) * 0.6 ? 1 : 0;
+      var peak = 2 * b / (WS * WS);
+      lA.setAttribute('x', X(5064 / 2) - 60); lA.setAttribute('y', Y(peak) - 12); lA.style.opacity = n > 2600 ? 1 : 0;
+      var vE = f(TT)[2];
+      lE.setAttribute('x', X1 - 8); lE.setAttribute('y', Math.max(Y0 + 52, Y(Math.min(vE, YM)) + 26)); lE.style.opacity = n > TT * 0.9 ? 1 : 0;
+      cur.setAttribute('d', 'M' + X(n) + ' ' + Y0 + ' V' + Y1);
+      var v = f(n);
+      rd.textContent = (n / 60).toFixed(0) + ' 분 : 주황 ' + (v[1] / 1000).toFixed(2) + ' km · 청록 ' + (v[2] / 1000).toFixed(2) + ' km';
+    }
+    DP.anim(svg, function(t){ draw(Math.min(TT, (t * 1200) % (TT + 3600))); });
+    [sb, se].forEach(function(s){ s.addEventListener('input', function(){ draw(lastT); }); });
+  })();
+
+  /* ---- 그림 5 : 오차 연쇄 ---- */
+  (function(){
+    var svg = document.getElementById('chain-svg');
+    var boxes = [
+      ['자이로 바이어스', 'ε = 0.01 °/h', '4.8×10⁻⁸ rad/s', 'bx t'],
+      ['기울기 오차', 'δθ = ε t', '2.9×10⁻⁵ rad', 'bx'],
+      ['중력 누설', 'g · δθ', '2.9×10⁻⁴ m/s² (29 µg)', 'bx o'],
+      ['속도 오차', '½ g ε t²', '0.086 m/s', 'bx'],
+      ['위치 오차', '⅙ g ε t³', '17 m', 'bx o']
+    ];
+    var W = 168, GAP = 35, X0 = 20, Y = 50;
+    boxes.forEach(function(b, i){
+      var x = X0 + i * (W + GAP);
+      E('rect', {x: x, y: Y, width: W, height: 120, rx: 3, 'class': b[3]}, svg);
+      T(svg, x + W / 2, Y + 32, b[0], 'tx-b mid');
+      T(svg, x + W / 2, Y + 66, b[1], 'tx-m mid');
+      T(svg, x + W / 2, Y + 100, b[2], 'tx-s mid');
+      if(i < boxes.length - 1){ E('path', {d: 'M' + (x + W) + ' ' + (Y + 60) + ' h' + GAP, 'class': 'ln ar'}, svg); T(svg, x + W + GAP / 2, Y - 10, i === 1 ? '×g' : '∫', 'tx-s mid'); }
+    });
+    T(svg, X0, 30, '10 분 뒤 (t = 600 s)', 'tx-s');
+    var xl = X0 + 4 * (W + GAP) + W / 2, xr = X0 + 1 * (W + GAP) + W / 2;
+    E('path', {d: 'M' + xl + ' ' + (Y + 120) + ' V' + (Y + 190) + ' H' + xr + ' V' + (Y + 124), 'class': 'ln g ar d'}, svg);
+    T(svg, (xl + xr) / 2, Y + 214, '슐러 되먹임: 위치가 δx 틀리면 계산상 수직이 δx/R 기울어 오차를 되돌림', 'tx-s mid');
+  })();
+})();
+</script>
+</body>
+</html>

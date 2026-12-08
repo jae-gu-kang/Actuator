@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>주파수영역 해석 — 비행제어 개론 심화</title>
+<meta name="description" content="전달함수 · Bode 선도 · 이득 여유 · 위상 여유 · 지연과 위상 · 나이퀴스트 · 감도 함수">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="frequency" data-rel="pid,sas-cas,realtime,actuator-control,gain-sched">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>주파수영역 해석</h1>
+  <p class="lead">시간응답은 "계단을 넣었더니 이렇게 움직였다"를 보여 줍니다. 주파수영역 해석은 질문을 바꿉니다 — <b>"느린 흔들림부터 빠른 떨림까지, 주파수마다 이 루프는 신호를 얼마나 키우고 얼마나 늦추는가?"</b> 이 질문에 답하면 <b>안정 여유</b>(이득 여유 · 위상 여유)를 숫자로 말할 수 있고, 센서 · 작동기 · 계산의 <b>지연</b>이 왜 위험한지도 한눈에 보입니다. 장표 P32 의 Bode 선도를 기본 원리부터 다시 쌓아 올립니다.</p>
+</header>
+
+<section id="why">
+  <h2 data-short="왜 주파수인가">왜 주파수 영역인가 — 사인을 넣으면 사인이 나온다</h2>
+  <p>선형 시스템에는 아주 편리한 성질이 하나 있습니다. <b>사인파를 넣으면, 충분히 시간이 지난 뒤 같은 주파수의 사인파가 나옵니다.</b> 모양은 그대로이고 달라지는 것은 딱 두 가지뿐입니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">크기비</span><h4>|G(jω)| — 얼마나 키우나</h4><p>출력 진폭 ÷ 입력 진폭. 1 보다 크면 키우고, 작으면 줄입니다. 보통 dB 로 씁니다.</p></div>
+    <div class="card t"><span class="no">위상차</span><h4>∠G(jω) — 얼마나 늦추나</h4><p>출력 사인이 입력 사인보다 몇 도 늦게 따라오는지. 360° 가 한 주기입니다. 늦으면 음수(−)로 씁니다.</p></div>
+  </div>
+  <p>이 두 값을 <b>주파수 ω 를 바꿔 가며</b> 모두 그려 놓은 것이 Bode 선도입니다. 어떤 신호든 여러 주파수 사인의 합으로 쪼갤 수 있으므로(푸리에), 주파수별 크기비와 위상차만 알면 그 시스템이 아무 입력에 어떻게 반응할지를 알 수 있습니다. 아래 그림에서 주파수를 바꿔 보세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="fq-sine" role="img" aria-label="입력 사인과 출력 사인, 그리고 Bode 선도 위 현재 주파수 점"></svg>
+    <div class="ctl">
+      <label>입력 주파수 ω <input type="range" id="fq-sw" min="-0.7" max="1.2" step="0.01" value="0" data-out="#fq-swo"><output id="fq-swo"></output></label>
+      <span class="g">대상: 2차 시스템 ω<sub>n</sub> = 2 rad/s, ζ = 0.25 (교육용)</span>
+    </div>
+    <figcaption><b>그림 1.</b> 왼쪽: 입력 사인(회색 점선)과 정상상태 출력 사인(주황). 가로축은 입력 2주기로 맞춰 두었으므로 주파수가 바뀌어도 모양 비교가 쉽다. 오른쪽: 같은 시스템의 Bode 선도(위 크기, 아래 위상) 위에 지금 주파수의 점이 움직인다. 고유진동수 근처에서 출력이 커지고(공진), 그보다 빠르면 작아지며 반 주기(−180°) 가까이 늦어진다.</figcaption>
+  </figure>
+  <div class="key">시간영역은 "한 번 찔러 본 결과", 주파수영역은 "주파수마다 키우는 정도와 늦추는 정도의 목록"입니다. 피드백 루프의 안정성은 <em>늦어진 신호가 되돌아와 스스로를 키우는가</em>로 정해지므로, 위상(늦음)을 직접 보여 주는 주파수영역이 안정 여유를 말하기에 알맞습니다.</div>
+</section>
+
+<section id="tf">
+  <h2 data-short="전달함수와 s=jω">전달함수와 라플라스 — s 자리에 jω 를 넣는다</h2>
+  <p>미분방정식을 그대로 다루면 번거롭습니다. 라플라스 변환은 <b>미분을 s 곱하기로, 적분을 s 나누기로</b> 바꿔 줍니다. 그러면 입력과 출력의 관계가 분수 하나, 즉 <b>전달함수</b>가 됩니다.</p>
+  <div class="eq c"><i>τ ẏ</i> + <i>y</i> = <i>u</i> &nbsp;⟶&nbsp; (<i>τs</i> + 1) <i>Y</i>(<i>s</i>) = <i>U</i>(<i>s</i>) &nbsp;⟶&nbsp; <i>G</i>(<i>s</i>) = <span class="fr"><span><i>Y</i>(<i>s</i>)</span><span><i>U</i>(<i>s</i>)</span></span> = <span class="fr"><span>1</span><span><i>τs</i> + 1</span></span><span class="lb">1차 지연 — 작동기 · 센서 필터의 가장 단순한 모델</span></div>
+  <p>사인 입력에 대한 정상상태 응답은 <b>s 자리에 jω 를 넣은 복소수</b> G(jω) 하나로 다 정해집니다. 이 복소수의 크기가 크기비, 각도가 위상차입니다.</p>
+  <div class="eq c"><i>G</i>(<i>jω</i>) = <span class="fr"><span>1</span><span>1 + <i>jωτ</i></span></span> &nbsp;⇒&nbsp; |<i>G</i>| = <span class="fr"><span>1</span><span>√(1 + <i>ω</i><sup>2</sup><i>τ</i><sup>2</sup>)</span></span>, &nbsp; ∠<i>G</i> = −arctan(<i>ωτ</i>)</div>
+  <h3>숫자를 넣어 한 번</h3>
+  <p>τ = 0.5 s 인 1차 지연에 ω = 2 rad/s(주기 약 3.1 초) 사인을 넣으면 ωτ = 1 이므로</p>
+  <ul>
+    <li>크기비 = 1/√2 ≈ <b>0.707</b> → 20·log<sub>10</sub>(0.707) ≈ <b>−3 dB</b></li>
+    <li>위상차 = −arctan(1) = <b>−45°</b> → 주기의 1/8 만큼 늦게 따라옴</li>
+  </ul>
+  <p>이 ω = 1/τ 를 <b>코너 주파수</b>(꺾임 주파수)라고 부릅니다. 이보다 느린 입력은 거의 그대로 통과하고(0 dB, 0°), 빠른 입력은 주파수가 10 배 될 때마다 10 배씩 작아지며(−20 dB/decade) 위상은 −90° 로 다가갑니다.</p>
+  <div class="tip"><span class="h">라플라스를 몰라도 되는 최소한</span><p>① 전달함수 = 입력에서 출력으로 가는 "주파수별 증폭기" ② 직렬로 이으면 <b>곱한다</b>(크기는 dB 로 더하고, 위상은 그냥 더한다) ③ s = jω 를 넣으면 주파수 응답. 비행제어 설계에서 쓰는 것은 대부분 이 세 가지입니다. 항공기 운동의 전달함수가 어디서 나오는지는 <a href="trim-lin.html">트림 · 선형화</a>, <a href="modes.html">운동 모드</a>에서 다룹니다.</p></div>
+</section>
+
+<section id="bode">
+  <h2 data-short="Bode 선도 읽기">Bode 선도 읽기 — dB, 로그 축, 1차와 2차</h2>
+  <p>Bode 선도는 가로축이 <b>로그 주파수</b>, 세로축이 <b>크기(dB)</b>와 <b>위상(°)</b>인 두 장의 그래프입니다. 로그를 쓰는 이유는 0.1 rad/s 의 느린 운동부터 수십 rad/s 의 작동기 · 구조 진동까지 한 장에 담기 위해서입니다.</p>
+  <h3>dB 감 잡기</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>dB</th><th>크기비</th><th>읽는 법</th></tr></thead>
+    <tbody>
+      <tr><td class="num">+20 dB</td><td class="num">10</td><td>10 배로 키운다</td></tr>
+      <tr><td class="num">+6 dB</td><td class="num">≈ 2</td><td>2 배 — 이득 여유 6 dB 는 "게인이 2 배가 되면 한계"라는 뜻</td></tr>
+      <tr class="hot"><td class="num">0 dB</td><td class="num">1</td><td>그대로 통과 — 이득 교차 주파수의 기준</td></tr>
+      <tr><td class="num">−3 dB</td><td class="num">≈ 0.707</td><td>대역폭 · 코너 주파수의 기준</td></tr>
+      <tr><td class="num">−6 dB</td><td class="num">≈ 0.5</td><td>절반</td></tr>
+      <tr><td class="num">−20 dB</td><td class="num">0.1</td><td>10 분의 1</td></tr>
+    </tbody>
+  </table></div>
+  <p>dB 의 편리한 점: 직렬로 이어진 블록의 크기는 곱해지는데, dB 로 쓰면 <b>그냥 더하면 됩니다</b>. 제어기 +10 dB, 작동기 −1 dB, 항공기 −15 dB 이면 루프 전체가 −6 dB 입니다.</p>
+
+  <h3>2차 시스템 — 공진 피크와 감쇠비</h3>
+  <p>항공기의 단주기 모드, 더치롤, 작동기는 대부분 2차 시스템으로 근사합니다.</p>
+  <div class="eq c"><i>G</i>(<i>s</i>) = <span class="fr"><span><i>ω</i><sub>n</sub><sup>2</sup></span><span><i>s</i><sup>2</sup> + 2<i>ζω</i><sub>n</sub><i>s</i> + <i>ω</i><sub>n</sub><sup>2</sup></span></span><span class="lb">ω<sub>n</sub>: 고유진동수, ζ: 감쇠비</span></div>
+  <p>ω<sub>n</sub> 보다 느린 입력은 그대로, 빠른 입력은 −40 dB/decade 로 줄고, 위상은 0° 에서 −180° 까지 떨어집니다(ω<sub>n</sub> 에서 정확히 −90°). 감쇠비 ζ 가 작으면 ω<sub>n</sub> 근처에서 출력이 입력보다 커지는 <b>공진 피크</b>가 솟습니다.</p>
+  <div class="eq c"><i>M</i><sub>r</sub> = <span class="fr"><span>1</span><span>2<i>ζ</i>√(1 − <i>ζ</i><sup>2</sup>)</span></span> &nbsp; (<i>ζ</i> &lt; 0.707 일 때), &nbsp; <i>ω</i><sub>r</sub> = <i>ω</i><sub>n</sub>√(1 − 2<i>ζ</i><sup>2</sup>)<span class="lb">예: ζ = 0.25 → M<sub>r</sub> ≈ 2.07 (6.3 dB)</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="fq-b2" role="img" aria-label="1차와 2차 시스템의 Bode 선도, 감쇠비에 따른 공진 피크"></svg>
+    <div class="ctl">
+      <label>감쇠비 ζ <input type="range" id="fq-z" min="0.05" max="1" step="0.01" value="0.25" data-out="#fq-zo" data-fmt="2"><output id="fq-zo"></output></label>
+      <span class="v" id="fq-zr"></span>
+    </div>
+    <figcaption><b>그림 2.</b> 가로축은 ω/ω<sub>n</sub>(1차는 ωτ). 회색 점선: 1차 지연(−20 dB/decade, 위상 −90° 까지). 주황: 2차(−40 dB/decade, 위상 −180° 까지). 가는 회색 직선은 점근선 — 손으로 그릴 때는 이것만으로 대략 읽는다. ζ 를 줄이면 피크가 솟고 위상이 ω<sub>n</sub> 에서 급하게 꺾인다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">공진 피크는 시간영역에서 무엇인가</span><p>주파수영역의 높은 피크 = 시간영역의 큰 오버슈트와 오래 가는 출렁임입니다. ζ = 0.25 이면 계단응답 오버슈트가 약 44% 입니다. 감쇠가 약한 더치롤을 요 댐퍼로 눌러 주는 것은 이 피크를 깎는 일과 같습니다(→ <a href="sas-cas.html">증강 계통</a>).</p></div>
+</section>
+
+<section id="loop">
+  <h2 data-short="개루프와 폐루프">개루프 L(s) 와 폐루프 — 왜 개루프를 보는가</h2>
+  <p>단일 루프 음의 피드백을 생각합니다. 제어기 C(s), 항공기(작동기 · 센서 포함) G(s) 를 한 바퀴 돈 곱을 <b>개루프 전달함수</b>(loop transfer function)라고 합니다.</p>
+  <div class="eq c"><i>L</i>(<i>s</i>) = <i>C</i>(<i>s</i>) <i>G</i>(<i>s</i>) &nbsp;⟶&nbsp; <i>T</i>(<i>s</i>) = <span class="fr"><span><i>Y</i></span><span><i>R</i></span></span> = <span class="fr"><span><i>L</i></span><span>1 + <i>L</i></span></span>, &nbsp; <i>S</i>(<i>s</i>) = <span class="fr"><span><i>E</i></span><span><i>R</i></span></span> = <span class="fr"><span>1</span><span>1 + <i>L</i></span></span></div>
+  <p>폐루프 응답 T 를 직접 그려도 되는데, 왜 굳이 개루프 L 을 볼까요?</p>
+  <ol>
+    <li><b>분모 1 + L 이 0 이 되면 폐루프가 무너집니다.</b> 즉 L(jω) = −1 (크기 1, 위상 −180°) 이 되는 주파수가 있으면 그 주파수의 진동이 스스로 유지됩니다. 신호가 한 바퀴 돌아 크기는 그대로, 부호는 정확히 뒤집혀 돌아오는데, 음의 피드백 부호가 한 번 더 뒤집으므로 <b>같은 방향으로 계속 더해지는</b> 것입니다.</li>
+    <li><b>L 은 곱이라 다루기 쉽습니다.</b> 제어기 게인을 2 배로 하면 L 의 크기 선이 6 dB 위로 평행이동할 뿐이고, 지연을 넣으면 위상 선만 아래로 휩니다. 폐루프 T 에서는 이 효과가 바로 보이지 않습니다.</li>
+    <li><b>시험에서 잴 수 있습니다.</b> 루프를 한 곳에서 끊고(또는 신호를 주입하고) 한 바퀴 돌아온 신호를 재면 L 이 나옵니다. 지상시험 · 비행시험에서 안정 여유를 확인하는 방법이 이것입니다(뒤의 "여러 루프" 절).</li>
+  </ol>
+  <div class="key">안정 여유란 결국 <em>L(jω) 가 −1 이라는 위험한 점에서 얼마나 떨어져 있는가</em>를 크기 방향(이득 여유)과 각도 방향(위상 여유)으로 잰 것입니다.</div>
+</section>
+
+<section id="margin">
+  <h2 data-short="이득·위상 여유">안정 여유 — 이득 여유와 위상 여유</h2>
+  <div class="grid2">
+    <div class="card t"><span class="no">GM · Gain Margin</span><h4>이득 여유</h4><p>위상이 −180° 가 되는 <b>위상 교차 주파수</b> ω<sub>pc</sub> 에서, |L| 이 1(0 dB)보다 얼마나 작은가. <b>GM = −20 log<sub>10</sub>|L(jω<sub>pc</sub>)|</b>. "게인이 몇 배 더 커지면 불안정해지는가".</p></div>
+    <div class="card hl"><span class="no">PM · Phase Margin</span><h4>위상 여유</h4><p>|L| = 1(0 dB) 이 되는 <b>이득 교차 주파수</b> ω<sub>gc</sub> 에서, 위상이 −180° 까지 얼마나 남았는가. <b>PM = 180° + ∠L(jω<sub>gc</sub>)</b>. "위상이 몇 도 더 늦어지면 불안정해지는가".</p></div>
+  </div>
+  <p>아래 그림은 장표 P32 와 같은 교육용 개루프입니다 — 적분기 하나(1/s), 1차 지연 하나(시정수 0.5 s), 그리고 순수 지연 e<sup>−sT</sup>.</p>
+  <div class="eq c"><i>L</i>(<i>s</i>) = <span class="fr"><span><i>K</i> · <i>e</i><sup>−<i>sT</i></sup></span><span><i>s</i>(0.5<i>s</i> + 1)</span></span><span class="lb">기본값 K = 1.5, T = 0.10 s</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 540" id="fq-main" role="img" aria-label="개루프 Bode 선도와 이득 여유 · 위상 여유, 폐루프 계단응답"></svg>
+    <div class="ctl">
+      <label>이득 K <input type="range" id="fq-k" min="0.3" max="8" step="0.1" value="1.5" data-out="#fq-ko" data-fmt="1"><output id="fq-ko"></output></label>
+      <label>지연 T <input type="range" id="fq-t" min="0" max="0.6" step="0.01" value="0.1" data-out="#fq-to" data-fmt="2" data-unit=" s"><output id="fq-to"></output></label>
+      <button type="button" class="btn" id="fq-rst">장표 기본값</button>
+    </div>
+    <figcaption><b>그림 3.</b> 왼쪽: 개루프 L 의 크기(위)와 위상(아래). 주황 점과 세로 막대 = 이득 교차에서 잰 위상 여유, 청록 = 위상 교차에서 잰 이득 여유. 오른쪽: 같은 루프를 닫았을 때의 계단응답. K 를 키우면 크기 선이 위로 올라가 교차 주파수가 오른쪽으로 가고, T 를 키우면 위상 선이 고주파에서 아래로 휜다 — 어느 쪽이든 여유가 줄고 응답이 출렁인다.</figcaption>
+  </figure>
+  <h3>기본값에서 손으로 계산해 보기</h3>
+  <p>K = 1.5, T = 0.1 s 일 때 |L| = 1.5 / (ω√(1 + 0.25ω²)) = 1 을 풀면 <b>ω<sub>gc</sub> ≈ 1.27 rad/s</b>. 이 주파수에서 위상은</p>
+  <div class="eq c">∠<i>L</i> = −90° − arctan(0.5 × 1.27) − (1.27 × 0.1) × <span class="fr"><span>180°</span><span>π</span></span> = −90° − 32.4° − 7.3° ≈ −129.6° &nbsp;⇒&nbsp; PM ≈ 50°</div>
+  <p>적분기가 −90°, 1차 지연이 −32°, 0.1 초 지연이 −7° 를 먹었고, −180° 까지 약 50° 가 남았습니다. 위상이 −180° 에 닿는 주파수는 약 4.3 rad/s 이고, 거기서 |L| ≈ 0.15 이므로 GM ≈ 17 dB(게인을 약 7 배까지 키울 수 있음)입니다.</p>
+  <h3>얼마면 충분한가 — 대표적인 요구 수준</h3>
+  <p>비행제어 분야에서 자주 인용되는 출발점은 <b>이득 여유 6 dB, 위상 여유 45°</b> 입니다. 미군 규격 MIL-F-9490D(비행제어 계통 일반 규격) 등에 나오는 대표적 수준으로, 저주파 강체 운동 루프에 대해 이 정도를 요구하고, 설계 한계 속도 부근이나 구조(탄성) 모드 쪽에는 조건별로 다른 값을 둡니다. 다만 <b>실제 합격 기준은 체계 요구사항이 정합니다</b> — 체계마다, 비행영역의 위치마다, 고장 상태마다 값이 다르므로 이 숫자를 보편적인 합격선으로 쓰면 안 됩니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>여유</th><th>대표 수준</th><th>물리적 의미</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>이득 여유</th><td class="num">6 dB</td><td>조종 효과(동압 · 공력 미분계수) 추정이 2 배 틀려도 버틴다</td></tr>
+      <tr class="hot"><th>위상 여유</th><td class="num">45°</td><td>모델에 없던 지연 · 작동기 둔화가 위상을 45° 더 늦춰도 버틴다</td></tr>
+      <tr><th>지연 여유</th><td class="num">PM / ω<sub>gc</sub></td><td>추가 순수 지연 허용치 — 기본값이면 0.87 rad ÷ 1.27 rad/s ≈ 0.69 s</td></tr>
+    </tbody>
+  </table></div>
+  <div class="warn"><span class="h">여유 두 개로 다 말할 수 없는 경우</span><p>교차점이 여러 개인 루프(예: 구조 모드가 0 dB 위로 다시 솟는 경우), 다변수 시스템, 게인과 위상이 <b>동시에</b> 변하는 경우에는 GM · PM 만으로는 부족할 수 있습니다. 그래서 나이퀴스트 선도 위에서 −1 점까지의 최단거리(감도 피크 M<sub>s</sub>)나 디스크 여유(disk margin) 같은 지표를 함께 봅니다.</p></div>
+</section>
+
+<section id="delay">
+  <h2 data-short="지연과 위상">지연의 영향 — 크기는 그대로, 위상만 깎는다</h2>
+  <p>센서 필터, 데이터버스 전송, FLCC 의 계산 프레임, 영차 유지(ZOH), 작동기 응답 — 이것들은 모두 신호를 <b>조금씩 늦게</b> 전달합니다. 순수 지연 τ 의 전달함수는 다음과 같습니다.</p>
+  <div class="eq c"><i>e</i><sup>−<i>sτ</i></sup> &nbsp;⇒&nbsp; |<i>e</i><sup>−<i>jωτ</i></sup>| = 1, &nbsp; ∠<i>e</i><sup>−<i>jωτ</i></sup> = −<i>ωτ</i> [rad] = −<i>ωτ</i> × <span class="fr"><span>180°</span><span>π</span></span><span class="lb">주파수가 높을수록 위상 손실이 비례해서 커진다</span></div>
+  <p>시간으로는 똑같이 τ 만큼 늦지만, <b>빠른 신호일수록 그 τ 가 한 주기에서 차지하는 비율이 커지므로</b> 위상으로는 더 많이 늦습니다. 크기 선은 전혀 변하지 않으니 Bode 크기 그림만 보고는 지연을 알아챌 수 없다는 점도 주의할 점입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="fq-dly" role="img" aria-label="같은 시간 지연이 주파수에 따라 다른 위상 지연이 되는 모습"></svg>
+    <div class="ctl">
+      <label>지연 τ <input type="range" id="fq-dt" min="0" max="0.3" step="0.005" value="0.1" data-out="#fq-dto" data-fmt="3" data-unit=" s"><output id="fq-dto"></output></label>
+      <span class="g">세 줄 모두 같은 시간만큼 늦다 — 위상은 ω 에 비례</span>
+    </div>
+    <figcaption><b>그림 4.</b> 2, 5, 12 rad/s 사인(회색 점선)과 τ 만큼 늦어진 출력(주황). 가로축은 같은 시간 눈금(그림은 실제의 절반 속도로 흐른다). 오른쪽 숫자가 그 주파수에서의 위상 손실 ωτ.</figcaption>
+  </figure>
+  <h3>숫자 감</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>지연 τ</th><th>교차 주파수 ω<sub>gc</sub></th><th>위상 손실 ωτ</th><th>비고</th></tr></thead>
+    <tbody>
+      <tr><td class="num">20 ms</td><td class="num">5 rad/s</td><td class="num">0.1 rad = 5.7°</td><td>내부 각속도 루프 수준의 교차 주파수</td></tr>
+      <tr><td class="num">20 ms</td><td class="num">10 rad/s</td><td class="num">11.5°</td><td>같은 지연이라도 루프가 빠를수록 손해가 크다</td></tr>
+      <tr class="hot"><td class="num">100 ms</td><td class="num">1.27 rad/s</td><td class="num">7.3°</td><td>그림 3 의 기본값</td></tr>
+      <tr><td class="num">100 ms</td><td class="num">5 rad/s</td><td class="num">28.6°</td><td>여유 45° 중 절반 이상이 사라진다</td></tr>
+    </tbody>
+  </table></div>
+  <p>계산 프레임 하나도 지연입니다. 주기 T<sub>s</sub> 로 샘플링하고 다음 프레임까지 출력을 유지하면(영차 유지) 대략 <b>T<sub>s</sub>/2 의 지연</b>과 같고, 계산 시간과 출력 래칭까지 더하면 1 프레임 안팎이 됩니다. 80 Hz(12.5 ms) 프레임이면 1.5 프레임 ≈ 19 ms — 5 rad/s 교차에서 약 5° 입니다. 장표 P14 의 작동기 지연, P17 의 측정 후 경과시간(데이터 최신성)이 모두 이 위상 손실로 이어집니다(→ <a href="realtime.html">실시간 처리와 지터</a>, <a href="actuator-control.html">작동기 제어</a>).</p>
+  <div class="key">지연의 위상 손실은 <em>ω 에 비례해 끝없이</em> 커집니다. 그래서 교차 주파수(루프의 빠르기)를 올리려 할수록 지연 예산이 빠듯해지고, 결국 <em>지연이 달성할 수 있는 대역폭의 상한</em>을 정합니다.</div>
+</section>
+
+<section id="pm-time">
+  <h2 data-short="여유와 출렁임">위상 여유와 시간응답 — 여유가 작을수록 출렁인다</h2>
+  <p>그림 3 에서 T 나 K 를 키우면 PM 이 줄면서 계단응답이 점점 출렁이는 것을 보셨을 겁니다. 이 관계는 우연이 아닙니다. 폐루프가 대략 2차 시스템처럼 행동한다면(지배 극점 한 쌍), 위상 여유와 폐루프 감쇠비 사이에 다음 경험식이 잘 맞습니다.</p>
+  <div class="eq c"><i>ζ</i> ≈ <span class="fr"><span>PM [°]</span><span>100</span></span> &nbsp;(PM ≲ 65°), &nbsp; <i>M</i><sub>p</sub> = exp<span style="font-size:.8em">(</span>−<span class="fr"><span><i>πζ</i></span><span>√(1 − <i>ζ</i><sup>2</sup>)</span></span><span style="font-size:.8em">)</span><span class="lb">M<sub>p</sub>: 오버슈트 비율</span></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>위상 여유</th><th>감쇠비 ζ (근사)</th><th>오버슈트 (근사)</th><th>느낌</th></tr></thead>
+    <tbody>
+      <tr><td class="num">20°</td><td class="num">≈ 0.2</td><td class="num">≈ 53%</td><td>여러 번 출렁이다 가라앉음</td></tr>
+      <tr><td class="num">30°</td><td class="num">≈ 0.3</td><td class="num">≈ 37%</td><td>눈에 띄게 넘침</td></tr>
+      <tr class="hot"><td class="num">45°</td><td class="num">≈ 0.45</td><td class="num">≈ 20%</td><td>한 번 넘치고 정착</td></tr>
+      <tr><td class="num">60°</td><td class="num">≈ 0.6</td><td class="num">≈ 9%</td><td>살짝 넘침</td></tr>
+      <tr><td class="num">0°</td><td class="num">0</td><td class="num">—</td><td>지속 진동(안정 한계)</td></tr>
+    </tbody>
+  </table></div>
+  <p>그림 3 의 오른쪽 아래에 "근사 감쇠비"와 실제 계산한 오버슈트를 같이 표시해 두었습니다. 지연이 크거나 극점이 여러 개면 근사가 어긋나지만, <b>"여유 ↓ = 감쇠 ↓ = 출렁임 ↑"</b> 이라는 방향은 대부분의 실용적인 루프에서 성립합니다. 이것이 휴식 전 질문 "지연이 늘면 폐루프 응답은?"의 답이기도 합니다.</p>
+</section>
+
+<section id="nyquist">
+  <h2 data-short="나이퀴스트 선도">나이퀴스트 선도 — −1 점을 감싸지 않아야 한다</h2>
+  <p>Bode 는 크기와 위상을 두 장으로 나눠 그립니다. 나이퀴스트 선도는 같은 정보를 <b>한 장의 복소평면</b>에 그립니다 — 주파수를 0 에서 ∞ 로 올리면서 L(jω) 라는 복소수 점이 지나간 궤적입니다(음의 주파수 쪽은 실수축에 대칭).</p>
+  <ul>
+    <li>원점에서의 <b>거리</b> = |L|, 음의 실수축에서 잰 <b>각도</b> = 위상 여유와 관련</li>
+    <li>위험한 점은 <b>−1</b> (크기 1, 위상 −180°)</li>
+    <li>개루프 자체가 안정하면(적분기는 작은 반원으로 우회), 궤적이 <b>−1 을 감싸지 않으면 폐루프가 안정</b>합니다. 감싸는 횟수와 개루프 불안정 극점 수의 관계가 나이퀴스트 안정 판별법 (N = Z − P) 입니다.</li>
+  </ul>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="fq-nyq" role="img" aria-label="나이퀴스트 선도 위를 움직이는 점과 −1 점"></svg>
+    <div class="ctl">
+      <label>이득 K <input type="range" id="fq-nk" min="0.5" max="12" step="0.1" value="1.5" data-out="#fq-nko" data-fmt="1"><output id="fq-nko"></output></label>
+      <label>지연 T <input type="range" id="fq-nt" min="0" max="0.4" step="0.01" value="0.1" data-out="#fq-nto" data-fmt="2" data-unit=" s"><output id="fq-nto"></output></label>
+    </div>
+    <figcaption><b>그림 5.</b> 그림 3 과 같은 L(s) 의 나이퀴스트 궤적(검정), 움직이는 점은 주파수를 올려 가는 L(jω). 회색 점선 원 = 크기 1(단위원). 궤적이 단위원을 지나는 점과 −1 사이의 각도가 위상 여유(주황), 음의 실수축을 지나는 점이 −1 에서 떨어진 정도가 이득 여유(청록). K 를 키우면 궤적 전체가 부풀어 −1 쪽으로 다가가고, 지연은 궤적을 원점 쪽으로 감아 들이는 나선을 만든다.</figcaption>
+  </figure>
+  <div class="tip"><span class="h">−1 까지의 최단거리</span><p>궤적에서 −1 까지 가장 가까운 거리를 d<sub>min</sub> 이라 하면 1/d<sub>min</sub> 이 다음 절의 <b>감도 피크 M<sub>s</sub></b> 입니다. 이득 · 위상이 따로 변하는 경우만 보는 GM · PM 과 달리, 어느 방향으로 흔들려도 버티는 정도를 하나의 숫자로 보여 줍니다.</p></div>
+</section>
+
+<section id="sens">
+  <h2 data-short="감도·대역폭">감도 함수 · 대역폭 · 외란 억제</h2>
+  <p>폐루프의 성질은 두 함수로 요약됩니다.</p>
+  <div class="grid2">
+    <div class="card t"><span class="no">감도 함수</span><h4>S = 1 / (1 + L)</h4><p>외란(돌풍 · 트림 변화)이 출력에 얼마나 남는가. <b>작을수록 외란을 잘 누른다</b>. |L| 이 큰 저주파에서는 S ≈ 1/L 로 작다.</p></div>
+    <div class="card hl"><span class="no">상보 감도</span><h4>T = L / (1 + L)</h4><p>명령을 얼마나 따라가는가, 그리고 센서 잡음이 출력에 얼마나 들어가는가. <b>|T| 가 −3 dB 로 떨어지는 주파수 = 폐루프 대역폭</b>.</p></div>
+  </div>
+  <p>S + T = 1 이므로 둘을 한 주파수에서 동시에 작게 만들 수는 없습니다. 그래서 설계는 <b>저주파에서는 L 을 크게</b>(추종 · 외란 억제), <b>고주파에서는 L 을 작게</b>(잡음 · 구조 진동 · 모델 오차에 둔감) 만들고, 그 사이의 교차 영역에서 위상 여유를 확보하는 일이 됩니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 420" id="fq-st" role="img" aria-label="감도 함수 S 와 상보 감도 T 의 크기"></svg>
+    <div class="ctl">
+      <label>이득 K <input type="range" id="fq-sk" min="0.3" max="6" step="0.1" value="1.5" data-out="#fq-sko" data-fmt="1"><output id="fq-sko"></output></label>
+      <span class="v" id="fq-sr"></span>
+    </div>
+    <figcaption><b>그림 6.</b> 같은 L(s)(T = 0.1 s) 의 |L|(회색 점선), |S|(청록), |T|(주황). 저주파에서 |S| 가 작다 = 느린 외란은 잘 누른다. 교차 주파수 근처에서 |S| 가 1(0 dB) 을 넘는 구간은 오히려 외란을 키운다 — K 를 키우면 이 봉우리(M<sub>s</sub>)가 솟는다.</figcaption>
+  </figure>
+  <p>교차 주파수 근처에서 |S| 가 1 보다 커지는 구간은 피할 수 없습니다. 한 곳을 누르면 다른 곳이 솟는 이 성질을 <b>물침대 효과</b>(Bode 감도 적분)라고 부릅니다. M<sub>s</sub> 는 보통 2(6 dB) 이하를 목표로 삼는 경우가 많으며, M<sub>s</sub> ≤ 2 이면 GM ≥ 6 dB, PM ≥ 29° 가 자동으로 보장됩니다.</p>
+  <p>대역폭과 교차 주파수는 비슷하지만 같지 않습니다. 대략 ω<sub>gc</sub> ≤ ω<sub>BW</sub> ≤ 2ω<sub>gc</sub> 범위에 있고, 장표 대본처럼 <b>대역폭과 감쇠비는 서로 다른 지표</b>라서 각각 요구사항으로 판정합니다.</p>
+</section>
+
+<section id="multi">
+  <h2 data-short="여러 루프에서 재기">여러 루프 · 여러 입력에서 여유 재기 — 어디서 끊는가</h2>
+  <p>실제 비행제어 법칙은 루프가 하나가 아닙니다. 피치 축만 해도 피치 각속도 q, 받음각 α 또는 하중배수 n<sub>z</sub>, 피치각 θ 가 되먹임되고, 바깥에 Autopilot 루프가 겹칩니다(장표 P25). 이때 "개루프 L" 은 <b>어디서 루프를 끊느냐</b>에 따라 다른 함수가 됩니다.</p>
+  <figure class="fig" data-stepper id="fq-brk">
+    <svg viewBox="0 0 1000 400" role="img" aria-label="다중 루프 구조에서 루프를 끊는 위치">
+      <rect class="bx" x="60" y="140" width="190" height="80"/><text class="tx-b mid" x="155" y="176">제어법칙</text><text class="tx-s mid" x="155" y="200">FLCC</text>
+      <rect class="bx" x="360" y="140" width="160" height="80"/><text class="tx-b mid" x="440" y="186">작동기</text>
+      <rect class="bx" x="600" y="140" width="190" height="80"/><text class="tx-b mid" x="695" y="176">항공기</text><text class="tx-s mid" x="695" y="200">공력 · 운동</text>
+      <path class="ln ar" d="M250 180 H360"/>
+      <path class="ln ar" d="M520 180 H600"/>
+      <path class="ln" d="M790 180 H860"/>
+      <text class="tx-s" x="18" y="174">명령</text><path class="ln ar" d="M18 180 H60"/>
+      <!-- 되먹임 경로 3 개 -->
+      <path class="ln ar" d="M860 180 V270 H155 V220"/>
+      <path class="ln ar" d="M880 180 V310 H135 V222"/>
+      <path class="ln ar" d="M900 180 V350 H115 V224"/>
+      <path class="ln" d="M860 180 H900"/>
+      <rect class="bx soft" x="925" y="228" width="70" height="142"/>
+      <text class="tx-s" x="934" y="250">센서</text>
+      <text class="tx-m" x="940" y="277">q</text><text class="tx-m" x="940" y="315">n<tspan baseline-shift="sub" style="font-size:13px">z</tspan></text><text class="tx-m" x="940" y="357">θ</text>
+      <path class="ln g th" d="M860 270 H925 M880 310 H925 M900 350 H925"/>
+      <!-- 1 : 닫힌 루프 -->
+      <text class="tx-s" x="300" y="60" data-s-only="1">피드백 세 개가 모두 작동기 하나로 모인다</text>
+      <!-- 2 : 작동기 입력에서 끊기 -->
+      <g data-s="2">
+        <path class="ln o w" d="M296 160 L314 200 M314 160 L296 200"/>
+        <text class="tx-b tx-o mid" x="305" y="128">여기서 끊는다</text>
+        <text class="tx-s tx-o mid" x="305" y="246">작동기 입력</text>
+        <path class="ln o ar" d="M305 62 V96" data-s-only="2"/>
+        <text class="tx-s tx-o" x="210" y="50" data-s-only="2">시험 신호 주입 → 한 바퀴 돌아온 값 측정</text>
+      </g>
+      <!-- 3 : 센서 경로 하나씩 -->
+      <g data-s-only="3">
+        <path class="ln t w" d="M500 260 L516 280 M516 260 L500 280"/>
+        <text class="tx-s tx-t" x="530" y="262">q 경로만 끊고 나머지는 닫은 채</text>
+        <text class="tx-s tx-t" x="300" y="50">loop-at-a-time — 각 되먹임 경로의 여유</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="다중 루프">피치 축의 q · n<sub>z</sub> · θ 되먹임이 제어법칙에서 합쳐져 <b>하나의 작동기 명령</b>으로 나갑니다. 어느 센서 경로 하나만 끊으면 나머지 루프의 영향이 섞인 다른 L 이 나옵니다.</li>
+      <li data-label="작동기 입력"><b>작동기 입력(제어 입력 지점)에서 끊는 것이 기본</b>입니다. ① 모든 피드백 경로가 이 한 점을 지나므로 "전체 루프"의 여유가 하나로 나옵니다. ② 가장 큰 불확실성 — 조종 효과(동압 · 조종 미분계수), 작동기 특성, 지연 — 이 바로 이 지점의 게인 · 위상 변화로 나타나므로, 여기서 잰 GM · PM 이 그 불확실성에 대한 여유를 직접 뜻합니다. ③ 시험에서도 작동기 명령에 신호를 더해 주입하기 쉽습니다.</li>
+      <li data-label="경로별 · 축별">보조로 <b>센서 출력 쪽 경로를 하나씩</b> 끊어 봅니다(나머지는 닫은 채). 특정 센서 경로의 지연이나 이득 오차에 대한 여유를 봅니다. 여러 조종면 · 여러 축(롤 · 요 결합)이 있으면 한 루프씩 재는 여유가 실제보다 낙관적일 수 있어, <b>여러 루프를 동시에</b> 흔드는 다변수 여유(디스크 여유, 특이값 기반 여유)를 함께 봅니다.</li>
+    </ol>
+    <figcaption><b>그림 7.</b> 다중 루프 구조에서 루프를 끊는 위치. 단계 버튼으로 넘겨 보세요.</figcaption>
+  </figure>
+  <p>여유는 <b>비행영역 전체</b>에서 확인해야 합니다. 동압이 바뀌면 조종 효과, 즉 L 의 크기가 바뀌기 때문입니다. 게인 스케줄링은 이 변화를 상쇄하려는 것이고, 설계점 사이와 전환 구간에서도 여유가 남는지 따로 봅니다(→ <a href="gain-sched.html">게인 스케줄링</a>). 고주파 쪽에서는 기체 구조의 탄성 진동이 센서에 섞여 루프를 돌 수 있으므로, 구조 모드 주파수에서 |L| 을 충분히 낮추는 노치 · 저역 필터를 넣고 이를 지상 구조모드 결합 시험으로 확인합니다(→ <a href="flight-test.html">지상 · 비행시험</a>).</p>
+</section>
+
+<section id="time">
+  <h2 data-short="시간영역 대응표">시간영역 지표와의 대응</h2>
+  <p>장표 P31 의 시간영역 지표와 이 페이지의 주파수영역 지표는 같은 시스템을 다른 창으로 본 것입니다. 대응은 2차 시스템(지배 극점 한 쌍) 근사 기준이며, 정확한 값은 해석 · 시뮬레이션으로 확인합니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>시간영역 (P31)</th><th>주파수영역</th><th>대략적 관계</th></tr></thead>
+    <tbody>
+      <tr><th>상승시간 (10 – 90%)</th><td>대역폭 ω<sub>BW</sub>, 교차 주파수 ω<sub>gc</sub></td><td>대역폭이 높을수록 빠르다. 1차 시스템이면 정확히 t<sub>r</sub> = 2.2 / ω<sub>BW</sub></td></tr>
+      <tr class="hot"><th>오버슈트</th><td>위상 여유, 공진 피크 M<sub>r</sub>, 감도 피크 M<sub>s</sub></td><td>PM 45° → 약 20%, PM 60° → 약 9% (ζ ≈ PM/100)</td></tr>
+      <tr><th>정착시간 (±2%)</th><td>감쇠비 × 고유진동수 (ζω<sub>n</sub>)</td><td>t<sub>s</sub> ≈ 4 / (ζω<sub>n</sub>) — 여유와 대역폭이 함께 정한다</td></tr>
+      <tr><th>정상상태 오차</th><td>저주파 개루프 이득 |L(j0)|</td><td>계단 명령 오차 = 1 / (1 + L(0)). L 에 적분기가 있으면 L(0) = ∞ → 오차 0</td></tr>
+      <tr><th>외란 뒤 회복</th><td>감도 함수 |S(jω)|</td><td>외란 주파수에서 |S| 가 작을수록 덜 밀린다</td></tr>
+      <tr><th>잡음 · 진동 민감도</th><td>고주파 |T|, |C·S|</td><td>고주파 이득이 클수록 센서 잡음이 작동기를 흔든다</td></tr>
+    </tbody>
+  </table></div>
+  <div class="key">시간응답은 <em>결과</em>를, 주파수 응답은 <em>원인과 여유</em>를 보여 줍니다. 설계와 평가에서는 둘을 함께 씁니다 — 어느 한쪽 그래프 하나가 모든 운용조건의 안정성을 보장하지는 않습니다.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>위상 여유 45° 면 무조건 안전한가요?</summary><div><p>아닙니다. ① 여유는 <b>그 모델 · 그 비행조건 · 그 루프를 끊은 위치</b>에 대한 값입니다. 비행영역의 다른 점, 고장 상태(센서 하나 상실 등), 작동기 특성 변화에서 다시 확인해야 합니다. ② GM 과 PM 이 둘 다 충분해도 게인과 위상이 동시에 나빠지면 −1 에 가까워질 수 있어 M<sub>s</sub> 나 디스크 여유를 함께 봅니다. ③ 6 dB · 45° 는 흔히 인용되는 대표 수준일 뿐 합격 기준은 체계 요구사항이 정합니다.</p></div></details>
+  <details><summary>지연은 크기를 안 바꾸는데 왜 불안정을 만드나요?</summary><div><p>피드백의 안정성은 "한 바퀴 돌아온 신호가 원래 신호를 지우는가, 보태는가"로 정해집니다. 지연은 신호를 늦게 돌려보내 위상을 돌려놓습니다. 위상이 −180° 만큼 늦어진 신호는 음의 피드백 부호와 합쳐져 원래 신호를 <b>보태는</b> 쪽이 되고, 그때 크기가 1 이상이면 진동이 자라납니다. 크기는 그대로인데 위상만 ωτ 만큼 깎이므로 Bode 크기 그림만 보면 놓칩니다.</p></div></details>
+  <details><summary>이득 여유가 무한대(∞)로 나오는 것은 좋은 건가요?</summary><div><p>그림 3 에서 T = 0 으로 하면 위상이 −180° 에 영원히 닿지 않아 GM 이 ∞ 로 나옵니다. 이것은 <b>모델이 너무 이상적</b>이기 때문입니다. 실제 시스템에는 늘 지연 · 작동기 · 센서 필터가 있어 위상이 결국 −180° 아래로 내려갑니다. 여유가 비현실적으로 크게 나오면 모델에서 빠진 것이 없는지 먼저 의심해야 합니다.</p></div></details>
+  <details><summary>Bode 선도는 실제로 어떻게 재나요?</summary><div><p>시뮬레이션에서는 선형화 모델에 s = jω 를 넣어 계산합니다. 하드웨어 시험(HILS · 지상시험 · 비행시험)에서는 작동기 명령 지점에 사인 스윕이나 여러 주파수를 섞은 신호를 더해 넣고, 주입 전후 신호의 비와 위상차를 주파수별로 계산합니다(주파수 응답 추정). 비행시험에서는 비행영역을 조금씩 넓혀 가며 여유가 예측과 맞는지 확인합니다(→ <a href="flight-test.html">지상 · 비행시험</a>).</p></div></details>
+  <details><summary>PID 게인을 바꾸면 Bode 에서는 무엇이 보이나요?</summary><div><p>K<sub>p</sub> 는 크기 선 전체를 위아래로 옮깁니다(교차 주파수 이동). K<sub>i</sub> 는 저주파에서 크기를 키우고(정상상태 오차 제거) 위상을 최대 −90° 깎습니다. K<sub>d</sub> 는 고주파에서 위상을 앞당겨(위상 앞섬) 여유를 늘리지만 고주파 크기도 키워 잡음을 증폭합니다. 그래서 미분 필터로 고주파를 다시 눌러 줍니다(→ <a href="pid.html">PID 심화</a>).</p></div></details>
+  <details><summary>이산(디지털) 제어기도 같은 방식으로 해석하나요?</summary><div><p>교차 주파수가 샘플링 주파수보다 충분히(대략 10 배 이상) 낮으면 연속시간으로 해석하고, 샘플링 · 영차 유지의 효과를 약 1.5 프레임 안팎의 지연으로 넣어 근사하는 경우가 많습니다. 더 정확히 보려면 z 변환으로 이산 시스템 그대로 해석합니다. 어느 쪽이든 결론은 같습니다 — 프레임이 길수록 위상 손실이 커집니다(→ <a href="realtime.html">실시간 처리와 지터</a>).</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T, D2R = Math.PI / 180;
+  function lg(v){ return Math.log10(v); }
+  /* 로그 주파수 · 선형 세로 축 도우미 */
+  function Ax(svg, o){
+    var a = {
+      sx: function(w){ return o.x0 + (lg(w) - lg(o.w0)) / (lg(o.w1) - lg(o.w0)) * (o.x1 - o.x0); },
+      sy: function(v){ return o.y1 - (v - o.v0) / (o.v1 - o.v0) * (o.y1 - o.y0); },
+      sxl: function(t){ return o.x0 + (t - o.w0) / (o.w1 - o.w0) * (o.x1 - o.x0); }
+    };
+    var sx = o.lin ? a.sxl : a.sx;
+    a.X = sx;
+    (o.xt || []).forEach(function(w){ E('path', {d: 'M' + sx(w) + ' ' + o.y0 + ' V' + o.y1, 'class': 'grid'}, svg); if(o.xl !== false) T(svg, sx(w), o.y1 + 20, o.fx ? o.fx(w) : String(w), 'tx-s mid'); });
+    (o.yt || []).forEach(function(v){ E('path', {d: 'M' + o.x0 + ' ' + a.sy(v) + ' H' + o.x1, 'class': 'grid'}, svg); T(svg, o.x0 - 8, a.sy(v) + 5, o.fy ? o.fy(v) : String(v), 'tx-s end'); });
+    E('rect', {x: o.x0, y: o.y0, width: o.x1 - o.x0, height: o.y1 - o.y0, 'class': 'axis'}, svg);
+    if(o.clip){ var c = E('clipPath', {id: o.clip}, svg); E('rect', {x: o.x0, y: o.y0, width: o.x1 - o.x0, height: o.y1 - o.y0}, c); a.g = E('g', {'clip-path': 'url(#' + o.clip + ')'}, svg); }
+    else a.g = svg;
+    a.path = function(pts){ return pts.map(function(p, i){ return (i ? 'L' : 'M') + sx(p[0]).toFixed(1) + ' ' + a.sy(p[1]).toFixed(1); }).join(''); };
+    return a;
+  }
+  function wfmt(w){ return w >= 1 ? String(w) : String(w); }
+
+  /* 교육용 개루프: L = K e^{-sT} / (s(0.5s+1)) */
+  function L(K, Td){
+    var tau = .5;
+    var mag = function(w){ return 20 * lg(K / (w * Math.sqrt(1 + w * w * tau * tau))); };
+    var ph = function(w){ return -90 - Math.atan(w * tau) / D2R - w * Td / D2R; };
+    function solve(f, target){
+      var lo = lg(.01), hi = lg(1000);
+      if((f(Math.pow(10, lo)) - target) * (f(Math.pow(10, hi)) - target) > 0) return null;
+      for(var i = 0; i < 60; i++){ var m = (lo + hi) / 2; if((f(Math.pow(10, m)) - target) * (f(Math.pow(10, lo)) - target) > 0) lo = m; else hi = m; }
+      return Math.pow(10, (lo + hi) / 2);
+    }
+    var wgc = solve(mag, 0), wpc = Td > 0 ? solve(ph, -180) : null;
+    var cx = function(w){ /* 복소수 L(jω) */
+      var d = .25 * Math.pow(w, 4) + w * w, re = -.5 * w * w / d, im = -w / d, c = Math.cos(w * Td), s = -Math.sin(w * Td);
+      return [K * (re * c - im * s), K * (re * s + im * c)];
+    };
+    return {mag: mag, ph: ph, wgc: wgc, wpc: wpc, pm: wgc ? 180 + ph(wgc) : null, gm: wpc ? -mag(wpc) : Infinity, cx: cx};
+  }
+  function stepSim(K, Td, Tend){
+    var tau = .5, dt = .002, y = 0, yd = 0, buf = [], N = Math.round(Td / dt), out = [];
+    for(var k = 0; k <= Math.round(Tend / dt); k++){
+      var t = k * dt, r = t >= .5 ? 1 : 0, e = r - y; buf.push(e);
+      var u = K * (buf.length > N ? buf[buf.length - 1 - N] : 0);
+      if(k % 10 === 0) out.push([t, y]);
+      var ydd = (u - yd) / tau; yd += ydd * dt; y += yd * dt;
+      if(Math.abs(y) > 50) break;
+    }
+    return out;
+  }
+
+  /* ---- 그림 1 : 사인 입력 → 사인 출력 + Bode 위 현재 점 ---- */
+  (function(){
+    var svg = document.getElementById('fq-sine'), sw = document.getElementById('fq-sw'), swo = document.getElementById('fq-swo');
+    var wn = 2, z = .25;
+    function G(w){ var a = wn * wn - w * w, b = 2 * z * wn * w, m = wn * wn / Math.sqrt(a * a + b * b); return [m, -Math.atan2(b, a)]; }
+    /* 왼쪽 시간 그림 */
+    var X0 = 50, X1 = 560, YC = 205, A = 52;
+    T(svg, X0, 36, '입력과 출력 (가로: 입력 2주기)', 'tx-b');
+    E('path', {d: 'M' + X0 + ' ' + YC + ' H' + X1, 'class': 'axis'}, svg);
+    E('path', {d: 'M' + X0 + ' 70 V340', 'class': 'axis'}, svg);
+    var pin = E('path', {'class': 'pl g'}, svg), pout = E('path', {'class': 'pl o'}, svg);
+    var gap = E('path', {'class': 'ln t ar'}, svg), gapT = T(svg, 0, 0, '', 'tx-s tx-t');
+    T(svg, X1, 360, '시간 →', 'tx-s end');
+    var lg1 = E('path', {d: 'M60 388 h36', 'class': 'pl g'}, svg); T(svg, 104, 394, '입력 sin ωt', 'tx-s');
+    E('path', {d: 'M230 388 h36', 'class': 'pl o'}, svg); T(svg, 274, 394, '출력', 'tx-s');
+    var rd = T(svg, X0, 424, '', 'tx-b');
+    /* 오른쪽 Bode */
+    var am = Ax(svg, {x0: 680, x1: 970, y0: 50, y1: 190, w0: .2, w1: 20, v0: -40, v1: 10, xt: [.2, 1, 2, 10, 20], xl: false, yt: [-40, -20, 0], fy: function(v){ return v + ' dB'; }});
+    var ap = Ax(svg, {x0: 680, x1: 970, y0: 230, y1: 360, w0: .2, w1: 20, v0: -180, v1: 0, xt: [.2, 1, 2, 10, 20], yt: [-180, -90, 0], fy: function(v){ return v + '°'; }});
+    T(svg, 680, 38, '크기 |G|', 'tx-s'); T(svg, 680, 222, '위상 ∠G', 'tx-s');
+    T(svg, 970, 404, 'ω [rad/s]', 'tx-s end');
+    var pm = [], pp = [];
+    for(var l = lg(.2); l <= lg(20) + 1e-9; l += .01){ var w = Math.pow(10, l), g = G(w); pm.push([w, 20 * lg(g[0])]); pp.push([w, g[1] / D2R]); }
+    E('path', {d: am.path(pm), 'class': 'pl'}, svg); E('path', {d: ap.path(pp), 'class': 'pl'}, svg);
+    var vl = E('path', {'class': 'ln o d th'}, svg);
+    var dm = E('circle', {r: 8, 'class': 'dot'}, svg), dp = E('circle', {r: 8, 'class': 'dot'}, svg);
+    var ph = 0;
+    function cur(){ return Math.pow(10, +sw.value); }
+    DP.anim(svg, function(t, dt){
+      var w = cur(), g = G(w);
+      swo.textContent = w.toFixed(2) + ' rad/s';
+      ph += dt * Math.PI;                      /* 입력 한 주기를 2초에 */
+      var span = 4 * Math.PI, di = '', dO = '';
+      for(var i = 0; i <= 200; i++){
+        var f = ph - span + span * i / 200, x = X0 + (X1 - X0) * i / 200;
+        di += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (YC - A * Math.sin(f)).toFixed(1);
+        dO += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (YC - A * g[0] * Math.sin(f + g[1])).toFixed(1);
+      }
+      pin.setAttribute('d', di); pout.setAttribute('d', dO);
+      /* 입력이 0 을 위로 지나는 점 → 출력이 0 을 위로 지나는 점 */
+      var fx = function(f){ return X0 + (f - (ph - span)) / span * (X1 - X0); };
+      var k = Math.ceil((ph - span) / (2 * Math.PI)), fi = 2 * Math.PI * k, fo = fi - g[1];
+      if(fx(fo) > X1 - 10){ fi -= 2 * Math.PI; fo -= 2 * Math.PI; }
+      if(fx(fi) < X0){ fi += 2 * Math.PI; fo += 2 * Math.PI; }
+      var gy = YC + 22;
+      if(Math.abs(g[1]) > .12 && fx(fo) < X1){
+        gap.setAttribute('d', 'M' + fx(fi).toFixed(1) + ' ' + gy + ' H' + fx(fo).toFixed(1)); gap.style.opacity = 1;
+        gapT.setAttribute('x', fx(fi) + 4); gapT.setAttribute('y', gy + 22); gapT.textContent = '늦음 ' + (-g[1] / D2R).toFixed(0) + '°';
+      } else { gap.style.opacity = 0; gapT.textContent = ''; }
+      var x = am.sx(w);
+      vl.setAttribute('d', 'M' + x + ' 50 V360');
+      dm.setAttribute('cx', x); dm.setAttribute('cy', am.sy(Math.max(-40, 20 * lg(g[0]))));
+      dp.setAttribute('cx', x); dp.setAttribute('cy', ap.sy(g[1] / D2R));
+      rd.textContent = 'ω = ' + w.toFixed(2) + ' rad/s   크기비 ' + g[0].toFixed(2) + ' (' + (20 * lg(g[0])).toFixed(1) + ' dB)   위상 ' + (g[1] / D2R).toFixed(0) + '°';
+    });
+  })();
+
+  /* ---- 그림 2 : 1차 · 2차 Bode (ζ) ---- */
+  (function(){
+    var svg = document.getElementById('fq-b2'), zi = document.getElementById('fq-z'), zr = document.getElementById('fq-zr');
+    var o = {x0: 110, x1: 960, w0: .05, w1: 20, xt: [.05, .1, .5, 1, 2, 5, 10, 20]};
+    var am = Ax(svg, Object.assign({y0: 30, y1: 220, v0: -50, v1: 20, yt: [-40, -20, 0, 20], xl: false, fy: function(v){ return v + ' dB'; }, clip: 'fq-b2c1'}, o));
+    var ap = Ax(svg, Object.assign({y0: 260, y1: 420, v0: -180, v1: 0, yt: [-180, -90, 0], fy: function(v){ return v + '°'; }, clip: 'fq-b2c2'}, o));
+    T(svg, 960, 462, 'ω / ωₙ  (1차는 ωτ)', 'tx-s end');
+    /* 점근선 */
+    E('path', {d: am.path([[.05, 0], [1, 0], [20, -26.02]]), 'class': 'ln g th'}, am.g);
+    E('path', {d: am.path([[1, 0], [20, -52.04]]), 'class': 'ln g th'}, am.g);
+    E('path', {d: 'M' + am.sx(1) + ' 30 V420', 'class': 'ln g d th'}, svg);
+    var f1m = [], f1p = [];
+    for(var l = lg(.05); l <= lg(20) + 1e-9; l += .01){ var w = Math.pow(10, l); f1m.push([w, -10 * lg(1 + w * w)]); f1p.push([w, -Math.atan(w) / D2R]); }
+    E('path', {d: am.path(f1m), 'class': 'pl g'}, am.g); E('path', {d: ap.path(f1p), 'class': 'pl g'}, ap.g);
+    T(svg, am.sx(8), am.sy(-12), '1차: −20 dB/dec', 'tx-s');
+    var lm = E('path', {'class': 'pl o'}, am.g), lp = E('path', {'class': 'pl o'}, ap.g);
+    var pk = E('circle', {r: 7, 'class': 'dot'}, svg), pkT = T(svg, 0, 0, '', 'tx-s tx-o');
+    T(svg, am.sx(1) + 6, 252, 'ω = ωₙ 에서 2차 위상 −90°', 'tx-s');
+    var t2 = T(svg, am.sx(2.4), am.sy(-32), '2차: −40 dB/dec', 'tx-s tx-o end');
+    function draw(){
+      var z = +zi.value, m = [], p = [];
+      for(var l = lg(.05); l <= lg(20) + 1e-9; l += .005){
+        var w = Math.pow(10, l), a = 1 - w * w, b = 2 * z * w;
+        m.push([w, -10 * lg(a * a + b * b)]); p.push([w, -Math.atan2(b, a) / D2R]);
+      }
+      lm.setAttribute('d', am.path(m)); lp.setAttribute('d', ap.path(p));
+      if(z < .707){
+        var Mr = 1 / (2 * z * Math.sqrt(1 - z * z)), wr = Math.sqrt(1 - 2 * z * z), dB = 20 * lg(Mr);
+        pk.style.display = ''; pk.setAttribute('cx', am.sx(wr)); pk.setAttribute('cy', am.sy(Math.min(20, dB)));
+        pkT.setAttribute('x', am.sx(wr) + 14); pkT.setAttribute('y', Math.max(48, am.sy(Math.min(20, dB)) + 2));
+        pkT.textContent = '피크 ' + dB.toFixed(1) + ' dB';
+        zr.textContent = '공진 피크 Mᵣ = ' + Mr.toFixed(2) + ' (' + dB.toFixed(1) + ' dB) @ ' + wr.toFixed(2) + ' ωₙ';
+      } else { pk.style.display = 'none'; pkT.textContent = ''; zr.textContent = 'ζ ≥ 0.707 — 공진 피크 없음'; }
+    }
+    zi.addEventListener('input', draw); draw();
+  })();
+
+  /* ---- 그림 3 : 개루프 Bode · 여유 · 폐루프 계단응답 ---- */
+  (function(){
+    var svg = document.getElementById('fq-main'), kI = document.getElementById('fq-k'), tI = document.getElementById('fq-t');
+    var o = {x0: 90, x1: 600, w0: .05, w1: 50, xt: [.1, 1, 10]};
+    var am = Ax(svg, Object.assign({y0: 40, y1: 230, v0: -40, v1: 40, yt: [-40, -20, 0, 20, 40], xl: false, fy: function(v){ return v + ' dB'; }, clip: 'fq-mc1'}, o));
+    var ap = Ax(svg, Object.assign({y0: 270, y1: 470, v0: -330, v1: -60, yt: [-270, -180, -90], fx: function(w){ return w + ' rad/s'; }, fy: function(v){ return v + '°'; }, clip: 'fq-mc2'}, o));
+    T(svg, 90, 28, '크기 |L|', 'tx-s'); T(svg, 90, 262, '위상 ∠L', 'tx-s');
+    E('path', {d: 'M90 ' + am.sy(0) + ' H600', 'class': 'ln g'}, svg);
+    E('path', {d: 'M90 ' + ap.sy(-180) + ' H600', 'class': 'ln g'}, svg);
+    var mL = E('path', {'class': 'pl'}, am.g), pL = E('path', {'class': 'pl'}, ap.g);
+    var gcL = E('path', {'class': 'ln o d th'}, svg), gcM = E('circle', {r: 7, 'class': 'dot'}, svg);
+    var pmA = E('path', {'class': 'ln o w'}, svg), pmT = T(svg, 0, 0, '', 'tx-b tx-o');
+    var pcL = E('path', {'class': 'ln t d th'}, svg), pcM = E('circle', {r: 7, 'class': 'dot t'}, svg);
+    var gmA = E('path', {'class': 'ln t w'}, svg), gmT = T(svg, 0, 0, '', 'tx-b tx-t');
+    /* 오른쪽 : 계단응답 */
+    var as = Ax(svg, {lin: true, x0: 680, x1: 970, y0: 60, y1: 270, w0: 0, w1: 15, v0: 0, v1: 2, xt: [0, 5, 10, 15], fx: function(v){ return v + ' s'; }, yt: [0, 1, 2], clip: 'fq-mc3'});
+    T(svg, 680, 40, '폐루프 계단응답', 'tx-b');
+    E('path', {d: as.path([[0, 0], [.5, 0], [.5, 1], [15, 1]]), 'class': 'pl g'}, as.g);
+    var sL = E('path', {'class': 'pl o'}, as.g);
+    var r1 = T(svg, 680, 330, '', 'tx-l'), r2 = T(svg, 680, 362, '', 'tx-s'), r3 = T(svg, 680, 392, '', 'tx-s'), r4 = T(svg, 680, 422, '', 'tx-s'), r5 = T(svg, 680, 456, '', 'tx-b');
+    function draw(){
+      var K = +kI.value, Td = +tI.value, b = L(K, Td), m = [], p = [];
+      for(var l = lg(.05); l <= lg(50) + 1e-9; l += .01){ var w = Math.pow(10, l); m.push([w, b.mag(w)]); p.push([w, Math.max(-400, b.ph(w))]); }
+      mL.setAttribute('d', am.path(m)); pL.setAttribute('d', ap.path(p));
+      if(b.wgc){
+        var x = am.sx(b.wgc), py = ap.sy(Math.max(-330, b.ph(b.wgc)));
+        gcL.setAttribute('d', 'M' + x + ' 40 V470'); gcM.setAttribute('cx', x); gcM.setAttribute('cy', am.sy(0));
+        pmA.setAttribute('d', 'M' + x + ' ' + ap.sy(-180) + ' V' + py);
+        var below = b.pm < 0;
+        pmT.setAttribute('x', x - 10); pmT.setAttribute('text-anchor', 'end');
+        pmT.setAttribute('y', (ap.sy(-180) + py) / 2 + 6);
+        pmT.textContent = 'PM ' + b.pm.toFixed(0) + '°';
+      }
+      if(b.wpc && b.wpc < 50){
+        var x2 = am.sx(b.wpc), my = am.sy(Math.max(-40, Math.min(40, b.mag(b.wpc))));
+        pcL.setAttribute('d', 'M' + x2 + ' 40 V470'); pcM.setAttribute('cx', x2); pcM.setAttribute('cy', ap.sy(-180));
+        gmA.setAttribute('d', 'M' + x2 + ' ' + am.sy(0) + ' V' + my);
+        gmT.setAttribute('x', x2 + 10); gmT.setAttribute('y', am.sy(0) - 12);
+        gmT.textContent = 'GM ' + b.gm.toFixed(1) + ' dB';
+        [pcL, pcM, gmA].forEach(function(e){ e.style.display = ''; });
+      } else {
+        [pcL, pcM, gmA].forEach(function(e){ e.style.display = 'none'; });
+        gmT.setAttribute('x', 110); gmT.setAttribute('y', 222); gmT.textContent = '위상이 −180° 에 닿지 않음 → GM ∞';
+      }
+      var r = stepSim(K, Td, 15);
+      sL.setAttribute('d', as.path(r.map(function(q){ return [q[0], Math.max(-1, Math.min(3, q[1]))]; })));
+      var mx = 0, ts = .5, last = r[r.length - 1][1], blown = r[r.length - 1][0] < 14.9;
+      r.forEach(function(q){ mx = Math.max(mx, q[1]); if(Math.abs(q[1] - 1) > .02) ts = q[0]; });
+      r1.textContent = 'PM ' + (b.pm === null ? '—' : b.pm.toFixed(0) + '°') + '   GM ' + (isFinite(b.gm) ? b.gm.toFixed(1) + ' dB' : '∞');
+      r2.textContent = '이득 교차 ' + (b.wgc ? b.wgc.toFixed(2) + ' rad/s' : '—') + ' · 위상 교차 ' + (b.wpc ? b.wpc.toFixed(2) + ' rad/s' : '없음');
+      var unstable = b.pm !== null && b.pm < 0;
+      r3.textContent = unstable ? '오버슈트 — (발산)' : '오버슈트 ' + Math.max(0, (mx - 1) * 100).toFixed(0) + '% · 정착(±2%) ' + (ts > 14.4 ? '15 s 넘음' : ts.toFixed(1) + ' s');
+      r4.textContent = unstable ? '' : '근사 감쇠비 ζ ≈ PM/100 = ' + (b.pm / 100).toFixed(2) + ' · 지연 여유 ' + (b.pm * D2R / b.wgc).toFixed(2) + ' s';
+      var ok = !unstable && b.pm >= 45 && b.gm >= 6;
+      r5.textContent = unstable ? '불안정 — 응답 발산' : ok ? '대표 수준(6 dB · 45°) 이상' : '대표 수준(6 dB · 45°) 미달 — 출렁임';
+      r5.setAttribute('class', 'tx-b ' + (ok ? 'tx-t' : 'tx-o'));
+    }
+    kI.addEventListener('input', draw); tI.addEventListener('input', draw);
+    document.getElementById('fq-rst').addEventListener('click', function(){
+      kI.value = 1.5; tI.value = .1; kI.dispatchEvent(new Event('input')); tI.dispatchEvent(new Event('input'));
+    });
+    draw();
+  })();
+
+  /* ---- 그림 4 : 같은 지연, 다른 위상 ---- */
+  (function(){
+    var svg = document.getElementById('fq-dly'), ti = document.getElementById('fq-dt');
+    var X0 = 60, X1 = 760, WIN = 3, ws = [2, 5, 12], rows = [], A = 38;
+    T(svg, X0, 30, '시간 창 3 초 — 왼쪽이 과거, 오른쪽 끝이 지금', 'tx-s');
+    ws.forEach(function(w, i){
+      var yc = 100 + i * 120;
+      E('path', {d: 'M' + X0 + ' ' + yc + ' H' + X1, 'class': 'axis'}, svg);
+      T(svg, X0 - 10, yc + 6, w + '', 'tx-b end');
+      rows.push({w: w, yc: yc, a: E('path', {'class': 'pl g'}, svg), b: E('path', {'class': 'pl o'}, svg), t: T(svg, 790, yc - 4, '', 'tx-l tx-o'), t2: T(svg, 790, yc + 24, '', 'tx-s')});
+    });
+    T(svg, X0 - 10, 405, 'rad/s', 'tx-s end');
+    var br = E('path', {'class': 'ln t w'}, svg), brT = T(svg, 0, 400, '', 'tx-s tx-t mid');
+    DP.anim(svg, function(t){
+      var tau = +ti.value;
+      rows.forEach(function(r){
+        var da = '', db = '';
+        for(var i = 0; i <= 300; i++){
+          var tt = t - WIN + WIN * i / 300, x = X0 + (X1 - X0) * i / 300;
+          da += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (r.yc - A * Math.sin(r.w * tt)).toFixed(1);
+          db += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (r.yc - A * Math.sin(r.w * (tt - tau))).toFixed(1);
+        }
+        r.a.setAttribute('d', da); r.b.setAttribute('d', db);
+        r.t.textContent = '−' + (r.w * tau / D2R).toFixed(0) + '°';
+        r.t2.textContent = 'ωτ = ' + (r.w * tau).toFixed(2) + ' rad';
+      });
+      var xw = (X1 - X0) / WIN * tau;
+      br.setAttribute('d', 'M' + (X1 - xw) + ' 372 H' + X1 + ' M' + (X1 - xw) + ' 364 v16 M' + X1 + ' 364 v16');
+      br.style.opacity = tau > .004 ? 1 : 0;
+      brT.setAttribute('x', X1 - xw / 2 - (xw < 60 ? 40 : 0)); brT.textContent = 'τ = ' + (tau * 1000).toFixed(0) + ' ms';
+    }, {speed: .5});
+  })();
+
+  /* ---- 그림 5 : 나이퀴스트 ---- */
+  (function(){
+    var svg = document.getElementById('fq-nyq'), kI = document.getElementById('fq-nk'), tI = document.getElementById('fq-nt');
+    var OX = 760, OY = 200, S = 100;           /* 원점 위치, 1 = 100 px */
+    var RX0 = 400, RX1 = 990, RY0 = 58, RY1 = 455;
+    function P(c){ return [OX + c[0] * S, OY - c[1] * S]; }
+    var clip = E('clipPath', {id: 'fq-nqc'}, svg); E('rect', {x: RX0, y: RY0, width: RX1 - RX0, height: RY1 - RY0}, clip);
+    E('rect', {x: RX0, y: RY0, width: RX1 - RX0, height: RY1 - RY0, 'class': 'axis', style: 'stroke-width:1'}, svg);
+    var g = E('g', {'clip-path': 'url(#fq-nqc)'}, svg);
+    for(var k = -3; k <= 2; k++){ E('path', {d: 'M' + (OX + k * S) + ' ' + RY0 + ' V' + RY1, 'class': 'grid'}, g); }
+    for(var k2 = -3; k2 <= 1; k2++){ E('path', {d: 'M' + RX0 + ' ' + (OY + k2 * S) + ' H' + RX1, 'class': 'grid'}, g); }
+    E('path', {d: 'M' + RX0 + ' ' + OY + ' H' + RX1 + ' M' + OX + ' ' + RY0 + ' V' + RY1, 'class': 'axis'}, g);
+    E('circle', {cx: OX, cy: OY, r: S, 'class': 'ln g d'}, g);
+    T(svg, RX1 - 8, OY - 8, '실수', 'tx-s end'); T(svg, OX + 8, RY0 + 18, '허수', 'tx-s');
+    [-3, -2, -1, 1].forEach(function(v){ if(v !== -1) T(svg, OX + v * S, OY + 22, String(v), 'tx-s mid'); });
+    var mirror = E('path', {'class': 'ln g th d'}, g);
+    var curve = E('path', {'class': 'pl'}, g);
+    var pmArc = E('path', {'class': 'ln o w'}, g), pmLn = E('path', {'class': 'ln o th'}, g);
+    var gmLn = E('path', {'class': 'ln t w'}, g);
+    var mv = E('circle', {r: 9, 'class': 'dot'}, g);
+    E('circle', {cx: OX - S, cy: OY, r: 9, 'class': 'dot k'}, svg);
+    E('path', {d: 'M' + (OX - S - 12) + ' ' + (OY - 12) + ' l24 24 M' + (OX - S + 12) + ' ' + (OY - 12) + ' l-24 24', 'class': 'ln w', style: 'opacity:.0'}, svg);
+    T(svg, OX - S - 14, OY - 14, '−1', 'tx-l end');
+    /* 왼쪽 설명 */
+    T(svg, 20, 50, '나이퀴스트 선도', 'tx-l');
+    var i1 = T(svg, 20, 100, '', 'tx-b'), i2 = T(svg, 20, 136, '', 'tx-b tx-o'), i3 = T(svg, 20, 170, '', 'tx-b tx-t');
+    var i4 = T(svg, 20, 230, '', 'tx-l'), i5 = T(svg, 20, 262, '', 'tx-s');
+    T(svg, 20, 330, '움직이는 점: ω 를 0.3 → 30 rad/s', 'tx-s');
+    T(svg, 20, 354, '로 올려 가며 그린 L(jω)', 'tx-s');
+    T(svg, 20, 390, '점선(회색): 음의 주파수 쪽 대칭', 'tx-s');
+    T(svg, 20, 414, '점선 원: |L| = 1', 'tx-s');
+    var cache = null;
+    function build(){
+      var K = +kI.value, Td = +tI.value, b = L(K, Td), d = '', dm = '';
+      for(var l = lg(.15); l <= lg(60) + 1e-9; l += .004){
+        var c = b.cx(Math.pow(10, l)), p = P(c), q = P([c[0], -c[1]]);
+        d += (d ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+        dm += (dm ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1);
+      }
+      curve.setAttribute('d', d); mirror.setAttribute('d', dm);
+      if(b.wgc){
+        var c1 = b.cx(b.wgc), a1 = Math.atan2(-c1[1], -c1[0]);   /* 음의 실수축에서 잰 각 */
+        var p1 = P(c1);
+        pmLn.setAttribute('d', 'M' + OX + ' ' + OY + ' L' + p1[0] + ' ' + p1[1]);
+        var r = S * .55, ex = OX - r * Math.cos(a1), ey = OY + r * Math.sin(a1);
+        pmArc.setAttribute('d', 'M' + (OX - r) + ' ' + OY + ' A ' + r + ' ' + r + ' 0 0 ' + (a1 > 0 ? 0 : 1) + ' ' + ex + ' ' + ey);
+      }
+      if(b.wpc){
+        var c2 = b.cx(b.wpc), p2 = P(c2);
+        gmLn.setAttribute('d', 'M' + p2[0] + ' ' + (OY) + ' L' + (OX - S) + ' ' + OY); gmLn.style.display = '';
+      } else gmLn.style.display = 'none';
+      var unstable = b.pm !== null && b.pm < 0;
+      i1.textContent = 'K = ' + K.toFixed(1) + ',  T = ' + Td.toFixed(2) + ' s';
+      i2.textContent = '위상 여유 ' + (b.pm === null ? '—' : b.pm.toFixed(0) + '°');
+      i3.textContent = '이득 여유 ' + (isFinite(b.gm) ? b.gm.toFixed(1) + ' dB' : '∞ (실수축 통과 없음)');
+      i4.textContent = unstable ? '−1 을 감싼다 → 불안정' : '−1 을 감싸지 않음 → 안정';
+      i4.setAttribute('class', 'tx-l ' + (unstable ? 'tx-o' : 'tx-t'));
+      cache = b;
+    }
+    kI.addEventListener('input', build); tI.addEventListener('input', build); build();
+    DP.anim(svg, function(t){
+      var u = (t % 6) / 6, w = Math.pow(10, lg(.3) + u * (lg(30) - lg(.3)));
+      var p = P(cache.cx(w));
+      mv.setAttribute('cx', p[0]); mv.setAttribute('cy', p[1]);
+      i5.textContent = '지금 ω = ' + w.toFixed(2) + ' rad/s';
+    });
+  })();
+
+  /* ---- 그림 6 : S · T ---- */
+  (function(){
+    var svg = document.getElementById('fq-st'), kI = document.getElementById('fq-sk'), sr = document.getElementById('fq-sr');
+    var a = Ax(svg, {x0: 100, x1: 960, y0: 30, y1: 360, w0: .05, w1: 50, v0: -40, v1: 20, xt: [.1, 1, 10], fx: function(w){ return w + ' rad/s'; }, yt: [-40, -20, 0, 20], fy: function(v){ return v + ' dB'; }, clip: 'fq-stc'});
+    E('path', {d: 'M100 ' + a.sy(-3) + ' H960', 'class': 'ln g d th'}, svg); T(svg, 110, a.sy(-3) + 20, '−3 dB', 'tx-s');
+    var lL = E('path', {'class': 'pl g'}, a.g), lS = E('path', {'class': 'pl t'}, a.g), lT = E('path', {'class': 'pl o'}, a.g);
+    var msD = E('circle', {r: 7, 'class': 'dot t'}, svg), msT = T(svg, 0, 0, '', 'tx-s tx-t');
+    var bwL = E('path', {'class': 'ln o d th'}, svg), bwT = T(svg, 0, 0, '', 'tx-s tx-o');
+    E('path', {d: 'M140 402 h34', 'class': 'pl g'}, svg); T(svg, 182, 408, '|L| 개루프', 'tx-s');
+    E('path', {d: 'M340 402 h34', 'class': 'pl t'}, svg); T(svg, 382, 408, '|S| 감도 — 외란이 남는 정도', 'tx-s');
+    E('path', {d: 'M660 402 h34', 'class': 'pl o'}, svg); T(svg, 702, 408, '|T| 상보 감도 — 추종', 'tx-s');
+    function draw(){
+      var K = +kI.value, b = L(K, .1), pl = [], ps = [], pt = [], ms = 0, wms = 0, bw = null;
+      for(var l = lg(.05); l <= lg(50) + 1e-9; l += .005){
+        var w = Math.pow(10, l), c = b.cx(w), d1 = [1 + c[0], c[1]], n = Math.hypot(d1[0], d1[1]);
+        var Sm = 1 / n, Tm = Math.hypot(c[0], c[1]) / n;
+        pl.push([w, 20 * lg(Math.hypot(c[0], c[1]))]); ps.push([w, 20 * lg(Sm)]); pt.push([w, 20 * lg(Tm)]);
+        if(Sm > ms){ ms = Sm; wms = w; }
+        if(bw === null && 20 * lg(Tm) < -3) bw = w;
+      }
+      lL.setAttribute('d', a.path(pl)); lS.setAttribute('d', a.path(ps)); lT.setAttribute('d', a.path(pt));
+      var unstable = b.pm !== null && b.pm < 0;
+      msD.setAttribute('cx', a.sx(wms)); msD.setAttribute('cy', a.sy(Math.min(20, 20 * lg(ms))));
+      msT.setAttribute('x', a.sx(wms) + 12); msT.setAttribute('y', Math.max(48, a.sy(Math.min(20, 20 * lg(ms))) - 8));
+      msT.textContent = 'Mₛ ' + (20 * lg(ms)).toFixed(1) + ' dB';
+      if(bw){ bwL.setAttribute('d', 'M' + a.sx(bw) + ' 30 V360'); bwT.setAttribute('x', a.sx(bw) + 8); bwT.setAttribute('y', 340); bwT.textContent = '대역폭 ' + bw.toFixed(2) + ' rad/s'; }
+      sr.textContent = unstable ? '폐루프 불안정 — S · T 해석 무의미' : 'Mₛ = ' + ms.toFixed(2) + ' (' + (20 * lg(ms)).toFixed(1) + ' dB) · 대역폭 ' + (bw ? bw.toFixed(2) : '—') + ' rad/s · 이득 교차 ' + (b.wgc ? b.wgc.toFixed(2) : '—') + ' rad/s';
+    }
+    kI.addEventListener('input', draw); draw();
+  })();
+
+  /* ---- 그림 7 : 단계 그림 첫 장면 ---- */
+  var fb = document.getElementById('fq-brk'); if(fb && fb._setStep) fb._setStep(1);
+})();
+</script>
+</body>
+</html>

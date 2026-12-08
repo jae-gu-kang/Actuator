@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>타원체 · 측지계 · 고도 기준 — 비행제어 개론 심화</title>
+<meta name="description" content="회전타원체 · 측지계(WGS84 · GRS80 · Bessel) · 측지위도와 지심위도 · 타원체고 · 지오이드고 · 정표고 · ECEF 변환 · UTM · MGRS">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="geodesy" data-rel="frames,pitot-static,adc">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>타원체 · 측지계 · 고도 기준</h1>
+  <p class="lead">위도 · 경도 · 고도라는 숫자는 <b>무엇을 기준으로 쟀는지</b>가 함께 있어야 의미가 있습니다. 같은 지점이라도 기준 타원체가 다르면 위치가 수백 m 달라지고, 같은 높이라도 타원체 기준인지 해수면 기준인지에 따라 우리나라에서는 20 – 30 m 차이가 납니다. 이 페이지는 지구 모양의 근사(타원체), 측지계, 위도의 정의, 세 가지 높이의 관계, ECEF 변환과 지도 좌표를 차례로 설명합니다.</p>
+</header>
+
+<section id="shape">
+  <h2 data-short="지구 모양">지구 모양 — 구에서 회전타원체로</h2>
+  <p>지구는 자전하기 때문에 적도 쪽이 바깥으로 부풀어 있습니다. 그래서 위치 계산의 기준으로는 공 대신 <b>회전타원체</b>(타원을 짧은 축 둘레로 돌린 모양)를 씁니다. 회전타원체는 두 숫자로 정해집니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">장반경 a</span><h4>적도 반지름</h4><p>WGS84 에서 <b>a = 6,378,137 m</b>. 중심에서 적도까지의 거리입니다.</p></div>
+    <div class="card t"><span class="no">편평률 f</span><h4>얼마나 납작한가</h4><p>f = (a − b)/a. WGS84 에서 <b>1/f = 298.257223563</b>. 극 반지름 b = 6,356,752.3 m 로 적도보다 약 <b>21.4 km</b> 짧습니다.</p></div>
+  </div>
+  <div class="eq c"><i>b</i> = <i>a</i>(1 − <i>f</i>),&nbsp;&nbsp; <i>e</i><sup>2</sup> = 2<i>f</i> − <i>f</i><sup> 2</sup> ≈ 0.00669438<span class="lb">e: 이심률 — 식에는 주로 e² 로 나온다</span></div>
+  <p>21 km 는 지구 크기에 비해 0.3% 로, 종이에 그리면 원과 구별이 안 됩니다. 하지만 항법에서는 결정적입니다 — 구로 계산하면 위치가 수 km 틀립니다. 그런데 실제 지구 표면(중력이 같은 면)은 타원체보다 더 울퉁불퉁합니다. 이 실제 "수평면"을 <b>지오이드</b>(geoid)라고 하고, 바다에서 평균해수면과 거의 일치합니다.</p>
+  <figure class="fig" data-stepper id="gd-shape">
+    <svg viewBox="0 0 1000 420" id="gd-shape-svg" role="img" aria-label="구, 회전타원체, 지오이드, 지형의 단계 그림"></svg>
+    <ol class="st-src">
+      <li data-label="구">가장 단순한 근사는 반지름 약 6,371 km 의 구입니다. 대략적인 거리 계산(대권 항로 거리 등)에는 충분하지만, 항법 위치에는 수 km 오차가 납니다.</li>
+      <li data-label="회전타원체">적도 반지름 a 가 극 반지름 b 보다 약 21 km 깁니다(그림은 크게 과장). 수학적으로 매끈한 면이라 위경도 ↔ 직교좌표 계산의 기준이 됩니다. <b>GNSS 의 높이(타원체고)는 이 면에서 잰 것</b>입니다.</li>
+      <li data-label="지오이드">지구 내부 질량 분포가 고르지 않아 중력이 같은 면(지오이드)은 타원체에서 위아래로 최대 약 ±100 m 벗어나 출렁입니다. 바다의 평균해수면이 이 면을 따르고, 물은 이 면을 따라 흐릅니다. <b>"해발 고도"는 이 면에서 잰 것</b>입니다.</li>
+      <li data-label="지형">실제 땅은 지오이드 위로 솟아 있습니다(산, 고원). 지형의 높이(표고)는 지오이드 기준으로 나타냅니다. 전파고도계가 재는 것은 이 땅까지의 거리입니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 지구 모양의 근사 단계. 편평도와 지오이드 굴곡은 수천 배 과장했다.</figcaption>
+  </figure>
+</section>
+
+<section id="datum">
+  <h2 data-short="측지계">측지계(datum) — 타원체를 어디에 어떻게 놓았나</h2>
+  <p>타원체의 크기와 모양만으로는 좌표를 정할 수 없습니다. 그 타원체를 <b>지구의 어디에, 어느 방향으로</b> 놓았는지(원점과 방위)까지 정해야 합니다. 이 둘을 합친 것이 <b>측지계</b>(측지 기준계, geodetic datum)입니다.</p>
+  <div class="key">측지계 = <em>타원체</em>(크기 · 모양) + <em>원점과 방위</em>(지구에 고정하는 방법). 같은 지점이라도 측지계가 다르면 위경도 숫자가 달라집니다.</div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 400" id="gd-datum" role="img" aria-label="지역 측지계와 지심 측지계의 타원체 배치 비교"></svg>
+    <figcaption><b>그림 2.</b> 지역 측지계(주황)는 자기 나라 근처의 지오이드에 가장 잘 맞도록 타원체를 놓아, 중심이 지구 질량중심에서 벗어난다. 지심 측지계(검정 점선 · WGS84 등)는 중심을 지구 질량중심에 둔다. 같은 지점(×)에서 두 타원체의 법선 방향이 달라 위경도 숫자가 달라진다(크게 과장).</figcaption>
+  </figure>
+  <p>위성이 없던 시절에는 나라마다 자기 땅에 잘 맞는 <b>지역 측지계</b>를 썼습니다. 원점 한 곳에서 천문 관측으로 위경도를 정하고 삼각측량으로 넓혀 나갔기 때문에, 타원체 중심이 지구 질량중심과 수백 m 어긋나 있습니다. 위성은 지구 질량중심을 돌기 때문에 GNSS 시대에는 <b>지심 측지계</b>가 필요합니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>타원체 / 측지계</th><th>장반경 a [m]</th><th>1/f</th><th>쓰임</th></tr></thead>
+    <tbody>
+      <tr class="hot"><th>WGS84</th><td class="num">6,378,137</td><td class="num">298.257223563</td><td>GPS 의 기준. 국제 항공(ICAO)의 표준 좌표 기준</td></tr>
+      <tr><th>GRS80</th><td class="num">6,378,137</td><td class="num">298.257222101</td><td>국제측지학회 기준 타원체. <b>한국 측지계 KGD2002</b>(ITRF 기반)의 타원체</td></tr>
+      <tr><th>Bessel 1841</th><td class="num">6,377,397.155</td><td class="num">299.1528128</td><td>옛 한국 · 일본 측지계(동경측지계). 지역 측지계</td></tr>
+      <tr><th>PZ-90</th><td class="num">6,378,136</td><td class="num">298.25784</td><td>GLONASS 의 기준(최신판은 ITRF 와 cm 수준으로 정렬)</td></tr>
+      <tr><th>CGCS2000</th><td class="num">6,378,137</td><td class="num">298.257222101</td><td>BeiDou 의 기준(GRS80 과 거의 같은 타원체)</td></tr>
+    </tbody>
+  </table></div>
+  <p>WGS84 와 GRS80 은 1/f 의 소수 아홉째 자리에서만 다르며, 극 반지름 차이는 약 0.1 mm 입니다 — 실용상 같은 타원체입니다. 진짜 차이는 <b>좌표틀(reference frame)</b>, 즉 실제 기준점들의 좌표를 어떻게 실현했느냐에 있습니다.</p>
+  <h3>ITRF 와 WGS84 의 관계</h3>
+  <p><b>ITRF</b>(국제 지구 기준 좌표틀)는 전 세계 관측소(VLBI · SLR · GNSS 등)로 실현한 가장 정밀한 지구 고정 좌표틀입니다. 대륙이 1년에 수 cm 씩 움직이므로 ITRF2000, ITRF2014, ITRF2020 처럼 판이 나오고 "언제 기준(기준 시각, epoch)"인지도 붙습니다. WGS84 도 GPS 관제국 좌표를 갱신하며 몇 차례 개정되었고, 최신 판은 ITRF 와 <b>수 cm 이내</b>로 맞춰져 있습니다. 항법 용도에서는 WGS84 ≈ ITRF ≈ KGD2002 로 보아도 되지만, cm 단위 측량에서는 판과 기준 시각을 구분해야 합니다.</p>
+  <div class="tip"><span class="h">우리나라의 측지계 변경</span><p>우리나라는 오랫동안 Bessel 타원체를 쓰는 <b>동경측지계</b>(일본 도쿄 원점 기반)를 썼습니다. 2003년 측량법 개정으로 세계측지계(<b>KGD2002</b> — ITRF2000 + GRS80)를 도입했고, 이후 지도와 공간정보가 차례로 전환되었습니다. 두 측지계로 같은 지점의 좌표를 나타내면 우리나라 부근에서 <b>대략 300 – 400 m</b> 어긋납니다. 오래된 지도나 자료를 쓸 때는 어느 측지계인지 꼭 확인해야 합니다.</p></div>
+</section>
+
+<section id="lat">
+  <h2 data-short="측지위도 · 지심위도">위도의 정의 — 측지위도와 지심위도</h2>
+  <p>타원체 위에서는 "위도"를 정의하는 방법이 둘입니다.</p>
+  <div class="grid2">
+    <div class="card hl"><span class="no">측지위도 φ (geodetic)</span><h4>법선과 적도면의 각</h4><p>그 지점에서 타원체에 수직인 선(<b>법선</b>)이 적도면과 이루는 각. 지도 · GNSS · 항법에서 말하는 "위도"는 <b>모두 이것</b>입니다. 법선은 지구 중심을 지나지 않습니다.</p></div>
+    <div class="card t"><span class="no">지심위도 ψ (geocentric)</span><h4>중심에서 그은 선의 각</h4><p>지구 중심에서 그 지점으로 그은 선이 적도면과 이루는 각. 계산 중간에 나오거나 천체역학 · 우주 분야에서 씁니다.</p></div>
+  </div>
+  <div class="eq c">tan ψ = (1 − <i>e</i><sup>2</sup>) tan φ<span class="lb">타원체 표면 위의 점</span></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="gd-lat" role="img" aria-label="타원체 위 점이 움직이며 측지위도와 지심위도가 달라지는 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>편평도 과장 (b/a) <input type="range" id="gd-ba" min="0.5" max="1" step="0.01" value="0.62" data-out="#gd-bao" data-fmt="2"><output id="gd-bao"></output></label>
+      <span class="g">1.00 이면 구 — 두 위도가 같아진다 · 실제 지구는 0.9966</span>
+    </div>
+    <figcaption><b>그림 3.</b> 점 P 가 타원체 위를 움직인다. 주황 = 법선(측지위도 φ), 청록 = 중심에서 그은 선(지심위도 ψ). 법선은 중심이 아닌 곳에서 적도면과 만난다. 오른쪽 숫자는 같은 측지위도에서 <b>실제 지구</b>의 차이.</figcaption>
+  </figure>
+  <p>실제 지구에서 두 위도의 차이는 위도 45° 근처에서 가장 크고 약 <b>0.19°(11.5′)</b>입니다. 땅 위 거리로 약 <b>21 km</b> — 작아 보이는 차이지만 섞어 쓰면 큰 위치 오차가 됩니다. 서울 부근(φ = 37.5°)에서는 ψ ≈ 37.31°, 차이 약 11.1′ 입니다.</p>
+  <div class="tip"><span class="h">하나 더 — 천문위도</span><p>실제 연직선(추가 가리키는 방향)은 지오이드에 수직이므로 타원체 법선과 조금(보통 수 각초 – 수십 각초) 다릅니다. 이 차이를 <b>연직선 편차</b>라고 합니다. 관성항법은 중력 방향을 "아래"로 느끼므로, 고정밀 관성항법에서는 이 차이가 정렬 오차의 한 원인이 됩니다(→ <a href="alignment.html">초기정렬</a>).</p></div>
+</section>
+
+<section id="height">
+  <h2 data-short="세 가지 높이">높이의 기준 — 타원체고 · 지오이드고 · 정표고</h2>
+  <p>높이도 기준면에 따라 이름이 다릅니다. 셋의 관계는 간단합니다.</p>
+  <div class="eq c"><span class="o"><i>h</i></span> = <i>H</i> + <span class="tc"><i>N</i></span><span class="lb">h: 타원체고(GNSS) · H: 정표고(해발, ≈ MSL) · N: 지오이드고</span></div>
+  <div class="grid3">
+    <div class="card hl"><span class="no">h · 타원체고</span><h4>타원체에서 잰 높이</h4><p>법선을 따라 타원체 면에서 잰 높이. <b>GNSS 가 직접 주는 높이</b>입니다. 수학적 면이라 물리적 의미(물이 흐르는 방향)는 없습니다.</p></div>
+    <div class="card t"><span class="no">N · 지오이드고</span><h4>타원체에서 지오이드까지</h4><p>지오이드가 타원체보다 얼마나 위에 있는지. 지구 전체로 약 −106 m – +85 m. <b>우리나라는 대략 +20 – +30 m</b>(교육용 대략값).</p></div>
+    <div class="card"><span class="no">H · 정표고</span><h4>지오이드에서 잰 높이</h4><p>흔히 말하는 해발 고도, 평균해수면(MSL) 기준 높이. 지도의 표고, 활주로 표고, 지형고도 자료가 이 기준입니다.</p></div>
+  </div>
+  <p>예를 들어 서울 근처에서 GNSS 가 h = 65 m 를 주고, 그 지점 지오이드고가 N = +25 m 라면 해발 고도는 H = 65 − 25 = <b>40 m</b> 입니다. 지오이드고를 빼지 않고 h 를 해발 고도로 쓰면 25 m 높게 착각합니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 470" id="gd-ht" role="img" aria-label="지형 위를 비행하며 타원체고, 지오이드고, 정표고, 지면고도가 달라지는 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>비행 해발 고도 H <input type="range" id="gd-H" min="200" max="340" step="10" value="300" data-out="#gd-Ho" data-unit=" m"><output id="gd-Ho"></output></label>
+      <span class="g">기체는 해발 고도를 일정하게 유지하며 날아간다</span>
+    </div>
+    <figcaption><b>그림 4.</b> 세로 눈금 그대로(1 px ≈ 1 m)의 저고도 비행. 바닥 검은 선이 타원체, 청록 선이 지오이드(≈ 해수면), 회색이 지형. 해발 고도 H 를 지켜도 GNSS 타원체고 h 는 지오이드고 N 만큼 달라지고, 지면까지의 높이(전파고도, AGL)는 지형에 따라 크게 변한다.</figcaption>
+  </figure>
+  <h3>항공기에는 높이가 몇 개 있나</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>높이</th><th>기준</th><th>측정 · 계산 장비</th><th>주 용도</th></tr></thead>
+    <tbody>
+      <tr><th>타원체고 h</th><td>WGS84 타원체</td><td>GNSS, 통합항법</td><td>항법 계산 내부, 위성 기반 접근(최종접근 경로 정의)</td></tr>
+      <tr><th>정표고 H (MSL)</th><td>지오이드 ≈ 평균해수면</td><td>h − N (지오이드 모델: EGM96 · EGM2008, 국가 지오이드 모델)</td><td>지형 · 장애물 자료와 비교, 지도</td></tr>
+      <tr class="hot"><th>기압고도</th><td>표준대기 기압면 (QNE) 또는 지역 기압 보정(QNH)</td><td>정압 → <a href="adc.html">대기자료컴퓨터</a></td><td>항공교통 고도 분리, 조종사 표시 — 실제 대기와 다르면 진고도와 차이</td></tr>
+      <tr><th>전파고도 (AGL)</th><td>바로 아래 지면</td><td><a href="radalt.html">전파고도계</a></td><td>저고도 · 착륙, 지면 접근 경보</td></tr>
+    </tbody>
+  </table></div>
+  <p>장표 P16 의 "같은 비행, 다른 숫자"가 바로 이것입니다. 기압고도는 기압과 기온에 따라 실제 높이와 수십 – 수백 m 차이가 날 수 있으며(→ <a href="pitot-static.html">피토 · 정압 공식</a>), GNSS 고도는 기준이 타원체이고, 전파고도는 지형을 따라 움직입니다. 비행제어 · 항법 소프트웨어에서 높이를 주고받을 때는 <b>어느 기준인지</b>를 ICD 에 명확히 적어야 합니다.</p>
+  <div class="warn"><span class="h">수신기의 "MSL 고도" 출력</span><p>많은 GNSS 수신기가 내부의 대략적인 지오이드 표(격자 간격이 큰 모델)로 N 을 빼서 "MSL 고도"를 함께 출력합니다. 어떤 출력이 h 이고 어떤 출력이 H 인지, 그리고 어떤 지오이드 모델을 썼는지 장비 문서에서 확인해야 합니다. 두 값을 섞으면 우리나라에서는 20 – 30 m 의 고도 오차가 생깁니다.</p></div>
+</section>
+
+<section id="ecef">
+  <h2 data-short="ECEF 변환">위경도고도 → ECEF 변환</h2>
+  <p>GNSS 계산과 통합항법 내부에서는 지구 중심을 원점으로 하는 직교좌표 <b>ECEF</b>(지구 중심 지구 고정, X 축은 적도와 본초자오선의 교점, Z 축은 북극)를 씁니다. 위도 φ, 경도 λ, 타원체고 h 를 ECEF 로 바꾸는 식은 다음과 같습니다.</p>
+  <div class="eq c"><span class="row"><i>N</i>(φ) = <span class="fr"><span><i>a</i></span><span>√(1 − <i>e</i><sup>2</sup> sin<sup>2</sup>φ)</span></span><span class="lb">묘유선 곡률반경 — 위도에 따라 변함</span></span><span class="row"><i>X</i> = (<i>N</i> + <i>h</i>) cos φ cos λ</span><span class="row"><i>Y</i> = (<i>N</i> + <i>h</i>) cos φ sin λ</span><span class="row"><i>Z</i> = (<i>N</i>(1 − <i>e</i><sup>2</sup>) + <i>h</i>) sin φ</span></div>
+  <p>여기서 <b>N(φ)</b>(앞 절의 지오이드고 N 과 다른 기호입니다)는 <b>묘유선 곡률반경</b>, 그 지점의 법선을 따라 표면에서 극축까지 잰 길이입니다. 적도에서는 a 와 같고 극으로 갈수록 길어집니다. 아래 그림에서 확인하세요.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 520" id="gd-ecef" role="img" aria-label="자오면 단면과 적도면에서 본 ECEF 변환 기하"></svg>
+    <figcaption><b>그림 5.</b> 왼쪽: 자오면(경도 λ 인 반평면) 단면. 법선을 극축까지 연장한 길이가 N(φ), 극축에서 떨어진 거리 p = (N + h) cos φ. 오른쪽: 적도면을 위에서 본 모습 — p 를 경도 λ 방향으로 나누면 X, Y.</figcaption>
+  </figure>
+  <h3>예시 계산 — 서울 근처 한 점</h3>
+  <p>φ = 37.5° N, λ = 127.0° E, h = 100 m 인 점을 바꿔 보겠습니다.</p>
+  <ol>
+    <li>sin φ = 0.608761, cos φ = 0.793353, cos λ = −0.601815, sin λ = 0.798636</li>
+    <li>1 − e² sin²φ = 1 − 0.00669438 × 0.370590 = 0.997519 → √ = 0.998759</li>
+    <li>N(φ) = 6,378,137 / 0.998759 = <b>6,386,063.4 m</b></li>
+    <li>p = (N + h) cos φ = 6,386,163.4 × 0.793353 = 5,066,484.1 m</li>
+    <li>X = p cos λ = <b>−3,049,086 m</b>, &nbsp;Y = p sin λ = <b>4,046,274 m</b></li>
+    <li>Z = (N(1 − e²) + h) sin φ = (6,343,312.7 + 100) × 0.608761 = <b>3,861,625 m</b></li>
+  </ol>
+  <p>X 가 음수인 것은 경도 127° 가 90° 를 넘어 본초자오선 반대쪽 반구에 있기 때문입니다. 반대 방향(ECEF → 위경도고도)은 φ 와 h 가 서로 얽혀 있어 반복 계산(2 – 3회면 mm 수렴)이나 근사 공식(Bowring 등)으로 풉니다. ECEF 에서 국지 수평 좌표(NED)로 돌리는 회전은 <a href="frames.html">좌표계와 좌표변환</a>에서 다룹니다.</p>
+</section>
+
+<section id="map">
+  <h2 data-short="지도 좌표">지도 좌표 — UTM · MGRS · 평면직각좌표</h2>
+  <p>위경도는 구면 각도라 거리 계산이 번거롭습니다. 지상 작업과 지도에서는 타원체를 평면으로 펼친 <b>투영 좌표</b>(m 단위 동향 · 북향)를 씁니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>좌표</th><th>방법</th><th>예 · 특징</th></tr></thead>
+    <tbody>
+      <tr><th>UTM</th><td>경도 6° 폭의 구역(zone) 60개로 나눠 각각 횡메르카토르 투영. 중앙 경선 축척 0.9996, 동향 원점 500,000 m</td><td>우리나라는 대부분 51 · 52 구역(중앙 경선 123° · 129°). 구역 경계에서 좌표가 불연속</td></tr>
+      <tr class="hot"><th>MGRS</th><td>UTM 위에 위도 띠 문자 + 100 km 격자 문자 2개 + 숫자</td><td>예: <code>52S CG 12345 67890</code> (1 m 해상도). 군 · 구조 분야 표준 위치 표기</td></tr>
+      <tr><th>국가 평면직각좌표(TM)</th><td>좁은 구역별 횡메르카토르(우리나라 서부 · 중부 · 동부 · 동해 원점)</td><td>지적 · 측량 · 국가 기본도. 원점 가산값이 시대별로 달라 주의</td></tr>
+      <tr><th>UTM-K</th><td>우리나라 전역을 한 구역으로 투영</td><td>국가 공간정보 · 인터넷 지도 등</td></tr>
+    </tbody>
+  </table></div>
+  <p>투영 좌표는 반드시 <b>측지계 + 투영법 + 구역</b>이 같이 있어야 합니다. "동향 312,450 m"만으로는 어디인지 알 수 없습니다.</p>
+</section>
+
+<section id="mismatch">
+  <h2 data-short="측지계 불일치">측지계 불일치 — 어떻게 사고로 이어지나</h2>
+  <p>측지계 · 높이 기준 문제는 계산식이 틀려서가 아니라, <b>서로 다른 기준의 숫자가 아무 표시 없이 섞일 때</b> 생깁니다. 숫자 자체는 그럴듯해 보이므로 시험에서 놓치기 쉽습니다. 일반적으로 알려진 유형은 다음과 같습니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>유형</th><th>생기는 일</th><th>오차 크기(대략)</th></tr></thead>
+    <tbody>
+      <tr><th>지역 측지계 지도 + WGS84 항법</th><td>항법 위치가 지도 · 표적 · 장애물 좌표와 일정 방향으로 어긋남</td><td class="num">수백 m</td></tr>
+      <tr class="hot"><th>타원체고 ↔ 해발 고도 혼용</th><td>지형고도 자료(해발)와 GNSS 고도(타원체고)를 그대로 비교 — 지면 간격 착각</td><td class="num">우리나라 20 – 30 m, 지역에 따라 최대 100 m</td></tr>
+      <tr><th>기압고도 ↔ 기하고도 혼용</th><td>추운 날 기압고도는 실제보다 높게 표시 — 지형 간격 과대평가</td><td class="num">수십 – 수백 m</td></tr>
+      <tr><th>측지위도 ↔ 지심위도 혼용</th><td>계산 라이브러리 사이의 정의 차이</td><td class="num">최대 약 21 km</td></tr>
+      <tr><th>단위 · 부호 · 각도 단위</th><td>ft/m, deg/rad, 동경 · 서경 부호</td><td class="num">무엇이든</td></tr>
+    </tbody>
+  </table></div>
+  <p>이 때문에 국제민간항공기구(ICAO)는 1990년대 후반부터 항공 좌표를 WGS84 로 통일하도록 했고, 항공 자료(활주로 · 접근 경로 · 장애물)에도 측지계와 높이 기준을 명시합니다. 비행제어 개발에서도 장표 P05 · P17 의 원칙 — <b>단위 · 좌표계 · 부호 · 기준을 ICD 에 명시하고 확인</b> — 이 그대로 적용됩니다.</p>
+  <div class="key">위치 숫자를 받을 때 확인할 것 세 가지: <em>어느 측지계인가</em>(WGS84?), <em>높이는 무엇 기준인가</em>(타원체 · 해수면 · 기압 · 지면), <em>위도는 측지위도인가</em>.</div>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>GNSS 고도와 기압고도계 고도가 수십 m 다른데 고장인가요?</summary><div><p>대부분 정상입니다. GNSS 는 타원체고(우리나라에서 해발보다 20 – 30 m 높게 나옴)를 주고, 기압고도는 표준대기 가정으로 환산한 값이라 실제 기온 · 기압이 표준과 다르면 수십 – 수백 m 차이가 납니다. 비교하려면 지오이드고를 빼고, 기압고도는 기압 보정(QNH)과 기온 영향을 고려해야 합니다. 차이가 "변하는 모양"이 이상하면 그때 고장을 의심합니다.</p></div></details>
+  <details><summary>WGS84 와 GRS80 은 무엇이 다른가요? 바꿔 써도 되나요?</summary><div><p>타원체로서는 편평률이 소수 아홉째 자리에서만 달라 극 반지름이 약 0.1 mm 다릅니다. 항법 용도에서는 같은 것으로 보아도 됩니다. 실제 차이는 좌표틀(어떤 기준점 좌표로 실현했는가)이고, 최신 WGS84 와 ITRF · KGD2002 는 수 cm 이내로 맞습니다. cm 단위 측량이 아니라면 바꿔 써도 문제없습니다.</p></div></details>
+  <details><summary>지오이드고 N 은 어떻게 아나요?</summary><div><p>위성 중력 관측과 지상 중력 측정으로 만든 <b>지오이드 모델</b>에서 위경도로 찾아 씁니다. 전 지구 모델로 EGM96, EGM2008 이 많이 쓰이고, 우리나라는 국토지리정보원의 국가 지오이드 모델이 있습니다. 모델마다 정밀도와 격자 간격이 다르므로 장비가 어느 모델을 쓰는지 확인해야 합니다.</p></div></details>
+  <details><summary>비행제어에서는 어떤 고도를 쓰나요?</summary><div><p>용도에 따라 다릅니다. 고도 유지 같은 외부 루프에는 기압고도(또는 기압 · 관성 혼합 고도)가 전통적이고, 저고도 · 착륙에는 전파고도, 위성 기반 접근 경로 추종에는 GNSS 타원체고가 쓰입니다. 중요한 것은 모드 전환 시 기준이 바뀌는 순간의 점프와, 각 신호의 유효성 판단입니다(→ 장표 P16).</p></div></details>
+  <details><summary>ECEF 말고 왜 NED 를 또 쓰나요?</summary><div><p>ECEF 는 지구 전체에 하나뿐인 좌표라 계산 기준으로 좋지만, "북쪽 · 동쪽 · 아래"라는 직관이 없습니다. 조종 · 제어는 국지 수평면 기준이 자연스러우므로 현재 위치의 NED(북 · 동 · 하) 좌표로 돌려서 씁니다. 그 회전은 위도 · 경도로 정해집니다(→ <a href="frames.html">좌표변환</a>).</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+  function pth(pts, close){ return pts.map(function(p, i){ return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ') + (close ? ' Z' : ''); }
+
+  /* ---- 그림 1 : 지구 모양 단계 ---- */
+  (function(){
+    var fig = document.getElementById('gd-shape'), svg = document.getElementById('gd-shape-svg');
+    var cx = 300, cy = 210, A = 190, B = 150, R0 = 172;
+    E('path', {d: 'M' + (cx - A - 30) + ' ' + cy + ' H' + (cx + A + 30), 'class': 'ln g d th'}, svg);
+    E('path', {d: 'M' + cx + ' ' + (cy - 195) + ' V' + (cy + 195), 'class': 'ln g d th'}, svg);
+    T(svg, cx - A - 28, cy - 8, '적도면', 'tx-s');
+    T(svg, cx + 8, 22, '자전축', 'tx-s');
+    E('circle', {cx: cx, cy: cy, r: 4, 'class': 'dot k'}, svg);
+    E('circle', {cx: cx, cy: cy, r: R0, 'class': 'ln w', 'data-s-only': '1'}, svg);
+    E('circle', {cx: cx, cy: cy, r: R0, 'class': 'ln s', 'data-s-only': '2'}, svg);
+    E('ellipse', {cx: cx, cy: cy, rx: A, ry: B, 'class': 'ln w', 'data-s': '2', 'data-s-dim': '3'}, svg);
+    var gA = E('g', {'data-s-only': '2'}, svg);
+    E('path', {d: 'M' + cx + ' ' + (cy + 8) + ' H' + (cx + A), 'class': 'ln o ar'}, gA); T(gA, cx + A / 2, cy + 30, 'a', 'tx-m tx-o mid');
+    E('path', {d: 'M' + (cx - 8) + ' ' + cy + ' V' + (cy - B), 'class': 'ln t ar'}, gA); T(gA, cx - 24, cy - B / 2, 'b', 'tx-m tx-t mid');
+    function rEll(th){ var c = Math.cos(th), s = Math.sin(th); return A * B / Math.sqrt(B * B * c * c + A * A * s * s); }
+    function rGeo(th){ return rEll(th) + 11 * Math.sin(3 * th + 0.4) + 7 * Math.cos(5 * th + 1.2); }
+    function land(th){ var d = ((th % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); var v = 0;
+      if(d > 0.25 && d < 1.25) v = 26 * Math.pow(Math.sin((d - 0.25) / 1.0 * Math.PI), 0.7) * (0.75 + 0.25 * Math.sin(d * 23));
+      if(d > 3.4 && d < 4.4) v = 16 * Math.pow(Math.sin((d - 3.4) / 1.0 * Math.PI), 0.8) * (0.8 + 0.2 * Math.sin(d * 31));
+      return Math.max(0, v); }
+    var gp = [], lp = [];
+    for(var i = 0; i <= 360; i++){
+      var th = i / 360 * 2 * Math.PI, rg = rGeo(th), rl = rg + land(th);
+      gp.push([cx + rg * Math.cos(th), cy - rg * Math.sin(th)]);
+      lp.push([cx + rl * Math.cos(th), cy - rl * Math.sin(th)]);
+    }
+    E('path', {d: pth(lp, true), 'class': 'area-o', style: 'fill:rgba(17,17,17,.14)', 'data-s': '4'}, svg);
+    E('path', {d: pth(lp, true), 'class': 'ln g th', 'data-s': '4'}, svg);
+    E('path', {d: pth(gp, true), 'class': 'ln t w', 'data-s': '3'}, svg);
+    var X = 600;
+    var tx = [
+      ['1', [['구 (반지름 약 6,371 km)', 'tx-b'], ['단순하지만 수 km 오차', 'tx-s']]],
+      ['2', [['회전타원체', 'tx-b tx-o'], ['a = 6,378,137 m (적도)', 'tx-s'], ['b = 6,356,752 m (극)', 'tx-s'], ['a − b ≈ 21.4 km — 그림은 과장', 'tx-s'], ['GNSS 높이 h 의 기준면', 'tx-s tx-o']]],
+      ['3', [['지오이드 ≈ 평균해수면', 'tx-b tx-t'], ['중력이 같은 면 (등퍼텐셜면)', 'tx-s'], ['타원체에서 약 ±100 m 이내로 출렁임', 'tx-s'], ['해발 고도 H 의 기준면', 'tx-s tx-t']]],
+      ['4', [['지형', 'tx-b'], ['지오이드 위로 솟은 땅 (표고)', 'tx-s'], ['전파고도계는 이 면까지를 잰다', 'tx-s'], ['세 면 모두 다른 "0 m"', 'tx-s tx-o']]]
+    ];
+    tx.forEach(function(s){
+      var g = E('g', {'data-s-only': s[0]}, svg);
+      s[1].forEach(function(l, k){ T(g, X, 120 + k * 30 + (k ? 8 : 0), l[0], l[1]); });
+    });
+    fig._setStep(1);
+  })();
+
+  /* ---- 그림 2 : 지역 vs 지심 측지계 ---- */
+  (function(){
+    var svg = document.getElementById('gd-datum');
+    var cx = 300, cy = 210, A = 220, B = 170;
+    function rGeo(th){ var c = Math.cos(th), s = Math.sin(th); return A * B / Math.sqrt(B * B * c * c + A * A * s * s) + 13 * Math.sin(2 * th + 0.3) + 6 * Math.sin(5 * th); }
+    var gp = []; for(var i = 0; i <= 360; i++){ var th = i / 360 * 2 * Math.PI, r = rGeo(th); gp.push([cx + r * Math.cos(th), cy - r * Math.sin(th)]); }
+    E('path', {d: pth(gp, true), 'class': 'ln t w'}, svg);
+    E('ellipse', {cx: cx, cy: cy, rx: A, ry: B, 'class': 'ln d'}, svg);
+    E('circle', {cx: cx, cy: cy, r: 5, 'class': 'dot k'}, svg);
+    /* 지역 타원체: 50° 방향 지오이드에 맞춤 */
+    var th0 = 50 * Math.PI / 180, rg = rGeo(th0), rE = A * B / Math.sqrt(B * B * Math.cos(th0) * Math.cos(th0) + A * A * Math.sin(th0) * Math.sin(th0));
+    var sh = rg - rE, ox = cx + sh * Math.cos(th0) * 1.6, oy = cy - sh * Math.sin(th0) * 1.6;
+    E('ellipse', {cx: ox, cy: oy, rx: A - 6, ry: B - 6, 'class': 'ln o'}, svg);
+    E('circle', {cx: ox, cy: oy, r: 5, 'class': 'dot'}, svg);
+    E('path', {d: 'M' + cx + ' ' + cy + ' L' + ox + ' ' + oy, 'class': 'ln o th'}, svg);
+    T(svg, cx - 12, cy + 24, '지구 질량중심', 'tx-s end');
+    T(svg, ox + 12, oy - 10, '지역 타원체 중심', 'tx-s tx-o');
+    var px = cx + rg * Math.cos(th0), py = cy - rg * Math.sin(th0);
+    E('path', {d: 'M' + (px - 8) + ' ' + (py - 8) + ' l16 16 m0 -16 l-16 16', 'class': 'ln w'}, svg);
+    /* 보이는 범례 */
+    var X = 600;
+    E('path', {d: 'M' + X + ' 80 h40', 'class': 'ln t w'}, svg); T(svg, X + 54, 86, '지오이드 (실제 지구 수평면)', 'tx-s');
+    E('path', {d: 'M' + X + ' 120 h40', 'class': 'ln d'}, svg); T(svg, X + 54, 126, '지심 측지계 타원체 (WGS84 등)', 'tx-s');
+    E('path', {d: 'M' + X + ' 160 h40', 'class': 'ln o'}, svg); T(svg, X + 54, 166, '지역 측지계 타원체 (동경측지계 등)', 'tx-s tx-o');
+    T(svg, X, 220, '지역 측지계', 'tx-b tx-o');
+    T(svg, X, 246, '· 자기 나라(×) 근처에서 지오이드에 딱 맞음', 'tx-s');
+    T(svg, X, 270, '· 다른 대륙에서는 크게 어긋남', 'tx-s');
+    T(svg, X, 310, '지심 측지계', 'tx-b');
+    T(svg, X, 336, '· 지구 전체에 고르게 맞음 · 위성 궤도와 일치', 'tx-s');
+    T(svg, X, 360, '· GNSS 시대의 표준', 'tx-s');
+  })();
+
+  /* ---- 그림 3 : 측지위도 vs 지심위도 ---- */
+  (function(){
+    var svg = document.getElementById('gd-lat'), ba = document.getElementById('gd-ba');
+    var cx = 90, cy = 380, A = 360;
+    var ell = E('path', {'class': 'ln w'}, svg);
+    E('path', {d: 'M' + (cx - 20) + ' ' + cy + ' H' + (cx + A + 60), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + cx + ' ' + (cy + 20) + ' V' + 20, 'class': 'axis'}, svg);
+    T(svg, cx + A + 60, cy + 26, '적도면', 'tx-s end');
+    T(svg, cx + 10, 34, '극축', 'tx-s');
+    E('circle', {cx: cx, cy: cy, r: 5, 'class': 'dot k'}, svg); T(svg, cx - 8, cy + 26, '중심', 'tx-s mid');
+    var tan = E('path', {'class': 'ln g th'}, svg);
+    var nrm = E('path', {'class': 'ln o w'}, svg), geo = E('path', {'class': 'ln t w'}, svg);
+    var aN = E('path', {'class': 'ln o'}, svg), aG = E('path', {'class': 'ln t'}, svg);
+    var tN = T(svg, 0, 0, 'φ', 'tx-m tx-o'), tG = T(svg, 0, 0, 'ψ', 'tx-m tx-t');
+    var P = E('circle', {r: 8, 'class': 'dot k'}, svg), tP = T(svg, 0, 0, 'P', 'tx-b');
+    var hitD = E('circle', {r: 5, 'class': 'dot'}, svg);
+    var X = 640;
+    T(svg, X, 50, '그림 속 (과장된 타원체)', 'tx-s');
+    var r1 = T(svg, X, 82, '', 'tx-b tx-o'), r2 = T(svg, X, 110, '', 'tx-b tx-t');
+    E('path', {d: 'M' + X + ' 140 H980', 'class': 'ln s'}, svg);
+    T(svg, X, 176, '실제 지구(WGS84)에서 같은 φ 일 때', 'tx-s');
+    var r3 = T(svg, X, 210, '', 'tx-l');
+    var r4 = T(svg, X, 240, '', 'tx-s');
+    var r5 = T(svg, X, 266, '', 'tx-s');
+    T(svg, X, 320, '법선은 중심을 지나지 않는다', 'tx-s');
+    T(svg, X, 344, '→ 측지위도 φ ≥ 지심위도 ψ', 'tx-s');
+    T(svg, X, 368, '적도 · 극에서는 둘이 같다', 'tx-s');
+    var e2r = 0.00669437999;
+    DP.anim(svg, function(t){
+      var k = +ba.value, B = A * k;
+      var d = ''; for(var i = 0; i <= 90; i++){ var b = i / 90 * Math.PI / 2; d += (i ? ' L' : 'M') + (cx + A * Math.cos(b)).toFixed(1) + ' ' + (cy - B * Math.sin(b)).toFixed(1); }
+      ell.setAttribute('d', d);
+      var phd = 45 + 38 * Math.sin(0.35 * t), ph = phd * Math.PI / 180;
+      var beta = Math.atan(k * Math.tan(ph));
+      var x = A * Math.cos(beta), y = B * Math.sin(beta);
+      var px = cx + x, py = cy - y;
+      var psi = Math.atan2(y, x);
+      var xh = x - y * Math.cos(ph) / Math.sin(ph);
+      P.setAttribute('cx', px); P.setAttribute('cy', py);
+      tP.setAttribute('x', px + 12); tP.setAttribute('y', py - 12);
+      nrm.setAttribute('d', 'M' + (px + 60 * Math.cos(ph)).toFixed(1) + ' ' + (py - 60 * Math.sin(ph)).toFixed(1) + ' L' + (cx + xh).toFixed(1) + ' ' + cy);
+      geo.setAttribute('d', 'M' + cx + ' ' + cy + ' L' + px.toFixed(1) + ' ' + py.toFixed(1));
+      hitD.setAttribute('cx', cx + xh); hitD.setAttribute('cy', cy);
+      var tx = -Math.sin(ph), ty = -Math.cos(ph);
+      tan.setAttribute('d', 'M' + (px - 90 * tx).toFixed(1) + ' ' + (py - 90 * ty).toFixed(1) + ' L' + (px + 90 * tx).toFixed(1) + ' ' + (py + 90 * ty).toFixed(1));
+      var rn = 70, hx = cx + xh;
+      aN.setAttribute('d', 'M' + (hx + rn) + ' ' + cy + ' A ' + rn + ' ' + rn + ' 0 0 0 ' + (hx + rn * Math.cos(ph)).toFixed(1) + ' ' + (cy - rn * Math.sin(ph)).toFixed(1));
+      tN.setAttribute('x', hx + (rn + 14) * Math.cos(ph / 2)); tN.setAttribute('y', cy - (rn + 14) * Math.sin(ph / 2) + 6);
+      var rg = 110;
+      aG.setAttribute('d', 'M' + (cx + rg) + ' ' + cy + ' A ' + rg + ' ' + rg + ' 0 0 0 ' + (cx + rg * Math.cos(psi)).toFixed(1) + ' ' + (cy - rg * Math.sin(psi)).toFixed(1));
+      tG.setAttribute('x', cx + (rg + 12) * Math.cos(psi / 2)); tG.setAttribute('y', cy - (rg + 12) * Math.sin(psi / 2) + 6);
+      r1.textContent = '측지위도 φ = ' + phd.toFixed(1) + '°';
+      r2.textContent = '지심위도 ψ = ' + (psi * 180 / Math.PI).toFixed(1) + '°';
+      var psR = Math.atan((1 - e2r) * Math.tan(ph)) * 180 / Math.PI, dd = phd - psR;
+      r3.textContent = 'φ − ψ = ' + (dd * 60).toFixed(1) + '′ (' + dd.toFixed(3) + '°)';
+      r4.textContent = '땅 위 거리로 약 ' + (dd * 111.2).toFixed(1) + ' km';
+      r5.textContent = '최대: 위도 45° 근처에서 약 11.5′ (21 km)';
+    });
+  })();
+
+  /* ---- 그림 4 : 세 가지 높이 ---- */
+  (function(){
+    var svg = document.getElementById('gd-ht'), Hs = document.getElementById('gd-H');
+    var X0 = 30, X1 = 690, YE = 440;
+    function Nf(x){ return 24 + 6 * Math.sin((x - X0) / 120) + 3 * Math.sin((x - X0) / 47 + 1); }
+    function Tf(x){ var u = (x - X0) / (X1 - X0); if(u < 0.18) return 0; var v = (u - 0.18) / 0.82;
+      return Math.max(0, 40 + 150 * Math.pow(Math.sin(v * Math.PI * 1.05), 2) * (0.7 + 0.3 * Math.sin(v * 17)) + 30 * Math.sin(v * 7)); }
+    var gp = [], tp = [];
+    for(var x = X0; x <= X1; x += 3){ gp.push([x, YE - Nf(x)]); tp.push([x, YE - Nf(x) - Tf(x)]); }
+    var sea = gp.filter(function(p){ return p[0] < X0 + 0.2 * (X1 - X0); });
+    E('path', {d: pth(sea.concat([[sea[sea.length - 1][0], YE], [X0, YE]]), true), style: 'fill:rgba(0,151,178,.10)'}, svg);
+    E('path', {d: pth(tp.concat([[X1, YE], [X0, YE]]), true), style: 'fill:rgba(17,17,17,.10)'}, svg);
+    E('path', {d: pth(tp), 'class': 'ln g'}, svg);
+    E('path', {d: pth(gp), 'class': 'ln t w'}, svg);
+    E('path', {d: 'M' + X0 + ' ' + YE + ' H' + X1, 'class': 'ln w'}, svg);
+    T(svg, X0 + 4, YE + 22, '타원체 (WGS84) — h = 0', 'tx-s');
+    var lbG = T(svg, X0 + 4, YE - 34, '지오이드 ≈ 해수면', 'tx-s tx-t');
+    var lbT = T(svg, X0 + 330, YE - 210, '지형', 'tx-s');
+    [lbG, lbT].forEach(function(l){ l.style.transition = 'opacity .3s'; });
+    var path = E('path', {'class': 'ln d th'}, svg);
+    var ac = E('path', {d: 'M-22 0 L14 0 L22 -4 L14 -8 L-8 -8 L-16 -16 L-22 -16 Z', 'class': 'bx f'}, svg);
+    var bh = E('path', {'class': 'ln o w'}, svg), bN = E('path', {'class': 'ln t w'}, svg), bH = E('path', {'class': 'ln'}, svg), bA = E('path', {'class': 'ln g d'}, svg);
+    var lh = T(svg, 0, 0, 'h', 'tx-m tx-o'), lN = T(svg, 0, 0, 'N', 'tx-m tx-t'), lH = T(svg, 0, 0, 'H', 'tx-m'), lA = T(svg, 0, 0, 'AGL', 'tx-s');
+    var RX = 720;
+    E('path', {d: 'M710 20 V450', 'class': 'ln s'}, svg);
+    T(svg, RX, 46, '지금 이 지점', 'tx-b');
+    var v = [T(svg, RX, 86, '', 'tx-b tx-o'), T(svg, RX, 116, '', 'tx-b tx-t'), T(svg, RX, 146, '', 'tx-b'), T(svg, RX, 176, '', 'tx-s'), T(svg, RX, 206, '', 'tx-s')];
+    T(svg, RX, 258, 'h = H + N', 'tx-m');
+    T(svg, RX, 292, 'GNSS 는 h 를 준다', 'tx-s tx-o');
+    T(svg, RX, 316, '해발 고도 = h − N (지오이드 모델)', 'tx-s');
+    T(svg, RX, 340, '전파고도계는 AGL 을 준다', 'tx-s');
+    T(svg, RX, 380, 'H 를 지켜도 h 는 N 만큼 출렁이고,', 'tx-s');
+    T(svg, RX, 404, 'AGL 은 지형 따라 크게 변한다', 'tx-s');
+    DP.anim(svg, function(t){
+      var H = +Hs.value;
+      var d = ''; for(var x = X0; x <= X1; x += 6) d += (x === X0 ? 'M' : ' L') + x + ' ' + (YE - Nf(x) - H).toFixed(1);
+      path.setAttribute('d', d);
+      var x = X0 + 40 + ((t * 38) % (X1 - X0 - 80)), N = Nf(x), Tr = Tf(x);
+      var ya = YE - N - H, yg = YE - N, yt = YE - N - Tr;
+      lbG.style.opacity = (x > X0 - 50 && x < X0 + 190) ? 0 : 1;
+      lbT.style.opacity = (x > X0 + 300 && x < X0 + 400) ? 0 : 1;
+      ac.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + ya.toFixed(1) + ')');
+      bN.setAttribute('d', 'M' + (x - 26) + ' ' + YE + ' V' + yg.toFixed(1));
+      bh.setAttribute('d', 'M' + (x - 14) + ' ' + YE + ' V' + (ya + 2).toFixed(1));
+      bH.setAttribute('d', 'M' + (x + 2) + ' ' + yg.toFixed(1) + ' V' + (ya + 2).toFixed(1));
+      bA.setAttribute('d', 'M' + (x + 16) + ' ' + yt.toFixed(1) + ' V' + (ya + 2).toFixed(1));
+      lN.setAttribute('x', x - 50); lN.setAttribute('y', (YE + yg) / 2 + 7);
+      lh.setAttribute('x', x - 34); lh.setAttribute('y', ya + 40);
+      lH.setAttribute('x', x + 6); lH.setAttribute('y', ya + 40);
+      lA.setAttribute('x', x + 22); lA.setAttribute('y', (yt + ya) / 2 + 30);
+      v[0].textContent = '타원체고 h = ' + (H + N).toFixed(0) + ' m  (GNSS)';
+      v[1].textContent = '지오이드고 N = +' + N.toFixed(0) + ' m';
+      v[2].textContent = '정표고 H = ' + H.toFixed(0) + ' m  (해발)';
+      v[3].textContent = '지형 표고 = ' + Tr.toFixed(0) + ' m';
+      v[4].textContent = '전파고도 AGL = ' + (H - Tr).toFixed(0) + ' m';
+    });
+  })();
+
+  /* ---- 그림 5 : ECEF 기하 ---- */
+  (function(){
+    var svg = document.getElementById('gd-ecef');
+    var cx = 70, cy = 340, A = 380, B = 300, ph = 40 * Math.PI / 180, hh = 34;
+    var d = ''; for(var i = 0; i <= 90; i++){ var b = i / 90 * Math.PI / 2; d += (i ? ' L' : 'M') + (cx + A * Math.cos(b)).toFixed(1) + ' ' + (cy - B * Math.sin(b)).toFixed(1); }
+    E('path', {d: d, 'class': 'ln w'}, svg);
+    E('path', {d: 'M' + (cx - 10) + ' ' + cy + ' H' + (cx + A + 70), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + cx + ' ' + (cy + 10) + ' V' + 20, 'class': 'axis'}, svg);
+    T(svg, cx + A + 70, cy + 26, 'p = √(X² + Y²)', 'tx-s end');
+    T(svg, cx + 10, 34, 'Z (극축)', 'tx-s');
+    var k = B / A, beta = Math.atan(k * Math.tan(ph)), x = A * Math.cos(beta), y = B * Math.sin(beta);
+    var px = cx + x, py = cy - y, qx = px + hh * Math.cos(ph), qy = py - hh * Math.sin(ph);
+    var zN = y - x * Math.tan(ph);           /* 법선이 극축과 만나는 점(높이) */
+    E('path', {d: 'M' + qx + ' ' + qy + ' L' + cx + ' ' + (cy - zN), 'class': 'ln o w'}, svg);
+    E('circle', {cx: cx, cy: cy - zN, r: 5, 'class': 'dot'}, svg);
+    E('circle', {cx: px, cy: py, r: 6, 'class': 'dot k'}, svg);
+    E('circle', {cx: qx, cy: qy, r: 7, 'class': 'dot t'}, svg);
+    T(svg, qx + 12, qy - 6, '사용자 (높이 h)', 'tx-b tx-t');
+    T(svg, cx + 150, 50, '타원체 (자오면 단면)', 'tx-s');
+    var mx = (px + cx) / 2, my = (py + cy - zN) / 2;
+    T(svg, mx - 30, my - 16, 'N(φ)', 'tx-m tx-o');
+    var hx = cx + x - y / Math.tan(ph);
+    E('path', {d: 'M' + (hx + 56) + ' ' + cy + ' A 56 56 0 0 0 ' + (hx + 56 * Math.cos(ph)).toFixed(1) + ' ' + (cy - 56 * Math.sin(ph)).toFixed(1), 'class': 'ln o'}, svg);
+    T(svg, hx + 64, cy - 14, 'φ', 'tx-m tx-o');
+    E('path', {d: 'M' + qx + ' ' + qy + ' V' + cy, 'class': 'ln g d th'}, svg);
+    E('path', {d: 'M' + cx + ' ' + (qy - 40) + ' H' + qx, 'class': 'ln g ar'}, svg);
+    E('path', {d: 'M' + qx + ' ' + (qy - 48) + ' V' + (qy - 8), 'class': 'ln g th'}, svg);
+    T(svg, cx + 12, qy - 50, 'p = (N + h) cos φ', 'tx-s');
+    E('path', {d: 'M' + (qx + 60) + ' ' + cy + ' V' + qy, 'class': 'ln g ar'}, svg);
+    T(svg, qx + 68, (cy + qy) / 2, 'Z = (N(1 − e²) + h) sin φ', 'tx-s');
+    T(svg, cx + 8, cy - zN + 22, '법선이 극축과 만나는 점', 'tx-s tx-o');
+    T(svg, cx + 8, cy - zN + 42, '(중심보다 아래)', 'tx-s tx-o');
+    /* 적도면 — 북극에서 내려다봄: X 아래, Y 오른쪽 */
+    var ox = 860, oy = 270, R = 118;
+    T(svg, ox, 70, '적도면을 북극에서 본 모습', 'tx-s mid');
+    T(svg, ox, 100, 'X = p cos λ,  Y = p sin λ', 'tx-s mid');
+    E('circle', {cx: ox, cy: oy, r: R, 'class': 'ln'}, svg);
+    E('path', {d: 'M' + ox + ' ' + oy + ' V' + (oy + R + 20), 'class': 'axis'}, svg);
+    E('path', {d: 'M' + ox + ' ' + oy + ' H' + (ox + R + 20), 'class': 'axis'}, svg);
+    T(svg, ox + 8, oy + R + 40, 'X (경도 0°)', 'tx-s mid');
+    T(svg, ox + R + 18, oy + 26, 'Y (90°E)', 'tx-s end');
+    E('circle', {cx: ox, cy: oy, r: 4, 'class': 'dot k'}, svg);
+    var lam = 127 * Math.PI / 180, pr = 100;
+    var ex = ox + pr * Math.sin(lam), ey = oy + pr * Math.cos(lam);
+    E('path', {d: 'M' + ox + ' ' + oy + ' L' + ex.toFixed(1) + ' ' + ey.toFixed(1), 'class': 'ln o w'}, svg);
+    E('circle', {cx: ex, cy: ey, r: 6, 'class': 'dot t'}, svg);
+    T(svg, (ox + ex) / 2 - 18, (oy + ey) / 2 - 6, 'p', 'tx-m tx-o');
+    E('path', {d: 'M' + ox + ' ' + (oy + 40) + ' A 40 40 0 0 0 ' + (ox + 40 * Math.sin(lam)).toFixed(1) + ' ' + (oy + 40 * Math.cos(lam)).toFixed(1), 'class': 'ln o'}, svg);
+    T(svg, ox + 50, oy + 44, 'λ = 127°', 'tx-s tx-o');
+  })();
+
+  ['gd-shape'].forEach(function(id){ var f = document.getElementById(id); if(f && f._setStep) f._setStep(1); });
+})();
+</script>
+</body>
+</html>

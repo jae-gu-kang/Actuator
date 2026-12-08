@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<title>GNSS 위치결정 원리 — 비행제어 개론 심화</title>
+<meta name="description" content="의사거리 · 위성 4개 · 시계오차 · 최소제곱 · DOP · 오차 요인 · 보정 방식 · 도플러 속도 · PPS · 수신기 내부">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="deep.css">
+</head>
+<body data-topic="gnss" data-rel="antijam,databus,frames">
+<main class="dp">
+
+<header class="dp-hero">
+  <h1>GNSS 위치결정 원리</h1>
+  <p class="lead">GNSS 수신기는 위성까지의 <b>거리</b>를 재서 위치를 구합니다. 거리는 "빛의 속도 × 전파가 날아온 시간"인데, 수신기 시계가 정확하지 않아서 잰 거리에는 모두 같은 크기의 오차가 섞입니다. 그래서 위치 3개에 <b>시계오차 1개</b>를 더해 미지수가 4개가 되고, 위성이 최소 4개 필요합니다. 이 페이지는 이 원리에서 출발해 DOP, 오차 요인, 보정 방식, 속도 · 시각 출력, 수신기 내부 동작까지 차례로 설명합니다.</p>
+</header>
+
+<section id="send">
+  <h2 data-short="위성이 보내는 것">위성이 보내는 것 — "지금 몇 시이고, 나는 어디에 있다"</h2>
+  <p>GPS 위성은 고도 약 20,200 km 의 궤도를 약 12시간(정확히는 항성일의 절반, 약 11시간 58분)에 한 바퀴씩 돕니다. 위성 안에는 <b>원자시계</b>가 있고, 위성은 쉬지 않고 같은 내용을 방송합니다. 받는 쪽은 아무것도 송신하지 않습니다 — 그래서 사용자 수에 제한이 없고, 수신기가 들킬 일도 없습니다.</p>
+  <div class="grid3">
+    <div class="card hl"><span class="no">1 · 시각</span><h4>송신 시각</h4><p>신호의 특정 부분(코드의 시작점)이 <b>위성 시계로 언제 나갔는지</b>가 신호 구조에 새겨져 있습니다. 수신기는 이 시각 표시를 읽습니다.</p></div>
+    <div class="card t"><span class="no">2 · 위치</span><h4>궤도정보 (에페메리스)</h4><p>위성의 정밀 궤도를 계산할 수 있는 매개변수. 약 2시간마다 새로 올라오며, 이것으로 <b>송신 순간의 위성 위치</b>를 수 m 이내로 계산합니다.</p></div>
+    <div class="card"><span class="no">3 · 보정</span><h4>시계 보정 · 기타</h4><p>위성 시계가 GPS 시에서 얼마나 어긋났는지(보정계수), 전리층 모델 계수, 전체 위성의 대략 궤도(알마낙), 위성 상태 정보.</p></div>
+  </div>
+  <p>이 항법 메시지는 GPS C/A 신호에서 <b>초당 50 비트</b>로 아주 느리게 실립니다. 에페메리스 한 벌을 다 받는 데 최소 18 – 30초가 걸리는 이유입니다. 수신기를 처음 켰을 때 위치가 나오기까지 시간이 걸리는 것(TTFF, 최초 위치 산출 시간)도 대부분 이 때문입니다.</p>
+
+  <figure class="fig" data-stepper id="gn-f1">
+    <svg viewBox="0 0 1000 390" role="img" aria-label="위성 신호의 송신, 전파, 수신, 거리 계산 단계">
+      <!-- 위성 -->
+      <g>
+        <rect class="bx f" x="120" y="62" width="60" height="40" rx="4"/>
+        <rect class="bx t" x="44" y="72" width="66" height="20"/>
+        <rect class="bx t" x="190" y="72" width="66" height="20"/>
+        <path class="ln" d="M110 82 H120 M180 82 H190"/>
+        <text class="tx-b mid" x="150" y="44">GPS 위성</text>
+        <text class="tx-s mid" x="150" y="128">원자시계 · 고도 약 20,200 km</text>
+      </g>
+      <!-- 수신기 -->
+      <g>
+        <path class="ln w" d="M860 250 V222"/><path class="ln w" d="M836 222 H884"/>
+        <rect class="bx" x="790" y="250" width="140" height="64" rx="4"/>
+        <text class="tx-b mid" x="860" y="288">수신기</text>
+        <text class="tx-s mid" x="860" y="340">수신기 시계(수정 발진기)</text>
+      </g>
+      <!-- 경로 -->
+      <path class="ln g d" d="M266 84 L830 222"/>
+      <!-- 1 송신 -->
+      <g data-s-only="1">
+        <rect class="bx o" x="40" y="160" width="340" height="140"/>
+        <text class="tx-b tx-o" x="58" y="190">방송 내용</text>
+        <text class="tx-s" x="58" y="218">송신 시각 t_s = 10:00:00.000 000 0</text>
+        <text class="tx-s" x="58" y="242">궤도정보(에페메리스) → 위성 위치</text>
+        <text class="tx-s" x="58" y="266">위성 시계 보정계수</text>
+        <text class="tx-s" x="58" y="290">전리층 모델 · 알마낙 · 상태</text>
+      </g>
+      <!-- 2 전파 -->
+      <g data-s-only="2">
+        <path class="ln o w" d="M380 150 A 40 40 0 0 1 368 198"/>
+        <path class="ln o" d="M440 160 A 40 40 0 0 1 428 208"/>
+        <path class="ln o th" d="M500 170 A 40 40 0 0 1 488 218"/>
+        <text class="tx-b tx-o" x="470" y="276">빛의 속도 c ≈ 3 × 10⁸ m/s</text>
+        <text class="tx-s" x="470" y="302">20,000 – 26,000 km 를 약 0.067 – 0.086 초에</text>
+      </g>
+      <!-- 3 수신 -->
+      <g data-s-only="3">
+        <text class="tx-b" x="520" y="60">수신 시각 t_r = 10:00:00.072 000 0</text>
+        <text class="tx-s" x="520" y="88">수신기 시계로 읽은 값</text>
+        <text class="tx-m tx-o" x="520" y="132" style="font-size:26px">Δt = t_r − t_s = 0.072 s</text>
+      </g>
+      <!-- 4 거리 -->
+      <g data-s-only="4">
+        <text class="tx-m" x="500" y="60" style="font-size:26px">ρ = c · Δt ≈ 21,585 km</text>
+        <text class="tx-s" x="500" y="92">수신기 시계가 1 µs 틀리면 → 거리 300 m 틀림</text>
+        <text class="tx-b tx-o" x="500" y="126">그래서 "거리"가 아니라 "의사거리(pseudorange)"</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="송신">위성은 <b>송신 시각</b>과 <b>자기 위치를 계산할 정보</b>를 함께 방송합니다. 시각은 위성의 원자시계 기준이고, 지상 관제국이 시계와 궤도를 계속 감시해 보정값을 올려 줍니다.</li>
+      <li data-label="전파">신호는 빛의 속도로 날아옵니다. 위성이 머리 위에 있으면 약 20,200 km(0.067 초), 지평선 근처면 약 26,000 km(0.086 초)입니다.</li>
+      <li data-label="수신">수신기는 신호가 도착한 순간을 <b>자기 시계로</b> 읽고, 신호에 새겨진 송신 시각을 뺍니다. 이것이 전파 시간 Δt 입니다.</li>
+      <li data-label="거리">Δt 에 빛의 속도를 곱하면 거리입니다. 문제는 수신기 시계 — 값싼 수정 발진기라 위성 시계와 µs 단위로 어긋나 있고, <b>1 µs 가 300 m</b>입니다. 이 거리를 "의사거리"라고 부르는 이유입니다.</li>
+    </ol>
+    <figcaption><b>그림 1.</b> 한 위성에서 거리 하나를 얻는 과정. 단계 버튼으로 넘겨 보세요(거리 비율은 과장).</figcaption>
+  </figure>
+</section>
+
+<section id="pr">
+  <h2 data-short="의사거리">거리 = 빛의 속도 × 전파 시간, 그리고 "의사거리"</h2>
+  <p>수신기가 잰 거리를 식으로 쓰면 아래와 같습니다. 진짜 거리에 <b>수신기 시계오차가 만든 거리</b>가 더해지고, 그 밖의 작은 오차(위성 시계 잔차, 대기 지연 등)가 붙습니다.</p>
+  <div class="eq c">ρ<sub><i>i</i></sub> = <span class="tc">‖ <b>s</b><sub><i>i</i></sub> − <b>x</b> ‖</span> + <span class="o"><i>c</i> · δ<i>t</i><sub>r</sub></span> + ε<sub><i>i</i></sub><span class="lb">ρ: 의사거리, s: 위성 위치, x: 수신기 위치, δt<sub>r</sub>: 수신기 시계오차</span></div>
+  <ul>
+    <li><span class="tc">‖ s<sub>i</sub> − x ‖</span> — 위성 i 와 수신기 사이의 <b>기하학적 거리</b>. 우리가 알고 싶은 위치 x 가 여기 들어 있습니다.</li>
+    <li><em>c · δt<sub>r</sub></em> — 수신기 시계오차 × 빛의 속도. <b>모든 위성에 똑같이</b> 더해집니다. 같은 수신기 시계로 쟀으니까요.</li>
+    <li>ε<sub>i</sub> — 위성마다 다른 나머지 오차. 크기는 수 m 수준(아래 오차 요인 절).</li>
+  </ul>
+  <div class="tip"><span class="h">왜 수신기에 원자시계를 넣지 않나</span><p>원자시계를 넣어도 시각을 위성과 ns 단위로 맞춰 둘 방법이 따로 필요하고, 크고 비쌉니다. 그런데 "모든 위성에 똑같이 더해진다"는 성질 덕분에 시계오차를 <b>미지수 하나로 두고 같이 풀면</b> 됩니다. 위성 하나만 더 보면 해결되니, 싼 수정 발진기로 충분합니다. 그 결과 GNSS 수신기는 위치를 푸는 동시에 <b>아주 정확한 시계</b>가 됩니다(아래 PPS).</p></div>
+</section>
+
+<section id="four">
+  <h2 data-short="위성 4개가 필요한 이유">미지수 4개 — 위성이 4개 필요한 이유</h2>
+  <p>위치 x, y, z 세 개와 시계오차 δt 하나, 미지수는 <b>4개</b>입니다. 식이 4개 이상 있어야 풀리므로 위성이 최소 4개 필요합니다.</p>
+  <p>직관은 2차원으로 보면 쉽습니다. 평면 위에서는 미지수가 x, y, δt 세 개이므로 위성 3개가 필요합니다. 위성마다 "이 거리만큼 떨어진 곳" — 즉 <b>원</b> 하나를 그릴 수 있습니다. 시계오차를 맞게 빼 주면 세 원은 <b>한 점</b>에서 만나고, 그 점이 수신기 위치입니다. 시계오차를 잘못 잡으면 세 원의 반지름이 한꺼번에 커지거나 작아져서 <b>한 점에서 만나지 않습니다</b>. 수신기는 "세 원이 한 점에서 만나도록 하는 시계오차"를 찾는 셈입니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 460" id="gn-clk" role="img" aria-label="시계오차 추정값에 따라 세 원이 한 점에서 만나거나 어긋나는 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>추정 시계오차 c·δt̂ <input type="range" id="gn-b" min="0" max="1400" step="10" value="300"><output id="gn-bo"></output></label>
+      <label><input type="checkbox" id="gn-auto" checked> 자동으로 훑기</label>
+      <span class="g">참값은 700 m(≈ 2.3 µs) — 조절판을 움직이면 자동이 꺼집니다</span>
+    </div>
+    <figcaption><b>그림 2.</b> 2차원 예. 원의 반지름 = 의사거리 − 추정 시계오차. 추정이 작으면 원이 커져서 서로 깊게 겹치고, 크면 원이 작아져 벌어진다. 주황 삼각형은 원 두 개씩의 교점이 이루는 어긋남 — 시계오차가 맞으면 한 점(×, 실제 위치)으로 줄어든다. 위성은 궤도를 따라 천천히 움직인다.</figcaption>
+  </figure>
+  <p>3차원에서는 원 대신 <b>구면</b>이 됩니다. 구면 두 개가 만나면 원, 세 개가 만나면 점 두 개, 네 번째 구면으로 시계오차까지 결정됩니다(점 두 개 중 하나는 보통 우주 공간이나 지구 반대편이라 쉽게 버립니다).</p>
+  <div class="key">GNSS 는 "거리 4개로 위치 3개 + <em>시계오차 1개</em>"를 푸는 문제입니다. 수신기는 위치계이면서 동시에 <em>시계</em>입니다.</div>
+</section>
+
+<section id="lsq">
+  <h2 data-short="최소제곱 해법">해를 구하는 방법 — 선형화와 최소제곱</h2>
+  <p>의사거리 식은 거리(제곱근)가 들어 있어 비선형입니다. 수신기는 보통 다음처럼 <b>반복</b>해서 풉니다.</p>
+  <ol>
+    <li><b>초기 추정</b> x<sub>0</sub>, δt<sub>0</sub> 를 잡습니다. 아무것도 모르면 지구 중심(0, 0, 0)에서 시작해도 됩니다.</li>
+    <li>추정 위치에서 각 위성까지 거리를 계산하고, 측정한 의사거리와의 차이(잔차) Δρ<sub>i</sub> 를 구합니다.</li>
+    <li>작은 차이에 대해서는 식이 선형이 됩니다. 위성 방향 단위벡터 <b>e</b><sub>i</sub> 를 써서 Δρ = <b>H</b> Δx 로 놓고 Δx 를 풉니다.</li>
+    <li>x ← x + Δx 로 고쳐 다시 2번으로. 보통 <b>3 – 5회</b>면 mm 단위까지 수렴합니다. 다음 순간부터는 직전 해에서 시작하므로 1 – 2회면 충분합니다.</li>
+  </ol>
+  <div class="eq c"><b>H</b> = <span class="mat"><table><tr><td>−<i>e</i><sub>1x</sub></td><td>−<i>e</i><sub>1y</sub></td><td>−<i>e</i><sub>1z</sub></td><td>1</td></tr><tr><td>−<i>e</i><sub>2x</sub></td><td>−<i>e</i><sub>2y</sub></td><td>−<i>e</i><sub>2z</sub></td><td>1</td></tr><tr><td>⋮</td><td>⋮</td><td>⋮</td><td>⋮</td></tr><tr><td>−<i>e</i><sub>nx</sub></td><td>−<i>e</i><sub>ny</sub></td><td>−<i>e</i><sub>nz</sub></td><td>1</td></tr></table></span> ,&nbsp; Δ<b>x</b> = (<b>H</b><sup>T</sup><b>H</b>)<sup>−1</sup><b>H</b><sup>T</sup> Δ<b>ρ</b><span class="lb">Δx = (Δx, Δy, Δz, c·Δδt)</span></div>
+  <p>H 의 각 행은 "수신기에서 본 위성 방향"(부호 반대)과 시계 항 1 입니다. 위성이 정확히 4개면 H 는 정사각 행렬이라 그냥 역행렬로 풀리고, <b>5개 이상이면 식이 미지수보다 많으므로 최소제곱</b>으로 가장 잘 맞는 해를 고릅니다. 위성이 많을수록 잡음이 평균되어 정확해지고, 남는 잔차를 보면 "이상한 위성이 섞였는지"를 검사할 수 있습니다. 이것이 수신기 자체 무결성 감시(RAIM)의 기본 아이디어입니다 — 잔차가 너무 크면 위성 하나씩 빼 보며 범인을 찾습니다.</p>
+  <div class="tip"><span class="h">실제 수신기에서는</span><p>단순 최소제곱 대신 위성마다 신호 세기 · 고도각에 따라 가중치를 주는 <b>가중 최소제곱</b>, 또는 이전 해와 운동 모델을 함께 쓰는 <b>칼만필터</b>(→ <a href="kalman.html">칼만필터</a>)로 해를 냅니다. 위성 위치는 송신 순간 기준으로 계산하고, 신호가 날아오는 0.07 초 동안 지구가 자전한 효과(사냑 보정, 최대 수십 m)도 넣어 줍니다.</p></div>
+</section>
+
+<section id="dop">
+  <h2 data-short="DOP">DOP — 위성 배치가 정확도를 곱한다</h2>
+  <p>같은 거리 오차라도 위성들이 <b>한쪽에 몰려 있으면</b> 위치 오차가 크게 부풀고, <b>하늘에 넓게 퍼져 있으면</b> 작습니다. 이 "배치에 의한 확대 배율"을 DOP(Dilution of Precision, 정밀도 저하율)라고 합니다.</p>
+  <div class="eq c">σ<sub>위치</sub> ≈ <span class="o">DOP</span> × σ<sub>UERE</sub>,&nbsp;&nbsp; DOP = √ trace (<b>H</b><sup>T</sup><b>H</b>)<sup>−1</sup><span class="lb">UERE: 위성 하나의 거리 오차(사용자 등가 거리 오차)</span></div>
+  <p>위 최소제곱 식의 (HᵀH)<sup>−1</sup> 이 바로 "거리 오차 1 m 가 해에 얼마나 퍼지는가"입니다. 이 행렬의 대각 성분을 나눠 보면 용도별 DOP 가 됩니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>이름</th><th>뜻</th><th>대표값(교육용)</th></tr></thead>
+    <tbody>
+      <tr><th>GDOP</th><td>위치 3축 + 시계 전체</td><td class="num">2 – 3</td></tr>
+      <tr class="hot"><th>PDOP</th><td>위치 3축</td><td class="num">1.5 – 2.5 (좋음), 6 이상 나쁨</td></tr>
+      <tr><th>HDOP</th><td>수평</td><td class="num">0.8 – 1.5</td></tr>
+      <tr><th>VDOP</th><td>수직</td><td class="num">1.2 – 2.5</td></tr>
+      <tr><th>TDOP</th><td>시각</td><td class="num">0.8 – 1.5</td></tr>
+    </tbody>
+  </table></div>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 440" id="gn-dop" role="img" aria-label="두 위성 사이 각도에 따라 오차 영역 크기가 변하는 움직이는 그림"></svg>
+    <div class="ctl">
+      <label>위성 사이 각도 Δ <input type="range" id="gn-ang" min="15" max="165" step="1" value="90" data-out="#gn-ango" data-unit="°"><output id="gn-ango"></output></label>
+      <label><input type="checkbox" id="gn-dauto" checked> 자동으로 바꾸기</label>
+    </div>
+    <figcaption><b>그림 3.</b> 2차원 단순화(시계오차 없음). 각 위성은 "이 띠 안 어딘가"(청록 띠, 폭 = 거리 오차 ±σ)만 알려 준다. 두 띠가 겹치는 마름모(주황)가 위치 오차 영역이고, 점들은 매 순간의 측정 해. 두 위성이 비슷한 방향에 있으면 띠가 거의 나란해져 마름모가 길게 늘어난다.</figcaption>
+  </figure>
+  <p><b>수직 오차가 수평보다 큰 이유</b>도 DOP 로 설명됩니다. 위성은 지평선 위에만 있으므로 수평 방향은 사방에서 둘러싸지만, 수직 방향은 위쪽에서만 재게 됩니다. 아래쪽 위성이 없어서 고도와 시계오차가 서로 구별되기 어렵습니다. 그래서 GNSS 고도는 보통 수평 위치보다 1.5 – 2배 부정확합니다.</p>
+  <div class="warn"><span class="h">항공기에서의 DOP</span><p>기체가 선회하며 크게 기울면 날개나 동체가 안테나 시야를 가려 일부 위성을 잃고, DOP 가 순간적으로 나빠질 수 있습니다. 산악 · 도심 저고도에서도 마찬가지입니다. 여러 위성군(GPS + Galileo + BeiDou …)을 함께 쓰면 보이는 위성이 2 – 3배 늘어 DOP 가 크게 좋아집니다.</p></div>
+</section>
+
+<section id="err">
+  <h2 data-short="오차 요인">오차 요인 — 거리 오차는 어디서 오나</h2>
+  <p>의사거리의 나머지 오차 ε<sub>i</sub> 는 신호가 위성에서 출발해 수신기 안에서 처리되기까지의 여러 단계에서 생깁니다.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 1000 430" id="gn-errfig" role="img" aria-label="신호 경로를 따라 생기는 오차 요인">
+      <rect x="0" y="120" width="1000" height="56" style="fill:rgba(0,151,178,.10)"/>
+      <rect x="0" y="262" width="1000" height="46" style="fill:rgba(17,17,17,.06)"/>
+      <path class="ln" d="M0 388 H1000"/>
+      <!-- 위성 -->
+      <rect class="bx f" x="112" y="34" width="44" height="30" rx="3"/>
+      <rect class="bx t" x="62" y="42" width="44" height="14"/><rect class="bx t" x="162" y="42" width="44" height="14"/>
+      <text class="tx-b" x="226" y="44">① 위성 시계 · 궤도 오차</text>
+      <text class="tx-s" x="226" y="68">방송된 보정값과 실제의 차이</text>
+      <!-- 직접 경로 -->
+      <path class="ln" d="M150 70 L 560 352"/>
+      <!-- 다중경로 -->
+      <path class="ln o d" d="M150 70 L 820 230 L 584 352"/>
+      <rect class="bx" x="820" y="196" width="110" height="192"/>
+      <text class="tx-s mid" x="875" y="300">건물 · 동체</text>
+      <!-- 층 라벨 -->
+      <text class="tx-b tx-t" x="600" y="146">② 전리층 지연</text>
+      <text class="tx-s" x="600" y="168">고도 약 50 – 1000 km · 자유전자 · 주파수 의존</text>
+      <text class="tx-b" x="40" y="286">③ 대류층 지연</text>
+      <text class="tx-s" x="160" y="286">지상 – 약 15 km · 공기 · 수증기</text>
+      <text class="tx-b tx-o" x="680" y="335">④ 다중경로</text>
+      <!-- 수신기 -->
+      <path class="ln w" d="M570 352 V340"/><path class="ln w" d="M552 340 H588"/>
+      <rect class="bx" x="520" y="352" width="100" height="36" rx="3"/>
+      <text class="tx-s mid" x="570" y="376">수신기</text>
+      <text class="tx-b" x="640" y="376">⑤ 수신기 잡음</text>
+      <text class="tx-s" x="40" y="412">신호는 대기층을 비스듬히 지날수록(낮은 고도각) 더 긴 경로를 지나 지연이 커진다</text>
+    </svg>
+    <figcaption><b>그림 4.</b> 신호 경로를 따라 생기는 오차. 청록 띠는 전리층, 회색 띠는 대류층(두께 비율은 과장). 주황 점선은 건물에 반사되어 늦게 도착한 신호 — 직접 신호와 섞여 거리 측정을 흐린다.</figcaption>
+  </figure>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>오차 요인</th><th>원인</th><th>보정 전 크기</th><th>단일주파수 단독측위 잔차(1σ, 대략)</th><th>줄이는 방법</th></tr></thead>
+    <tbody>
+      <tr><th>위성 시계</th><td>원자시계도 조금씩 흐름</td><td>방송 보정으로 대부분 제거</td><td class="num">≈ 0.5 – 1.5 m</td><td>방송 보정, 정밀력(PPP), 차분(DGNSS)</td></tr>
+      <tr><th>궤도(에페메리스)</th><td>방송 궤도 예측 오차</td><td>—</td><td class="num">≈ 0.5 – 1.5 m</td><td>정밀궤도, 차분</td></tr>
+      <tr class="hot"><th>전리층 지연</th><td>자유전자가 신호를 늦춤, ∝ 1/f²</td><td class="num">천정 2 – 15 m (낮 · 태양 활동기 수십 m)</td><td class="num">≈ 1 – 5 m</td><td>방송 모델(약 50% 제거), <b>이중주파수</b>, SBAS</td></tr>
+      <tr><th>대류층 지연</th><td>건조 공기 + 수증기, 주파수 무관</td><td class="num">천정 약 2.3 m, 낮은 고도각 20 m+</td><td class="num">≈ 0.2 – 0.5 m</td><td>대기 모델, 고도각 제한</td></tr>
+      <tr><th>다중경로</th><td>반사파가 섞임</td><td>환경 따라 크게 다름</td><td class="num">≈ 0.5 – 2 m (코드)</td><td>안테나 설계 · 장착 위치, 좁은 상관기</td></tr>
+      <tr><th>수신기 잡음</th><td>열잡음, 추적 루프 지터</td><td>—</td><td class="num">≈ 0.1 – 0.5 m (코드)</td><td>신호 세기 확보, 반송파 위상 사용</td></tr>
+      <tr><th colspan="3">합계 UERE (제곱합의 제곱근)</th><td class="num"><b>≈ 2 – 5 m</b></td><td></td></tr>
+    </tbody>
+  </table></div>
+  <h3>단독측위 정확도는 어느 정도인가</h3>
+  <p>위성 하나의 거리 오차(UERE)가 약 3 m, HDOP 가 1 근처라면 수평 위치 1σ 는 약 3 m 입니다. GPS 표준측위서비스(SPS) 성능 표준은 전 세계 평균 <b>수평 95% 약 9 m 이하, 수직 95% 약 15 m 이하</b>를 약속하지만, 실제로는 대부분 <b>수평 2 – 5 m</b>, 수직은 그 1.5 – 2배 수준입니다. 이중주파수 · 다중위성군 수신기는 1 – 2 m 까지 좋아집니다.</p>
+  <div class="tip"><span class="h">"95%" 와 "1σ"</span><p>정확도 숫자는 기준을 꼭 확인해야 합니다. 2차원 수평 오차의 95% 값은 1σ 의 약 2배입니다(2DRMS). 같은 수신기라도 "1σ 2 m" 와 "95% 4 m" 는 같은 말일 수 있습니다.</p></div>
+</section>
+
+<section id="corr">
+  <h2 data-short="보정 방식">보정 방식 — DGNSS · SBAS · RTK</h2>
+  <p>위 오차 중 위성 시계 · 궤도 · 전리층 · 대류층은 <b>가까운 곳에서는 거의 같은 크기</b>로 나타납니다. 정확한 위치를 아는 기준국이 "지금 이 위성은 3.2 m 길게 잡힌다"를 알려 주면 사용자도 그만큼 빼면 됩니다. 이것이 보정 방식의 공통 원리입니다. 다중경로와 수신기 잡음은 장소마다 달라 보정이 안 됩니다.</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>방식</th><th>원리</th><th>보정 전달</th><th>정확도(대략)</th><th>쓰임</th></tr></thead>
+    <tbody>
+      <tr><th>DGNSS</th><td>기준국이 위성별 의사거리 보정값을 계산</td><td>지상 무선(해상 비컨 등), 통신망</td><td class="num">0.5 – 3 m</td><td>해상 항법, 측량 보조. 기준국에서 멀수록 나빠짐</td></tr>
+      <tr class="hot"><th>SBAS</th><td>넓은 지역 기준국망 → 위성 시계 · 궤도 · 전리층 격자 보정 + <b>무결성 정보</b></td><td>정지궤도 위성이 GPS L1 과 같은 주파수로 방송</td><td class="num">1 – 2 m</td><td>항공 접근(LPV). WAAS(미국) · EGNOS(유럽) · MSAS(일본) · KASS(한국) 등</td></tr>
+      <tr><th>RTK</th><td>반송파 위상(파장 약 19 cm)으로 기준국과 차분, 정수 모호성 결정</td><td>실시간 데이터 링크(무선 · 통신망)</td><td class="num">1 – 3 cm</td><td>측량, 정밀 농업, 무인기 정밀 착륙. 기준선 수십 km 이내</td></tr>
+      <tr><th>PPP</th><td>정밀 위성 궤도 · 시계 제품 사용(기준국 근처 불필요)</td><td>위성 · 인터넷</td><td class="num">수 cm – 수십 cm</td><td>수렴에 수 분 – 수십 분 필요</td></tr>
+    </tbody>
+  </table></div>
+  <p>항공에서 SBAS 가 중요한 이유는 정확도보다 <b>무결성(integrity)</b>입니다. SBAS 는 "이 위성은 지금 쓰지 마라"를 수 초 안에 알려 주고, 사용자가 자기 위치 오차의 상한(보호 수준, HPL · VPL)을 계산할 수 있게 해 줍니다(→ <a href="ins-gnss.html">항법해의 무결성 항목</a>).</p>
+</section>
+
+<section id="vel-time">
+  <h2 data-short="속도 · 시간 출력">속도는 도플러로, 시간은 PPS 로</h2>
+  <h3>속도 — 위치를 미분하지 않는다</h3>
+  <p>위치를 시간으로 미분해도 속도가 나오지만 잡음이 커집니다. 수신기는 대신 <b>도플러 이동</b>을 씁니다. 위성과 수신기가 서로 다가가면 받는 주파수가 높아지고, 멀어지면 낮아집니다.</p>
+  <div class="eq c"><i>f</i><sub>D</sub> = − <span class="fr"><span>(<b>v</b><sub>위성</sub> − <b>v</b><sub>수신기</sub>) · <b>e</b></span><span>λ</span></span><span class="lb">λ<sub>L1</sub> ≈ 0.19 m → 1 m/s 당 약 5.25 Hz</span></div>
+  <p>위성 속도는 궤도정보로 알고 있으므로, 위성 4개 이상의 도플러에서 수신기 속도 3축과 <b>시계 드리프트</b>(시계가 빨라지거나 느려지는 비율) 1개를 풉니다 — 위치를 풀 때와 똑같은 구조, 같은 H 행렬입니다. 도플러 기반 속도는 대표적으로 <b>0.05 – 0.1 m/s</b> 정도로 위치보다 훨씬 깨끗하며, 통합항법에서 INS 속도 오차를 잡는 데 아주 유용합니다.</p>
+  <h3>시간 — 수신기는 정밀 시계다</h3>
+  <p>위치를 풀면서 시계오차 δt 도 풀었으므로, 수신기는 GPS 시(원자시계 기반)를 수십 ns 이내로 알게 됩니다. 이것을 밖으로 내보내는 것이 <b>PPS</b>(Pulse Per Second, 초 펄스)입니다.</p>
+  <ul>
+    <li>PPS 는 1초마다 한 번 나가는 전기 펄스입니다. <b>상승 모서리가 정확히 정초</b>(UTC 또는 GPS 시의 0.000 초)에 맞춰집니다. 정밀도는 수십 ns 수준.</li>
+    <li>펄스 자체에는 "몇 시"인지가 없으므로, 직렬 메시지로 "<b>방금 / 다음 PPS 가 몇 시 몇 분 몇 초</b>"를 따로 보냅니다.</li>
+    <li>GPS 시는 윤초를 넣지 않으므로 UTC 와 정수 초가 다릅니다(2017년 이후 GPS 시 = UTC + 18 초). 시간 출력을 쓸 때는 어느 시간 기준인지 확인해야 합니다.</li>
+  </ul>
+  <p>여러 장비의 시계를 PPS 로 맞추면 측정값마다 정확한 <b>타임스탬프</b>를 붙일 수 있고, FLCC 가 "언제 잰 값인지"를 알 수 있습니다(→ 장표 P17, <a href="databus.html">데이터버스와 시간동기</a>). GNSS 의 시간 출력은 위치만큼 중요한 산출물입니다.</p>
+</section>
+
+<section id="rx">
+  <h2 data-short="수신기 내부">수신기 내부 동작 — 획득과 추적</h2>
+  <p>위성 신호는 지표에서 약 −130 dBm 으로, <b>열잡음보다 약하게</b> 도착합니다. 그래도 받을 수 있는 이유는 신호가 위성마다 고유한 <b>확산 코드</b>로 퍼뜨려져 있고, 수신기가 같은 코드를 만들어 곱하면(상관) 신호만 다시 모이기 때문입니다. 원리는 <a href="gnss-signals.html">GNSS 신호 종류</a>의 확산 스펙트럼 절에서 그림으로 설명합니다. 수신기 안의 흐름은 다음과 같습니다.</p>
+  <figure class="fig" data-stepper id="gn-rx">
+    <svg viewBox="0 0 1000 420" role="img" aria-label="GNSS 수신기 내부 처리 단계">
+      <g>
+        <rect class="bx" x="20" y="40" width="140" height="80" rx="4"/><text class="tx-b mid" x="90" y="74">안테나 · RF</text><text class="tx-s mid" x="90" y="98">증폭 · 하향변환 · ADC</text>
+      </g>
+      <g data-s="2"><path class="ln ar" d="M160 80 H186"/><rect class="bx o" x="190" y="40" width="140" height="80" rx="4"/><text class="tx-b mid" x="260" y="74">획득</text><text class="tx-s mid" x="260" y="98">코드 위상 · 도플러 탐색</text></g>
+      <g data-s="3"><path class="ln ar" d="M330 80 H356"/><rect class="bx t" x="360" y="40" width="140" height="80" rx="4"/><text class="tx-b mid" x="430" y="74">추적</text><text class="tx-s mid" x="430" y="98">DLL · PLL 루프</text></g>
+      <g data-s="4"><path class="ln ar" d="M500 80 H526"/><rect class="bx" x="530" y="40" width="140" height="80" rx="4"/><text class="tx-b mid" x="600" y="74">측정값</text><text class="tx-s mid" x="600" y="98">의사거리 · 도플러 …</text></g>
+      <g data-s="5"><path class="ln ar" d="M670 80 H696"/><rect class="bx" x="700" y="40" width="130" height="80" rx="4"/><text class="tx-b mid" x="765" y="74">항법해</text><text class="tx-s mid" x="765" y="98">최소제곱 / 필터</text>
+        <path class="ln ar" d="M830 80 H856"/><rect class="bx f" x="860" y="40" width="120" height="80" rx="4"/><text class="tx-b tx-w mid" x="920" y="74">출력</text><text class="tx-s tx-w mid" x="920" y="98">위치·속도·시각·PPS</text></g>
+      <text class="tx-s" x="20" y="150">채널은 위성마다 하나씩, 수십 – 수백 개가 동시에 돈다</text>
+      <!-- 1 RF -->
+      <g data-s-only="1">
+        <path class="axis" d="M60 370 H520"/><path class="axis" d="M60 370 V190"/>
+        <rect x="60" y="250" width="460" height="120" style="fill:rgba(17,17,17,.10)"/>
+        <text class="tx-s" x="72" y="242">열잡음 (약 −111 dBm, 2 MHz 대역)</text>
+        <path class="pl t" d="M100 300 C 200 300 230 286 290 286 C 350 286 380 300 480 300"/>
+        <text class="tx-s tx-t" x="300" y="324" style="text-anchor:middle">위성 신호 (약 −130 dBm) — 잡음 아래</text>
+        <text class="tx-s" x="540" y="220">LNA: 잡음을 적게 더하며 증폭</text>
+        <text class="tx-s" x="540" y="250">하향변환: 1575 MHz → 수 MHz 중간주파수</text>
+        <text class="tx-s" x="540" y="280">ADC: 초당 수백만 – 수천만 샘플로 디지털화</text>
+        <text class="tx-s" x="540" y="310">이후 모든 처리는 디지털 신호처리</text>
+      </g>
+      <!-- 2 획득 -->
+      <g data-s-only="2" id="gn-acq"></g>
+      <!-- 3 추적 -->
+      <g data-s-only="3">
+        <path class="axis" d="M80 370 H480"/>
+        <path class="pl" d="M120 370 L280 210 L440 370"/>
+        <circle class="dot k" cx="200" cy="290" r="8"/><circle class="dot" cx="280" cy="210" r="9"/><circle class="dot k" cx="360" cy="290" r="8"/>
+        <text class="tx-s mid" x="200" y="392">Early</text><text class="tx-s tx-o mid" x="280" y="196">Prompt</text><text class="tx-s mid" x="360" y="392">Late</text>
+        <text class="tx-s mid" x="280" y="412">코드 위상 (±1 칩)</text>
+        <text class="tx-b" x="540" y="215">DLL: Early − Late = 0 이 되도록</text>
+        <text class="tx-s" x="540" y="240">코드 복제를 앞뒤로 밀어 맞춘다 → 의사거리</text>
+        <text class="tx-b" x="540" y="290">PLL/FLL: 반송파 위상 · 주파수를 맞춘다</text>
+        <text class="tx-s" x="540" y="315">→ 도플러, 반송파 위상, 항법 비트 복조</text>
+        <text class="tx-s" x="540" y="350">기체가 급기동하면 루프가 놓칠 수 있다(대역폭)</text>
+      </g>
+      <!-- 4 측정 -->
+      <g data-s-only="4">
+        <text class="tx-b" x="60" y="200">채널마다 나오는 측정값 (예: 1 – 10 Hz)</text>
+        <text class="tx-s" x="60" y="236">• 의사거리 — 코드 추적에서 (잡음 수십 cm)</text>
+        <text class="tx-s" x="60" y="264">• 도플러 — 반송파 주파수에서 (속도용)</text>
+        <text class="tx-s" x="60" y="292">• 반송파 위상 — 누적 사이클 (잡음 mm, 정수 모호성 있음)</text>
+        <text class="tx-s" x="60" y="320">• C/N₀ — 신호 품질 (dB-Hz), 항법 메시지 — 궤도 · 시계 보정</text>
+        <text class="tx-s" x="60" y="356">통합항법 강결합은 이 단계의 값을 직접 쓴다 (→ 통합항법 심화)</text>
+      </g>
+      <!-- 5 항법해 -->
+      <g data-s-only="5">
+        <text class="tx-b" x="60" y="200">항법해 계산 → 출력</text>
+        <text class="tx-s" x="60" y="236">• 위성 위치 계산(에페메리스) · 대기 보정 · 이상 위성 배제</text>
+        <text class="tx-s" x="60" y="264">• 위치 · 시계오차 (의사거리) / 속도 · 시계 드리프트 (도플러)</text>
+        <text class="tx-s" x="60" y="292">• DOP · 추정 정확도 · 사용 위성 수 · 해 상태 플래그</text>
+        <text class="tx-s" x="60" y="320">• 시각 메시지 + PPS 펄스</text>
+        <text class="tx-b tx-o" x="60" y="360">출력에는 값과 함께 "유효한가 · 얼마나 정확한가"가 붙는다</text>
+      </g>
+    </svg>
+    <ol class="st-src">
+      <li data-label="안테나 · RF">안테나가 받은 신호는 잡음보다 약합니다. 저잡음 증폭기(LNA)로 키우고, 낮은 주파수로 내린 뒤 디지털로 바꿉니다. 항재밍 안테나 · 신호처리기가 있다면 이 앞 단계에 들어갑니다(→ <a href="antijam.html">항재밍</a>).</li>
+      <li data-label="획득"><b>획득(acquisition)</b>: 어느 위성이 보이는지, 코드가 어디쯤(코드 위상) 와 있는지, 도플러가 얼마인지 모릅니다. 그래서 "코드 위상 × 도플러" 격자를 전부 시험해 상관값이 튀는 칸을 찾습니다. C/A 코드라면 1023 칩 × 도플러 ±5 kHz 를 수백 Hz 간격으로 — 수만 칸입니다. FFT 로 한꺼번에 계산해 빠르게 합니다.</li>
+      <li data-label="추적"><b>추적(tracking)</b>: 찾은 뒤에는 놓치지 않도록 계속 따라갑니다. 코드 지연 고정 루프(DLL)는 반 칩 앞(Early) · 제때(Prompt) · 반 칩 뒤(Late) 세 상관기를 두고, Early 와 Late 가 같아지도록 복제 코드를 밀어 줍니다. 반송파 위상 고정 루프(PLL)는 반송파를 맞춰 도플러와 위상을 재고 항법 비트를 읽습니다. 루프 대역폭이 좁으면 잡음에 강하지만 기동에 약합니다 — INS 가 이 루프를 도와주는 것이 초강결합입니다.</li>
+      <li data-label="측정값">추적 루프에서 의사거리, 도플러, 반송파 위상, 신호 세기(C/N₀)가 나옵니다. 항법 메시지(에페메리스 · 시계 보정)도 이 단계에서 해독됩니다.</li>
+      <li data-label="항법해 · 출력">위성 4개 이상의 측정값으로 위치 · 속도 · 시각을 풀고, DOP · 정확도 추정 · 상태 플래그와 함께 출력합니다. 정초에 맞춘 PPS 펄스도 냅니다.</li>
+    </ol>
+    <figcaption><b>그림 5.</b> 수신기 내부 처리. 단계마다 아래쪽에 그 단계의 핵심을 보여 준다.</figcaption>
+  </figure>
+  <h3>시동 방식과 걸리는 시간</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>시동</th><th>알고 있는 것</th><th>최초 위치까지(대략)</th></tr></thead>
+    <tbody>
+      <tr><th>콜드 스타트</th><td>아무것도 모름 — 모든 위성 · 도플러를 탐색, 에페메리스 수신 필요</td><td class="num">30 – 60 초 이상</td></tr>
+      <tr><th>웜 스타트</th><td>대략 위치 · 시각 · 알마낙은 앎, 에페메리스는 새로 받아야</td><td class="num">≈ 30 초</td></tr>
+      <tr><th>핫 스타트</th><td>유효한 에페메리스까지 있음 (최근에 껐다 켬)</td><td class="num">1 – 5 초</td></tr>
+    </tbody>
+  </table></div>
+  <p>항공기에서는 INS 가 위치 · 속도 · 시각을 수신기에 넘겨 주면(보조) 탐색 범위가 크게 줄어 재획득이 빨라집니다.</p>
+</section>
+
+<section class="qa" id="qa">
+  <h2 data-short="예상 질문">예상 질문</h2>
+  <details open><summary>위성이 4개보다 많이 보이면 어떻게 쓰나요?</summary><div><p>모두 씁니다. 식이 미지수보다 많아지므로 최소제곱으로 가장 잘 맞는 해를 구하고, 잡음이 평균되어 정확도가 좋아집니다. DOP 도 작아집니다. 또 남는 식으로 "서로 맞지 않는 위성"을 찾아 배제할 수 있어(RAIM), 위성 고장에 대한 무결성 감시가 가능해집니다. 고장 위성을 찾아 빼려면 최소 6개가 필요합니다(검출 5개, 배제 6개).</p></div></details>
+  <details><summary>GNSS 고도는 왜 기압고도와 다르고 수평보다 부정확한가요?</summary><div><p>두 가지 이유입니다. 첫째, <b>기준이 다릅니다</b>. GNSS 는 타원체 기준 높이(타원체고)를 주고, 기압고도는 표준대기로 환산한 압력 높이입니다(→ <a href="geodesy.html">타원체 · 고도 기준</a>). 둘째, <b>위성이 위쪽에만 있어서</b> 수직 방향의 기하가 나쁩니다(VDOP &gt; HDOP). 고도와 시계오차가 비슷한 방식으로 의사거리에 섞여 구별이 어렵기 때문입니다.</p></div></details>
+  <details><summary>위성 시계에도 상대성 이론 보정이 들어간다던데요?</summary><div><p>맞습니다. 위성은 빨리 움직여서(특수 상대성) 시계가 하루 약 7 µs 느려지고, 중력이 약한 높은 곳에 있어서(일반 상대성) 하루 약 45 µs 빨라집니다. 합하면 <b>하루 약 38 µs 빨라지는데</b>, 이것은 거리로 약 11 km 입니다. 그래서 위성 시계의 기준 주파수를 발사 전에 조금 낮춰 맞춰 두고, 궤도 이심률에 따른 작은 주기 성분은 수신기가 계산으로 보정합니다.</p></div></details>
+  <details><summary>실내나 터널, 기체 내부에서는 왜 안 잡히나요?</summary><div><p>신호가 원래 열잡음보다 약하게(약 −130 dBm) 도착하기 때문에, 벽이나 금속 동체로 수십 dB 만 약해져도 상관 처리로도 건져 내지 못합니다. 항공기에서는 동체 위쪽에 안테나를 달아 하늘을 보게 하고, 케이블 손실을 고려해 안테나에 증폭기를 넣습니다. 같은 이유로 일부러 강한 전파를 쏘는 재밍에도 약합니다(→ <a href="antijam.html">항재밍</a>).</p></div></details>
+  <details><summary>GNSS 속도와 INS 속도는 어느 쪽이 더 정확한가요?</summary><div><p>시간 척도에 따라 다릅니다. GNSS 도플러 속도는 오차가 쌓이지 않고 0.05 – 0.1 m/s 수준으로 꾸준하지만 1 – 10 Hz 로만 나오고 잡음이 있습니다. INS 속도는 수백 Hz 로 매끄럽지만 시간이 지나면 오차가 커집니다. 그래서 둘을 칼만필터로 묶습니다(→ <a href="ins-gnss.html">통합항법</a>).</p></div></details>
+  <details><summary>단독측위로 정밀접근 착륙을 할 수 있나요?</summary><div><p>정확도만 보면 수평은 근접하지만, 착륙에는 <b>무결성</b>(틀렸을 때 수 초 안에 경고)이 결정적입니다. 단독측위는 이를 보장하지 못하므로 SBAS(LPV 접근, 결심고도 200 ft 수준까지)나 GBAS(공항 기준국 기반) 같은 보강 시스템을 씁니다. 군용 · 무인기에서는 RTK 나 별도 착륙 보조 장비를 함께 쓰기도 합니다.</p></div></details>
+</section>
+
+</main>
+<script src="registry.js"></script>
+<script src="deep.js"></script>
+<script>
+(function(){
+  var E = DP.E, T = DP.T;
+
+  /* ---- 그림 2 : 시계오차와 세 원 ---- */
+  (function(){
+    var svg = document.getElementById('gn-clk'), sl = document.getElementById('gn-b'), so = document.getElementById('gn-bo'), auto = document.getElementById('gn-auto');
+    var R = [320, 372], B = 70;                    /* 1 px = 10 m, 참 시계오차 700 m */
+    var base = [[110, 74], [330, 44], [550, 84]];
+    var clip = E('clipPath', {id: 'gn-clk-clip'}, svg); E('rect', {x: 0, y: 0, width: 640, height: 460}, clip);
+    E('path', {d: 'M650 20 V440', 'class': 'ln s'}, svg);
+    var g = E('g', {'clip-path': 'url(#gn-clk-clip)'}, svg);
+    var cls = ['ln', 'ln t', 'ln g'];
+    var circ = base.map(function(s, i){ return E('circle', {'class': cls[i], fill: 'none'}, g); });
+    var tri = E('path', {'class': 'area-o'}, g), triL = E('path', {'class': 'ln o th'}, g);
+    var est = E('circle', {r: 6, 'class': 'dot'}, g);
+    E('path', {d: 'M' + (R[0] - 9) + ' ' + (R[1] - 9) + ' l18 18 m0 -18 l-18 18', 'class': 'ln w'}, svg);
+    T(svg, R[0] + 16, R[1] + 30, '실제 위치', 'tx-s');
+    var sats = base.map(function(s, i){
+      var gg = E('g', {}, svg);
+      E('rect', {x: -12, y: -8, width: 24, height: 16, 'class': 'bx f'}, gg);
+      E('rect', {x: -34, y: -5, width: 18, height: 10, 'class': 'bx t'}, gg);
+      E('rect', {x: 16, y: -5, width: 18, height: 10, 'class': 'bx t'}, gg);
+      T(gg, 0, -14, '위성 ' + (i + 1), 'tx-s mid');
+      return gg;
+    });
+    var X = 672;
+    T(svg, X, 52, '2차원 예 — 미지수 3개', 'tx-b');
+    T(svg, X, 80, 'x, y, 수신기 시계오차 δt', 'tx-s');
+    T(svg, X, 104, '→ 위성 3개 (3차원은 4개)', 'tx-s');
+    T(svg, X, 150, 'ρᵢ = rᵢ + c·δt', 'tx-m');
+    T(svg, X, 178, '원 반지름 = ρᵢ − c·δt̂', 'tx-s');
+    var tEst = T(svg, X, 232, '', 'tx-l');
+    T(svg, X, 258, '참값 c·δt = 700 m (≈ 2.3 µs)', 'tx-s');
+    var tSt = T(svg, X, 312, '', 'tx-b');
+    var tGap = T(svg, X, 338, '', 'tx-s');
+    var tHint = T(svg, X, 390, '', 'tx-s');
+    function inter(c1, r1, c2, r2){
+      var dx = c2[0] - c1[0], dy = c2[1] - c1[1], d = Math.hypot(dx, dy);
+      var a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h2 = r1 * r1 - a * a, h = h2 > 0 ? Math.sqrt(h2) : 0;
+      var mx = c1[0] + a * dx / d, my = c1[1] + a * dy / d;
+      var p1 = [mx + h * dy / d, my - h * dx / d], p2 = [mx - h * dy / d, my + h * dx / d];
+      return p1[1] > p2[1] ? p1 : p2;
+    }
+    sl.addEventListener('input', function(){ auto.checked = false; });
+    DP.anim(svg, function(t){
+      var bh;
+      if(auto.checked){ bh = B + 66 * Math.pow(Math.sin(0.45 * t), 3); sl.value = Math.round(bh) * 10; }
+      else bh = +sl.value / 10;
+      so.textContent = Math.round(bh * 10) + ' m';
+      var S = base.map(function(s, i){ return [s[0] + 26 * Math.sin(0.22 * t + i * 2.1), s[1] + 6 * Math.cos(0.22 * t + i * 2.1)]; });
+      var rad = S.map(function(s){ return Math.hypot(s[0] - R[0], s[1] - R[1]) + B - bh; });
+      S.forEach(function(s, i){
+        sats[i].setAttribute('transform', 'translate(' + s[0].toFixed(1) + ' ' + s[1].toFixed(1) + ')');
+        circ[i].setAttribute('cx', s[0]); circ[i].setAttribute('cy', s[1]); circ[i].setAttribute('r', Math.max(1, rad[i]));
+      });
+      var p = [inter(S[0], rad[0], S[1], rad[1]), inter(S[1], rad[1], S[2], rad[2]), inter(S[0], rad[0], S[2], rad[2])];
+      var d = 'M' + p.map(function(q){ return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join(' L') + ' Z';
+      tri.setAttribute('d', d); triL.setAttribute('d', d);
+      est.setAttribute('cx', (p[0][0] + p[1][0] + p[2][0]) / 3); est.setAttribute('cy', (p[0][1] + p[1][1] + p[2][1]) / 3);
+      var per = 0; for(var k = 0; k < 3; k++){ var q = p[(k + 1) % 3]; per += Math.hypot(q[0] - p[k][0], q[1] - p[k][1]); }
+      tEst.textContent = '추정 c·δt̂ = ' + Math.round(bh * 10) + ' m';
+      var ok = per * 10 < 80;
+      tSt.textContent = ok ? '세 원이 한 점에서 만남 → 해' : '세 원이 한 점에서 만나지 않음';
+      tSt.setAttribute('class', 'tx-b ' + (ok ? 'tx-t' : 'tx-o'));
+      tGap.textContent = '어긋남 삼각형 둘레 ≈ ' + Math.round(per * 10) + ' m';
+      tHint.textContent = ok ? '시계오차와 위치가 함께 결정됨' : (bh < B ? '추정이 작음 → 원이 너무 큼(깊게 겹침)' : '추정이 큼 → 원이 너무 작음');
+    });
+  })();
+
+  /* ---- 그림 3 : DOP ---- */
+  (function(){
+    var svg = document.getElementById('gn-dop'), sl = document.getElementById('gn-ang'), so = document.getElementById('gn-ango'), auto = document.getElementById('gn-dauto');
+    var R = [310, 300], L = 240, w = 24;
+    var clip = E('clipPath', {id: 'gn-dop-clip'}, svg); E('rect', {x: 0, y: 0, width: 630, height: 440}, clip);
+    E('path', {d: 'M640 20 V420', 'class': 'ln s'}, svg);
+    var g = E('g', {'clip-path': 'url(#gn-dop-clip)'}, svg);
+    E('path', {d: 'M20 ' + (R[1] + 110) + ' H620', 'class': 'ln g th'}, svg);
+    T(svg, 24, R[1] + 102, '지평선', 'tx-s');
+    var band = [E('path', {'class': 'area-t'}, g), E('path', {'class': 'area-t'}, g)];
+    var bl = [E('path', {'class': 'ln t th'}, g), E('path', {'class': 'ln t th'}, g)];
+    var los = [E('path', {'class': 'ln g d'}, g), E('path', {'class': 'ln g d'}, g)];
+    var rh = E('path', {'class': 'area-o'}, g), rhL = E('path', {'class': 'ln o'}, g);
+    var cloud = E('g', {}, g), pts = [];
+    for(var k = 0; k < 60; k++) pts.push(E('circle', {r: 2.6, 'class': 'dot k', style: 'opacity:0'}, cloud));
+    E('circle', {cx: R[0], cy: R[1], r: 6, 'class': 'dot k'}, svg);
+    var sats = [0, 1].map(function(i){
+      var gg = E('g', {}, svg);
+      E('rect', {x: -12, y: -8, width: 24, height: 16, 'class': 'bx f'}, gg);
+      E('rect', {x: -32, y: -5, width: 16, height: 10, 'class': 'bx t'}, gg);
+      E('rect', {x: 16, y: -5, width: 16, height: 10, 'class': 'bx t'}, gg);
+      return gg;
+    });
+    var X = 664;
+    T(svg, X, 56, '위성 사이 각도', 'tx-s');
+    var tA = T(svg, X, 90, '', 'tx-l');
+    T(svg, X, 140, 'DOP = √2 / sin Δ', 'tx-m');
+    var tD = T(svg, X, 178, '', 'tx-l tx-o');
+    T(svg, X, 220, '오차 영역 넓이 (90° 대비)', 'tx-s');
+    var bar = E('rect', {x: X, y: 234, height: 22, 'class': 'bx fo'}, svg);
+    E('path', {d: 'M' + (X + 40) + ' 228 V262', 'class': 'ln g'}, svg);
+    T(svg, X + 40, 280, '×1', 'tx-s mid');
+    var tAr = T(svg, X, 312, '', 'tx-b');
+    T(svg, X, 360, '넓게 퍼질수록(90° 근처) 좋고,', 'tx-s');
+    T(svg, X, 384, '몰려 있을수록 한 방향으로 길게 퍼진다', 'tx-s');
+    sl.addEventListener('input', function(){ auto.checked = false; });
+    var seed = 1; function rnd(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    var hist = [], acc = 0;
+    DP.anim(svg, function(t, dt){
+      var A;
+      if(auto.checked){ A = 90 + 68 * Math.sin(0.35 * t); sl.value = Math.round(A); }
+      else A = +sl.value;
+      so.textContent = Math.round(A) + '°';
+      var a = A * Math.PI / 180, ang = [-a / 2, a / 2];
+      var e = ang.map(function(q){ return [Math.sin(q), -Math.cos(q)]; });
+      e.forEach(function(v, i){
+        var n = v, tt = [-v[1], v[0]], s = [R[0] + L * v[0], R[1] + L * v[1]];
+        sats[i].setAttribute('transform', 'translate(' + s[0].toFixed(1) + ' ' + s[1].toFixed(1) + ')');
+        los[i].setAttribute('d', 'M' + R[0] + ' ' + R[1] + ' L' + s[0].toFixed(1) + ' ' + s[1].toFixed(1));
+        function P(a1, b1){ return (R[0] + n[0] * a1 + tt[0] * b1).toFixed(1) + ' ' + (R[1] + n[1] * a1 + tt[1] * b1).toFixed(1); }
+        band[i].setAttribute('d', 'M' + P(w, 500) + ' L' + P(w, -500) + ' L' + P(-w, -500) + ' L' + P(-w, 500) + ' Z');
+        bl[i].setAttribute('d', 'M' + P(w, 500) + ' L' + P(w, -500) + ' M' + P(-w, 500) + ' L' + P(-w, -500));
+      });
+      var det = e[0][0] * e[1][1] - e[0][1] * e[1][0];
+      function sol(u, v){ return [R[0] + (u * e[1][1] - v * e[0][1]) / det, R[1] + (-u * e[1][0] + v * e[0][0]) / det]; }
+      var V = [sol(w, w), sol(w, -w), sol(-w, -w), sol(-w, w)];
+      var d = 'M' + V.map(function(q){ return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join(' L') + ' Z';
+      rh.setAttribute('d', d); rhL.setAttribute('d', d);
+      acc += dt;
+      while(acc > 0.05){ acc -= 0.05; hist.push([2 * rnd() - 1, 2 * rnd() - 1]); if(hist.length > pts.length) hist.shift(); }
+      hist.forEach(function(h, i){ var q = sol(h[0] * w * 0.9, h[1] * w * 0.9); pts[i].setAttribute('cx', q[0]); pts[i].setAttribute('cy', q[1]); pts[i].style.opacity = 0.25 + 0.6 * i / pts.length; });
+      var sn = Math.abs(Math.sin(a));
+      tA.textContent = 'Δ = ' + Math.round(A) + '°';
+      tD.textContent = 'DOP ≈ ' + (Math.SQRT2 / sn).toFixed(2);
+      bar.setAttribute('width', Math.min(300, 40 / sn));
+      tAr.textContent = '× ' + (1 / sn).toFixed(2);
+    });
+  })();
+
+  /* ---- 그림 5 : 획득 격자 ---- */
+  (function(){
+    var g = document.getElementById('gn-acq');
+    var X0 = 90, Y0 = 200, nx = 16, ny = 7, cw = 24, ch = 22;
+    for(var i = 0; i < nx; i++) for(var j = 0; j < ny; j++){
+      var hit = (i === 11 && j === 2), near = (Math.abs(i - 11) <= 1 && j === 2) && !hit;
+      E('rect', {x: X0 + i * cw, y: Y0 + j * ch, width: cw - 3, height: ch - 3, 'class': hit ? 'bx fo' : 'bx', style: near ? 'fill:rgba(255,77,0,.25)' : ''}, g);
+    }
+    T(g, X0, Y0 + ny * ch + 26, '코드 위상 → (C/A: 1023 칩, 반 칩 간격이면 2046 칸)', 'tx-s');
+    T(g, X0 - 14, Y0 + ny * ch / 2, '도플러', 'tx-s end');
+    T(g, X0 - 14, Y0 + ny * ch / 2 + 20, '±5 kHz', 'tx-s end');
+    T(g, 540, 220, '격자의 모든 칸에서 상관값을 계산', 'tx-b');
+    T(g, 540, 248, '한 칸만 크게 튄다(주황) = 위성 발견', 'tx-s');
+    T(g, 540, 276, '그 칸의 코드 위상 · 도플러로 추적 시작', 'tx-s');
+    T(g, 540, 316, '보이지 않는 위성은 어느 칸도 튀지 않는다', 'tx-s');
+    T(g, 540, 344, 'INS 보조 · 시각 · 알마낙이 있으면 탐색 범위 ↓', 'tx-s');
+  })();
+
+  /* 단계 그림은 deep.js 가 이미 준비 — 첫 장면 다시 그리기 */
+  ['gn-f1', 'gn-rx'].forEach(function(id){ var f = document.getElementById(id); if(f && f._setStep) f._setStep(1); });
+})();
+</script>
+</body>
+</html>
