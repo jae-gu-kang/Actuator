@@ -13,7 +13,7 @@ const path = require('path');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FILE = 'file://' + path.resolve(process.argv[2] ||
   path.join(__dirname, '..', 'lecture', 'index.html'));
-const SLIDES = 48;
+const SLIDES = 51;
 const PLAN = 110 * 60;                 /* 강의 110분 (휴식 5분 포함) */
 
 const results = [];
@@ -150,8 +150,8 @@ async function sweep(page, tag){
     rec('← = 클릭 하나 거둠 (그 클릭 앞 단계까지 그대로)', back.v === steps[8] - 1 && back.st === back.want, JSON.stringify(back));
     rec('거둔 단계의 요소는 다시 숨음', back.hid);
 
-    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (11장 P10: 클릭 3 · 4 → 1 · 2 는 자동) ── */
-    await page.evaluate(() => window.__deck.goTo(10)); await sleep(60);
+    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (13장 P10: 클릭 3 · 4 → 1 · 2 는 자동) ── */
+    await page.evaluate(() => window.__deck.goTo(12)); await sleep(60);
     const a0 = await sub(page); await sleep(700 + 1100 + 400);
     const a1 = await sub(page), v1 = (await pos(page))[1];
     await page.keyboard.press('ArrowRight'); await sleep(60);
@@ -186,35 +186,35 @@ async function sweep(page, tag){
     await page.keyboard.press('ArrowRight'); await sleep(80);
     const p03b = await page.evaluate(() => [...document.querySelectorAll('.slide')[2].querySelectorAll('.card.hot .no')].map(e => e.textContent).join());
     rec('순환 강조: 그림이 다 나오기 전에는 돌지 않음 · P03 고리는 처음부터 · 카드는 클릭', preLoop && p03.cy > 0 && p03.cardCy === 0 && p03.hot === 0 && /NAVIGATION/.test(p03b), JSON.stringify(p03) + p03b);
-    const s21 = 20;   /* 21장 P19: 클릭 1 · 2 → 3 · 4 · 5 는 자동 */
+    const s21 = 23;   /* 24장 P19: 클릭 1 · 2 → 3 · 4 · 5 는 자동 */
     await page.evaluate(n => window.__deck.goTo(n), s21); await sleep(60);
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(60);
     const b0 = await sub(page); await sleep(1100 * 3 + 400);
     const b1 = await sub(page);
-    rec('자동 진행: 마지막 클릭 뒤 남은 단계가 이어서 (21장 클릭 2 → 3 · 4 · 5)', b0 === 2 && b1 === 5, b0 + ' → ' + b1);
+    rec('자동 진행: 마지막 클릭 뒤 남은 단계가 이어서 (24장 P19 클릭 2 → 3 · 4 · 5)', b0 === 2 && b1 === 5, b0 + ' → ' + b1);
 
     /* ── 클릭 없는 장(data-keys=""): 모든 단계가 저절로 나오고, → 한 번이면 다음 장 ── */
-    await page.evaluate(() => window.__deck.goTo(4)); await sleep(700 + 1100 * 4 + 400);
-    const z0 = await sub(page), zk = await page.evaluate(() => window.__deck.maxStep(4));
+    await page.evaluate(() => window.__deck.goTo(6)); await sleep(700 + 1100 * 4 + 400);
+    const z0 = await sub(page), zk = await page.evaluate(() => window.__deck.maxStep(6));
     await page.keyboard.press('ArrowRight'); await sleep(60);
-    rec('클릭 없는 장: 자동으로 끝까지, → 는 다음 장 (P04)', zk === 0 && z0 === 5 && (await pos(page)).join() === '5,0', zk + ' · ' + z0 + ' · ' + (await pos(page)));
+    rec('클릭 없는 장: 자동으로 끝까지, → 는 다음 장 (P04)', zk === 0 && z0 === 5 && (await pos(page)).join() === '7,0', zk + ' · ' + z0 + ' · ' + (await pos(page)));
 
     /* ── 키를 누르고 있어도 한 단계만 ── */
-    await page.evaluate(() => window.__deck.goTo(6)); await sleep(60);
+    await page.evaluate(() => window.__deck.goTo(8)); await sleep(60);
     await page.keyboard.down('ArrowRight'); await sleep(40);
     for(let i = 0; i < 5; i++){ await page.keyboard.down('ArrowRight', { autoRepeat: true }); await sleep(25); }
     await page.keyboard.up('ArrowRight'); await sleep(60);
-    rec('키를 누르고 있어도 클릭 하나만', (await pos(page)).join() === '6,1', String(await pos(page)));
+    rec('키를 누르고 있어도 클릭 하나만', (await pos(page)).join() === '8,1', String(await pos(page)));
     for(const k of ['Space', 'PageDown', 'Enter']){
-      await page.evaluate(() => window.__deck.goTo(6)); await sleep(40);
+      await page.evaluate(() => window.__deck.goTo(8)); await sleep(40);
       await page.keyboard.press(k); await sleep(40);
-      rec(k + ' 도 클릭 하나 전진', (await pos(page)).join() === '6,1');
+      rec(k + ' 도 클릭 하나 전진', (await pos(page)).join() === '8,1');
     }
 
     /* ── 리모컨 · 화면 가리기 ── */
     await page.keyboard.press('KeyB'); await sleep(60);
     await page.keyboard.press('PageDown'); await sleep(60);
-    rec('화면 가리기(B): 넘기기 키는 화면만 되돌림', await page.evaluate(() => getComputedStyle(document.getElementById('blackout')).display === 'none') && (await pos(page)).join() === '6,1');
+    rec('화면 가리기(B): 넘기기 키는 화면만 되돌림', await page.evaluate(() => getComputedStyle(document.getElementById('blackout')).display === 'none') && (await pos(page)).join() === '8,1');
     const f5 = await page.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true }); document.dispatchEvent(e); return e.defaultPrevented; });
     rec('F5: 새로 고침 대신 전체 화면', f5);
 
@@ -311,7 +311,7 @@ async function sweep(page, tag){
     const sc = await p3.evaluate(() => ({ n: document.querySelectorAll('#scr .s-list li').length, stage: getComputedStyle(document.getElementById('stage')).display,
       first: document.querySelector('#scr .s-list li .c-h b').textContent, step: document.querySelectorAll('#scr .c-b .ck').length,
       keys: [...document.querySelectorAll('.slide')].reduce((a, s) => a + (s.getAttribute('data-keys') || '').split(',').filter(Boolean).length, 0) }));
-    rec('폰 대본: 48장 목록 · 장표 숨김 · 클릭 표시', sc.n === SLIDES && sc.stage === 'none' && sc.step === sc.keys && sc.keys > 50, JSON.stringify(sc));
+    rec('폰 대본: ' + SLIDES + '장 목록 · 장표 숨김 · 클릭 표시', sc.n === SLIDES && sc.stage === 'none' && sc.step === sc.keys && sc.keys > 50, JSON.stringify(sc));
     await p3.close();
   } catch(e){
     console.error(e); process.exitCode = 2; return;

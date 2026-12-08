@@ -564,7 +564,7 @@ body.notes #notes{display:block}
 <!-- ======================= P01 표지 ======================= -->
 <section class="slide s-title" data-sec="" data-nofoot data-keys="1,2,3">
   <div class="hero">
-    <div class="kicker" data-a="fade" style="--d:.1s"><span class="dot"></span>신입사원 교육 · 110분 · 44페이지</div>
+    <div class="kicker" data-a="fade" style="--d:.1s"><span class="dot"></span>신입사원 교육 · 110분 · 47페이지</div>
     <h1 class="giant">
       <span class="row"><span><span class="blk">비행</span>제어</span></span>
       <span class="row"><span><span class="outline">개론</span></span></span>
@@ -714,12 +714,115 @@ body.notes #notes{display:block}
   </aside>
 </section>
 
+<!-- ======================= P03-1 (추가: 개발 프로세스 한눈에) ======================= -->
+<section class="slide" data-sec="0" data-keys="" data-loop="4" data-loop-ms="1300">
+  <div class="sec-head" data-a><span class="idx">P03-1</span><h2>비행제어 개발 프로세스 한눈에 보기</h2><span class="en">Development process</span></div>
+  <p class="key" data-a style="--d:.15s">요구사항에서 비행시험까지 <em>하나의 흐름</em>이고, 시험 결과는 다시 설계로 돌아온다.</p>
+  <figure class="fig grow">
+    <div class="tagbox"><span class="tag">개념도 · 단계 구분과 이름은 사업 · 조직마다 다름</span></div>
+    <svg viewBox="0 -70 1700 690">
+      <defs>
+        <path id="pp-a" d="M95 300 H460 C500 300 500 120 540 120 H900 C940 120 930 300 970 300 H1595"/>
+        <path id="pp-b" d="M95 300 H1595"/>
+        <path id="pp-c" d="M95 300 H460 C500 300 500 480 540 480 H900 C940 480 930 300 970 300 H1595"/>
+      </defs>
+      <g data-step="4">
+        <circle r="9" class="fd"><animateMotion dur="7s" repeatCount="indefinite"><mpath href="#pp-a"/></animateMotion></circle>
+        <circle r="9" class="fd"><animateMotion dur="7s" begin="-2.3s" repeatCount="indefinite"><mpath href="#pp-b"/></animateMotion></circle>
+        <circle r="9" class="fd"><animateMotion dur="7s" begin="-4.6s" repeatCount="indefinite"><mpath href="#pp-c"/></animateMotion></circle>
+      </g>
+      <!-- 1. 요구사항 → 시스템 설계 -->
+      <g data-step="1">
+        <g data-cs="1" data-a="pop" style="--d:0s"><rect class="bx" x="0" y="200" width="190" height="200" rx="10" style="stroke-width:3"/>
+          <rect x="66" y="222" width="58" height="76" rx="4" fill="#F4F1E8" stroke="#111" stroke-width="2.5"/>
+          <path d="M74 242 l5 5 l9 -10 M74 262 l5 5 l9 -10 M74 282 l5 5 l9 -10" fill="none" stroke="#FF4D00" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M94 243 H116 M94 263 H116 M94 283 H112" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>
+          <text class="bt" x="95" y="350" style="font-size:22px">요구사항</text><text class="bs" x="95" y="380" style="font-size:15px">무엇을 · 얼마나</text></g>
+        <path class="ln ar draw" pathLength="1" style="--d:.3s" d="M190 300 H244"/>
+        <g data-cs="2" data-a="pop" style="--d:.4s"><rect class="bx" x="250" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
+          <rect x="312" y="226" width="38" height="26" rx="3" fill="#111"/><rect x="362" y="226" width="38" height="26" rx="3" fill="#111"/><rect x="337" y="278" width="38" height="26" rx="3" fill="#0097B2"/>
+          <path d="M331 252 V265 H356 V278 M381 252 V265 H356" fill="none" stroke="#111" stroke-width="2"/>
+          <text class="bt" x="355" y="350" style="font-size:22px">시스템 설계</text><text class="bs" x="355" y="380" style="font-size:15px">아키텍처 · ICD</text></g>
+      </g>
+      <!-- 2. 세 갈래 개발 -->
+      <g data-step="2">
+        <path class="ln ar draw" pathLength="1" d="M460 300 C500 300 500 120 534 120"/>
+        <path class="ln ar draw" pathLength="1" d="M460 300 H534"/>
+        <path class="ln ar draw" pathLength="1" d="M460 300 C500 300 500 480 534 480"/>
+        <g data-cs="3" data-a="left" style="--d:.2s"><rect class="bx" x="540" y="60" width="360" height="120" rx="10" style="stroke-width:3"/>
+          <rect x="568" y="98" width="44" height="44" rx="3" fill="#111"/><path d="M576 92 V98 M590 92 V98 M604 92 V98 M576 142 V148 M590 142 V148 M604 142 V148 M562 106 H568 M562 120 H568 M562 134 H568 M612 106 H618 M612 120 H618 M612 134 H618" stroke="#111" stroke-width="2.5"/>
+          <text x="590" y="121" text-anchor="middle" dominant-baseline="central" style="font-size:14px;font-weight:900;fill:#FF4D00">&lt;/&gt;</text>
+          <text class="bt l" x="644" y="106" style="font-size:21px">탑재 HW/SW 개발</text><text class="bs l" x="644" y="140" style="font-size:15px">FLCC · 장비 · 탑재 소프트웨어</text></g>
+        <g data-cs="3" data-a="left" style="--d:.35s"><rect class="bx" x="540" y="240" width="360" height="120" rx="10" style="stroke-width:3"/>
+          <path d="M566 272 V328 H620" fill="none" stroke="#111" stroke-width="2.5"/>
+          <path d="M568 290 H618" stroke="#6F6C66" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <path d="M568 326 C578 326 580 284 592 282 C602 280 604 294 611 290 L618 290" fill="none" stroke="#FF4D00" stroke-width="3"/>
+          <text class="bt l" x="644" y="286" style="font-size:21px">제어법칙 개발</text><text class="bs l" x="644" y="320" style="font-size:15px">모델 · 설계 · MILS / SILS</text></g>
+        <g data-cs="3" data-a="left" style="--d:.5s"><rect class="bx" x="540" y="420" width="360" height="120" rx="10" style="stroke-width:3"/>
+          <rect x="564" y="448" width="30" height="62" rx="2" fill="#111"/><path d="M568 462 H590 M568 476 H590 M568 490 H590" stroke="#F4F1E8" stroke-width="2"/>
+          <rect x="600" y="452" width="26" height="20" rx="2" fill="#F4F1E8" stroke="#111" stroke-width="2.5"/><path d="M613 472 V480 M606 482 H620" stroke="#111" stroke-width="2.5"/>
+          <path d="M603 466 l5 -6 l5 3 l6 -8" fill="none" stroke="#0097B2" stroke-width="2"/>
+          <text class="bt l" x="644" y="466" style="font-size:21px">HILS 개발</text><text class="bs l" x="644" y="500" style="font-size:15px">실시간 시뮬레이터 · 모델 · I/O</text></g>
+      </g>
+      <!-- 3. 통합 → 지상 → 비행 -->
+      <g data-step="3">
+        <path class="ln ar draw" pathLength="1" d="M900 120 C940 120 930 300 964 300"/>
+        <path class="ln ar draw" pathLength="1" d="M900 300 H964"/>
+        <path class="ln ar draw" pathLength="1" d="M900 480 C940 480 930 300 964 300"/>
+        <g data-cs="4" data-a="pop" style="--d:.2s"><rect class="bx" x="970" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
+          <rect x="1018" y="244" width="44" height="34" rx="3" fill="#111"/><text x="1040" y="262" text-anchor="middle" dominant-baseline="central" style="font-size:12px;font-weight:900;fill:#FF4D00">FLCC</text>
+          <rect x="1094" y="228" width="28" height="66" rx="2" fill="#111"/><path d="M1098 242 H1118 M1098 256 H1118 M1098 270 H1118" stroke="#F4F1E8" stroke-width="2"/>
+          <path d="M1062 262 C1076 262 1078 248 1094 248 M1062 270 C1078 270 1078 282 1094 282" fill="none" stroke="#0097B2" stroke-width="2.5"/>
+          <text class="bt" x="1075" y="350" style="font-size:22px">시스템 통합시험</text><text class="bs" x="1075" y="380" style="font-size:15px">HILS 에 실제 장비 연동</text></g>
+        <path class="ln ar draw" pathLength="1" style="--d:.4s" d="M1180 300 H1224"/>
+        <g data-cs="5" data-a="pop" style="--d:.5s"><rect class="bx" x="1230" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
+          <use href="#ac-side" x="1262" y="236" width="130" height="54" class="ac"/>
+          <path d="M1250 300 H1420" stroke="#111" stroke-width="2.5"/>
+          <rect x="1396" y="280" width="24" height="18" rx="2" fill="#0097B2"/><path d="M1396 288 C1380 288 1372 276 1360 272" fill="none" stroke="#0097B2" stroke-width="2"/>
+          <text class="bt" x="1335" y="350" style="font-size:22px">지상시험</text><text class="bs" x="1335" y="380" style="font-size:15px">항공기에 탑재한 상태</text></g>
+        <path class="ln ar draw" pathLength="1" style="--d:.7s" d="M1440 300 H1484"/>
+        <g data-cs="6" data-a="pop" style="--d:.8s"><rect class="bx" x="1490" y="200" width="210" height="200" rx="10" style="stroke-width:3"/>
+          <path d="M1508 306 C1540 300 1560 272 1600 262 C1640 252 1666 252 1690 246" fill="none" stroke="#6F6C66" stroke-width="2" stroke-dasharray="5 6"/>
+          <g><animateTransform attributeName="transform" type="translate" values="0 0; 0 -6; 0 0" dur="2.6s" repeatCount="indefinite"/>
+            <g transform="rotate(-10 1595 262)"><use href="#ac-side" x="1530" y="236" width="130" height="54" class="ac"/></g></g>
+          <path d="M1650 224 a10 10 0 0 1 18 -4 a8 8 0 0 1 12 8 h-32 a7 7 0 0 1 2 -4 z" fill="#E6E1D3"/>
+          <text class="bt" x="1595" y="350" style="font-size:22px">비행시험</text><text class="bs" x="1595" y="380" style="font-size:15px">실제 비행환경</text></g>
+      </g>
+      <!-- 4. 하나의 흐름 · 되먹임 · 오늘 강의의 위치 -->
+      <g data-step="4">
+        <path id="pp-fb" class="ln o ar o draw" pathLength="1" style="--dur:1.4s" d="M1595 196 C1595 -62 355 -62 355 194"/>
+        <circle r="7" class="fd"><animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1"><mpath href="#pp-fb"/></animateMotion></circle>
+        <text class="bs o" x="975" y="-36" style="font-size:18px">시험 결과 → 모델 · 설계 · 요구사항 보완 (반복)</text>
+        <g style="font-size:13px;font-weight:900">
+          <rect x="324" y="412" width="62" height="24" rx="12" fill="#111"/><text x="355" y="425" text-anchor="middle" dominant-baseline="central" fill="#F4F1E8">Part 1</text>
+          <rect x="828" y="70" width="62" height="24" rx="12" fill="#111"/><text x="859" y="83" text-anchor="middle" dominant-baseline="central" fill="#F4F1E8">Part 1</text>
+          <rect x="828" y="250" width="62" height="24" rx="12" fill="#FF4D00"/><text x="859" y="263" text-anchor="middle" dominant-baseline="central" fill="#F4F1E8">Part 2</text>
+          <rect x="828" y="430" width="62" height="24" rx="12" fill="#0097B2"/><text x="859" y="443" text-anchor="middle" dominant-baseline="central" fill="#F4F1E8">Part 3</text>
+          <rect x="1044" y="412" width="62" height="24" rx="12" fill="#0097B2"/><text x="1075" y="425" text-anchor="middle" dominant-baseline="central" fill="#F4F1E8">Part 3</text>
+          <rect x="1304" y="412" width="62" height="24" rx="12" fill="#0097B2"/><text x="1335" y="425" text-anchor="middle" dominant-baseline="central" fill="#F4F1E8">Part 3</text>
+          <rect x="1564" y="412" width="62" height="24" rx="12" fill="#0097B2"/><text x="1595" y="425" text-anchor="middle" dominant-baseline="central" fill="#F4F1E8">Part 3</text>
+        </g>
+        <path d="M0 576 V592 H900 V576 M970 576 V592 H1700 V576" fill="none" stroke="#6F6C66" stroke-width="2"/>
+        <text class="bs" x="450" y="614" style="font-size:17px;fill:#111;font-weight:800">설계 · 개발</text>
+        <text class="bs" x="1335" y="614" style="font-size:17px;fill:#111;font-weight:800">통합 · 시험 — 오른쪽으로 갈수록 실제에 가깝고, 비용 · 위험도 커짐</text>
+      </g>
+    </svg>
+  </figure>
+  <aside class="note" data-t="120">
+    <p>본론에 들어가기 전에, 비행제어가 <b>개발되는 전체 흐름</b>을 한 장으로 보겠습니다. 오늘 강의는 이 흐름의 어느 지점을 이야기하는지 계속 짚으면서 가겠습니다.</p>
+    <p data-at="1">출발점은 <b>요구사항</b>입니다. 항공기가 무엇을 해야 하고 얼마나 잘 해야 하는지에서 시작해서, <b>시스템 설계</b>로 장비 구성과 인터페이스를 정합니다.</p>
+    <p data-at="2">그다음 세 갈래가 나란히 갑니다. FLCC 와 장비, 탑재 소프트웨어를 만드는 <b>탑재 HW/SW 개발</b>, 모델로 제어법칙을 설계하고 MILS · SILS 로 확인하는 <b>제어법칙 개발</b>, 그리고 이 둘을 실제처럼 시험할 <b>HILS 개발</b>입니다. 세 갈래는 따로 노는 것이 아니라 같은 요구사항과 ICD 를 기준으로 갑니다.</p>
+    <p data-at="3">세 갈래가 HILS 에서 만나 <b>시스템 통합시험</b>을 하고, 항공기에 탑재해 <b>지상시험</b>, 마지막으로 <b>비행시험</b>을 합니다. 오른쪽으로 갈수록 실제에 가깝지만 비용과 위험도 커집니다.</p>
+    <p data-at="4">그리고 이것은 한 번에 끝나는 직선이 아닙니다. 시험 결과는 모델, 설계, 요구사항으로 다시 돌아갑니다. 위의 주황 선입니다. 각 단계에 붙은 표시처럼 Part 1 은 시스템 설계와 장비, Part 2 는 제어법칙, Part 3 은 HILS 와 시험을 다룹니다.</p>
+  </aside>
+</section>
+
 <!-- ======================= Part 1 간지 ======================= -->
 <section class="slide dark part" data-sec="1">
   <div class="pno" data-a="fade">PART 1</div>
   <div class="ptitle" data-a style="--d:.15s">비행제어<br><span class="outline">시스템</span></div>
   <div class="pen" data-a style="--d:.35s">FLIGHT CONTROL SYSTEM — 장비 · 신호 · 통합</div>
-  <div class="pmeta" data-a style="--d:.5s"><b>35분</b>P04 – P18 · 15페이지</div>
+  <div class="pmeta" data-a style="--d:.5s"><b>39분</b>P03-2 – P18-1 · 17페이지</div>
   <svg class="loopmark" viewBox="0 0 460 300" data-a="fade" style="--d:.7s" aria-hidden="true">
     <path id="pt1-loop" class="ln" d="M120 60 H340 Q400 60 400 120 V180 Q400 240 340 240 H120 Q60 240 60 180 V120 Q60 60 120 60 Z" style="stroke:rgba(242,240,235,.35)"/>
     <circle r="8" class="fd"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#pt1-loop"/></animateMotion></circle>
@@ -729,6 +832,7 @@ body.notes #notes{display:block}
     <g><rect class="bx" x="4" y="126" width="110" height="48" rx="6"/><text class="bt" x="59" y="150" style="font-size:19px">센서</text></g>
   </svg>
   <div class="plist" data-a style="--d:.6s">
+    <div><span>P03-2</span>시스템 설계 업무<em>2분</em></div>
     <div><span>P04</span>전체 아키텍처<em>3분</em></div>
     <div><span>P05</span>신호 흐름<em>2분</em></div>
     <div><span>P06</span>비행제어컴퓨터(FLCC)<em>3분</em></div>
@@ -744,9 +848,62 @@ body.notes #notes{display:block}
     <div><span>P16</span>전파고도계와 고도 정보<em>2분</em></div>
     <div><span>P17</span>통신 인터페이스와 시간동기화<em>3분</em></div>
     <div><span>P18</span>이중화 · 상태감시 · 고장관리<em>3분</em></div>
+    <div><span>P18-1</span>신뢰성 · 안전성 분석<em>2분</em></div>
   </div>
   <aside class="note" data-t="0">
-    <p>(전환 장 — 계획 시간은 P03 에 포함) 첫 번째 파트, <b>비행제어시스템</b>입니다. 35분 동안 센서에서 컴퓨터, 작동기까지 장비를 하나씩 보고, 장비들이 어떻게 연결되고 고장에 어떻게 대비하는지까지 보겠습니다.</p>
+    <p>(전환 장 — 계획 시간은 P03 에 포함) 첫 번째 파트, <b>비행제어시스템</b>입니다. 39분 동안 시스템 설계 업무에서 시작해 센서, 컴퓨터, 작동기까지 장비를 하나씩 보고, 장비들이 어떻게 연결되고 고장에 어떻게 대비하는지까지 보겠습니다.</p>
+  </aside>
+</section>
+
+<!-- ======================= P03-2 (추가: 시스템 설계 업무) ======================= -->
+<section class="slide" data-sec="1" data-keys="1,2,3,4">
+  <div class="sec-head" data-a><span class="idx">P03-2</span><h2>비행제어 시스템 설계 업무</h2><span class="en">Systems engineering tasks</span></div>
+  <p class="key" data-a style="--d:.15s">시스템 설계는 <em>요구도 → 아키텍처 → 상세 설계</em>로 구체화하고, <em>신뢰성 · 안전성 분석</em>으로 계속 확인한다.</p>
+  <div class="split wide">
+    <ul class="pts">
+      <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>시스템 · 서브시스템 요구도 설계</b>무엇을, 얼마나 잘 해야 하는가 — 기능 · 성능 · 인터페이스 · 안전</span></li>
+      <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>시스템 아키텍처 설계</b>기능을 장비 · 소프트웨어에 배분하고 구성 · 연결 · 이중화를 정한다</span></li>
+      <li data-a style="--d:.5s" data-hot="3"><i>3</i><span><b>시스템 · 서브시스템 상세 설계</b>장비 사양 · ICD · 시간 예산 · 모드와 고장관리 로직</span></li>
+      <li data-a style="--d:.6s" data-hot="4"><i>4</i><span><b>시스템 신뢰성 · 안전성 분석</b>고장이 나면? — 처음부터 끝까지 나란히, 설계에 다시 반영</span></li>
+    </ul>
+    <figure class="fig">
+      <div class="tagbox"><span class="tag">개념도 · 업무 범위와 산출물 이름은 조직마다 다름</span></div>
+      <svg viewBox="0 0 1160 660">
+        <g data-step="1">
+          <g data-hot="1"><rect class="bx" x="20" y="30" width="520" height="110" rx="8" style="stroke-width:3"/><text class="bt" x="280" y="68" style="font-size:24px">요구도 설계</text><text class="bs" x="280" y="108" style="font-size:17px">시스템 → 서브시스템 → 장비 요구도</text></g>
+          <text class="bs l" x="566" y="70" style="font-size:17px">산출물 · 요구도 명세, 추적표</text>
+          <text class="bs t l" x="566" y="102" style="font-size:17px">→ P33 추적성</text>
+        </g>
+        <g data-step="2">
+          <path class="ln ar" d="M170 140 V184"/>
+          <g data-hot="2"><rect class="bx" x="120" y="190" width="520" height="110" rx="8" style="stroke-width:3"/><text class="bt" x="380" y="228" style="font-size:24px">아키텍처 설계</text><text class="bs" x="380" y="268" style="font-size:17px">기능 배분 · 장비 구성 · 연결 · 이중화 구조</text></g>
+          <text class="bs l" x="666" y="230" style="font-size:17px">산출물 · 시스템 구성도, 기능 배분표</text>
+          <text class="bs t l" x="666" y="262" style="font-size:17px">→ P04 · P05</text>
+        </g>
+        <g data-step="3">
+          <path class="ln ar" d="M270 300 V344"/>
+          <g data-hot="3"><rect class="bx" x="220" y="350" width="520" height="110" rx="8" style="stroke-width:3"/><text class="bt" x="480" y="388" style="font-size:24px">상세 설계</text><text class="bs" x="480" y="428" style="font-size:17px">장비 사양 · ICD · 시간 예산 · 모드 / 고장관리 로직</text></g>
+          <text class="bs l" x="766" y="390" style="font-size:17px">산출물 · 장비 사양, ICD</text>
+          <text class="bs t l" x="766" y="422" style="font-size:17px">→ P06 – P17</text>
+        </g>
+        <g data-step="4">
+          <path class="ln o ar o" d="M60 534 V148" style="stroke-dasharray:7 6"/>
+          <path class="ln o ar o" d="M160 534 V308" style="stroke-dasharray:7 6"/>
+          <path class="ln o ar o" d="M270 534 V468" style="stroke-dasharray:7 6"/>
+          <g><rect class="bx o" x="20" y="540" width="1120" height="104" rx="8" style="fill:#FFF3EC;stroke-width:3"/>
+            <text class="bt l" x="320" y="576" style="font-size:22px">신뢰성 · 안전성 분석</text>
+            <text class="bs l" x="320" y="614" style="font-size:17px">고장의 영향 · 발생 가능성 평가 → 요구도 · 아키텍처 · 설계에 반영</text></g>
+          <text class="bs t r" x="1116" y="576" style="font-size:17px">→ P18 · P18-1</text>
+        </g>
+      </svg>
+    </figure>
+  </div>
+  <aside class="note" data-t="120">
+    <p>장비를 하나씩 보기 전에, 시스템 담당이 실제로 <b>무슨 일을 하는지</b> 먼저 보겠습니다. 오늘 Part 1 에서 볼 장비 구성과 인터페이스는 모두 이 일의 결과물입니다.</p>
+    <p data-at="1">첫째, <b>요구도 설계</b>입니다. 시스템이 무엇을 해야 하고 얼마나 잘 해야 하는지를 씁니다. 기능, 성능, 인터페이스, 안전 요구가 들어가고, 시스템 요구도를 서브시스템과 장비 요구도로 나눠 내려보냅니다. 나눌 때마다 위아래가 이어져 있어야 나중에 시험으로 확인할 수 있습니다. 이 추적성은 P33 에서 다시 봅니다.</p>
+    <p data-at="2">둘째, <b>아키텍처 설계</b>입니다. 요구된 기능을 어떤 장비와 소프트웨어가 맡을지 나누고, 장비를 어떻게 연결할지, 몇 벌로 둘지를 정합니다. 바로 다음 장 P04 의 구성도가 그 결과입니다. 정답이 하나가 아니라서 성능, 무게, 전력, 비용, 신뢰성을 놓고 대안을 비교해 고릅니다.</p>
+    <p data-at="3">셋째, <b>상세 설계</b>입니다. 장비마다 사양을 정하고, 장비 사이에 주고받는 신호를 ICD 로 정의하고, 주기와 지연 같은 시간 예산, 모드와 고장관리 로직을 구체화합니다. P06 부터 P17 까지 볼 장비 특성과 인터페이스가 이 단계에서 다루는 내용입니다.</p>
+    <p data-at="4">넷째, <b>신뢰성 · 안전성 분석</b>입니다. 마지막 단계가 아니라 처음부터 끝까지 나란히 갑니다. 고장이 나면 어떤 일이 생기고 얼마나 자주 날 수 있는지 분석해서, 그 결과를 요구도, 아키텍처, 상세 설계에 다시 반영합니다. 이중화를 몇 벌로 할지가 여기서 정해집니다. P18 과 그다음 장에서 자세히 봅니다.</p>
   </aside>
 </section>
 
@@ -1426,11 +1583,81 @@ body.notes #notes{display:block}
     </figure>
   </div>
   <aside class="note" data-t="180">
-    <p>Part 1 의 마지막, <b>고장에 어떻게 대비하는가</b>입니다.</p>
+    <p>이제 <b>고장에 어떻게 대비하는가</b>입니다.</p>
     <p data-at="1">중요한 장비는 여러 벌로 둡니다. 그림은 같은 값을 재는 센서 세 개입니다. 평소에는 세 값이 거의 같습니다.</p>
     <p data-at="2">그런데 어느 순간 C 센서가 혼자 벗어나기 시작합니다. 장비 스스로 이상을 찾는 BIT, 데이터 유효성 확인, 상태감시가 이런 것을 잡아내려는 기능입니다.</p>
     <p data-at="3">센서가 세 개면 가운데 값을 고르는 방식으로 이상한 하나를 걸러낼 수 있습니다. 주황 선이 그렇게 고른 출력입니다. 일정 시간 이상 벗어나면 C 를 고장으로 판정해 격리합니다. 이 검출 · 격리 · 복구의 흐름을 <b>FDIR</b> 이라고 합니다.</p>
     <p data-at="4">하지만 이중화가 모든 고장을 해결하지는 않습니다. 센서가 두 개뿐인데 서로 다른 값을 내면 단순 비교로는 어느 쪽이 맞는지 판정할 수 없을 수 있고, 같은 원인으로 함께 고장 나는 <b>공통원인 고장</b>도 있습니다. 그래서 정상 기능, 제한 기능, 안전한 상태를 구분하고 상황에 맞게 전환합니다. 구체적인 전환 로직과 허용 고장 범위는 안전성 분석과 체계 요구사항으로 정합니다.</p>
+  </aside>
+</section>
+
+<!-- ======================= P18-1 (추가: 신뢰성 · 안전성 분석) ======================= -->
+<section class="slide" data-sec="1" data-keys="1,2,3,4">
+  <div class="sec-head" data-a><span class="idx">P18-1</span><h2>시스템 신뢰성 · 안전성 분석</h2><span class="en">Reliability · safety analysis</span></div>
+  <p class="key" data-a style="--d:.15s">이중화 수준과 고장관리는 <em>고장의 영향과 발생 가능성</em>을 분석해서 정한다.</p>
+  <div class="split wide">
+    <ul class="pts">
+      <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>기능 위험 평가 (FHA)</b>기능을 잃거나 잘못 동작하면 얼마나 위험한가 — 심각도</span></li>
+      <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>안전 목표와 배분</b>심각할수록 더 드물어야 — 시스템 → 장비로 나눠 내려보냄</span></li>
+      <li data-a style="--d:.5s" data-hot="3"><i>3</i><span><b>FTA · FMEA</b>위에서 아래로 원인 조합, 아래에서 위로 부품 고장의 영향</span></li>
+      <li data-a style="--d:.6s" data-hot="4"><i>4</i><span><b>설계 반영과 재분석</b>채널 수 · 감시 · 기능 전환을 정하고 목표 충족을 확인</span></li>
+    </ul>
+    <figure class="fig">
+      <div class="tagbox"><span class="tag">개념도 · 등급 · 수치는 적용 기준과 체계 요구사항을 따름</span></div>
+      <svg viewBox="0 0 1160 700">
+        <g data-step="1">
+          <text class="bs r" x="100" y="26" style="font-size:16px;fill:#111;font-weight:700">발생 가능성</text>
+          <g data-a="fade" style="--d:0s"><rect x="110" y="50" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="210" y="50" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="310" y="50" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="410" y="50" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="110" y="112" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="210" y="112" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="310" y="112" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="410" y="112" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="110" y="174" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="210" y="174" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="310" y="174" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="410" y="174" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="110" y="236" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="210" y="236" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="310" y="236" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/><rect x="410" y="236" width="100" height="62" fill="none" stroke="#CFC9BA" stroke-width="1.5"/></g>
+          <text class="bs r" x="100" y="81" style="font-size:16px">자주</text><text class="bs r" x="100" y="143" style="font-size:16px">가끔</text><text class="bs r" x="100" y="205" style="font-size:16px">드묾</text><text class="bs r" x="100" y="267" style="font-size:16px">극히 드묾</text><text class="bs" x="160" y="318" style="font-size:16px;fill:#111;font-weight:700">경미</text><text class="bs" x="260" y="318" style="font-size:16px;fill:#111;font-weight:700">중대</text><text class="bs" x="360" y="318" style="font-size:16px;fill:#111;font-weight:700">위험</text><text class="bs" x="460" y="318" style="font-size:16px;fill:#111;font-weight:700">치명</text>
+          <text class="bs l" x="520" y="318" style="font-size:16px;fill:#111;font-weight:700">심각도 →</text>
+          <text class="bs" x="160" y="346" style="font-size:15px">예: 표시 하나 오류</text>
+          <text class="bs" x="460" y="346" style="font-size:15px">예: 피치 제어 상실</text>
+        </g>
+        <g data-step="2">
+          <rect x="211" y="51" width="98" height="60" fill="#FFE1D2"/><rect x="311" y="51" width="98" height="60" fill="#FFE1D2"/><rect x="411" y="51" width="98" height="60" fill="#FFE1D2"/><rect x="311" y="113" width="98" height="60" fill="#FFE1D2"/><rect x="411" y="113" width="98" height="60" fill="#FFE1D2"/><rect x="411" y="175" width="98" height="60" fill="#FFE1D2"/>
+          <path class="ln o" d="M210 50 V112 H310 V174 H410 V236 H510" style="stroke-width:4"/>
+          <text class="bs o" x="440" y="96" style="font-size:16px">허용 안 됨</text>
+          <text class="bs" x="170" y="268" style="font-size:16px">허용</text>
+          <text class="bs o" x="310" y="384" style="font-size:18px">심각할수록 더 드물어야 한다</text>
+          <text class="bs" x="310" y="412" style="font-size:16px">→ 목표를 시스템 · 서브시스템 · 장비로 배분</text>
+        </g>
+        <g data-step="3">
+          <text class="bs t l" x="604" y="40" style="font-size:18px">FTA</text>
+          <text class="bs l" x="604" y="66" style="font-size:15px">위 → 아래</text>
+          <rect class="bx o" x="700" y="20" width="340" height="56" rx="6" style="stroke-width:3"/><text class="bt" x="870" y="48" style="font-size:20px">피치 제어 기능 상실</text>
+          <path class="ln" d="M870 76 V104"/>
+          <path d="M846 150 Q870 138 894 150 Q892 118 870 104 Q848 118 846 150 Z" fill="#F4F1E8" stroke="#111" stroke-width="2.5"/><text class="bs" x="870" y="134" style="font-size:12px;fill:#111;font-weight:800">OR</text>
+          <path class="ln" d="M870 146 V170 H760 V190 M870 170 H1015 V206"/>
+          <path d="M738 232 V212 A22 22 0 0 1 782 212 V232 Z" fill="#F4F1E8" stroke="#111" stroke-width="2.5"/><text class="bs" x="760" y="220" style="font-size:11px;fill:#111;font-weight:800">AND</text>
+          <path class="ln" d="M760 232 V254 H660 V286 M760 254 V286 M760 254 H860 V286"/>
+          <rect class="bx" x="612" y="286" width="96" height="50" rx="6"/><text class="bt" x="660" y="311" style="font-size:16px">채널 1 고장</text>
+          <rect class="bx" x="712" y="286" width="96" height="50" rx="6"/><text class="bt" x="760" y="311" style="font-size:16px">채널 2 고장</text>
+          <rect class="bx" x="812" y="286" width="96" height="50" rx="6"/><text class="bt" x="860" y="311" style="font-size:16px">채널 3 고장</text>
+          <text class="bs" x="760" y="362" style="font-size:15px">셋 모두 고장이어야 → 확률이 크게 낮아짐</text>
+          <rect class="bx o dash" x="930" y="206" width="170" height="56" rx="6"/><text class="bt" x="1015" y="234" style="font-size:18px">공통원인 고장</text>
+          <text class="bs o" x="1015" y="284" style="font-size:15px">이중화를 한 번에 우회</text>
+          <text class="bs t l" x="20" y="452" style="font-size:18px">FMEA</text>
+          <text class="bs l" x="84" y="452" style="font-size:15px">아래 → 위 · 부품 하나의 고장 모드 · 영향 · 검출</text>
+          <rect x="20" y="468" width="1120" height="40" fill="#EAE5D7"/>
+          <rect x="20" y="468" width="1120" height="92" fill="none" stroke="#111" stroke-width="2"/>
+          <path d="M20 508 H1140 M230 468 V560 M500 468 V560 M820 468 V560" stroke="#111" stroke-width="1.5" fill="none"/>
+          <text class="bt" x="125" y="488" style="font-size:17px">구성품</text><text class="bt" x="365" y="488" style="font-size:17px">고장 모드</text><text class="bt" x="660" y="488" style="font-size:17px">영향</text><text class="bt" x="980" y="488" style="font-size:17px">검출 · 대응</text>
+          <text class="bs" x="125" y="534" style="font-size:16px;fill:#111">자세 센서 C</text><text class="bs" x="365" y="534" style="font-size:16px;fill:#111">출력 고착 · 표류</text><text class="bs" x="660" y="534" style="font-size:16px;fill:#111">자세 · 각속도 오차 → 제어 오차</text><text class="bs" x="980" y="534" style="font-size:16px;fill:#111">채널 비교 → 격리 (P18)</text>
+        </g>
+        <g data-step="4">
+          <rect class="bx o" x="20" y="588" width="1120" height="96" rx="8" style="fill:#FFF3EC;stroke-width:3"/>
+          <text class="bt l" x="44" y="620" style="font-size:21px">목표 미달이면 설계를 바꾸고 다시 분석</text>
+          <text class="bs l" x="44" y="658" style="font-size:17px;fill:#111">채널 수 · 감시 · 고장 시 기능 전환 → 그 결과가 P18 의 이중화와 FDIR</text>
+        </g>
+      </svg>
+    </figure>
+  </div>
+  <aside class="note" data-t="120">
+    <p>앞 장에서 센서를 세 벌 두는 이중화를 봤습니다. 그럼 왜 세 벌일까요? 두 벌이나 네 벌이 아니고요. 그걸 정하는 것이 <b>신뢰성 · 안전성 분석</b>입니다.</p>
+    <p data-at="1">먼저 <b>기능 위험 평가, FHA</b> 입니다. 장비가 아니라 기능을 놓고, 그 기능을 잃거나 잘못 동작하면 얼마나 위험한지 심각도를 매깁니다. 예를 들어 화면 표시 하나가 틀리는 것과 피치 제어를 잃는 것은 심각도가 전혀 다릅니다.</p>
+    <p data-at="2">그다음 <b>심각할수록 더 드물게</b> 일어나야 한다는 목표를 정합니다. 표의 주황 영역이 허용되지 않는 조합입니다. 이 시스템 목표를 서브시스템과 장비별 목표로 나눠 내려보냅니다. 실제 등급과 수치는 체계에 적용되는 안전성 기준과 요구사항을 따르고, 여기서는 개념만 봅니다.</p>
+    <p data-at="3">목표를 만족하는지는 두 방향으로 봅니다. <b>FTA</b> 는 위에서 아래로, "피치 제어 상실" 같은 사고가 어떤 고장의 조합으로 생기는지 따집니다. 세 채널이 모두 고장 나야 기능을 잃는 구조면 확률이 크게 낮아지지만, 공통원인 고장은 이중화를 한 번에 우회합니다. <b>FMEA</b> 는 아래에서 위로, 부품 하나가 어떻게 고장 나고 그 영향이 무엇이며 어떻게 검출하는지 표로 정리합니다.</p>
+    <p data-at="4">분석 결과가 목표에 못 미치면 설계를 바꿉니다. 채널 수를 늘리거나, 감시를 더하거나, 고장 시 기능 전환을 정하고, 다시 분석합니다. 앞 장의 이중화와 FDIR 이 바로 이 과정의 결과입니다.</p>
     <p>이제 장비로 얻은 정보를 실제 항공기 운동을 제어하는 데 어떻게 쓰는지 보겠습니다.</p>
   </aside>
 </section>
@@ -1440,7 +1667,7 @@ body.notes #notes{display:block}
   <div class="pno" data-a="fade">PART 2</div>
   <div class="ptitle" data-a style="--d:.15s">비행제어<br><span class="outline">법칙</span></div>
   <div class="pen" data-a style="--d:.35s">FLIGHT CONTROL LAW — 비행역학 · 제어 · 설계 · 성능</div>
-  <div class="pmeta" data-a style="--d:.5s"><b>35분</b>P19 – P32 · 14페이지</div>
+  <div class="pmeta" data-a style="--d:.5s"><b>31분</b>P19 – P32 · 14페이지</div>
   <svg class="loopmark" viewBox="0 0 460 300" aria-hidden="true">
     <path class="ln d" d="M20 90 H450" style="stroke:rgba(242,240,235,.5)"/>
     <path class="ln draw" pathLength="1" style="--d:.6s;--dur:2s;stroke:var(--accent);stroke-width:5" d="M20 260 L60 260 C110 260 120 60 170 66 C220 72 230 112 270 104 C310 96 320 86 360 90 L450 90"/>
@@ -1450,17 +1677,17 @@ body.notes #notes{display:block}
     <div><span>P19</span>6자유도 운동과 좌표계<em>2분</em></div>
     <div><span>P20</span>조종면과 항공기 운동<em>3분</em></div>
     <div><span>P21</span>정적 · 동적 안정성<em>2분</em></div>
-    <div><span>P22</span>주요 운동 모드<em>3분</em></div>
+    <div><span>P22</span>주요 운동 모드<em>2분</em></div>
     <div><span>P23</span>개루프와 폐루프<em>2분</em></div>
     <div><span>P24</span>PID 제어의 기본 원리<em>3분</em></div>
     <div><span>P25</span>내부루프와 외부루프<em>3분</em></div>
-    <div><span>P26</span>SAS와 CAS<em>3분</em></div>
+    <div><span>P26</span>SAS와 CAS<em>2분</em></div>
     <div><span>P27</span>Autopilot과 비행제어 모드<em>2분</em></div>
-    <div><span>P28</span>모델링 · 트림 · 선형화<em>3분</em></div>
+    <div><span>P28</span>모델링 · 트림 · 선형화<em>2분</em></div>
     <div><span>P29</span>제어법칙 설계와 게인 조정<em>2분</em></div>
     <div><span>P30</span>비행영역과 Gain Scheduling<em>2분</em></div>
     <div><span>P31</span>시간영역 성능 평가<em>2분</em></div>
-    <div><span>P32</span>주파수영역 안정성 · 성능<em>3분</em></div>
+    <div><span>P32</span>주파수영역 안정성 · 성능<em>2분</em></div>
   </div>
   <aside class="note" data-t="0">
     <p>(전환 장) 두 번째 파트, <b>비행제어법칙</b>입니다. 먼저 항공기가 어떻게 움직이는지 보고, 그것을 피드백으로 어떻게 제어하는지, 그리고 제어법칙을 어떻게 설계하고 평가하는지 보겠습니다. 오른쪽 위 곡선처럼 목표를 찾아가는 응답이 오늘의 주인공입니다.</p>
@@ -1651,7 +1878,7 @@ body.notes #notes{display:block}
       <svg viewBox="0 0 1000 660" id="p22-svg"></svg>
     </figure>
   </div>
-  <aside class="note" data-t="180">
+  <aside class="note" data-t="120">
     <p>항공기의 실제 운동은 복잡하지만, 몇 가지 대표적인 <b>운동 모드</b>로 나누어 보면 이해가 쉬워집니다.</p>
     <p data-at="1">종방향의 <b>단주기</b> 모드는 받음각과 피치각속도가 빠르게 변하는 운동입니다. 그림처럼 기수가 몇 번 끄덕이다 금방 가라앉습니다.</p>
     <p data-at="2"><b>장주기</b>, Phugoid 는 훨씬 느립니다. 내려가면서 속도가 붙고, 그 속도로 다시 올라가며 속도를 잃는, 속도와 고도의 에너지 교환입니다.</p>
@@ -1820,7 +2047,7 @@ body.notes #notes{display:block}
     </div>
   </div>
   <p class="cap" data-step="4" style="margin-top:10px;font-size:18px;color:var(--ink)"><b>실제 비행제어법칙에서는 두 기능이 별도 블록이 아니라 통합 설계되기도 한다.</b> 그래프는 교육용 개념 비교 — 정량 결과는 실제 모델이나 승인된 시험자료로만 제시한다.</p>
-  <aside class="note" data-t="180">
+  <aside class="note" data-t="120">
     <p>제어법칙이 하는 일을 목적별로 나누면 <b>SAS</b> 와 <b>CAS</b> 가 있습니다.</p>
     <p data-at="1">SAS 는 안정성 증강 시스템입니다. 항공기가 원래 가진 운동의 안정성과 감쇠를 키우는 것이 목적입니다. 회색은 감쇠가 약한 더치롤처럼 오래 흔들리는 응답입니다.</p>
     <p data-at="2">요댐퍼 같은 SAS 를 켜면 같은 외란에도 진동이 빨리 가라앉습니다.</p>
@@ -1877,7 +2104,7 @@ body.notes #notes{display:block}
       </div>
     </div>
   </div>
-  <aside class="note" data-t="180">
+  <aside class="note" data-t="120">
     <p>제어법칙을 설계하려면 먼저 항공기를 수식으로 표현해야 합니다.</p>
     <p data-at="1">항공기 운동방정식은 <b>비선형</b>입니다. 그래프는 받음각에 따라 피칭 모멘트가 어떻게 변하는지를 보인 교육용 가상 곡선인데, 받음각이 커지면 기울기가 달라집니다.</p>
     <p data-at="2"><b>트림</b>은 정해진 비행조건을 만족하는 기준 상태와 입력입니다. 여기서는 모멘트가 0 이 되는 점입니다. 주의할 것은 트림이 항상 모든 상태변화율이 0 인 상태는 아니라는 점입니다. 정상 선회나 상승처럼 일부 상태가 일정하게 변하는 조건도 트림입니다.</p>
@@ -1986,7 +2213,7 @@ body.notes #notes{display:block}
     </div>
     <figure class="fig"><div class="tagbox"><span class="tag">교육용 단일입출력 예 · 합격 기준값 아님</span></div><svg viewBox="0 0 1160 640" id="p32-svg"></svg></figure>
   </div>
-  <aside class="note" data-t="180">
+  <aside class="note" data-t="120">
     <p>시간응답과 함께 쓰는 것이 <b>주파수영역 분석</b>입니다. 개루프 전달함수를 주파수별로 본 것이 Bode 선도입니다.</p>
     <p data-at="1">위는 <b>크기</b>입니다. 낮은 주파수에서는 크고, 높은 주파수로 갈수록 작아집니다.</p>
     <p data-at="2">아래는 <b>위상</b>입니다. 주파수가 높아질수록 뒤처집니다. 지연이 있으면 높은 주파수에서 위상이 훨씬 빨리 떨어집니다.</p>
@@ -2033,7 +2260,7 @@ body.notes #notes{display:block}
   <div class="pno" data-a="fade">PART 3</div>
   <div class="ptitle" data-a style="--d:.15s">비행제어<br><span class="outline">검증환경</span></div>
   <div class="pen" data-a style="--d:.35s">VERIFICATION — 모델 기반 검증 · HILS · 시험</div>
-  <div class="pmeta" data-a style="--d:.5s"><b>25분</b>P33 – P42 · 10페이지</div>
+  <div class="pmeta" data-a style="--d:.5s"><b>23분</b>P33 – P42 · 10페이지</div>
   <svg class="loopmark" viewBox="0 0 460 300" data-a="fade" style="--d:.7s" aria-hidden="true">
     <path id="pt3-loop" class="ln" d="M120 70 H340 Q400 70 400 150 Q400 230 340 230 H120 Q60 230 60 150 Q60 70 120 70 Z" style="stroke:rgba(242,240,235,.35)"/>
     <circle r="8" class="fd"><animateMotion dur="3.4s" repeatCount="indefinite"><mpath href="#pt3-loop"/></animateMotion></circle>
@@ -2041,8 +2268,8 @@ body.notes #notes{display:block}
     <g><rect class="bx" x="10" y="100" width="180" height="100" rx="8"/><text class="bt" x="100" y="138" style="font-size:19px">실시간</text><text class="bt" x="100" y="164" style="font-size:19px">시뮬레이터</text></g>
   </svg>
   <div class="plist" data-a style="--d:.6s;--cols:2">
-    <div><span>P33</span>검증의 목적과 개발 흐름<em>3분</em></div>
-    <div><span>P34</span>6-DOF 비행 시뮬레이션<em>3분</em></div>
+    <div><span>P33</span>검증의 목적과 개발 흐름<em>2분</em></div>
+    <div><span>P34</span>6-DOF 비행 시뮬레이션<em>2분</em></div>
     <div><span>P35</span>센서 · 작동기 · 환경 모델<em>2분</em></div>
     <div><span>P36</span>MILS와 SILS<em>3분</em></div>
     <div><span>P37</span>PILS와 HILS<em>2분</em></div>
@@ -2053,7 +2280,7 @@ body.notes #notes{display:block}
     <div><span>P42</span>지상시험과 비행시험<em>2분</em></div>
   </div>
   <aside class="note" data-t="0">
-    <p>(전환 장) 다시 시작하겠습니다. 마지막 파트, <b>비행제어 검증환경</b>입니다. 설계와 해석에서 양호한 결과가 나왔다고 실제 하드웨어와 소프트웨어에서도 같은 결과가 보장되지는 않습니다. 그래서 어떻게 확인하는지를 25분 동안 보겠습니다.</p>
+    <p>(전환 장) 다시 시작하겠습니다. 마지막 파트, <b>비행제어 검증환경</b>입니다. 설계와 해석에서 양호한 결과가 나왔다고 실제 하드웨어와 소프트웨어에서도 같은 결과가 보장되지는 않습니다. 그래서 어떻게 확인하는지를 23분 동안 보겠습니다.</p>
   </aside>
 </section>
 
@@ -2101,7 +2328,7 @@ body.notes #notes{display:block}
     <div class="card" style="padding:14px 22px;gap:4px;flex-direction:row;align-items:baseline;gap:18px"><span class="no">VERIFICATION</span><p style="color:var(--ink);font-size:22px;font-weight:700">명시된 요구사항을 충족하는가?</p></div>
     <div class="card" style="padding:14px 22px;gap:4px;flex-direction:row;align-items:baseline;gap:18px"><span class="no" style="color:var(--accent2)">VALIDATION</span><p style="color:var(--ink);font-size:22px;font-weight:700">의도된 사용 · 운용 목적에 적합한가?</p></div>
   </div>
-  <aside class="note" data-t="180">
+  <aside class="note" data-t="120">
     <p>Part 3, 검증입니다. 비행제어 검증은 화면에서 비행기가 잘 날아가는지 보는 것이 아닙니다. 미리 정한 시험조건과 합격기준에 대해 <b>데이터로 결과를 입증하는 것</b>입니다.</p>
     <p data-at="1">개발 흐름을 V 자로 그려 보겠습니다. 왼쪽으로 내려가면서 시스템 요구사항을 기능과 설계로, 다시 상세 설계로 나누고,</p>
     <p data-at="2">맨 아래에서 구현한 다음, 오른쪽으로 올라가며 단위 시험, 통합 시험, 시스템 검증으로 다시 묶어 확인합니다.</p>
@@ -2160,7 +2387,7 @@ body.notes #notes{display:block}
       </g>
     </svg>
   </figure>
-  <aside class="note" data-t="180">
+  <aside class="note" data-t="120">
     <p>검증의 첫 도구는 <b>비행 시뮬레이터</b>입니다. 가상의 항공기와 환경에서 운동을 계산합니다.</p>
     <p data-at="1">입력은 조종면 변위와 추력입니다.</p>
     <p data-at="2">그 입력과 현재 상태로 공력, 추진, 중력이 만드는 힘과 모멘트를 계산합니다. 질량과 관성, 그리고 대기와 바람 같은 환경도 들어갑니다.</p>
