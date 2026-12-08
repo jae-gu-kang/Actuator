@@ -199,6 +199,25 @@ async function sweep(page, tag){
     await page.keyboard.press('ArrowRight'); await sleep(60);
     rec('클릭 없는 장: 자동으로 끝까지, → 는 다음 장 (P04)', zk === 0 && z0 === 5 && (await pos(page)).join() === '7,0', zk + ' · ' + z0 + ' · ' + (await pos(page)));
 
+    /* ── 오른쪽 위 탭: 누르면 그 부분의 첫 장으로 (다음 · 이전 장 넘김은 일어나지 않음) ── */
+    {
+      const want = await page.evaluate(() => {
+        const sl = [...document.querySelectorAll('section.slide')];
+        return [0, 1, 2, 3, 4].map(k => sl.findIndex(s => s.getAttribute('data-sec') === String(k)));
+      });
+      const got = [];
+      await page.evaluate(() => window.__deck.goTo(12)); await sleep(300);
+      for(const k of [3, 1, 4, 0, 2]){
+        const box = await page.evaluate(k => {
+          const li = document.querySelectorAll('section.slide')[window.__deck.cur()].querySelector('.rail li[data-sec-go="' + k + '"]');
+          const r = li.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2};
+        }, k);
+        await page.mouse.click(box.x, box.y); await sleep(250);
+        got[k] = await page.evaluate(() => window.__deck.cur());
+      }
+      rec('오른쪽 위 탭: 도입 · 시스템 · 제어법칙 · 검증 · 정리의 첫 장으로', JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got) + ' / ' + JSON.stringify(want));
+    }
+
     /* ── 키를 누르고 있어도 한 단계만 ── */
     await page.evaluate(() => window.__deck.goTo(8)); await sleep(60);
     await page.keyboard.down('ArrowRight'); await sleep(40);

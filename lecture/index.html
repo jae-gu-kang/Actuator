@@ -76,6 +76,11 @@ a{color:inherit;text-decoration:none}
 .rail li.on{border-color:var(--ink);color:var(--ink)}
 .dark .rail li.on{border-color:var(--paper);color:var(--paper)}
 .rail li.cta{background:var(--ink);color:var(--paper)}
+/* 탭을 누르면 그 부분의 첫 장으로 */
+.rail li[data-sec-go]{cursor:pointer;transition:border-color .2s,color .2s,background .2s}
+.rail li[data-sec-go]:hover{border-color:var(--accent);color:var(--accent)}
+.rail li.cta[data-sec-go]:hover{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.dark .rail li[data-sec-go]:hover{border-color:var(--accent);color:var(--accent)}
 .dark .rail li.cta{background:var(--paper);color:var(--ink)}
 .foot{
   position:absolute;left:56px;right:56px;bottom:26px;
@@ -4076,7 +4081,7 @@ INIT.integ = function(sl){
     if(k !== null && k !== '' && !s.querySelector('.rail')){
       var h = document.createElement('header'); h.className = 'rail';
       h.innerHTML = '<div class="logo">비행제어 개론<sup>FLIGHT CONTROL 101</sup></div><ul>' +
-        SECS.map(function(n, i){ return '<li class="' + (String(i) === k ? 'on' : '') + (i === 4 ? ' cta' : '') + '">' + n + '</li>'; }).join('') + '</ul>';
+        SECS.map(function(n, i){ return '<li data-click data-sec-go="' + i + '" title="' + n + ' 처음으로" class="' + (String(i) === k ? 'on' : '') + (i === 4 ? ' cta' : '') + '">' + n + '</li>'; }).join('') + '</ul>';
       s.insertBefore(h, s.firstChild);
     }
     if(!s.hasAttribute('data-nofoot')){
@@ -4522,6 +4527,18 @@ INIT.integ = function(sl){
   window.addEventListener('hashchange', function(){
     var n = hashIndex();
     if(MODE === 'deck' && n >= 0 && n !== cur) goTo(n);
+  });
+
+  /* 8-3-1. 오른쪽 위 탭(도입 · 시스템 · 제어법칙 · 검증 · 정리) — 누르면 그 부분의 첫 장(간지)으로 */
+  function secStart(k){
+    for(var i = 0; i < total; i++) if(slides[i].getAttribute('data-sec') === String(k)) return i;
+    return -1;
+  }
+  document.addEventListener('click', function(e){
+    var li = e.target.closest && e.target.closest('.rail li[data-sec-go]');
+    if(!li || MODE !== 'deck') return;
+    var i = secStart(li.getAttribute('data-sec-go'));
+    if(i >= 0) goTo(i);
   });
 
   /* 8-4. 심화로 갔다가 돌아오기 — 떠날 때 장 · 클릭 · 강의 시계 · 대본창을 sessionStorage 에 적어 둔다 */
