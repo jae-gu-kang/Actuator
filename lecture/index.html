@@ -531,8 +531,10 @@ body.notes #notes{display:block}
 #intro .i-ready{position:absolute;left:0;right:0;bottom:7vh;display:flex;justify-content:center;align-items:center;gap:14px;font-size:clamp(13px,1vw,17px);font-weight:700;letter-spacing:.3em;color:rgba(244,241,232,.38);transition:opacity .6s}
 #intro .i-ready i{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:iPulse 1.8s ease-in-out infinite}
 #intro:not([data-st="ready"]) .i-ready{opacity:0}
-#intro .i-skip{position:absolute;right:28px;bottom:22px;font-size:13px;letter-spacing:.2em;color:rgba(244,241,232,.0);transition:color .6s}
-#intro[data-st="video"]:hover .i-skip{color:rgba(244,241,232,.4)}
+#intro .i-skip{position:absolute;right:28px;bottom:22px;z-index:2;padding:10px 18px;border:1px solid rgba(244,241,232,.22);border-radius:2px;background:rgba(0,0,0,.45);font:inherit;font-size:14px;font-weight:700;letter-spacing:.2em;color:rgba(244,241,232,.55);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .6s,color .3s,border-color .3s}
+#intro[data-st="video"] .i-skip{opacity:.35;pointer-events:auto}
+#intro[data-st="video"]:hover .i-skip,body.hover #intro[data-st="video"] .i-skip{opacity:1}
+#intro .i-skip:hover{color:#fff;border-color:var(--accent)}
 @keyframes iPulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 
 #intro .i-qs{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 9vw;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
@@ -2875,7 +2877,7 @@ body.notes #notes{display:block}
 <div id="intro" aria-label="여는 영상">
   <video src="media/intro.mp4" preload="auto" playsinline></video>
   <div class="i-ready"><i></i>클릭하면 시작</div>
-  <div class="i-skip">→ 건너뛰기</div>
+  <button type="button" class="i-skip" title="건너뛰기 (→)">건너뛰기 →</button>
   <div class="i-qs">
     <div class="i-glow"></div>
     <svg class="i-path" viewBox="0 0 1600 220" preserveAspectRatio="none" aria-hidden="true"><path class="t" d="M0 70 H1600"/><path pathLength="1" d="M0 190 L260 190 C470 190 520 64 780 70 C960 74 1100 72 1600 70"/></svg>
@@ -4665,6 +4667,7 @@ INIT.integ = function(sl){
     e.stopPropagation();
     if(intro.classList.contains('out')) return;
     var st = intro.getAttribute('data-st');
+    if(st === 'video' && e.target.closest('.i-skip')){ iStage('qs'); return; }
     if(st === 'video'){ if(iv.paused) iv.play(); else iv.pause(); return; }
     iNext();
   });

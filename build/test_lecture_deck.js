@@ -344,6 +344,15 @@ async function sweep(page, tag){
       rec('여는 영상: 클릭 대기 → 영상 → 세 질문 → 표지, 표지에서 → 는 다음 장',
         a0 === 'ready,true,-1' && a1 === 'video,true,-1' && a2 === 'qs,true,-1' && a3 === ',false,0' && a4 === '1,0' && qs.length === 3 && /무엇으로/.test(qs[0]) && !e4.length,
         [a0, a1, a2, a3, a4, qs.join('/'), e4.join('|')].join(' · '));
+      /* 영상 중 「건너뛰기」 단추를 누르면 멈춤이 아니라 세 질문으로 */
+      await p4.evaluate(() => document.getElementById('intro').classList.remove('on'));
+      await p4.keyboard.press('KeyI'); await sleep(200);
+      await p4.keyboard.press('ArrowRight'); await sleep(300);
+      const b1 = await st();
+      await p4.click('#intro .i-skip'); await sleep(300);
+      const b2 = await st();
+      rec('여는 영상: 건너뛰기 단추 클릭 → 세 질문', b1.startsWith('video,true') && b2.startsWith('qs,true'), [b1, b2].join(' · '));
+      await p4.keyboard.press('Escape'); await sleep(800);
       await p4.goto(FILE + '#12', { waitUntil: 'networkidle2' }); await sleep(200);
       rec('여는 영상: #번호로 열면 나오지 않음', await p4.evaluate(() => !document.getElementById('intro').classList.contains('on') && window.__deck.cur() === 11));
       await p4.close();
