@@ -4,7 +4,8 @@
    · 돌아가기: 장표를 거치지 않으면 첫 P번호로, 장표에서 왔으면 그 장 번호로
    · Esc 로 돌아가면 장표가 그 장 · 그 클릭 단계 · 강의 시계를 되살리는가
    · 장표 바닥줄의 「심화」 링크가 registry 와 맞고, 누르면 돌아올 곳을 기억하는가
-   · 단계 그림(stepper) · 움직이는 그림(anim) 버튼 */
+   · 단계 그림(stepper) · 움직이는 그림(anim) 버튼
+   · PC 는 장표 모드(1280×720 장으로 자동 분할 · 클릭 한 번 = 한 장 통째로), 폰과 ?read 는 읽기 모드 */
 'use strict';
 const path = require('path'), fs = require('fs'), http = require('http');
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -67,7 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     for(const t of topics){
       if(missing.includes(t.id)) continue;
       errs.length = 0;
-      await p.goto(BASE + 'deep/' + t.id + '.html', {waitUntil: 'load'});
+      await p.goto(BASE + 'deep/' + t.id + '.html?read', {waitUntil: 'load'});
       await sleep(250);
       const r = await p.evaluate(() => ({
         topic: document.body.getAttribute('data-topic'),
@@ -101,19 +102,81 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if(missing.includes(t.id)) continue;
       await p.goto(BASE + 'deep/' + t.id + '.html', {waitUntil: 'load'});
       await sleep(120);
-      const w = await p.evaluate(() => document.documentElement.scrollWidth);
-      if(w > 391) wide.push(t.id + ':' + w);
+      const w = await p.evaluate(() => [document.documentElement.scrollWidth, document.body.classList.contains('dk')]);
+      if(w[0] > 391 || w[1]) wide.push(t.id + ':' + w.join('/'));
     }
-    ok(wide.length === 0, '폰 폭 390px: 가로 넘침 없음', wide);
+    ok(wide.length === 0, '폰 폭 390px: 읽기 모드 · 가로 넘침 없음', wide);
     await p.setViewport({width: 1440, height: 900});
 
-    /* 3. 심화 목록 */
+    /* 3. PC 장표 모드 — 모든 주제: 장으로 나뉘고, 장 안이 넘치지 않고, 본문이 남김없이 옮겨지고, 절마다 첫 장이 있다 */
+    const deckBad = [], deckInfo = [];
+    for(const t of topics){
+      if(missing.includes(t.id)) continue;
+      errs.length = 0;
+      await p.goto(BASE + 'deep/' + t.id + '.html', {waitUntil: 'load'});
+      try { await p.waitForFunction(() => document.body.classList.contains('dk-ready'), {timeout: 15000}); }
+      catch(e){ deckBad.push(t.id + ': 장표 안 만들어짐'); continue; }
+      const r = await p.evaluate(() => {
+        const sl = [...document.querySelectorAll('.dk-slide')];
+        const over = [], wide = [];
+        sl.forEach((s, i) => {
+          s.classList.add('measure');
+          const b = s.querySelector('.dk-body');
+          if(b.scrollHeight > b.clientHeight + 2) over.push(i + 1);
+          if(b.scrollWidth > b.clientWidth + 2) wide.push(i + 1);
+          s.classList.remove('measure');
+        });
+        const src = document.querySelector('.dp-wrap main.dp');
+        const secs = [...src.querySelectorAll(':scope > section')];
+        const cl = src.cloneNode(true); cl.querySelectorAll(':scope > section > h2').forEach(h => h.remove());
+        return {n: sl.length, over, wide, left: cl.textContent.trim().length,
+          noSec: secs.filter(x => !document.querySelector('.dk-slide[data-sec="' + x.id + '"]')).map(x => x.id),
+          on: document.querySelectorAll('.dk-slide.on').length, cur: window.DP.deck.cur(),
+          zoom: Math.min(1, ...[...document.querySelectorAll('.dk-body > *')].map(e => +e.style.zoom || 1))};
+      });
+      const why = [];
+      if(r.n < 5) why.push('장 ' + r.n);
+      if(r.over.length) why.push('넘침 ' + r.over.join(','));
+      if(r.wide.length) why.push('가로 넘침 ' + r.wide.join(','));
+      if(r.left > 0) why.push('안 옮겨진 글 ' + r.left);
+      if(r.noSec.length) why.push('절 없음 ' + r.noSec.join(','));
+      if(r.on !== 1 || r.cur !== 0) why.push('보이는 장 ' + r.on + '/' + r.cur);
+      if(r.zoom < .6) why.push('너무 줄임 ' + r.zoom);
+      if(errs.length) why.push('errors ' + errs.slice(0, 3).join(' | '));
+      if(why.length) deckBad.push(t.id + ': ' + why.join(', '));
+      deckInfo.push(t.id + ' ' + r.n);
+    }
+    ok(deckBad.length === 0, 'PC 장표 모드: 모든 주제가 장으로 나뉘고 넘침 · 남은 글 · 빠진 절 없음', deckBad.length ? deckBad : deckInfo.join(' · '));
+
+    /* 장표 모드 조작 — 클릭 한 번에 다음 장 통째로, ← 이전, 절 주소로 그 장, 읽기 모드 전환 */
+    await p.goto(BASE + 'deep/imu.html', {waitUntil: 'load'});
+    await p.waitForFunction(() => document.body.classList.contains('dk-ready'));
+    const k0 = await p.evaluate(() => window.DP.deck.cur());
+    await p.click('.dk-slide.on .dk-foot'); await sleep(150);
+    const k1 = await p.evaluate(() => [window.DP.deck.cur(), getComputedStyle(document.querySelector('.dk-slide.on')).display, location.hash]);
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await sleep(100);
+    const k2 = await p.evaluate(() => window.DP.deck.cur());
+    const secId = await p.evaluate(() => document.querySelector('.dp-wrap main.dp > section:nth-of-type(3)').id);
+    await p.evaluate(id => { location.hash = id; }, secId); await sleep(200);
+    const k3 = await p.evaluate(id => document.querySelector('.dk-slide.on').getAttribute('data-sec') === id, secId);
+    ok(k0 === 0 && k1[0] === 1 && k1[1] !== 'none' && k1[2] === '#p2' && k2 === 0 && k3, '장표 모드: 클릭 = 다음 장 · ← 이전 · 절 주소로 이동', {k0, k1, k2, k3});
+    await p.goto(BASE + 'deep/imu.html#p3', {waitUntil: 'load'});
+    await p.waitForFunction(() => document.body.classList.contains('dk-ready'));
+    const k4 = await p.evaluate(() => window.DP.deck.cur());
+    await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.click('.dp-top .mode')]);
+    await sleep(300);
+    const k5 = await p.evaluate(() => [document.body.classList.contains('dk'), document.querySelector('.dp-top .mode').textContent]);
+    await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.click('.dp-top .mode')]);
+    await p.waitForFunction(() => document.body.classList.contains('dk-ready'));
+    ok(k4 === 2 && k5[0] === false && /장표/.test(k5[1]), '장표 모드: #p3 으로 셋째 장 · 읽기 모드 ↔ 장표 전환', {k4, k5});
+
+    /* 4. 심화 목록 */
     errs.length = 0;
     await p.goto(BASE + 'deep/index.html', {waitUntil: 'load'}); await sleep(200);
     const ix = await p.evaluate(() => document.querySelectorAll('.dp-card').length);
     ok(ix === topics.length && errs.length === 0, '심화 목록: 주제 카드 전부', {cards: ix, errs});
 
-    /* 4. 장표 → 심화 → 돌아오기 */
+    /* 5. 장표 → 심화 → 돌아오기 */
     const imuSlide = await (async () => {
       await p.goto(BASE + '#P08', {waitUntil: 'load'}); await sleep(400);
       return p.evaluate(() => window.__deck.cur());
@@ -156,8 +219,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const after = await p.evaluate(() => ({cur: window.__deck.cur(), v: window.__deck.step(), notes: document.body.classList.contains('notes'), ret: sessionStorage.getItem('fc-deck-ret')}));
     ok(after.cur === before.cur && after.v === before.v && after.notes && after.ret === null, 'Esc: 장표의 같은 장 · 같은 클릭 · 대본창으로 복귀', {before, after});
 
-    /* 5. 단계 그림 · 움직이는 그림 버튼 (IMU 페이지) */
-    await p.goto(BASE + 'deep/imu.html', {waitUntil: 'load'}); await sleep(300);
+    /* 6. 단계 그림 · 움직이는 그림 버튼 (IMU 페이지 · 읽기 모드) */
+    await p.goto(BASE + 'deep/imu.html?read', {waitUntil: 'load'}); await sleep(300);
     const fx = await p.evaluate(() => {
       const st = document.querySelector('figure.fig[data-stepper]');
       const n = st ? st.querySelectorAll('.steps-bar button').length : 0;

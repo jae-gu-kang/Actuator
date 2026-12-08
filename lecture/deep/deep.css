@@ -252,6 +252,52 @@ figure.fig.paused *{animation-play-state:paused!important}
 .dp-list .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
 .dp-card.here{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,77,0,.25)}
 
+/* ---------- 장표 모드 (PC 기본 · deep.js buildDeck) ----------
+   1280×720 장을 화면에 맞춰 확대. 클릭 · → = 다음 장, 장 안 단계 전개 없음 */
+.dp-top .mode{font-family:var(--sans);font-size:15px;font-weight:800;cursor:pointer;border:2px solid var(--accent2);color:var(--accent2);background:var(--paper);border-radius:999px;padding:5px 16px;white-space:nowrap}
+.dp-top .mode:hover{background:var(--accent2);color:#fff}
+body.dk-pending .dp-wrap{visibility:hidden}
+body.dk{overflow:hidden;height:100vh}
+body.dk .dp-wrap{display:none}
+.dk-stage{position:fixed;left:0;right:0;top:var(--top);bottom:0;background:#1d1c1a;overflow:hidden}
+main.dp.dk-deck{position:absolute;left:0;top:0;width:1280px;height:720px;max-width:none;transform-origin:0 0;line-height:1.7}
+.dk-slide{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;padding:28px 40px 0;overflow:hidden}
+.dk-slide.on,.dk-slide.measure{display:flex}
+.dk-slide.measure:not(.on){visibility:hidden}
+.dk-slide.on{animation:dkIn .22s ease}
+@keyframes dkIn{from{opacity:.35}to{opacity:1}}
+.dk-head{flex:none;display:flex;align-items:baseline;gap:14px;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:16px}
+.dk-head .no{font-size:28px;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.dk-head h2{font-size:30px;font-weight:900;letter-spacing:-.035em;line-height:1.25}
+.dk-head .cont{font-size:13px;font-weight:900;letter-spacing:.2em;color:var(--grey);border:1.5px solid var(--soft);border-radius:999px;padding:0 10px}
+.dk-body{flex:1;min-height:0;overflow:hidden}
+.dk-body.scroll{overflow:auto}
+.dk-body > :first-child{margin-top:0}
+.dk-body > :last-child{margin-bottom:0}
+.dk-body h3{margin-top:16px}
+.dk-body figure.fig{margin:6px 0 14px}
+.dk-body figure.fig > svg{margin:0 auto}
+.dk-foot{flex:none;height:36px;display:flex;align-items:center;gap:14px;font-size:13px;font-weight:800;color:var(--grey);letter-spacing:.04em;border-top:1.5px solid var(--soft);margin-top:8px}
+.dk-foot .chip{font-size:11px;padding:0 9px;vertical-align:0}
+.dk-foot .pg{margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums;font-size:14px}
+.dk-bar{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);transition:width .25s}
+.dk-title .dk-body{display:flex;flex-direction:column;justify-content:center}
+.dk-title .dp-hero{border-bottom:none;margin:0;padding:0 0 22px}
+.dk-title .dp-hero h1{font-size:58px}
+.dk-agenda{list-style:none;counter-reset:ag;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 40px;margin:0!important;border-top:2px solid var(--ink);padding-top:14px}
+.dk-agenda li{counter-increment:ag;margin:0!important}
+.dk-agenda a{display:flex;gap:12px;font-size:19px;padding:5px 0;text-decoration:none!important;color:var(--ink)!important;font-weight:800!important;border-bottom:1.5px solid var(--soft)}
+.dk-agenda a::before{content:counter(ag, decimal-leading-zero);color:var(--accent);font-variant-numeric:tabular-nums}
+.dk-agenda a:hover{color:var(--accent)!important}
+.dk-end .dp-rel{border-top:none;padding-top:0;margin-top:0}
+.dk-end .dp-foot{margin-top:18px}
+.dk-back{margin-top:22px!important;font-size:17px;font-weight:800;color:var(--grey)}
+.dk-back kbd{font-family:var(--sans);border:1.5px solid var(--grey);border-radius:4px;padding:0 6px;margin-right:4px}
+.dk-sparse .dk-body{display:flex;flex-direction:column;justify-content:center;padding:0 60px}
+.dk-sparse .dk-body > *{zoom:1.22}
+.dk .qa details{padding:8px 4px}
+.dk .qa summary{pointer-events:none}
+
 @media (max-width:1100px){
   .dp-wrap{grid-template-columns:minmax(0,1fr);gap:0;padding:calc(var(--top) + 24px) 22px 90px}
   .dp-toc{display:none}
