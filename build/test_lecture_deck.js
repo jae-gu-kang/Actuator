@@ -13,7 +13,7 @@ const path = require('path');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FILE = 'file://' + path.resolve(process.argv[2] ||
   path.join(__dirname, '..', 'lecture', 'index.html'));
-const SLIDES = 51;
+const SLIDES = 52;
 const PLAN = 110 * 60;                 /* 강의 110분 (휴식 5분 포함) */
 
 const results = [];
