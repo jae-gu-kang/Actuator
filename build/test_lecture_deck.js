@@ -121,7 +121,7 @@ async function sweep(page, tag){
       /* 번호 항목 + 분류 카드(.card[data-hot], 예: P03 항법 · 유도 · 제어) */
       const items = [...s.querySelectorAll('[data-hot],[data-step]')].filter(e => !e.closest('aside') && ([...e.children].some(isNum) || (e.classList.contains('card') && e.hasAttribute('data-hot'))));
       const first = [...new Set(items.map(e => e.hasAttribute('data-hot') ? Math.min(...e.getAttribute('data-hot').split(',').map(Number)) : +e.getAttribute('data-step')))].sort((a, b) => a - b);
-      const okN = first.length ? ks.join() === first.join() : ks.length <= 2;
+      const okN = s.hasAttribute('data-once') ? ks.length === 0 : first.length ? ks.join() === first.join() : ks.length <= 2;
       return (!okN || ks.some(k => ats.indexOf(k) < 0) || (window.__deck.maxSub(i) && !s.hasAttribute('data-keys'))) ? i + 1 + ':' + ks + '/' + first : 0; }).filter(Boolean));
     rec('클릭 단계: 번호 항목마다 · 그 밖의 장은 1–2번 · 클릭마다 대본 문단', keyBad.length === 0, keyBad.join(' '));
 
@@ -151,13 +151,13 @@ async function sweep(page, tag){
     rec('← = 클릭 하나 거둠 (그 클릭 앞 단계까지 그대로)', back.v === steps[8] - 1 && back.st === back.want, JSON.stringify(back));
     rec('거둔 단계의 요소는 다시 숨음', back.hid);
 
-    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (13장 P10: 클릭 3 · 4 → 1 · 2 는 자동) ── */
-    await page.evaluate(() => window.__deck.goTo(12)); await sleep(60);
-    const a0 = await sub(page); await sleep(700 + 1100 + 400);
+    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (48장 P41: 클릭 2 · 3 → 1 은 자동) ── */
+    await page.evaluate(() => window.__deck.goTo(47)); await sleep(60);
+    const a0 = await sub(page); await sleep(700 + 400);
     const a1 = await sub(page), v1 = (await pos(page))[1];
     await page.keyboard.press('ArrowRight'); await sleep(60);
     const a2 = await sub(page);
-    rec('자동 진행: 들어오면 1 · 2 단계가 저절로, → 는 클릭 단계 3', a0 === 0 && a1 === 2 && v1 === 0 && a2 === 3, [a0, a1, v1, a2].join());
+    rec('자동 진행: 들어오면 1 단계가 저절로, → 는 클릭 단계 2', a0 === 0 && a1 === 1 && v1 === 0 && a2 === 2, [a0, a1, v1, a2].join());
 
     /* ── 순환 강조: 그림이 다 나오면 단계 강조가 다음 클릭 전까지 돈다 · 떠나면 멈춤 ── */
     const loopIdx = await page.evaluate(() => [...document.querySelectorAll('.slide')].map((s, i) => s.hasAttribute('data-loop') ? i : -1).filter(i => i >= 0));
@@ -199,6 +199,12 @@ async function sweep(page, tag){
     const z0 = await sub(page), zk = await page.evaluate(() => window.__deck.maxStep(6));
     await page.keyboard.press('ArrowRight'); await sleep(60);
     rec('클릭 없는 장: 자동으로 끝까지, → 는 다음 장 (P04)', zk === 0 && z0 === 5 && (await pos(page)).join() === '7,0', zk + ' · ' + z0 + ' · ' + (await pos(page)));
+
+    /* ── 한 번에 나오는 장(data-once): 들어오자마자 모든 단계, → 는 다음 장 (13장 P10) ── */
+    await page.evaluate(() => window.__deck.goTo(12)); await sleep(80);
+    const o0 = await page.evaluate(() => [window.__deck.sub(), window.__deck.maxSub(12), window.__deck.maxStep(12), document.querySelectorAll('.slide').length && [...document.querySelectorAll('.slide[data-once]')].length]);
+    await page.keyboard.press('ArrowRight'); await sleep(60);
+    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 17장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 17 && (await pos(page)).join() === '13,0', o0.join() + ' · ' + (await pos(page)));
 
     /* ── 오른쪽 위 탭: 누르면 그 부분의 첫 장으로 (다음 · 이전 장 넘김은 일어나지 않음) ── */
     {
@@ -282,7 +288,7 @@ async function sweep(page, tag){
     const sen1 = await page.$eval('#p35-svg path.pl-y', p => p.getAttribute('d'));
     rec('P35 센서 모델 버튼: 갱신주기를 켜면 출력이 바뀜', sen0 !== sen1);
     await page.keyboard.press('ArrowRight'); await sleep(60);
-    rec('버튼을 누른 뒤에도 → 는 장표 넘기기', (await pos(page)).join() === s + ',1', String(await pos(page)));
+    rec('버튼을 누른 뒤에도 → 는 장표 넘기기', (await pos(page)).join() === (s + 1) + ',0', String(await pos(page)));
 
     s = await slideOf('#p41-seg'); await page.evaluate(n => window.__deck.goTo(n), s); await sleep(100);
     for(let k = 0; k < 2; k++){ await page.keyboard.press('ArrowRight'); await sleep(40); }
