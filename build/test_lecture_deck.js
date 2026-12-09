@@ -328,6 +328,12 @@ async function sweep(page, tag){
     await page.evaluate(n => window.__deck.goTo(n - 3), SLIDES); await sleep(150);
     const e1 = await page.evaluate(() => window.__epic.on());
     rec('맺음 장 음악: 들어오면 자동 재생 · 떠나면 꺼짐', e0[0] && !e0[1] && !e1, e0 + ' · ' + e1);
+    {   /* 맺음 장 음원(media/bgm) — 장표가 가리키는 파일이 모두 있는지 */
+      const fs = require('fs'), html = fs.readFileSync(path.resolve(__dirname, '../lecture/index.html'), 'utf8');
+      const names = [...new Set([...html.matchAll(/"([a-z]+_[A-Za-z0-9-]+\.mp3)"/g)].map(m => m[1]))];
+      const miss = names.filter(n => !fs.existsSync(path.resolve(__dirname, '../lecture/media/bgm/' + n)));
+      rec('맺음 장 음원 파일: 모두 있음', names.length > 30 && miss.length === 0, names.length + '개' + (miss.length ? ' 없음: ' + miss.join(',') : ''));
+    }
     /* 부록: 심화 자료 전체 목록 · 누르면 심화 겹창 */
     const ap = await page.evaluate(n => { const s = document.querySelectorAll('section.slide')[n - 1]; return {n: s.querySelectorAll('.app-i[data-deep-go]').length, all: window.DEEP_TOPICS.length, idx: s.querySelector('.idx').textContent}; }, SLIDES);
     rec('부록: 맨 끝 장에 개념 심화 자료 전체 목록', ap.n === ap.all && ap.all > 30 && ap.idx === '부록', JSON.stringify(ap));
