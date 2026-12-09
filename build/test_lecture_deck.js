@@ -443,6 +443,27 @@ async function sweep(page, tag){
       await p4.close();
     }
 
+    /* 자동 재생이 막혀도(소리 · 전체) 카운트다운 뒤 영상을 건너뛰지 않고, 클릭하면 소리 · 재생 */
+    for (const mode of ['sound', 'all']) {
+      const p5 = await browser.newPage();
+      await p5.setViewport({ width: 1280, height: 720 });
+      await p5.evaluateOnNewDocument((m) => { const o = HTMLMediaElement.prototype.play; window.__blk = true;
+        HTMLMediaElement.prototype.play = function(){ if(window.__blk && (m === 'all' || !this.muted)) return Promise.reject(new DOMException('blocked', 'NotAllowedError')); return o.call(this); }; }, mode);
+      await p5.goto(FILE, { waitUntil: 'networkidle2' }); await sleep(300);
+      await p5.keyboard.press('ArrowRight'); await sleep(300);
+      await p5.evaluate(() => window.__cd.set(1)); await sleep(2200);
+      const s5 = () => p5.evaluate(() => { const it = document.getElementById('intro'), v = it.querySelector('video');
+        return [it.getAttribute('data-st'), it.classList.contains('i-muted') ? 'muted' : it.classList.contains('i-wait') ? 'wait' : '-', v.muted, v.paused, v.volume]; });
+      const x1 = await s5();
+      await p5.evaluate(() => window.__blk = false);
+      await p5.mouse.click(640, 360); await sleep(500);
+      const x2 = await s5();
+      rec('여는 영상: 자동 재생이 막혀도(' + mode + ') 영상 단계 유지 → 클릭하면 소리 켜고 재생 · 볼륨 45%',
+        x1[0] === 'video' && x1[1] === (mode === 'sound' ? 'muted' : 'wait') && x2[0] === 'video' && x2[1] === '-' && x2[2] === false && x2[3] === false && Math.abs(x2[4] - .45) < .01,
+        JSON.stringify([x1, x2]));
+      await p5.close();
+    }
+
     /* ── 폰 대본(?script) ── */
     const p3 = await browser.newPage();
     await p3.setViewport({ width: 390, height: 844, isMobile: true });

@@ -603,6 +603,8 @@ body.notes #notes{display:block}
 #intro:not([data-st="ready"]) .i-ready{opacity:0}
 #intro .i-seek{position:absolute;left:50%;top:50%;z-index:3;transform:translate(-50%,-50%);padding:14px 26px;border-radius:999px;background:rgba(4,5,10,.6);border:1px solid rgba(244,241,232,.2);font-size:clamp(18px,1.8vw,30px);font-weight:800;letter-spacing:.06em;color:#F0F6FF;opacity:0;pointer-events:none;transition:opacity .5s}
 #intro .i-seek.on{opacity:1;transition:opacity .08s}
+#intro .i-hint{position:absolute;left:50%;bottom:9%;z-index:3;transform:translateX(-50%);padding:12px 24px;border-radius:999px;background:rgba(4,5,10,.62);border:1px solid rgba(244,241,232,.22);font-size:clamp(16px,1.5vw,26px);font-weight:700;letter-spacing:.04em;color:#F0F6FF;opacity:0;pointer-events:none;transition:opacity .4s}
+#intro[data-st=video].i-muted .i-hint,#intro[data-st=video].i-wait .i-hint{opacity:1}
 #intro .i-ready span{margin-left:28px;letter-spacing:.2em;color:rgba(244,241,232,.22)}
 #intro .i-cd{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 1.4s ease}
 #intro[data-st="cd"] .i-cd{opacity:1}
@@ -3118,6 +3120,7 @@ body.notes #notes{display:block}
   </div>
   <button type="button" class="i-skip" title="건너뛰기 (PageDown)">건너뛰기 →</button>
   <div class="i-seek"></div>
+  <div class="i-hint"></div>
   <div class="i-qs">
     <div class="i-glow"></div>
     <svg class="i-path" viewBox="0 0 1600 220" preserveAspectRatio="none" aria-hidden="true"><path class="t" d="M0 70 H1600"/><path pathLength="1" d="M0 190 L260 190 C470 190 520 64 780 70 C960 74 1100 72 1600 70"/></svg>
@@ -4288,7 +4291,7 @@ var EPIC = (function(){
   var CH = [{b: 38, t: [62, 65, 69], tp: 38}, {b: 34, t: [58, 62, 65], tp: 34}, {b: 41, t: [65, 69, 72], tp: 41}, {b: 36, t: [60, 64, 67], tp: 36}];
   var MEL = [[69, 74], [77, 74], [72, 69], [67, 72], [74, 77], [77, 74], [72, 77], [76, 76]];
   var TIMP = {38: [1, 73.4 / 71.0], 34: [0, 58.27 / 46.1], 41: [2, 87.31 / 93.5], 36: [1, 65.41 / 71.0]};
-  return AUD.Music(96, .06, 0, function(k, t, A){   /* 볼륨: 처음의 약 11 % (사용자 요청 세 번: .55 → .22 → .11 → .06) */
+  return AUD.Music(96, .035, 0, function(k, t, A){   /* 볼륨: 처음의 약 6 % (사용자 요청 네 번: .55 → .22 → .11 → .06 → .035) */
     var bar0 = Math.floor(k / 16), s = k % 16, bar = bar0 < 16 ? bar0 : 4 + (bar0 - 4) % 12, c = CH[bar % 4], BAR = A.S16 * 16;
     var build = bar >= 4, big = bar >= 8;
     /* 첼로: 8분음표 스피카토 박동 · 큰 부분은 길게 받침 */
@@ -5171,8 +5174,14 @@ INIT.integ = function(sl){
      (세 질문 화면 i-qs 는 지금 흐름에서 쓰지 않는다) 대기 화면에서 V = 카운트다운 없이 바로 영상 → 끝나면 검은 배경에 세 가지 질문 Q1 – Q3 → 클릭하면 표지.
      카운트다운 · 영상 중 ← → 는 10초 되감기 · 빨리감기, PageDown · Space · Enter · 건너뛰기 단추는 다음으로, 클릭은 멈춤/재생, Esc 는 바로 표지. 영상이 없으면 질문 화면부터.
      장표에서 I 키 = 다시 보기. */
-  var intro = document.getElementById('intro'), iv = intro.querySelector('video'), iBroken = false;
-  iv.addEventListener('error', function(){ iBroken = true; if(intro.getAttribute('data-st') === 'video') iDone(); });
+  var intro = document.getElementById('intro'), iv = intro.querySelector('video'), iHint = intro.querySelector('.i-hint'), iRetry = 0;
+  var IVOL = .45;   /* 여는 영상 소리 크기 (원본의 45 %) */
+  iv.volume = IVOL;
+  /* 불러오기 오류: 영상 단계에서 한 번 다시 불러 보고, 그래도 안 되면 표지로 */
+  iv.addEventListener('error', function(){
+    if(intro.getAttribute('data-st') !== 'video') return;
+    if(iRetry++ < 1){ try { iv.load(); } catch(err){} iPlay(); } else iDone();
+  });
   iv.addEventListener('ended', function(){ iDone(); });   /* 영상이 끝나면 클릭 없이 바로 표지 */
   /* 카운트다운 (5분) — 빛나는 노드 군집이 위협 구역을 피해 목표점을 찾아다니고, 음악이 남은 시간에 따라 쌓인다.
      마지막 10초는 큰 숫자(효과음 없이 음악은 계속), 0 이 되면 여는 영상으로. ↑ ↓ = 1분 늘리기 · 줄이기, → · 건너뛰기 = 바로 영상 */
@@ -5379,11 +5388,37 @@ INIT.integ = function(sl){
     if(st !== 'cd') CDX.stop();
     intro.setAttribute('data-st', st);
     if(st === 'cd') CDX.start(300);
+    intro.classList.remove('i-muted', 'i-wait');
     if(st === 'video'){
-      if(iBroken){ iDone(); return; }
+      iRetry = 0;
+      if(iv.error || iv.networkState === 3){ try { iv.load(); } catch(err){} }   /* 기다리는 동안 끊겼으면 다시 불러오기 */
       try { iv.currentTime = 0; } catch(err){}
-      var pr = iv.play(); if(pr && pr.catch) pr.catch(function(){ iDone(); });
+      iPlay();
     } else { try { iv.pause(); } catch(err){} }
+  }
+  /* 재생: 브라우저가 소리 있는 자동 재생을 막으면 소리 없이 재생하고 "클릭하면 소리" 안내,
+     그것도 막히면 "클릭하면 재생" 안내로 기다린다 — 어떤 경우에도 영상을 건너뛰지 않는다 */
+  function iPlay(){
+    iv.volume = IVOL; iv.muted = false;
+    var pr; try { pr = iv.play(); } catch(err){}
+    if(pr && pr.catch) pr.catch(function(err){
+      if(intro.getAttribute('data-st') !== 'video' || (err && err.name === 'AbortError')) return;
+      iv.muted = true; iHint.textContent = '클릭하면 소리가 켜집니다'; intro.classList.add('i-muted');
+      var p2; try { p2 = iv.play(); } catch(e2){}
+      if(p2 && p2.catch) p2.catch(function(){
+        if(intro.getAttribute('data-st') !== 'video') return;
+        intro.classList.remove('i-muted'); iHint.textContent = '클릭하면 여는 영상이 재생됩니다'; intro.classList.add('i-wait');
+      });
+    });
+  }
+  /* 첫 클릭(사용자 동작) 때 영상을 소리 없이 잠깐 재생했다 멈춰 둔다 — 5분 뒤 자동 재생이 막히지 않도록 (Safari 등) */
+  function iUnlock(){
+    try {
+      iv.muted = true; var p = iv.play();
+      if(p && p.then) p.then(function(){
+        if(intro.getAttribute('data-st') !== 'video'){ iv.pause(); try { iv.currentTime = 0; } catch(err){} iv.muted = false; }
+      }, function(){ if(intro.getAttribute('data-st') !== 'video') iv.muted = false; });
+    } catch(err){}
   }
   function iShow(){
     intro.classList.remove('out'); intro.classList.add('on'); iStage('ready');
@@ -5402,7 +5437,7 @@ INIT.integ = function(sl){
     var st = intro.getAttribute('data-st');
     if(st === 'ready'){
       if(!fullEl()) toggleFull();
-      iStage('cd');
+      iStage('cd'); iUnlock();
     } else if(st === 'cd') iStage('video');
     else if(st === 'video') iDone();
     else if(st === 'qs') iDone();
@@ -5413,7 +5448,9 @@ INIT.integ = function(sl){
     var st = intro.getAttribute('data-st');
     if(st === 'video' && e.target.closest('.i-skip')){ iDone(); return; }
     if(st === 'cd'){ if(e.target.closest('.i-skip')) iStage('video'); return; }
-    if(st === 'video'){ if(iv.paused) iv.play(); else iv.pause(); return; }
+    if(st === 'video'){
+      if(intro.classList.contains('i-muted') || intro.classList.contains('i-wait')){ intro.classList.remove('i-muted', 'i-wait'); iv.muted = false; iv.volume = IVOL; iv.play(); return; }
+      if(iv.paused) iv.play(); else iv.pause(); return; }
     iNext();
   });
   window.addEventListener('keydown', function(e){
