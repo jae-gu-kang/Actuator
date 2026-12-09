@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <title>비행제어 개론 — Introduction to Flight Control Systems</title>
-<meta name="description" content="신입사원 교육 · 비행제어시스템 · 비행제어법칙 · 비행제어 검증환경 (110분)">
+<meta name="description" content="신입사원 교육 · 비행제어시스템 · 비행제어법칙 · 비행제어 검증환경 (120분)">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
 <style>
 /* =========================================================
@@ -558,6 +558,11 @@ body.notes #notes{display:block}
 .e-wel span{font-size:36px;font-weight:800;letter-spacing:-.02em}
 .e-thx{position:absolute;right:120px;bottom:64px;display:flex;align-items:baseline;gap:22px;font-size:22px;font-weight:800;letter-spacing:.2em;color:rgba(244,241,232,.55)}
 .e-thx b{font-size:30px;letter-spacing:-.01em;color:var(--paper)}
+/* 심화 겹창 — 장표 위에 심화 페이지를 띄운다(페이지 이동이 없어 전체화면 유지) */
+#deepov{position:fixed;inset:0;z-index:300;background:#F4F1E8;display:none}
+#deepov.on{display:block}
+#deepov iframe{display:block;width:100%;height:100%;border:0;background:#F4F1E8}
+@media print{ #deepov{display:none!important} }
 #intro{position:fixed;inset:0;z-index:70;background:#000;color:#F4F1E8;display:none;cursor:pointer;overflow:hidden;-webkit-user-select:none;user-select:none}
 #intro.on{display:block}
 #intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity 1s ease}
@@ -666,7 +671,7 @@ body.notes #notes{display:block}
 <!-- ======================= P01 표지 ======================= -->
 <section class="slide s-title" data-sec="" data-nofoot data-keys="">
   <div class="hero">
-    <div class="kicker" data-a="fade" style="--d:.1s"><span class="dot"></span>신입사원 교육 · 110분 · 47페이지</div>
+    <div class="kicker" data-a="fade" style="--d:.1s"><span class="dot"></span>신입사원 교육 · 120분 · <span class="np">52</span>페이지</div>
     <h1 class="giant">
       <span class="row"><span><span class="blk">비행</span>제어</span></span>
       <span class="row"><span><span class="outline">개론</span></span></span>
@@ -695,7 +700,7 @@ body.notes #notes{display:block}
     </div>
   </div>
   <aside class="note" data-t="60">
-    <p>안녕하십니까. 오늘 110분 동안 <b>비행제어 개론</b>을 함께 보겠습니다.</p>
+    <p>안녕하십니까. 오늘 120분 동안 <b>비행제어 개론</b>을 함께 보겠습니다.</p>
     <p>비행제어라고 하면 흔히 PID 게인 조정이나 비행제어컴퓨터 개발을 떠올리시는데, 오늘은 그보다 넓게 봅니다. 항공기 상태를 재는 센서부터 조종면을 움직이는 작동기, 그 사이의 소프트웨어, 그리고 이것을 확인하는 시험환경까지 <b>하나의 시스템</b>으로 보는 것이 오늘의 목표입니다.</p>
     <p>그래서 방금 본 세 가지 질문을 들고 가겠습니다. <b>무엇으로</b> 제어하는가 — 장비, <b>어떻게</b> 제어하는가 — 제어법칙, <b>제대로 제어하는지 어떻게 확인</b>하는가 — 검증입니다.</p>
     <p>오른쪽 위 그림처럼 목표 고도를 찾아가는 <b>자동 고도 유지</b>를 오늘 끝까지 예제로 씁니다.</p>
@@ -4185,6 +4190,8 @@ INIT.integ = function(sl){
   var body = document.body, stage = document.getElementById('stage');
   var slides = [].slice.call(document.querySelectorAll('.slide'));
   var total = slides.length, cur = -1;
+  /* 표지의 페이지 수 = 실제 장 수 */
+  document.querySelectorAll('.s-title .np').forEach(function(e){ e.textContent = total; });
   var bar = document.getElementById('bar'), hud = document.getElementById('hud');
   var notes = document.getElementById('notes');
   var MODE = /[?&]script\b/.test(location.search) ? 'script' : 'deck';
@@ -4437,6 +4444,11 @@ INIT.integ = function(sl){
   document.addEventListener('keydown', function(e){
     if(MODE !== 'deck' || e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key, code = e.code;
+    if(typeof deepOn === 'function' && deepOn()){
+      if(!e.repeat && (k === 'Escape' || k === 'Backspace')) deepClose();
+      else if(code === 'KeyF' && !e.repeat) toggleFull();
+      e.preventDefault(); return;
+    }
     if(k === 'F5'){ e.preventDefault(); if(!e.repeat) toggleFull(); return; }
     if(black && black.classList.contains('on')){
       if(!e.repeat && (code === 'KeyB' || code === 'Period' || NEXT[k] || PREV[k] || k === 'Escape')) toggleBlack(false);
@@ -4670,7 +4682,49 @@ INIT.integ = function(sl){
       : {mode: 'deck', n: cur, p: cur >= 0 ? pid(slides[cur]) : '', v: cur >= 0 ? slides[cur]._v : 0, t0: clockT0, notes: body.classList.contains('notes')};
     try { sessionStorage.setItem(RET, JSON.stringify(r)); } catch(err){}
   }
-  function goDeep(href){ saveRet(); location.href = href; }
+  /* 장표 모드에서는 심화를 장표 위 겹창(iframe)으로 연다 — 페이지를 떠나지 않으므로 전체화면 · 장 · 클릭 · 강의 시계가 그대로다.
+     심화 쪽 「강의로 돌아가기」 · Esc · Backspace 는 겹창만 닫는다(postMessage). 겹창 동안 전체화면이면 Esc 를 붙잡아(Keyboard Lock)
+     돌아가기로 쓴다 — 전체화면 끝내기는 Esc 길게 또는 F. 폰 대본(?script)은 예전처럼 페이지 이동. */
+  var dov = null;
+  function deepFrame(){ return dov && dov.querySelector('iframe'); }
+  function deepOn(){ return !!(dov && dov.classList.contains('on')); }
+  function lockEsc(on){
+    var kb = navigator.keyboard;
+    if(!kb || !kb.lock) return;
+    try { if(on && fullEl()){ var p = kb.lock(['Escape']); if(p && p.catch) p.catch(function(){}); } else kb.unlock(); } catch(err){}
+  }
+  function deepOpen(href){
+    saveRet();
+    if(!dov){
+      dov = document.createElement('div'); dov.id = 'deepov';
+      dov.innerHTML = '<iframe name="fc-deep" title="심화 자료" allow="fullscreen"></iframe>';
+      body.appendChild(dov);
+      deepFrame().addEventListener('load', function(){ if(deepOn()) try { deepFrame().contentWindow.focus(); } catch(err){} });
+    }
+    deepFrame().src = href;
+    dov.classList.add('on'); body.classList.add('deep-on');
+    lockEsc(true);
+    try { deepFrame().focus(); } catch(err){}
+  }
+  function deepClose(){
+    if(!deepOn()) return;
+    dov.classList.remove('on'); body.classList.remove('deep-on');
+    try { deepFrame().contentWindow.location.replace('about:blank'); } catch(err){ deepFrame().src = 'about:blank'; }
+    try { sessionStorage.removeItem(RET); } catch(err){}
+    lockEsc(false);
+    try { window.focus(); } catch(err){}
+  }
+  window.addEventListener('message', function(e){
+    var d = e.data, f = deepFrame();
+    if(!f || e.source !== f.contentWindow || !d || typeof d !== 'object') return;
+    if(d.type === 'fc-deep-close') deepClose();
+    else if(d.type === 'fc-full') toggleFull();
+  });
+  document.addEventListener('fullscreenchange', function(){ if(deepOn()) lockEsc(!!fullEl()); });
+  function goDeep(href){
+    if(MODE === 'deck'){ deepOpen(href); return; }
+    saveRet(); location.href = href;
+  }
   document.addEventListener('click', function(e){
     var a = e.target.closest && e.target.closest('a.deep, [data-deep-go]');
     if(!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;

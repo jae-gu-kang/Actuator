@@ -216,28 +216,42 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const linkBad = Object.keys(want).filter(sl => JSON.stringify((links[sl] || []).slice().sort()) !== JSON.stringify(want[sl].slice().sort()));
     ok(linkBad.length === 0, '장표 바닥줄 심화 링크 = registry', linkBad.map(sl => sl + ' ' + JSON.stringify(links[sl])));
 
-    /* 클릭 2 까지 진행하고 시계를 돌린 뒤 IMU 심화로 */
+    /* 클릭 2 까지 진행하고 시계를 돌린 뒤 IMU 심화로 — 장표 위 겹창(iframe)으로 열려 페이지가 바뀌지 않는다(전체화면 유지) */
     await p.evaluate(() => { window.__deck.next(); window.__deck.next(); });
     await sleep(300);
     const before = await p.evaluate(() => ({cur: window.__deck.cur(), v: window.__deck.step()}));
-    await p.evaluate(() => document.body.classList.add('notes'));
-    await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.evaluate(() => {
+    await p.evaluate(() => { document.body.classList.add('notes'); window.__stay = 1; });
+    await p.evaluate(() => {
       const s = document.querySelectorAll('section.slide')[window.__deck.cur()];
       s.querySelector('.foot a.deep[href="deep/imu.html"]').click();
-    })]);
-    await sleep(300);
-    const ret = await p.evaluate(() => JSON.parse(sessionStorage.getItem('fc-deck-ret') || 'null'));
-    ok(ret && ret.n === before.cur && ret.v === before.v && ret.p === 'P08' && ret.notes === true, '심화로 갈 때 돌아올 장 · 클릭 · 대본창 기억', ret);
-    const back = await p.evaluate(() => [document.querySelector('.dp-back').getAttribute('href'), document.querySelector('.dp-back').textContent]);
-    ok(back[0] === '../#' + (before.cur + 1) && /P08/.test(back[1]), '돌아가기 버튼: 온 장 번호', back);
+    });
+    const inFrame = (re) => p.waitForFunction(r => { const f = document.querySelector('#deepov.on iframe'); try { return f && new RegExp(r).test(f.contentWindow.location.href) && f.contentDocument.readyState === 'complete' && f.contentDocument.querySelector('.dp-back'); } catch(e){ return false; } }, {timeout: 10000}, re);
+    await inFrame('imu\\.html'); await sleep(300);
+    const fr = () => p.frames().find(f => f !== p.mainFrame() && /deep\//.test(f.url()));
+    const ret = await fr().evaluate(() => JSON.parse(sessionStorage.getItem('fc-deck-ret') || 'null'));
+    const stay = await p.evaluate(() => window.__stay === 1 && getComputedStyle(document.getElementById('deepov')).display !== 'none');
+    ok(stay && ret && ret.n === before.cur && ret.v === before.v && ret.p === 'P08' && ret.notes === true, '심화는 장표 위 겹창으로 열림(페이지 그대로) · 돌아올 장 · 클릭 · 대본창 기억', {stay, ret});
+    const back = await fr().evaluate(() => [document.querySelector('.dp-back').getAttribute('href'), document.querySelector('.dp-back').textContent, window.name]);
+    ok(back[0] === '../#' + (before.cur + 1) && /P08/.test(back[1]) && back[2] === 'fc-deep', '돌아가기 버튼: 온 장 번호', back);
 
-    /* 심화 안에서 다른 심화로 갔다가 Esc */
-    await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.evaluate(() => { location.href = 'frames.html'; })]).catch(() => {});
-    await sleep(250);
-    await Promise.all([p.waitForNavigation({waitUntil: 'load'}), p.keyboard.press('Escape')]);
-    await sleep(600);
-    const after = await p.evaluate(() => ({cur: window.__deck.cur(), v: window.__deck.step(), notes: document.body.classList.contains('notes'), ret: sessionStorage.getItem('fc-deck-ret')}));
-    ok(after.cur === before.cur && after.v === before.v && after.notes && after.ret === null, 'Esc: 장표의 같은 장 · 같은 클릭 · 대본창으로 복귀', {before, after});
+    /* 겹창 안에서 다른 심화로 갔다가 Esc → 겹창만 닫히고 장표는 같은 장 · 같은 클릭 · 대본창 */
+    await fr().evaluate(() => { location.href = 'frames.html'; });
+    await inFrame('frames\\.html'); await sleep(300);
+    await (await p.$('#deepov iframe')).focus();
+    await fr().evaluate(() => document.body.focus());
+    await p.keyboard.press('Escape');
+    await sleep(500);
+    const after = await p.evaluate(() => ({cur: window.__deck.cur(), v: window.__deck.step(), notes: document.body.classList.contains('notes'), ret: sessionStorage.getItem('fc-deck-ret'),
+      stay: window.__stay === 1, ov: document.getElementById('deepov').classList.contains('on')}));
+    ok(after.cur === before.cur && after.v === before.v && after.notes && after.ret === null && after.stay && !after.ov, 'Esc: 겹창이 닫히고 장표의 같은 장 · 같은 클릭 · 대본창 그대로', {before, after});
+
+    /* D 키 = 심화 목록도 겹창 · 「강의로 돌아가기」 단추로 닫기 */
+    await p.keyboard.press('KeyD');
+    await inFrame('deep/index\\.html');
+    await fr().evaluate(() => document.querySelector('.dp-back').click());
+    await sleep(300);
+    const dk = await p.evaluate(() => [document.getElementById('deepov').classList.contains('on'), window.__stay === 1, window.__deck.cur()]);
+    ok(dk[0] === false && dk[1] && dk[2] === before.cur, 'D 키 심화 목록 → 돌아가기 단추: 겹창만 닫힘', dk);
 
     /* 6. 단계 그림 · 움직이는 그림 버튼 (IMU 페이지 · 읽기 모드) */
     await p.goto(BASE + 'deep/imu.html?read', {waitUntil: 'load'}); await sleep(300);

@@ -93,6 +93,7 @@ async function sweep(page, tag){
     const total = await page.$$eval('.slide', n => n.length);
     rec('슬라이드 ' + SLIDES + '장', total === SLIDES, 'found ' + total);
     if(total !== SLIDES){ console.error('\nSLIDES 상수를 맞추세요.'); process.exitCode = 1; return; }
+    rec('표지: 120분 · 페이지 수 = 실제 장 수', await page.$eval('.s-title .kicker', (e, n) => e.textContent.includes('120분') && e.textContent.includes(n + '페이지'), SLIDES));
     rec('시작 시 활성 1장 · 0단계', (await page.$$eval('.slide.active', n => n.length)) === 1 && (await pos(page)).join() === '0,0');
 
     /* ── 교안과 1:1: P01–P44 가 순서대로 한 번씩 ── */

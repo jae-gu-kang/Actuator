@@ -1,6 +1,7 @@
 /* =========================================================
    비행제어 개론 — 심화 자료 공통 동작   (검사: node lecture/deep/deep.test.js)
    · 상단 「강의로 돌아가기」: 장표에서 넘어온 장 · 단계로 돌아간다 (sessionStorage 'fc-deck-ret').
+     장표 위 겹창(iframe name="fc-deep")으로 열렸으면 겹창만 닫는다(postMessage 'fc-deep-close') — 전체화면 유지.
      장표를 거치지 않고 열었으면 registry 의 첫 장(P번호)으로. Esc · Backspace 도 같은 동작.
    · 목차(h2) · 관련 심화 · 화살표 표식(#a-k · #a-o · #a-t · #a-g) 을 자동으로 만든다.
    · 그림 도우미 window.DP — E · T(SVG 만들기), anim(움직이는 그림), smil(SMIL 그림 멈춤), stepper(단계 그림)
@@ -33,7 +34,11 @@
   else if(ret && typeof ret.n === 'number' && isFinite(ret.n) && ret.n >= 0){ backHref = DECK + '#' + (Math.round(ret.n) + 1); backP = typeof ret.p === 'string' ? ret.p : ''; }
   else if(topic && topic.slides.length){ backHref = DECK + '#' + topic.slides[0]; backP = topic.slides[0]; }
   else { backHref = DECK; backP = ''; }
-  function goBack(){ location.href = backHref; }
+  /* 장표 위 겹창(iframe name="fc-deep")으로 열렸으면 돌아가기 = 겹창 닫기 — 페이지가 바뀌지 않아 전체화면이 유지된다 */
+  var EMBED = false;
+  try { EMBED = window.name === 'fc-deep' && window.parent !== window; } catch(e){}
+  function toParent(type){ try { window.parent.postMessage({type: type}, '*'); } catch(e){} }
+  function goBack(){ if(EMBED){ toParent('fc-deep-close'); return; } location.href = backHref; }
 
   /* ---------- 장표 모드인가 ---------- */
   var MODE_KEY = 'fc-deep-mode';
@@ -59,6 +64,7 @@
   var top = document.createElement('header'); top.className = 'dp-top';
   var a = document.createElement('a'); a.className = 'dp-back'; a.href = backHref;
   a.innerHTML = '<span aria-hidden="true">←</span> 강의로 돌아가기' + (backP ? ' <span class="p">· ' + esc(backP) + '</span>' : '');
+  if(EMBED) a.addEventListener('click', function(e){ if(e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey){ e.preventDefault(); goBack(); } });
   top.appendChild(a);
   var cr = document.createElement('div'); cr.className = 'crumb';
   cr.innerHTML = '비행제어 개론 · 심화' + (topic ? ' · <b>' + esc(topic.title) + '</b>' : '');
@@ -84,6 +90,8 @@
     if(e.metaKey || e.ctrlKey || e.altKey) return;
     var tg = e.target, typing = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName));
     if(e.key === 'Escape' || (e.key === 'Backspace' && !typing)){ e.preventDefault(); goBack(); }
+    /* 겹창 안에서 F = 장표(바깥) 전체화면 켜고 끄기 */
+    else if(EMBED && !typing && (e.key === 'f' || e.key === 'F') && !e.repeat){ e.preventDefault(); toParent('fc-full'); }
   });
 
   /* ---------- 화살표 표식 (모든 SVG 가 url(#a-k) 로 쓴다) ---------- */
@@ -579,6 +587,7 @@
       else if(k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') go(cur - 1);
       else if(k === 'Home') go(0);
       else if(k === 'End') go(slides.length - 1);
+      else if((k === 'f' || k === 'F') && EMBED) return;
       else if(k === 'f' || k === 'F'){
         var d = document;
         if(d.fullscreenElement) d.exitFullscreen(); else if(d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(function(){});
