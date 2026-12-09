@@ -415,28 +415,35 @@ async function sweep(page, tag){
       await p4.keyboard.press('ArrowLeft'); await sleep(200);
       const vt2 = await p4.evaluate(() => [document.querySelector('#intro video').currentTime, document.getElementById('intro').getAttribute('data-st')]);
       rec('여는 영상: → 10초 빨리감기 · ← 10초 되감기', vd > 25 && Math.abs(vt1 - 15) < 1 && Math.abs(vt2[0] - 5) < 1 && vt2[1] === 'video', [vd, vt1, vt2].join(' · '));
+      await p4.keyboard.press('PageDown'); await sleep(400);
+      const a2 = await st();
+      const qtx = await p4.evaluate(() => [...document.querySelectorAll('#intro .i-q')].map(e => e.textContent).join('/'));
       await p4.keyboard.press('PageDown'); await sleep(900);
       const a3 = await st();
       await p4.keyboard.press('ArrowRight'); await sleep(100);
       const a4 = await p4.evaluate(() => [window.__deck.cur(), window.__deck.step()].join());
-      rec('여는 영상: 클릭 대기 → 카운트다운 → 영상 → 바로 표지, 표지에서 → 는 다음 장',
-        a0 === 'ready,true,-1' && a1 === 'video,true,-1' && a3 === ',false,0' && a4 === '1,0' && !e4.length,
-        [a0, a1, a3, a4, e4.join('|')].join(' · '));
-      /* 영상이 끝나면(ended) 클릭 없이 바로 표지 */
+      rec('여는 영상: 클릭 대기 → 카운트다운 → 영상 → 세 질문 → 표지, 표지에서 → 는 다음 장',
+        a0 === 'ready,true,-1' && a1 === 'video,true,-1' && a2 === 'qs,true,-1' && qtx === '무엇으로 제어하는가?/어떻게 제어하는가?/제대로 제어하는지 어떻게 확인하는가?' && a3 === ',false,0' && a4 === '1,0' && !e4.length,
+        [a0, a1, a2, qtx, a3, a4, e4.join('|')].join(' · '));
+      /* 영상이 끝나면(ended) 클릭 없이 세 질문 */
       await p4.evaluate(() => document.getElementById('intro').classList.remove('on'));
       await p4.keyboard.press('KeyI'); await sleep(200);
       await p4.keyboard.press('ArrowRight'); await sleep(300);
       await p4.click('#intro .i-skip'); await sleep(300);
       const b1 = await st();
-      await p4.evaluate(() => { const v = document.querySelector('#intro video'); v.dispatchEvent(new Event('ended')); }); await sleep(900);
+      await p4.evaluate(() => { const v = document.querySelector('#intro video'); v.dispatchEvent(new Event('ended')); }); await sleep(400);
       const b2 = await st();
-      rec('여는 영상: 카운트다운 건너뛰기 → 영상, 영상이 끝나면 클릭 없이 표지', b1.startsWith('video,true') && b2 === ',false,0', [b1, b2].join(' · '));
+      await p4.mouse.click(640, 360); await sleep(900);
+      const b3 = await st();
+      rec('여는 영상: 카운트다운 건너뛰기 → 영상, 영상이 끝나면 클릭 없이 세 질문 → 클릭하면 표지', b1.startsWith('video,true') && b2.startsWith('qs,true') && b3 === ',false,0', [b1, b2, b3].join(' · '));
       await p4.evaluate(() => document.getElementById('intro').classList.remove('on'));
       await p4.keyboard.press('KeyI'); await sleep(200);
       await p4.keyboard.press('ArrowRight'); await sleep(300);
       await p4.click('#intro .i-skip'); await sleep(300);
-      await p4.click('#intro .i-skip'); await sleep(900);
-      rec('여는 영상: 영상 중 건너뛰기 단추 → 표지', (await st()) === ',false,0', await st());
+      await p4.click('#intro .i-skip'); await sleep(300);
+      const k1 = await st();
+      await p4.keyboard.press('Enter'); await sleep(900);
+      rec('여는 영상: 영상 중 건너뛰기 단추 → 세 질문 → Enter 로 표지', k1.startsWith('qs,true') && (await st()) === ',false,0', [k1, await st()].join(' · '));
       await p4.keyboard.press('Escape'); await sleep(800);
       await p4.goto(FILE + '#12', { waitUntil: 'networkidle2' }); await sleep(200);
       rec('여는 영상: #번호로 열면 나오지 않음', await p4.evaluate(() => !document.getElementById('intro').classList.contains('on') && window.__deck.cur() === 11));

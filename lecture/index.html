@@ -5170,9 +5170,9 @@ INIT.integ = function(sl){
 
   /* 8-5. 여는 영상 → 세 가지 질문 → 첫 장
      첫 장으로 열리면(주소에 #번호 없음, ?nointro 아님) 검은 화면에서 클릭을 기다린다.
-     클릭 → 5분 카운트다운(군집 애니메이션 · 음악, 0 이 되면 자동으로 다음) → 영상(media/intro.mp4, 소리 포함 · 전체화면) → 끝나면 클릭 없이 바로 표지.
-     (세 질문 화면 i-qs 는 지금 흐름에서 쓰지 않는다) 대기 화면에서 V = 카운트다운 없이 바로 영상 → 끝나면 검은 배경에 세 가지 질문 Q1 – Q3 → 클릭하면 표지.
-     카운트다운 · 영상 중 ← → 는 10초 되감기 · 빨리감기, PageDown · Space · Enter · 건너뛰기 단추는 다음으로, 클릭은 멈춤/재생, Esc 는 바로 표지. 영상이 없으면 질문 화면부터.
+     클릭 → 5분 카운트다운(군집 애니메이션 · 음악, 0 이 되면 자동으로 다음) → 영상(media/intro.mp4, 소리 포함 · 전체화면)
+     → 끝나면 클릭 없이 검은 배경에 세 가지 질문 Q1 – Q3 → 클릭(또는 PageDown · Space · Enter)하면 표지. 대기 화면에서 V = 카운트다운 없이 바로 영상.
+     카운트다운 · 영상 중 ← → 는 10초 되감기 · 빨리감기, PageDown · Space · Enter · 건너뛰기 단추는 다음으로, 클릭은 멈춤/재생, Esc 는 바로 표지. 영상이 안 되면 질문 화면으로.
      장표에서 I 키 = 다시 보기. */
   var intro = document.getElementById('intro'), iv = intro.querySelector('video'), iHint = intro.querySelector('.i-hint'), iRetry = 0;
   var IVOL = .45;   /* 여는 영상 소리 크기 (원본의 45 %) */
@@ -5180,9 +5180,9 @@ INIT.integ = function(sl){
   /* 불러오기 오류: 영상 단계에서 한 번 다시 불러 보고, 그래도 안 되면 표지로 */
   iv.addEventListener('error', function(){
     if(intro.getAttribute('data-st') !== 'video') return;
-    if(iRetry++ < 1){ try { iv.load(); } catch(err){} iPlay(); } else iDone();
+    if(iRetry++ < 1){ try { iv.load(); } catch(err){} iPlay(); } else iStage('qs');
   });
-  iv.addEventListener('ended', function(){ iDone(); });   /* 영상이 끝나면 클릭 없이 바로 표지 */
+  iv.addEventListener('ended', function(){ if(intro.getAttribute('data-st') === 'video') iStage('qs'); });   /* 영상이 끝나면 클릭 없이 세 질문 화면 */
   /* 카운트다운 (5분) — 빛나는 노드 군집이 위협 구역을 피해 목표점을 찾아다니고, 음악이 남은 시간에 따라 쌓인다.
      마지막 10초는 큰 숫자(효과음 없이 음악은 계속), 0 이 되면 여는 영상으로. ↑ ↓ = 1분 늘리기 · 줄이기, → · 건너뛰기 = 바로 영상 */
   var CDX = (function(){
@@ -5439,14 +5439,14 @@ INIT.integ = function(sl){
       if(!fullEl()) toggleFull();
       iStage('cd'); iUnlock();
     } else if(st === 'cd') iStage('video');
-    else if(st === 'video') iDone();
+    else if(st === 'video') iStage('qs');
     else if(st === 'qs') iDone();
   }
   intro.addEventListener('click', function(e){
     e.stopPropagation();
     if(intro.classList.contains('out')) return;
     var st = intro.getAttribute('data-st');
-    if(st === 'video' && e.target.closest('.i-skip')){ iDone(); return; }
+    if(st === 'video' && e.target.closest('.i-skip')){ iStage('qs'); return; }
     if(st === 'cd'){ if(e.target.closest('.i-skip')) iStage('video'); return; }
     if(st === 'video'){
       if(intro.classList.contains('i-muted') || intro.classList.contains('i-wait')){ intro.classList.remove('i-muted', 'i-wait'); iv.muted = false; iv.volume = IVOL; iv.play(); return; }
