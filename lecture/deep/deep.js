@@ -4,7 +4,8 @@
      장표를 거치지 않고 열었으면 registry 의 첫 장(P번호)으로. Esc · Backspace 도 같은 동작.
    · 목차(h2) · 관련 심화 · 화살표 표식(#a-k · #a-o · #a-t · #a-g) 을 자동으로 만든다.
    · 그림 도우미 window.DP — E · T(SVG 만들기), anim(움직이는 그림), smil(SMIL 그림 멈춤), stepper(단계 그림)
-   · 장표 모드(PC 기본): 본문을 1280×720 장으로 자동으로 나눠 발표한다. 클릭 · → 한 번 = 다음 장 통째로(장 안 단계 전개 없음).
+   · 장표 모드(PC 기본): 본문을 1280×720 장으로 자동으로 나눠 발표한다. 화면 오른쪽 클릭 · → = 다음 장 통째로(장 안 단계 전개 없음),
+     왼쪽 클릭 · ← = 이전 장. 왼쪽 목차(절 · 소제목 · 예상 질문)는 늘 떠 있고, 누르면 그 장으로 간다.
      폰 · ?read 는 지금의 읽기 페이지. 상단 「읽기 모드 / 장표로 보기」로 바꾸면 그 세션 동안 기억한다('fc-deep-mode').
    본문은 각 페이지의 <main class="dp"> 에 쓴다. <body data-topic="파일이름"> 필수.
    ========================================================= */
@@ -64,7 +65,7 @@
   top.appendChild(cr);
   var sp = document.createElement('div'); sp.className = 'sp'; top.appendChild(sp);
   var kb = document.createElement('div'); kb.className = 'kb';
-  kb.innerHTML = (DECK_MODE ? '클릭 · <kbd>→</kbd> 다음 장 &nbsp;<kbd>←</kbd> 이전 &nbsp;' : '') + '<kbd>Esc</kbd> 돌아가기'; top.appendChild(kb);
+  kb.innerHTML = (DECK_MODE ? '오른쪽 클릭 · <kbd>→</kbd> 다음 &nbsp;왼쪽 · <kbd>←</kbd> 이전 &nbsp;' : '') + '<kbd>Esc</kbd> 돌아가기'; top.appendChild(kb);
   if(canDeck && (wide || DECK_MODE)){
     var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'mode';
     mb.textContent = DECK_MODE ? '읽기 모드' : '장표로 보기';
@@ -283,7 +284,7 @@
     stage.appendChild(deck); body.appendChild(stage);
     body.classList.add('dk');
     var title = topic ? topic.title : document.title;
-    var slides = [], secAt = {};
+    var slides = [], secAt = {}, subs = [];
 
     src.querySelectorAll('.qa details').forEach(function(d){ d.open = true; });
 
@@ -404,6 +405,7 @@
       var cur = first;
       [].slice.call(sec.children).forEach(function(el){
         if(el === h) return;
+        if(el.tagName === 'H3' || (el.tagName === 'DETAILS' && el.querySelector('summary'))) subs.push({sec: sec.id, el: el});
         cur = place(cur, el, function(){ var s = mk(no, name, true, cls); s.setAttribute('data-sec-cont', sec.id); return s; });
       });
       cur.classList.remove('measure');
@@ -475,19 +477,71 @@
     });
     var bar = document.createElement('div'); bar.className = 'dk-bar'; stage.appendChild(bar);
 
+    /* 왼쪽 목차 — 늘 보인다. 절 · 소제목(h3) · 예상 질문을 누르면 그 내용이 있는 장으로 */
+    function slideOf(el){ for(var i = 0; i < slides.length; i++) if(slides[i].contains(el)) return i; return -1; }
+    var toc = document.createElement('nav'); toc.className = 'dk-toc'; toc.setAttribute('aria-label', '목차');
+    var th = '<div class="h">목차</div><button type="button" class="dk-toc-sec dk-toc-top" data-go="0"><b>··</b>표지 · 차례</button>';
+    secs.forEach(function(sec, k){
+      var h = sec.querySelector(':scope > h2');
+      var nm = h ? (h.getAttribute('data-short') || h.textContent.trim()) : sec.id;
+      th += '<button type="button" class="dk-toc-sec" data-go="' + secAt[sec.id] + '" data-sec="' + esc(sec.id) + '" title="' + esc(h ? h.textContent.trim() : nm) + '"><b>' + (k + 1 < 10 ? '0' : '') + (k + 1) + '</b>' + esc(nm) + '</button>';
+      subs.forEach(function(x, xi){
+        if(x.sec !== sec.id) return;
+        var i = slideOf(x.el); if(i < 0) return;
+        if(x.el.tagName === 'DETAILS'){
+          var q = x.el.querySelector('summary').textContent.trim();
+          th += '<button type="button" class="dk-toc-q" data-go="' + i + '" data-sub="' + xi + '" data-of="' + esc(sec.id) + '" title="' + esc(q) + '">' + esc(q) + '</button>';
+        } else {
+          th += '<button type="button" class="dk-toc-sub" data-go="' + i + '" data-of="' + esc(sec.id) + '">' + esc(x.el.textContent.trim()) + '</button>';
+        }
+      });
+    });
+    th += '<button type="button" class="dk-toc-sec dk-toc-end" data-go="' + (slides.length - 1) + '"><b>··</b>함께 보면 좋은 심화</button>';
+    toc.innerHTML = th;
+    body.appendChild(toc);
+    var tocItems = [].slice.call(toc.querySelectorAll('[data-go]'));
+    var picked = null;
+    toc.addEventListener('click', function(e){
+      var b = e.target.closest('[data-go]'); if(!b) return;
+      picked = b; go(+b.getAttribute('data-go'), true); b.blur();
+      /* 고른 예상 질문은 장 안에서도 짚어 준다 */
+      var x = b.hasAttribute('data-sub') ? subs[+b.getAttribute('data-sub')] : null;
+      if(x) x.el.classList.add('dk-pick');
+    });
+    function markToc(){
+      var secOn = null;
+      tocItems.forEach(function(b){ if(b.classList.contains('dk-toc-sec') && +b.getAttribute('data-go') <= cur) secOn = b; });
+      var sid = secOn && secOn.getAttribute('data-sec');
+      var hit = tocItems.filter(function(b){ return !b.classList.contains('dk-toc-sec') && +b.getAttribute('data-go') === cur; });
+      if(picked && +picked.getAttribute('data-go') === cur && !picked.classList.contains('dk-toc-sec')) hit = [picked];
+      tocItems.forEach(function(b){
+        b.classList.toggle('cur', b === secOn);
+        b.classList.toggle('in', !!sid && b.getAttribute('data-of') === sid);
+        b.classList.toggle('on', hit.indexOf(b) >= 0);
+      });
+      var t = hit[0] || secOn;
+      if(t){
+        var tr = t.getBoundingClientRect(), cr = toc.getBoundingClientRect();
+        if(tr.top < cr.top + 30 || tr.bottom > cr.bottom - 20) toc.scrollTop += tr.top - cr.top - cr.height / 3;
+      }
+    }
+
     function fit(){
       var r = stage.getBoundingClientRect(), sc = Math.min(r.width / W, r.height / H);
       deck.style.transform = 'translate(' + ((r.width - W * sc) / 2) + 'px,' + ((r.height - H * sc) / 2) + 'px) scale(' + sc + ')';
     }
     var cur = -1;
-    function go(i){
+    function go(i, fromToc){
       i = Math.max(0, Math.min(slides.length - 1, i));
-      if(i === cur) return;
+      if(!fromToc) picked = null;
+      deck.querySelectorAll('.dk-pick').forEach(function(d){ d.classList.remove('dk-pick'); });
+      if(i === cur){ markToc(); return; }
       if(cur >= 0) slides[cur].classList.remove('on');
       cur = i; slides[i].classList.add('on');
       bar.style.width = ((i + 1) / slides.length * 100) + '%';
       var ae = document.activeElement; if(ae && ae !== body && ae.blur && deck.contains(ae)) ae.blur();
       try { history.replaceState(null, '', location.pathname + location.search + '#p' + (i + 1)); } catch(e){}
+      markToc();
     }
     function fromHash(){
       var h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch(e){}
@@ -501,14 +555,16 @@
     window.addEventListener('hashchange', function(){ var i = fromHash(); if(i >= 0) go(i); });
     window.addEventListener('resize', fit);
 
-    /* 클릭 한 번 = 다음 장. 버튼 · 조절판 · 링크 · 끌기 · 글 고르기는 넘기지 않는다. 오른쪽 클릭 = 이전 장 */
+    /* 발표 장표처럼 화면 오른쪽 절반 클릭 = 다음 장, 왼쪽 절반 = 이전 장. 버튼 · 조절판 · 링크 · 끌기 · 글 고르기는 넘기지 않는다.
+       마우스 오른쪽 단추 = 이전 장 */
     var down = null;
     stage.addEventListener('pointerdown', function(e){ down = [e.clientX, e.clientY]; });
     stage.addEventListener('click', function(e){
       if(e.button !== 0 || e.target.closest('a,button,input,select,textarea,label,summary,.ctl,.steps-bar,.fig-ctl')) return;
       if(down && Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) > 6) return;
       if(window.getSelection && String(window.getSelection())) return;
-      go(cur + 1);
+      var r = stage.getBoundingClientRect();
+      go(e.clientX < r.left + r.width / 2 ? cur - 1 : cur + 1);
     });
     stage.addEventListener('contextmenu', function(e){
       if(e.target.closest('a,input,select,textarea')) return;

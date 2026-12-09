@@ -5,7 +5,8 @@
    · Esc 로 돌아가면 장표가 그 장 · 그 클릭 단계 · 강의 시계를 되살리는가
    · 장표 바닥줄의 「심화」 링크가 registry 와 맞고, 누르면 돌아올 곳을 기억하는가
    · 단계 그림(stepper) · 움직이는 그림(anim) 버튼
-   · PC 는 장표 모드(1280×720 장으로 자동 분할 · 클릭 한 번 = 한 장 통째로), 폰과 ?read 는 읽기 모드 */
+   · PC 는 장표 모드(1280×720 장으로 자동 분할 · 화면 오른쪽 클릭 = 다음 장 통째로, 왼쪽 = 이전), 폰과 ?read 는 읽기 모드
+   · 장표 모드 왼쪽 목차(절 · 소제목 · 예상 질문)는 늘 보이고, 누르면 그 장으로 */
 'use strict';
 const path = require('path'), fs = require('fs'), http = require('http');
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -132,7 +133,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         return {n: sl.length, over, wide, left: cl.textContent.trim().length,
           noSec: secs.filter(x => !document.querySelector('.dk-slide[data-sec="' + x.id + '"]')).map(x => x.id),
           on: document.querySelectorAll('.dk-slide.on').length, cur: window.DP.deck.cur(),
-          zoom: Math.min(1, ...[...document.querySelectorAll('.dk-body > *')].map(e => +e.style.zoom || 1))};
+          zoom: Math.min(1, ...[...document.querySelectorAll('.dk-body > *')].map(e => +e.style.zoom || 1)),
+          toc: (() => { const t = document.querySelector('.dk-toc'); if(!t) return 'none';
+            const r = t.getBoundingClientRect(), items = [...t.querySelectorAll('[data-go]')];
+            const bad = items.filter(a => !(+a.getAttribute('data-go') >= 0 && +a.getAttribute('data-go') < sl.length)).length;
+            return {vis: r.width > 150 && r.height > 300 && getComputedStyle(t).display !== 'none', secs: t.querySelectorAll('.dk-toc-sec').length,
+              qa: t.querySelectorAll('.dk-toc-q').length, bad}; })(),
+          qaN: document.querySelectorAll('.dk-deck .qa details').length};
       });
       const why = [];
       if(r.n < 5) why.push('장 ' + r.n);
@@ -142,6 +149,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if(r.noSec.length) why.push('절 없음 ' + r.noSec.join(','));
       if(r.on !== 1 || r.cur !== 0) why.push('보이는 장 ' + r.on + '/' + r.cur);
       if(r.zoom < .6) why.push('너무 줄임 ' + r.zoom);
+      if(r.toc === 'none' || !r.toc.vis || r.toc.bad || r.toc.qa !== r.qaN || r.toc.secs < 4) why.push('목차 ' + JSON.stringify(r.toc) + ' qa ' + r.qaN);
       if(errs.length) why.push('errors ' + errs.slice(0, 3).join(' | '));
       if(why.length) deckBad.push(t.id + ': ' + why.join(', '));
       deckInfo.push(t.id + ' ' + r.n);
@@ -152,14 +160,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await p.goto(BASE + 'deep/imu.html', {waitUntil: 'load'});
     await p.waitForFunction(() => document.body.classList.contains('dk-ready'));
     const k0 = await p.evaluate(() => window.DP.deck.cur());
-    await p.click('.dk-slide.on .dk-foot'); await sleep(150);
+    const sr = await p.evaluate(() => { const r = document.querySelector('.dk-stage').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+    await p.mouse.click(sr[0] + sr[2] * .8, sr[1] + sr[3] * .2); await sleep(150);
     const k1 = await p.evaluate(() => [window.DP.deck.cur(), getComputedStyle(document.querySelector('.dk-slide.on')).display, location.hash]);
+    await p.mouse.click(sr[0] + sr[2] * .8, sr[1] + sr[3] * .2); await sleep(150);
+    await p.mouse.click(sr[0] + sr[2] * .12, sr[1] + sr[3] * .2); await sleep(150);
+    const kL = await p.evaluate(() => window.DP.deck.cur());
     await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await sleep(100);
     const k2 = await p.evaluate(() => window.DP.deck.cur());
+    /* 목차: 예상 질문 하나를 누르면 그 답이 있는 장, 그 항목이 밝아진다 */
+    const tq = await p.evaluate(() => {
+      const qs = [...document.querySelectorAll('.dk-toc .dk-toc-q')], q = qs[qs.length - 1];
+      q.click();
+      const cur = window.DP.deck.cur(), on = document.querySelector('.dk-slide.on');
+      return {cur, has: [...on.querySelectorAll('.qa summary')].some(sm => sm.textContent.trim() === q.getAttribute('title')), lit: q.classList.contains('on'),
+        pick: (on.querySelector('details.dk-pick summary') || {}).textContent === q.getAttribute('title')};
+    });
     const secId = await p.evaluate(() => document.querySelector('.dp-wrap main.dp > section:nth-of-type(3)').id);
     await p.evaluate(id => { location.hash = id; }, secId); await sleep(200);
     const k3 = await p.evaluate(id => document.querySelector('.dk-slide.on').getAttribute('data-sec') === id, secId);
-    ok(k0 === 0 && k1[0] === 1 && k1[1] !== 'none' && k1[2] === '#p2' && k2 === 0 && k3, '장표 모드: 클릭 = 다음 장 · ← 이전 · 절 주소로 이동', {k0, k1, k2, k3});
+    ok(k0 === 0 && k1[0] === 1 && k1[1] !== 'none' && k1[2] === '#p2' && kL === 1 && k2 === 0 && k3 && tq.has && tq.lit && tq.pick, '장표 모드: 오른쪽 클릭 = 다음 · 왼쪽 = 이전 · ← · 절 주소 · 목차의 예상 질문으로 이동', {k0, k1, kL, k2, k3, tq});
     await p.goto(BASE + 'deep/imu.html#p3', {waitUntil: 'load'});
     await p.waitForFunction(() => document.body.classList.contains('dk-ready'));
     const k4 = await p.evaluate(() => window.DP.deck.cur());

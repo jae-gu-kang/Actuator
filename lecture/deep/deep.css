@@ -259,7 +259,22 @@ figure.fig.paused *{animation-play-state:paused!important}
 body.dk-pending .dp-wrap{visibility:hidden}
 body.dk{overflow:hidden;height:100vh}
 body.dk .dp-wrap{display:none}
-.dk-stage{position:fixed;left:0;right:0;top:var(--top);bottom:0;background:#1d1c1a;overflow:hidden}
+body.dk{--toc:clamp(240px,17vw,330px)}
+.dk-stage{position:fixed;left:var(--toc);right:0;top:var(--top);bottom:0;background:#1d1c1a;overflow:hidden}
+/* 왼쪽 목차 (장표 모드) — 절 · 소제목 · 예상 질문, 지금 장 강조 */
+.dk-toc{position:fixed;left:0;top:var(--top);bottom:0;width:var(--toc);overflow-y:auto;background:var(--paper);border-right:2px solid var(--ink);padding:14px 0 40px;z-index:5;scrollbar-width:thin}
+.dk-toc .h{font-size:12px;font-weight:900;letter-spacing:.26em;color:var(--grey);padding:0 18px 8px}
+.dk-toc button{display:block;width:100%;text-align:left;border:none;border-left:4px solid transparent;background:none;font-family:var(--sans);color:var(--ink);cursor:pointer;line-height:1.4;letter-spacing:-.01em;word-break:keep-all}
+.dk-toc button:hover{background:rgba(17,17,17,.06)}
+.dk-toc-sec{display:flex!important;gap:9px;font-size:15px;font-weight:800;padding:8px 16px 8px 14px;margin-top:4px}
+.dk-toc-sec b{flex:none;color:var(--accent);font-variant-numeric:tabular-nums;font-weight:900}
+.dk-toc-sec.cur{border-left-color:var(--accent);background:rgba(255,77,0,.08)}
+.dk-toc-sub,.dk-toc-q{font-size:13.5px;font-weight:600;color:#55524b!important;padding:4px 14px 4px 44px}
+.dk-toc-q{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dk-toc-q::before{content:'Q ';color:var(--accent);font-weight:900}
+.dk-toc-sub::before{content:'· ';color:var(--grey)}
+.dk-toc .in{color:var(--ink)!important}
+.dk-toc button.on{background:rgba(0,151,178,.12);border-left-color:var(--accent2);color:var(--ink)!important;font-weight:800}
 main.dp.dk-deck{position:absolute;left:0;top:0;width:1280px;height:720px;max-width:none;transform-origin:0 0;line-height:1.7}
 .dk-slide{position:absolute;inset:0;background:var(--paper);display:none;flex-direction:column;padding:28px 40px 0;overflow:hidden}
 .dk-slide.on,.dk-slide.measure{display:flex}
@@ -297,6 +312,8 @@ main.dp.dk-deck{position:absolute;left:0;top:0;width:1280px;height:720px;max-wid
 .dk-sparse .dk-body > *{zoom:1.22}
 .dk .qa details{padding:8px 4px}
 .dk .qa summary{pointer-events:none}
+.dk .qa details.dk-pick{background:rgba(255,77,0,.07);box-shadow:inset 5px 0 0 var(--accent)}
+.dk .qa details.dk-pick summary{color:var(--accent)}
 
 @media (max-width:1100px){
   .dp-wrap{grid-template-columns:minmax(0,1fr);gap:0;padding:calc(var(--top) + 24px) 22px 90px}
