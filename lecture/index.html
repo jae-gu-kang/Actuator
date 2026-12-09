@@ -606,6 +606,10 @@ body.notes #notes{display:block}
 #intro .cd-k::before{content:'';width:40px;height:2px;background:linear-gradient(90deg,#bf5af2,#64d2ff)}
 #intro .cd-t{font-size:clamp(40px,6.4vw,120px);font-weight:900;letter-spacing:-.05em;line-height:1}
 #intro .cd-s{font-size:clamp(14px,1.4vw,26px);font-weight:700;letter-spacing:.1em;color:rgba(244,241,232,.6)}
+#intro .cd-hud{position:absolute;left:50%;top:5vh;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;font-family:ui-monospace,Menlo,monospace;text-shadow:0 0 18px rgba(0,0,0,.9)}
+#intro .cd-hud b{font-size:clamp(12px,1.05vw,19px);font-weight:700;letter-spacing:.18em;color:#9fe3ff;padding:6px 16px;border:1px solid rgba(100,210,255,.35);border-radius:3px;background:rgba(4,8,18,.55)}
+#intro .cd-hud span{font-size:clamp(10px,.8vw,14px);letter-spacing:.12em;color:rgba(180,200,255,.6)}
+#intro .i-cd.last .cd-hud{opacity:.35}
 #intro .cd-time{position:absolute;right:6vw;bottom:7vh;display:flex;flex-direction:column;align-items:flex-end;gap:.6vh;transition:opacity .8s}
 #intro .cd-time span{font-size:clamp(11px,.9vw,16px);font-weight:800;letter-spacing:.42em;color:rgba(244,241,232,.5)}
 #intro .cd-time b{font-size:clamp(56px,11vh,150px);font-weight:900;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;color:#EAF2FF;text-shadow:0 0 40px rgba(100,210,255,.45)}
@@ -3101,6 +3105,7 @@ body.notes #notes{display:block}
     <canvas class="i-sw"></canvas>
     <div class="cd-vig"></div>
     <div class="cd-top"><span class="cd-k">FLIGHT CONTROL 101 · 신입사원 교육</span><b class="cd-t">비행제어 개론</b><span class="cd-s">곧 시작합니다</span></div>
+    <div class="cd-hud"></div>
     <div class="cd-time"><span>강의 시작까지</span><b>5:00</b></div>
     <div class="cd-big"></div>
   </div>
@@ -5129,18 +5134,24 @@ INIT.integ = function(sl){
      마지막 10초는 큰 숫자(효과음 없이 음악은 계속), 0 이 되면 여는 영상으로. ↑ ↓ = 1분 늘리기 · 줄이기, → · 건너뛰기 = 바로 영상 */
   var CDX = (function(){
     var box = intro.querySelector('.i-cd'), cv = intro.querySelector('.i-sw'), g = cv.getContext('2d'), tm = box.querySelector('.cd-time b'), big = box.querySelector('.cd-big');
-    /* 그림체는 aiKE-brain 지식 그래프를 따른다: 남색 방사 그라데이션 배경 · 비네트, 작은 빛 점 + 후광,
-       가까운 노드끼리 가는 선(가까울수록 진하게), 새로 이어지면 번쩍, 이웃이 많을수록 은은히 밝음, 선 위로 흐르는 빛 펄스.
-       노드는 위에서 본 비행기 실루엣(진행 방향으로 회전), 배경은 계산으로 만든 어두운 지도(해안선 · 등고선 · 위경도 격자).
-       움직임은 군집: 세 무리가 목표점을 찾아가고(도착하면 다음 목표), 떠다니는 위협 구역을 돌아 피한다. */
+    /* 어두운 지도(계산으로 만든 해안선 · 등고선 · 위경도 격자) 위에서 드론 50대가 세 편대로 나뉘어 난다. 그림체는 aiKE-brain 을 따른다
+       (빛 후광, 같은 편대끼리 가는 통신선, 선 위를 흐르는 빛 펄스). 장면이 되풀이된다:
+         군집 탐색 SWARM SEARCH — 편대장이 목표점을 찾아가고 대원들은 무리 지어 따라간다(도착하면 다음 목표)
+         편대 비행 FORMATION   — 세 편대가 쐐기 대형을 갖춰 8자 항로를 함께 난다
+         회피 기동 AVOIDANCE   — 항로 앞에 돌발 위협이 나타나면 대형이 갈라져 돌아 피했다가 다시 모인다(피하는 드론은 주황 고리)
+       마지막 10초는 모두가 큰 숫자 둘레의 원 대형. 위쪽 가운데 관제 표시(모드 · 대수 · 통신선 · 회피 중). */
     var end = 0, iv = 0, raf = 0, last = -1, W = 0, H = 0, DPR = 1, B = [], OB = [], WP = [], PU = [], form = false, S = 1, LINK = 110, tPrev = 0, fr = 0;
+    var MODE_ = 'search', mT = 0, MU = 0, MV = {x: 0, y: 0, vx: 1, vy: 0, h: 0}, popT = 0, hud = box.querySelector('.cd-hud'), STAT = {links: 0, avoid: 0}, hudT = 0;
+    var SQC = ['100,210,255', '191,90,242', '143,168,255'];
+    /* 쐐기 대형 칸: 편대장(0) 뒤로 1 · 2 · 3 · 4 · 5 대씩 줄을 세운다 → [몇 번째 줄, 좌우 위치] */
+    var WEDGE = (function(){ var out = [[0, 0]], row = 1; while(out.length < 20){ for(var c = 0; c <= row && out.length < 20; c++) out.push([row, c - row / 2]); row++; } return out; })();
     var PAL = ['191,90,242', '100,210,255', '143,168,255', '230,236,255'];
     function rnd(a, b){ return a + Math.random() * (b - a); }
     function freePt(){ for(var k = 0; k < 40; k++){ var p = {x: rnd(.1, .9) * W, y: rnd(.18, .88) * H}; if(OB.every(function(o){ return Math.hypot(p.x - o.x, p.y - o.y) > o.r + 70 * S; })) return p; } return {x: W / 2, y: H / 2}; }
     function size(){ DPR = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0);
       S = Math.max(.8, Math.min(1.4, Math.sqrt(W * H) / 1100)); LINK = 115 * S; }
     /* 배경 지도 — 계산으로 만든 지형(한 번만 그려 둔다): 어두운 바다와 땅, 해안선 · 등고선(마칭 스퀘어), 위경도 격자와 눈금, 축척 · 방위 */
-    var MAP = null, PLANE = null;
+    var MAP = null;
     function mkNoise(seed){ var P = []; for(var i = 0; i < 512; i++) P.push(Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453 % 1);
       function h(x, y){ var v = P[(x * 31 + y * 17 + 1024) & 511]; return v - Math.floor(v); }
       function sm(v){ return v * v * (3 - 2 * v); }
@@ -5185,84 +5196,115 @@ INIT.integ = function(sl){
       c.fillText('N', nx - 4, ny - 24 * S);
       MAP = m;
     }
-    /* 위에서 본 비행기 실루엣 (앞 = +x) */
-    function planePath(){ var p = new Path2D();
-      p.moveTo(8, 0); p.quadraticCurveTo(7, -1.1, 4.5, -1.2); p.lineTo(1.5, -1.2); p.lineTo(-2, -7.5); p.lineTo(-3.6, -7.5); p.lineTo(-1.8, -1.2); p.lineTo(-5.2, -1.1);
-      p.lineTo(-7, -3.6); p.lineTo(-8.2, -3.6); p.lineTo(-7.2, -.6); p.lineTo(-7.6, 0); p.lineTo(-7.2, .6); p.lineTo(-8.2, 3.6); p.lineTo(-7, 3.6); p.lineTo(-5.2, 1.1);
-      p.lineTo(-1.8, 1.2); p.lineTo(-3.6, 7.5); p.lineTo(-2, 7.5); p.lineTo(1.5, 1.2); p.lineTo(4.5, 1.2); p.quadraticCurveTo(7, 1.1, 8, 0); p.closePath(); return p; }
     function init(){
-      size(); renderMap(); if(!PLANE) PLANE = planePath();
-      OB = []; for(var i = 0; i < 3; i++) OB.push({x: rnd(.25, .75) * W, y: rnd(.3, .75) * H, r: rnd(80, 130) * S, vx: rnd(-9, 9), vy: rnd(-6, 6), ph: Math.random() * 6});
+      size(); renderMap();
+      OB = []; for(var i = 0; i < 2; i++) OB.push({x: rnd(.25, .75) * W, y: rnd(.3, .75) * H, r: rnd(80, 115) * S, vx: rnd(-9, 9), vy: rnd(-6, 6), ph: Math.random() * 6});
       WP = [freePt(), freePt(), freePt()].map(function(p){ p.born = performance.now(); return p; });
-      var n = Math.round(Math.max(80, Math.min(130, W * H / 11000)));
-      B = []; for(i = 0; i < n; i++) B.push({x: rnd(0, W), y: rnd(0, H), vx: rnd(-30, 30), vy: rnd(-30, 30), g: i % 3, lead: i < 3, ang: i / n * Math.PI * 2, seed: rnd(0, 100),
-        r: (i < 3 ? 2.6 : rnd(1, 2.3)) * S, rgb: i < 3 ? '255,214,10' : PAL[(Math.random() * PAL.length) | 0], links: 0, prev: 0, flash: 0, glow: 0, h: Math.random() * 6.28});
-      form = false; PU = []; tPrev = 0;
+      B = []; var per = [17, 17, 16];
+      for(var q = 0; q < 3; q++) for(var j = 0; j < per[q]; j++) B.push({x: rnd(.1, .9) * W, y: rnd(.2, .9) * H, vx: rnd(-20, 20), vy: rnd(-20, 20), h: Math.random() * 6.28, sq: q, slot: j, lead: j === 0,
+        off: [rnd(-1, 1), rnd(-1, 1)], ang: B.length / 50 * Math.PI * 2, rgb: j === 0 ? '255,214,10' : SQC[q], links: 0, prev: 0, flash: 0, glow: 0, avoid: 0, spin: Math.random() * 6});
+      form = false; PU = []; tPrev = 0; MODE_ = 'search'; mT = 0; popT = 0; MU = Math.random() * 6;
     }
+    function lead(q){ for(var i = 0; i < B.length; i++) if(B[i].sq === q && B[i].lead) return B[i]; }
     function step(dt, now){
-      var N = B.length, i, j, b, o, V = 46 * S, SEP = 36 * S, R = LINK;
-      OB.forEach(function(o){ o.x += o.vx * dt; o.y += o.vy * dt; if(o.x < o.r || o.x > W - o.r) o.vx *= -1; if(o.y < o.r + H * .12 || o.y > H - o.r) o.vy *= -1; o.ph += dt; });
-      var cen = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-      for(i = 0; i < N; i++){ b = B[i]; cen[b.g][0] += b.x; cen[b.g][1] += b.y; cen[b.g][2]++; }
-      for(var q = 0; q < 3; q++){ var cx = cen[q][0] / cen[q][2], cy = cen[q][1] / cen[q][2];
-        if(!form && Math.hypot(cx - WP[q].x, cy - WP[q].y) < 80 * S){ PU.push({ring: WP[q].x, y: WP[q].y, t: 0}); WP[q] = freePt(); WP[q].born = now; } }
+      var N = B.length, i, j, b, o, V = 62 * S, SP = 30 * S;
+      /* 장면 전환: 탐색 24초 → 편대 34초(그중 돌발 위협 회피) → 되풀이. 마지막 10초는 원 대형 */
+      mT += dt; if(form) MODE_ = 'ring'; else if(MODE_ === 'ring') { MODE_ = 'search'; mT = 0; }
+      if(MODE_ === 'search' && mT > 24){ MODE_ = 'form'; mT = 0; popT = 5; }
+      else if(MODE_ === 'form' && mT > 34){ MODE_ = 'search'; mT = 0; WP = [freePt(), freePt(), freePt()].map(function(p){ p.born = now; return p; }); }
+      /* 편대 항로: 8자를 그리는 가상의 편대 기준점 */
+      if(MODE_ === 'form'){
+        MU += dt * .1; var px = W / 2 + W * .27 * Math.sin(MU), py = H * .52 + H * .15 * Math.sin(2 * MU);
+        MV.vx = (px - MV.x) / dt; MV.vy = (py - MV.y) / dt; MV.x = px; MV.y = py; MV.h = Math.atan2(MV.vy, MV.vx);
+        popT -= dt;
+        if(popT <= 0){ popT = 8; var fu = MU + .45, fx = W / 2 + W * .27 * Math.sin(fu), fy = H * .52 + H * .15 * Math.sin(2 * fu);
+          OB.push({x: fx, y: fy, r: rnd(62, 82) * S, vx: 0, vy: 0, ph: 0, pop: true, born: now, life: 9}); }
+      } else { MV.x = W / 2; MV.y = H / 2; }
+      OB = OB.filter(function(o){ return !o.pop || (now - o.born) / 1000 < o.life; });
+      OB.forEach(function(o){ o.x += o.vx * dt; o.y += o.vy * dt; if(!o.pop){ if(o.x < o.r || o.x > W - o.r) o.vx *= -1; if(o.y < o.r + H * .12 || o.y > H - o.r) o.vy *= -1; } o.ph += dt; });
+      for(var q = 0; q < 3; q++){ var L = lead(q);
+        if(MODE_ === 'search' && Math.hypot(L.x - WP[q].x, L.y - WP[q].y) < 40 * S){ PU.push({ring: WP[q].x, y: WP[q].y, t: 0}); WP[q] = freePt(); WP[q].born = now; } }
+      var hc = Math.cos(MV.h), hs = Math.sin(MV.h);
       for(i = 0; i < N; i++){
-        b = B[i]; var ax = 0, ay = 0, ali = [0, 0], coh = [0, 0], n = 0;
-        for(j = 0; j < N; j++){ if(i === j) continue; var c2 = B[j], dx = c2.x - b.x, dy = c2.y - b.y, d = Math.hypot(dx, dy);
-          if(d < SEP && d > 0){ ax -= dx / d * (SEP - d) * 3; ay -= dy / d * (SEP - d) * 3; }
-          if(d < R && c2.g === b.g){ ali[0] += c2.vx; ali[1] += c2.vy; coh[0] += c2.x; coh[1] += c2.y; n++; } }
-        if(n){ ax += (ali[0] / n - b.vx) * .8 + (coh[0] / n - b.x) * .12; ay += (ali[1] / n - b.vy) * .8 + (coh[1] / n - b.y) * .12; }
-        var w = Math.sin(now * .0006 + b.seed) * 2.2; ax += Math.cos(w) * 14 * S; ay += Math.sin(w) * 14 * S;
-        var tx, ty; if(form){ var rr = Math.min(W, H) * .36, an = b.ang + now / 5000; tx = W / 2 + Math.cos(an) * rr; ty = H / 2 + Math.sin(an) * rr; }
-        else { tx = WP[b.g].x; ty = WP[b.g].y; }
-        var gx = tx - b.x, gy = ty - b.y, gd = Math.hypot(gx, gy) || 1, gk = form ? 120 : (b.lead ? 60 : 26); ax += gx / gd * gk * S; ay += gy / gd * gk * S;
-        if(!form) for(var k = 0; k < OB.length; k++){ o = OB[k]; var ox = b.x - o.x, oy = b.y - o.y, od = Math.hypot(ox, oy) || 1, lim = o.r + 40 * S;
-          if(od < lim){ var f = (lim - od) / lim; ax += ox / od * f * 260 * S; ay += oy / od * f * 260 * S; } }
-        var m = 60 * S; if(b.x < m) ax += (m - b.x) * 3; if(b.x > W - m) ax -= (b.x - W + m) * 3; if(b.y < m) ay += (m - b.y) * 3; if(b.y > H - m) ay -= (b.y - H + m) * 3;
+        b = B[i]; var L2 = lead(b.sq), tx, ty, fvx = 0, fvy = 0, k = 1.6;
+        if(MODE_ === 'ring'){ var rr = Math.min(W, H) * .36, an = b.ang + now / 5000; tx = W / 2 + Math.cos(an) * rr; ty = H / 2 + Math.sin(an) * rr; k = 2.2; }
+        else if(b.lead){
+          if(MODE_ === 'form'){ var lat = (b.sq - 1) * 150 * S, bk = Math.abs(b.sq - 1) * 80 * S; tx = MV.x - hc * bk - hs * lat; ty = MV.y - hs * bk + hc * lat; fvx = MV.vx; fvy = MV.vy; }
+          else { tx = WP[b.sq].x; ty = WP[b.sq].y; k = .9; }
+        } else {
+          var lc = Math.cos(L2.h), ls = Math.sin(L2.h);
+          if(MODE_ === 'form'){ var rc = WEDGE[b.slot], ox = -rc[0] * SP * .95, oy = rc[1] * SP;
+            tx = L2.x + lc * ox - ls * oy; ty = L2.y + ls * ox + lc * oy; fvx = L2.vx; fvy = L2.vy; k = 2.4; }
+          else { var wob = now / 3000 + b.slot; tx = L2.x - lc * 40 * S + (b.off[0] * 55 + Math.cos(wob) * 12) * S; ty = L2.y - ls * 40 * S + (b.off[1] * 55 + Math.sin(wob) * 12) * S; fvx = L2.vx * .8; fvy = L2.vy * .8; k = 1.2; }
+        }
+        var dvx = (tx - b.x) * k + fvx, dvy = (ty - b.y) * k + fvy, dm = Math.hypot(dvx, dvy), mx = V * (MODE_ === 'ring' ? 2.2 : b.lead ? 1 : 1.6);
+        if(dm > mx){ dvx *= mx / dm; dvy *= mx / dm; }
+        var ax = (dvx - b.vx) * 2.6, ay = (dvy - b.vy) * 2.6;
+        for(j = 0; j < N; j++){ if(i === j) continue; var c2 = B[j], dx = b.x - c2.x, dy = b.y - c2.y, d = Math.hypot(dx, dy), mn = 15 * S;
+          if(d < mn && d > 0){ ax += dx / d * (mn - d) * 30; ay += dy / d * (mn - d) * 30; } }
+        var av = 0;
+        if(MODE_ !== 'ring') for(var kk = 0; kk < OB.length; kk++){ o = OB[kk]; var g0 = o.pop ? Math.min(1, (now - o.born) / 700) : 1;
+          var ox2 = b.x - o.x, oy2 = b.y - o.y, od = Math.hypot(ox2, oy2) || 1, lim = (o.r + 38 * S) * g0;
+          if(od < lim){ var f = (lim - od) / lim, nx = ox2 / od, ny = oy2 / od, side = (nx * b.vy - ny * b.vx) > 0 ? 1 : -1;
+            ax += (nx * 900 + -ny * side * 520) * f * S; ay += (ny * 900 + nx * side * 520) * f * S; av = Math.max(av, f); } }
+        b.avoid += (Math.min(1, av * 2.5) - b.avoid) * Math.min(1, dt * 8);
         b.vx += ax * dt; b.vy += ay * dt;
-        var sp = Math.hypot(b.vx, b.vy) || 1, mx = V * (b.lead ? 1.25 : 1) * (form ? 1.6 : 1), mn = V * .4;
-        if(sp > mx){ b.vx *= mx / sp; b.vy *= mx / sp; } else if(sp < mn){ b.vx *= mn / sp; b.vy *= mn / sp; }
-        b.x += b.vx * dt; b.y += b.vy * dt;
+        var sp = Math.hypot(b.vx, b.vy) || 1, cap = V * (MODE_ === 'ring' ? 2.4 : 1.9); if(sp > cap){ b.vx *= cap / sp; b.vy *= cap / sp; }
+        b.x += b.vx * dt; b.y += b.vy * dt; b.spin += dt * 40;
+        if(sp > 6 * S){ var hd = Math.atan2(b.vy, b.vx), dh = Math.atan2(Math.sin(hd - b.h), Math.cos(hd - b.h)); b.h += dh * Math.min(1, dt * 6); }
       }
+    }
+    function drone(b, now){
+      var ps = (b.lead ? 1.35 : 1) * S, c = b.rgb, a = 5.4;
+      g.save(); g.translate(b.x, b.y); g.rotate(b.h + Math.PI / 4); g.scale(ps, ps);
+      g.strokeStyle = 'rgba(' + c + ',.95)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-a, -a); g.lineTo(a, a); g.moveTo(-a, a); g.lineTo(a, -a); g.stroke();
+      [[-a, -a], [a, -a], [a, a], [-a, a]].forEach(function(r, k){
+        g.beginPath(); g.arc(r[0], r[1], 3.6, 0, 7); g.fillStyle = 'rgba(' + c + ',.16)'; g.fill(); g.lineWidth = .7; g.strokeStyle = 'rgba(' + c + ',.75)'; g.stroke();
+        var sa = b.spin * (k % 2 ? 1 : -1); g.beginPath(); g.moveTo(r[0] + Math.cos(sa) * 3.2, r[1] + Math.sin(sa) * 3.2); g.lineTo(r[0] - Math.cos(sa) * 3.2, r[1] - Math.sin(sa) * 3.2);
+        g.strokeStyle = 'rgba(240,246,255,.55)'; g.lineWidth = .8; g.stroke(); });
+      g.rotate(-Math.PI / 4);
+      g.fillStyle = 'rgba(240,246,255,' + Math.min(1, .6 + b.glow * .4).toFixed(3) + ')'; g.beginPath(); g.roundRect ? g.roundRect(-2.6, -2.2, 5.2, 4.4, 1.2) : g.rect(-2.6, -2.2, 5.2, 4.4); g.fill();
+      g.fillStyle = 'rgba(120,255,200,.95)'; g.beginPath(); g.moveTo(5, 0); g.lineTo(2.8, -1.6); g.lineTo(2.8, 1.6); g.closePath(); g.fill();
+      g.restore();
+      if(b.avoid > .08){ g.beginPath(); g.arc(b.x, b.y, 15 * S, 0, 7); g.lineWidth = 1.4; g.strokeStyle = 'rgba(255,150,70,' + (.75 * b.avoid).toFixed(3) + ')'; g.stroke(); }
     }
     function draw(now){
       g.drawImage(MAP, 0, 0, W, H);
-      /* 위협 구역 — 따뜻한 빛의 흐린 테두리 */
-      if(!form) OB.forEach(function(o){ var pr = 1 + Math.sin(o.ph * 1.6) * .03, gr = g.createRadialGradient(o.x, o.y, o.r * .2, o.x, o.y, o.r * pr);
-        gr.addColorStop(0, 'rgba(255,120,60,0)'); gr.addColorStop(.8, 'rgba(255,120,60,.025)'); gr.addColorStop(1, 'rgba(255,120,60,.07)');
-        g.fillStyle = gr; g.beginPath(); g.arc(o.x, o.y, o.r * pr, 0, 7); g.fill();
-        g.setLineDash([3, 5]); g.lineWidth = .8; g.strokeStyle = 'rgba(255,150,90,.26)'; g.stroke(); g.setLineDash([]); });
-      /* 목표점 — 하늘색 고리, 도착하면 퍼지는 원 */
-      if(!form) WP.forEach(function(w){ var a = Math.min(1, (now - w.born) / 900), s = (7 + Math.sin(now / 380) * 1.5) * S;
-        g.beginPath(); g.arc(w.x, w.y, s, 0, 7); g.lineWidth = 1; g.strokeStyle = 'rgba(100,210,255,' + (.7 * a) + ')'; g.stroke();
-        g.beginPath(); g.arc(w.x, w.y, 1.8 * S, 0, 7); g.fillStyle = 'rgba(200,240,255,' + (.9 * a) + ')'; g.fill(); });
+      /* 위협 구역 — 떠다니는 것 + 편대 항로 앞에 갑자기 나타나는 것(커지며 등장 · THREAT 표시) */
+      if(!form) OB.forEach(function(o){ var g0 = o.pop ? Math.min(1, (now - o.born) / 700) : 1, fade = o.pop ? Math.min(1, (o.life - (now - o.born) / 1000) / 1.2) : 1, R = o.r * g0 * (1 + Math.sin(o.ph * 1.6) * .03);
+        if(R <= 0 || fade <= 0) return; g.globalAlpha = Math.max(0, fade);
+        var gr = g.createRadialGradient(o.x, o.y, R * .2, o.x, o.y, R); gr.addColorStop(0, 'rgba(255,90,50,0)'); gr.addColorStop(.75, 'rgba(255,90,50,' + (o.pop ? .06 : .03) + ')'); gr.addColorStop(1, 'rgba(255,90,50,' + (o.pop ? .16 : .08) + ')');
+        g.fillStyle = gr; g.beginPath(); g.arc(o.x, o.y, R, 0, 7); g.fill();
+        g.setLineDash(o.pop ? [] : [3, 5]); g.lineWidth = o.pop ? 1.4 : .8; g.strokeStyle = o.pop ? 'rgba(255,120,70,.7)' : 'rgba(255,150,90,.3)'; g.stroke(); g.setLineDash([]);
+        if(o.pop){ g.beginPath(); g.arc(o.x, o.y, R + 10 * S + Math.sin(now / 200) * 3 * S, 0, 7); g.lineWidth = .8; g.strokeStyle = 'rgba(255,120,70,.35)'; g.stroke();
+          g.font = '700 ' + Math.round(11 * S) + 'px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(255,150,100,.9)'; g.textAlign = 'center'; g.fillText('THREAT', o.x, o.y - R - 16 * S); g.textAlign = 'start'; }
+        g.globalAlpha = 1; });
+      if(MODE_ === 'search') WP.forEach(function(w){ var a = Math.min(1, (now - w.born) / 900), s = (7 + Math.sin(now / 380) * 1.5) * S;
+        g.beginPath(); g.arc(w.x, w.y, s, 0, 7); g.lineWidth = 1; g.strokeStyle = 'rgba(100,210,255,' + (.75 * a) + ')'; g.stroke();
+        g.beginPath(); g.moveTo(w.x - s * 1.8, w.y); g.lineTo(w.x - s * 1.2, w.y); g.moveTo(w.x + s * 1.2, w.y); g.lineTo(w.x + s * 1.8, w.y); g.moveTo(w.x, w.y - s * 1.8); g.lineTo(w.x, w.y - s * 1.2); g.moveTo(w.x, w.y + s * 1.2); g.lineTo(w.x, w.y + s * 1.8); g.stroke(); });
       for(var p = PU.length - 1; p >= 0; p--){ var u = PU[p]; if(u.ring === undefined) continue; u.t += .016; if(u.t > 1){ PU.splice(p, 1); continue; }
         g.beginPath(); g.arc(u.ring, u.y, (10 + u.t * 70) * S, 0, 7); g.lineWidth = 1; g.strokeStyle = 'rgba(100,210,255,' + (.5 * (1 - u.t)) + ')'; g.stroke(); }
-      /* 연결선 */
-      var N = B.length, i, j, a2, c2, d;
+      /* 같은 편대끼리 통신선 */
+      var N = B.length, i, j, a2, c2, d, LK = LINK * .95, nl = 0, na = 0;
       for(i = 0; i < N; i++) B[i].links = 0;
       g.lineWidth = .7;
-      for(i = 0; i < N; i++){ a2 = B[i]; for(j = i + 1; j < N; j++){ c2 = B[j]; d = Math.hypot(a2.x - c2.x, a2.y - c2.y); if(d >= LINK) continue;
-        a2.links++; c2.links++; var near = Math.pow(1 - d / LINK, 1.4), sp = Math.max(a2.flash, c2.flash);
-        g.strokeStyle = 'rgba(' + a2.rgb + ',' + (near * .42 + sp * near * .4).toFixed(3) + ')'; g.beginPath(); g.moveTo(a2.x, a2.y); g.lineTo(c2.x, c2.y); g.stroke();
-        if(fr % 9 === 0 && near > .5 && Math.random() < .004) PU.push({a: a2, b: c2, t: 0, sp: .012 + Math.random() * .012}); } }
-      /* 선 위를 흐르는 빛 펄스 — 무리 안에서 정보를 나눈다 */
-      for(p = PU.length - 1; p >= 0; p--){ u = PU[p]; if(u.ring !== undefined) continue; u.t += u.sp; if(u.t >= 1 || Math.hypot(u.a.x - u.b.x, u.a.y - u.b.y) > LINK){ PU.splice(p, 1); continue; }
-        var x = u.a.x + (u.b.x - u.a.x) * u.t, y = u.a.y + (u.b.y - u.a.y) * u.t, f = Math.sin(u.t * Math.PI), gp = g.createRadialGradient(x, y, 0, x, y, 8 * S);
-        gp.addColorStop(0, 'rgba(100,210,255,' + (.85 * f) + ')'); gp.addColorStop(1, 'rgba(100,210,255,0)'); g.fillStyle = gp; g.beginPath(); g.arc(x, y, 8 * S, 0, 7); g.fill(); }
-      /* 노드 — 후광 + 빛 점. 새로 이어지면 번쩍, 이웃이 많을수록 밝다 */
+      for(i = 0; i < N; i++){ a2 = B[i]; for(j = i + 1; j < N; j++){ c2 = B[j]; if(c2.sq !== a2.sq && MODE_ !== 'ring') continue; d = Math.hypot(a2.x - c2.x, a2.y - c2.y); if(d >= LK) continue;
+        a2.links++; c2.links++; nl++; var near = Math.pow(1 - d / LK, 1.4), spk = Math.max(a2.flash, c2.flash);
+        g.strokeStyle = 'rgba(' + SQC[a2.sq] + ',' + (near * .4 + spk * near * .35).toFixed(3) + ')'; g.beginPath(); g.moveTo(a2.x, a2.y); g.lineTo(c2.x, c2.y); g.stroke();
+        if(fr % 9 === 0 && near > .45 && Math.random() < .01) PU.push({a: a2, b: c2, t: 0, sp: .015 + Math.random() * .015}); } }
+      for(p = PU.length - 1; p >= 0; p--){ u = PU[p]; if(u.ring !== undefined) continue; u.t += u.sp; if(u.t >= 1 || Math.hypot(u.a.x - u.b.x, u.a.y - u.b.y) > LK){ PU.splice(p, 1); continue; }
+        var x = u.a.x + (u.b.x - u.a.x) * u.t, y = u.a.y + (u.b.y - u.a.y) * u.t, f = Math.sin(u.t * Math.PI), gp = g.createRadialGradient(x, y, 0, x, y, 7 * S);
+        gp.addColorStop(0, 'rgba(100,210,255,' + (.85 * f) + ')'); gp.addColorStop(1, 'rgba(100,210,255,0)'); g.fillStyle = gp; g.beginPath(); g.arc(x, y, 7 * S, 0, 7); g.fill(); }
       for(i = 0; i < N; i++){ var b = B[i];
-        if(b.links > b.prev) b.flash = 1; b.prev = b.links; b.flash *= .93;
-        b.glow += (Math.min(b.links, 5) * .14 + b.flash * .6 + (b.lead ? .5 : 0) - b.glow) * .08;
-        var halo = b.r * (4.2 + b.glow * 4), gh = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, halo);
-        gh.addColorStop(0, 'rgba(' + b.rgb + ',' + (.2 + b.glow * .3).toFixed(3) + ')'); gh.addColorStop(1, 'rgba(' + b.rgb + ',0)');
+        if(b.links > b.prev) b.flash = 1; b.prev = b.links; b.flash *= .93; if(b.avoid > .3) na++;
+        b.glow += (Math.min(b.links, 5) * .12 + b.flash * .5 + (b.lead ? .5 : 0) - b.glow) * .08;
+        var halo = (13 + b.glow * 10) * S, gh = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, halo);
+        gh.addColorStop(0, 'rgba(' + (b.avoid > .3 ? '255,140,60' : b.rgb) + ',' + (.16 + b.glow * .2).toFixed(3) + ')'); gh.addColorStop(1, 'rgba(' + b.rgb + ',0)');
         g.fillStyle = gh; g.beginPath(); g.arc(b.x, b.y, halo, 0, 7); g.fill();
-        var hd = Math.atan2(b.vy, b.vx), dh = Math.atan2(Math.sin(hd - b.h), Math.cos(hd - b.h)); b.h += dh * .15;
-        var ps = (b.lead ? 1.55 : .95 + b.r / 5) * S * (1 + b.flash * .15);
-        g.save(); g.translate(b.x, b.y); g.rotate(b.h); g.scale(ps, ps);
-        g.fillStyle = b.lead ? 'rgba(255,224,120,.95)' : 'rgba(' + b.rgb + ',.9)'; g.fill(PLANE);
-        g.fillStyle = 'rgba(240,246,255,' + Math.min(1, .45 + b.glow * .5).toFixed(3) + ')'; g.beginPath(); g.ellipse(2, 0, 4.5, .8, 0, 0, 7); g.fill();
-        g.restore(); }
+        drone(b, now); }
+      STAT.links = nl; STAT.avoid = na;
+      if(now - hudT > 250){ hudT = now; var nm = {search: '군집 탐색 · SWARM SEARCH', form: (OB.some(function(o){ return o.pop; }) && na ? '회피 기동 · AVOIDANCE' : '편대 비행 · FORMATION'), ring: '원 대형 · RING FORMATION'}[MODE_];
+        hud.innerHTML = '<b>' + nm + '</b><span>UAV ' + N + ' · 편대 3 · 통신선 ' + nl + ' · 회피 중 ' + na + '</span>'; }
     }
     function frame(now){ var dt = tPrev ? Math.min(.05, (now - tPrev) / 1000) : .016; tPrev = now; fr++; step(dt, now); draw(now); raf = requestAnimationFrame(frame); }
     function left(){ return Math.max(0, Math.ceil((end - Date.now()) / 1000)); }
@@ -5285,7 +5327,7 @@ INIT.integ = function(sl){
     function adj(d){ if(!iv) return; end = Math.max(Date.now() + 11000, end + d * 1000); tick(); }
     function seek(d){ if(!iv) return; end = Math.max(Date.now(), end - d * 1000); last = -1; tick(); }
     window.addEventListener('resize', function(){ if(raf){ size(); renderMap(); } });
-    return {start: start, stop: stop, adj: adj, seek: seek, left: left, set: function(s){ end = Date.now() + s * 1000; last = -1; tick(); }};
+    return {start: start, stop: stop, adj: adj, seek: seek, left: left, mode: function(m, s){ if(m){ MODE_ = m; mT = s || 0; popT = 2; } return MODE_; }, set: function(s){ end = Date.now() + s * 1000; last = -1; tick(); }};
   })();
   window.__cd = CDX;
   function iStage(st){
