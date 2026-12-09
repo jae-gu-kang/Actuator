@@ -4213,7 +4213,7 @@ var AUD = (function(){
 var BGM = (function(){
   var CH = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]];
   var PENT = [72, 74, 76, 79, 81, 84], KICK = [0, 7, 8], CLAP = [4, 12], BASS = {0: 0, 3: 0, 6: 7, 8: 0, 11: 12, 14: 7}, STAB = [2, 6, 10, 14], mel = {};
-  return AUD.Music(104, 1, .22, function(k, t, A){
+  return AUD.Music(104, .4, .22, function(k, t, A){   /* 볼륨 40 % (사용자 요청) */
     var s = k % 16, c = CH[Math.floor(k / 16) % 4];
     if(s === 0){ mel = {}; var pool = PENT.concat([c[0] + 12, c[1] + 12, c[2] + 12, c[0] + 24]);
       [0, 3, 6, 8, 10, 13].forEach(function(q){ if(Math.random() < .7) mel[q] = pool[Math.floor(Math.random() * pool.length)]; }); }
@@ -4234,7 +4234,7 @@ var EPIC = (function(){
   var CH = [{b: 38, t: [62, 65, 69], tp: 38}, {b: 34, t: [58, 62, 65], tp: 34}, {b: 41, t: [65, 69, 72], tp: 41}, {b: 36, t: [60, 64, 67], tp: 36}];
   var MEL = [[69, 74], [77, 74], [72, 69], [67, 72], [74, 77], [77, 74], [72, 77], [76, 76]];
   var TIMP = {38: [1, 73.4 / 71.0], 34: [0, 58.27 / 46.1], 41: [2, 87.31 / 93.5], 36: [1, 65.41 / 71.0]};
-  return AUD.Music(96, .55, 0, function(k, t, A){
+  return AUD.Music(96, .22, 0, function(k, t, A){   /* 볼륨 40 % (사용자 요청: .55 → .22) */
     var bar0 = Math.floor(k / 16), s = k % 16, bar = bar0 < 16 ? bar0 : 4 + (bar0 - 4) % 12, c = CH[bar % 4], BAR = A.S16 * 16;
     var build = bar >= 4, big = bar >= 8;
     /* 첼로: 8분음표 스피카토 박동 · 큰 부분은 길게 받침 */
