@@ -257,7 +257,7 @@ async function sweep(page, tag){
     const nt = await page.evaluate(() => ({ on: getComputedStyle(document.getElementById('notes')).display === 'block',
       now: [...document.querySelectorAll('#notes .txt p.now')].map(p => p.getAttribute('data-at')), top: document.querySelector('#notes .top').textContent }));
     const ck = await page.$$eval('#notes .txt p.now .ck', n => n.map(e => e.textContent));
-    rec('대본(N): 지금 단계 문단 · 클릭 표시 · 계획 시간', nt.on && nt.now.join() === '1' && ck.join() === '클릭 1' && /클릭 1 \/ 4/.test(nt.top) && /120:00/.test(nt.top), JSON.stringify(nt) + ck);
+    rec('대본(N): 지금 단계 문단 · 클릭 표시 · 계획 시간', nt.on && nt.now.join() === '1' && ck.join() === '클릭 1' && /클릭 1 \/ 3/.test(nt.top) && /120:00/.test(nt.top), JSON.stringify(nt) + ck);
     await page.keyboard.press('KeyN'); await sleep(40);
 
     /* ── 인터랙티브: 슬라이더 · 버튼이 계산을 다시 한다 ── */

@@ -768,7 +768,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P02 ======================= -->
-<section class="slide" data-sec="0" data-keys="1,2,3,4">
+<section class="slide" data-sec="0" data-keys="1,2,3">
   <div class="sec-head" data-a><span class="idx">P02</span><h2>비행제어란 무엇인가?</h2><span class="en">What is flight control</span></div>
   <p class="key" data-a style="--d:.15s">비행제어는 원하는 항공기 운동을 구현하고, <em>외란에도</em> 필요한 안정성과 조종성을 유지하는 기술이다.</p>
   <div class="split">
@@ -776,11 +776,10 @@ body.notes #notes{display:block}
       <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>명령 → 실제 운동</b>조종사 · 자동비행 기능의 명령을 항공기 운동으로 구현한다</span></li>
       <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>제어가 없으면</b>돌풍 같은 외란에 밀려난 채로 계속 간다</span></li>
       <li data-a style="--d:.5s" data-hot="3"><i>3</i><span><b>제어가 있으면</b>안정성 · 명령 추종 · 외란 억제 — 돌풍에도 고도와 자세를 유지한다</span></li>
-      <li data-a style="--d:.6s" data-hot="4"><i>4</i><span><b>조종계통의 발전</b>기계식 → 보조 · 증강 → 디지털 Fly-by-Wire (개념적)</span></li>
     </ul>
     <figure class="fig">
       <div class="tagbox"><span class="tag">개념도</span></div>
-      <svg viewBox="0 0 1076 680">
+      <svg viewBox="0 0 1076 450">
         <g data-step="1">
           <!-- 목표 비행경로: 점선이 왼쪽부터 한 칸씩 찍힌다 (마스크를 계단식으로 연다 — 7+6 간격 → 79칸) -->
           <mask id="p02-path-m" maskUnits="userSpaceOnUse" x="0" y="0" width="1076" height="680">
@@ -804,14 +803,6 @@ body.notes #notes{display:block}
           <g><use href="#ac-side" x="-55" y="-26" width="110" height="46" class="ac-o"/>
             <animateMotion dur="5s" repeatCount="indefinite" rotate="auto"><mpath href="#p02-ok"/></animateMotion></g>
         </g>
-        <g data-step="4">
-          <g data-a="left" style="--d:0s"><rect class="bx" x="30" y="478" width="300" height="112" rx="6"/><text class="bt" x="180" y="516">기계식 조종계통</text><text class="bs" x="180" y="556">케이블 · 로드로 직접 연결</text></g>
-          <path class="ln ar" d="M338 534 H384"/>
-          <g data-a="left" style="--d:.25s"><rect class="bx" x="392" y="478" width="300" height="112" rx="6"/><text class="bt" x="542" y="516">보조 · 증강 계통</text><text class="bs" x="542" y="556">유압 부스터 · 안정성 증강</text></g>
-          <path class="ln ar" d="M700 534 H746"/>
-          <g data-a="left" style="--d:.5s"><rect class="bx k" x="754" y="478" width="300" height="112" rx="6"/><text class="bt k" x="904" y="516">디지털 Fly-by-Wire</text><text class="bs" x="904" y="556" style="fill:rgba(244,241,232,.7)">컴퓨터가 명령을 계산</text></g>
-          <text class="bs l" x="30" y="630">개념적 발전 — 기종마다 경로가 다르고, 디지털 제어에 기계적 링크가 함께 남는 구조도 있다</text>
-        </g>
       </svg>
     </figure>
   </div>
@@ -820,7 +811,6 @@ body.notes #notes{display:block}
     <p data-at="1">조종사나 자동비행 기능이 명령을 내리면, 그 명령이 실제 항공기 운동으로 나타나야 합니다. 그림의 점선이 우리가 가고 싶은 경로입니다.</p>
     <p data-at="2">그런데 하늘에는 돌풍 같은 <b>외란</b>이 있습니다. 제어가 없으면 항공기는 밀려난 채로 계속 갑니다.</p>
     <p data-at="3">제어가 있으면 같은 돌풍을 맞아도 다시 목표 경로로 돌아옵니다. 그래서 비행제어는 <b>안정성, 명령 추종, 외란 억제</b> 세 가지를 함께 다룹니다. 제어가 필요한 이유는 항공기에 동역학이 있고, 비행환경이 계속 바뀌기 때문입니다.</p>
-    <p data-at="4">조종계통은 개념적으로 기계식에서 보조·증강 계통을 거쳐 디지털 Fly-by-Wire 로 발전해 왔습니다. 다만 모든 기종이 같은 길을 거친 것은 아니고, 디지털 제어에 기계적 링크가 함께 남아 있는 구조도 있습니다.</p>
   </aside>
 </section>
 
