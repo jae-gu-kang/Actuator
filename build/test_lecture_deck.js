@@ -327,7 +327,14 @@ async function sweep(page, tag){
     const e0 = await page.evaluate(() => [window.__epic.on(), window.__bgm.on()]);
     await page.evaluate(n => window.__deck.goTo(n - 3), SLIDES); await sleep(150);
     const e1 = await page.evaluate(() => window.__epic.on());
-    rec('맺음 장 음악: 들어오면 자동 재생 · 떠나면 꺼짐', e0[0] && !e0[1] && !e1, e0 + ' · ' + e1);
+    await page.evaluate(n => window.__deck.goTo(n - 3, true), SLIDES); await sleep(150);
+    const e2 = await page.evaluate(() => window.__epic.on());
+    await page.keyboard.press('ArrowLeft'); await sleep(150);
+    const e3 = await page.evaluate(() => window.__epic.on());
+    await page.keyboard.press('ArrowRight'); await sleep(150); await page.keyboard.press('ArrowRight'); await sleep(150);
+    const e4 = await page.evaluate(() => [window.__epic.on(), document.querySelectorAll('section.slide')[window.__deck.cur()].classList.contains('s-end')]);
+    const qa = await page.evaluate(n => /Q\s*&\s*A/.test(document.querySelectorAll('section.slide')[n - 3].querySelector('[data-step="6"]').textContent), SLIDES);
+    rec('맺음 장 음악: P44 마지막 문장부터 시작 → 맺음 장까지 이어짐 · 앞 단계 · 다른 장에서는 꺼짐, 그 문장 안 Q&A 없음', e0[0] && !e0[1] && !e1 && e2 && !e3 && e4[0] && e4[1] && !qa, [e0, e1, e2, e3, e4, qa].join(' · '));
     /* 맺음 장: 「감사합니다」 없음 · 이름 왼쪽 · 동그란 심화 단추 → 부록 */
     await page.evaluate(n => window.__deck.goTo(n - 2, true), SLIDES); await sleep(400);
     const en = await page.evaluate(() => { const s = document.querySelector('section.slide.s-end'), th = s.querySelector('.e-thx'), b = s.querySelector('.e-deep'), r = b.getBoundingClientRect();

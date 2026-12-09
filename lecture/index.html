@@ -3012,7 +3012,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P44 ======================= -->
-<section class="slide" data-sec="4" data-keys="5,6">
+<section class="slide" data-sec="4" data-keys="5,6" data-init="p44">
   <div class="sec-head" data-a><span class="idx">P44</span><h2>핵심 정리 및 질의응답</h2><span class="en">Summary · Q&amp;A</span></div>
   <p class="key" data-a style="--d:.15s">비행제어 엔지니어는 <em>장비와 제어법칙, 검증환경의 상호 관계</em>를 이해해야 한다.</p>
   <div class="split" style="grid-template-columns:640px 1fr;gap:48px">
@@ -3042,9 +3042,8 @@ body.notes #notes{display:block}
           <div class="qc"><h4>6. Verification 과 Validation 의 차이는?</h4><p data-step="5">Verification = <b>명시된 요구사항</b>을 충족하는가, Validation = <b>의도된 사용 · 운용 목적</b>에 맞는가.</p></div>
         </div>
       </div>
-      <div data-step="6" class="card" style="margin-top:auto;padding:16px 24px;background:var(--ink);color:var(--paper);gap:4px;flex-direction:row;align-items:center;justify-content:space-between">
-        <p style="color:var(--paper);font-size:21px;line-height:1.5;font-weight:700;max-width:760px">비행제어의 핵심은 좋은 알고리즘만이 아니라, 실제 장비와 소프트웨어를 <span class="c-o">하나의 폐루프로 통합하고 검증</span>하는 데 있다.</p>
-        <p style="font-size:40px;font-weight:900;color:var(--accent);letter-spacing:-.02em;white-space:nowrap">Q &amp; A</p>
+      <div data-step="6" class="card" style="margin-top:auto;padding:22px 30px;background:var(--ink);color:var(--paper)">
+        <p style="color:var(--paper);font-size:31px;line-height:1.42;font-weight:800;letter-spacing:-.02em">비행제어의 핵심은 좋은 알고리즘만이 아니라, 실제 장비와 소프트웨어를 <span class="c-o">하나의 폐루프로 통합하고 검증</span>하는 데 있다.</p>
       </div>
     </div>
   </div>
@@ -3055,7 +3054,7 @@ body.notes #notes{display:block}
     <p data-at="3"><b>검증</b>은 이 모두가 요구사항을 충족한다는 객관적인 증거를 확보합니다. 세 가지가 겹치는 곳이 비행제어입니다.</p>
     <p data-at="4">확인 질문 여섯 개입니다. 처음의 세 질문마다 두 개씩입니다. 하나, IMU 와 INS 의 차이는? 둘, 같은 값을 재는 센서 세 개 중 하나가 서서히 벗어나면 어떤 값을 쓰고 언제 고장으로 판정할까요? 셋, 고도 유지 중 돌풍을 맞으면 개루프와 폐루프는 어떻게 다를까요? 넷, 센서나 작동기의 지연이 커지면 폐루프 응답은? 다섯, HILS 에서 실제인 것과 모델인 것은? 여섯, Verification 과 Validation 의 차이는?</p>
     <p data-at="5">답입니다. 하나, IMU 는 각속도와 비력을 측정하는 센서이고, INS 는 그 값을 적분해 자세, 속도, 위치를 계산하는 시스템입니다. 둘, 세 값의 중간값을 쓰고, 중간값에서 임계값 넘게 벗어난 상태가 지속시간 이상 이어지면 고장으로 판정해 격리합니다. 셋, 개루프는 밀려난 채로 가고, 폐루프는 측정 고도와 목표의 차이, 오차를 되먹임해 목표로 돌아옵니다. 넷, 지연은 위상을 늦춰 위상여유를 줄이고, 응답이 출렁이다 더 커지면 발산합니다. 다섯, 실제는 FLCC 하드웨어와 탑재 소프트웨어이고, 모델은 항공기 운동, 환경, 센서, 작동기입니다. 실제 장비를 실시간 폐루프로 시험하고, 비행에서 하기 위험한 고장도 안전하게 주입해 볼 수 있습니다. 여섯, Verification 은 명시된 요구사항을 충족하는가, Validation 은 의도된 사용과 운용 목적에 맞는가입니다.</p>
-    <p data-at="6">마무리하겠습니다. 비행제어의 핵심은 좋은 알고리즘을 만드는 것에만 있지 않습니다. 실제 장비와 소프트웨어를 하나의 폐루프로 통합하고, 요구된 기능과 성능을 검증하는 데 있습니다. 질문 받겠습니다.</p>
+    <p data-at="6">(맺음 음악 시작) 마무리하겠습니다. 비행제어의 핵심은 좋은 알고리즘을 만드는 것에만 있지 않습니다. 실제 장비와 소프트웨어를 하나의 폐루프로 통합하고, 요구된 기능과 성능을 검증하는 데 있습니다. 질문 받겠습니다.</p>
   </aside>
 </section>
 
@@ -4289,7 +4288,7 @@ var EPIC = (function(){
   var CH = [{b: 38, t: [62, 65, 69], tp: 38}, {b: 34, t: [58, 62, 65], tp: 34}, {b: 41, t: [65, 69, 72], tp: 41}, {b: 36, t: [60, 64, 67], tp: 36}];
   var MEL = [[69, 74], [77, 74], [72, 69], [67, 72], [74, 77], [77, 74], [72, 77], [76, 76]];
   var TIMP = {38: [1, 73.4 / 71.0], 34: [0, 58.27 / 46.1], 41: [2, 87.31 / 93.5], 36: [1, 65.41 / 71.0]};
-  return AUD.Music(96, .11, 0, function(k, t, A){   /* 볼륨: 처음의 20 % (사용자 요청 두 번: .55 → .22 → .11) */
+  return AUD.Music(96, .06, 0, function(k, t, A){   /* 볼륨: 처음의 약 11 % (사용자 요청 세 번: .55 → .22 → .11 → .06) */
     var bar0 = Math.floor(k / 16), s = k % 16, bar = bar0 < 16 ? bar0 : 4 + (bar0 - 4) % 12, c = CH[bar % 4], BAR = A.S16 * 16;
     var build = bar >= 4, big = bar >= 8;
     /* 첼로: 8분음표 스피카토 박동 · 큰 부분은 길게 받침 */
@@ -4387,8 +4386,14 @@ INIT.appendix = function(sl){
 INIT.ending = function(sl){
   /* 오른쪽 아래 동그란 단추 → 부록(개념 심화 자료 목록) 장으로 */
   sl.querySelector('.e-deep').addEventListener('click', function(){ var all = [].slice.call(document.querySelectorAll('section.slide')), i = all.indexOf(document.querySelector('section.slide.s-app')); if(i >= 0 && window.__deck) window.__deck.goTo(i); });
-  return {enter: function(){ EPIC.play(.8); }, leave: function(){ EPIC.stop(2); }};
+  return {};
 };
+/* 맺음 음악은 P44 의 마지막 문장(「비행제어의 핵심은 …」)이 나올 때 시작해 맺음 장까지 이어지고, 다른 장으로 가면 서서히 꺼진다 */
+INIT.p44 = function(){ return {step: function(n){ if(n >= 6) EPIC.play(1.5); else EPIC.stop(1.2); }}; };
+document.addEventListener('deck:slide', function(e){
+  var s = document.querySelectorAll('section.slide')[e.detail]; if(!s) return;
+  if(s.classList.contains('s-end')) EPIC.play(.8); else if(s.getAttribute('data-init') !== 'p44') EPIC.stop(2);
+});
 /* 휴식 — 5분 타이머 · 지연을 늘리면 응답이 어떻게 되는가 */
 INIT.brk = function(sl){
   var el = sl.querySelector('.timer'), hint = sl.querySelector('.brk-hint'), iv = 0, end = 0, S = +(sl.getAttribute('data-brk-s') || 300);
