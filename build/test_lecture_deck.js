@@ -376,8 +376,19 @@ async function sweep(page, tag){
       await p4.goto(FILE, { waitUntil: 'networkidle2' }); await sleep(300);
       const st = () => p4.evaluate(() => [document.getElementById('intro').getAttribute('data-st'), document.getElementById('intro').classList.contains('on'), window.__deck.cur()].join());
       const a0 = await st();
-      await p4.keyboard.press('ArrowRight'); await sleep(300);
+      await p4.keyboard.press('ArrowRight'); await sleep(400);
+      const c1 = await st();
+      /* 카운트다운: 5:00 에서 줄어듦 · ↑ 는 1분 더 · 군집 캔버스 · 마지막 10초 큰 숫자 · 0 이 되면 영상 */
+      const cdA = await p4.evaluate(() => [document.querySelector('#intro .cd-time b').textContent, document.querySelector('#intro .i-sw').width > 0, window.__cdm.on()]);
+      await p4.keyboard.press('ArrowUp'); await sleep(250);
+      const cdB = await p4.evaluate(() => window.__cd.left());
+      await p4.evaluate(() => window.__cd.set(9)); await sleep(600);
+      const cdC = await p4.evaluate(() => [document.querySelector('#intro .i-cd').classList.contains('last'), document.querySelector('#intro .cd-big').textContent, getComputedStyle(document.querySelector('#intro .cd-time')).opacity]);
+      await p4.evaluate(() => window.__cd.set(1)); await sleep(1600);
       const a1 = await st();
+      rec('카운트다운: 클릭 → 5분 · 군집 · 음악, ↑ 1분 더, 마지막 10초 큰 숫자, 0 이 되면 영상 자동',
+        c1 === 'cd,true,-1' && /^(5:00|4:59)$/.test(cdA[0]) && cdA[1] && cdA[2] && cdB > 340 && cdC[0] && /^[89]$/.test(cdC[1]) && a1 === 'video,true,-1',
+        [c1, cdA.join('/'), cdB, cdC.join('/'), a1].join(' · '));
       await p4.keyboard.press('ArrowRight'); await sleep(300);
       const a2 = await st();
       const qs = await p4.$$eval('#intro .i-row .i-q', n => n.map(x => x.textContent));
@@ -385,17 +396,18 @@ async function sweep(page, tag){
       const a3 = await st();
       await p4.keyboard.press('ArrowRight'); await sleep(100);
       const a4 = await p4.evaluate(() => [window.__deck.cur(), window.__deck.step()].join());
-      rec('여는 영상: 클릭 대기 → 영상 → 세 질문 → 표지, 표지에서 → 는 다음 장',
+      rec('여는 영상: 클릭 대기 → 카운트다운 → 영상 → 세 질문 → 표지, 표지에서 → 는 다음 장',
         a0 === 'ready,true,-1' && a1 === 'video,true,-1' && a2 === 'qs,true,-1' && a3 === ',false,0' && a4 === '1,0' && qs.length === 3 && /무엇으로/.test(qs[0]) && !e4.length,
         [a0, a1, a2, a3, a4, qs.join('/'), e4.join('|')].join(' · '));
       /* 영상 중 「건너뛰기」 단추를 누르면 멈춤이 아니라 세 질문으로 */
       await p4.evaluate(() => document.getElementById('intro').classList.remove('on'));
       await p4.keyboard.press('KeyI'); await sleep(200);
       await p4.keyboard.press('ArrowRight'); await sleep(300);
+      await p4.click('#intro .i-skip'); await sleep(300);
       const b1 = await st();
       await p4.click('#intro .i-skip'); await sleep(300);
       const b2 = await st();
-      rec('여는 영상: 건너뛰기 단추 클릭 → 세 질문', b1.startsWith('video,true') && b2.startsWith('qs,true'), [b1, b2].join(' · '));
+      rec('여는 영상: 카운트다운 · 영상 모두 건너뛰기 단추 → 다음 (영상 · 세 질문)', b1.startsWith('video,true') && b2.startsWith('qs,true'), [b1, b2].join(' · '));
       await p4.keyboard.press('Escape'); await sleep(800);
       await p4.goto(FILE + '#12', { waitUntil: 'networkidle2' }); await sleep(200);
       rec('여는 영상: #번호로 열면 나오지 않음', await p4.evaluate(() => !document.getElementById('intro').classList.contains('on') && window.__deck.cur() === 11));
