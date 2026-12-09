@@ -14,7 +14,7 @@ const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FILE = 'file://' + path.resolve(process.argv[2] ||
   path.join(__dirname, '..', 'lecture', 'index.html'));
 const SLIDES = 52;
-const PLAN = 110 * 60;                 /* 강의 110분 (휴식 5분 포함) */
+const PLAN = 120 * 60;                 /* 강의 120분 (휴식 5분 · 질의응답 포함) */
 
 const results = [];
 function rec(name, pass, detail){
@@ -102,9 +102,9 @@ async function sweep(page, tag){
     const want = [...Array(44)].map((_, i) => 'P' + String(i + 1).padStart(2, '0')).filter(p => p !== 'P01');
     rec('교안 페이지 P02–P44 순서대로 (P01 = 표지)', JSON.stringify(pages) === JSON.stringify(want), pages.length + '개');
 
-    /* ── 계획 시간 = 110분 · 모든 장에 대본 ── */
+    /* ── 계획 시간 = 120분 · 모든 장에 대본 ── */
     const plan = await page.evaluate(() => window.__deck.planTotal);
-    rec('대본 계획 시간 합계 110분', plan === PLAN, (plan / 60) + '분');
+    rec('대본 계획 시간 합계 120분', plan === PLAN, (plan / 60) + '분');
     const noNote = await page.$$eval('.slide', ss => ss.map((s, i) => s.querySelector('aside.note p') ? -1 : i + 1).filter(i => i > 0));
     rec('모든 장에 대본이 있음', noNote.length === 0, noNote.join(','));
     /* 단계마다 대본 문단: data-at 의 최댓값이 그 장의 단계 수를 넘지 않는다 */
@@ -251,7 +251,7 @@ async function sweep(page, tag){
     const nt = await page.evaluate(() => ({ on: getComputedStyle(document.getElementById('notes')).display === 'block',
       now: [...document.querySelectorAll('#notes .txt p.now')].map(p => p.getAttribute('data-at')), top: document.querySelector('#notes .top').textContent }));
     const ck = await page.$$eval('#notes .txt p.now .ck', n => n.map(e => e.textContent));
-    rec('대본(N): 지금 단계 문단 · 클릭 표시 · 계획 시간', nt.on && nt.now.join() === '1' && ck.join() === '클릭 1' && /클릭 1 \/ 4/.test(nt.top) && /110:00/.test(nt.top), JSON.stringify(nt) + ck);
+    rec('대본(N): 지금 단계 문단 · 클릭 표시 · 계획 시간', nt.on && nt.now.join() === '1' && ck.join() === '클릭 1' && /클릭 1 \/ 4/.test(nt.top) && /120:00/.test(nt.top), JSON.stringify(nt) + ck);
     await page.keyboard.press('KeyN'); await sleep(40);
 
     /* ── 인터랙티브: 슬라이더 · 버튼이 계산을 다시 한다 ── */
