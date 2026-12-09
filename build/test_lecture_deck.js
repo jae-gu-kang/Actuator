@@ -13,8 +13,8 @@ const path = require('path');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FILE = 'file://' + path.resolve(process.argv[2] ||
   path.join(__dirname, '..', 'lecture', 'index.html'));
-const SLIDES = 52;
-const PLAN = 120 * 60;                 /* 강의 120분 (휴식 5분 · 질의응답 포함) */
+const SLIDES = 53;
+const PLAN = 120 * 60;                 /* 강의 120분 (휴식 3분 × 2 · 질의응답 포함) */
 
 const results = [];
 function rec(name, pass, detail){
@@ -151,8 +151,8 @@ async function sweep(page, tag){
     rec('← = 클릭 하나 거둠 (그 클릭 앞 단계까지 그대로)', back.v === steps[8] - 1 && back.st === back.want, JSON.stringify(back));
     rec('거둔 단계의 요소는 다시 숨음', back.hid);
 
-    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (48장 P41: 클릭 2 · 3 → 1 은 자동) ── */
-    await page.evaluate(() => window.__deck.goTo(47)); await sleep(60);
+    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (49장 P41: 클릭 2 · 3 → 1 은 자동) ── */
+    await page.evaluate(() => window.__deck.goTo(48)); await sleep(60);
     const a0 = await sub(page); await sleep(700 + 400);
     const a1 = await sub(page), v1 = (await pos(page))[1];
     await page.keyboard.press('ArrowRight'); await sleep(60);
@@ -187,12 +187,12 @@ async function sweep(page, tag){
     await page.keyboard.press('ArrowRight'); await sleep(80);
     const p03b = await page.evaluate(() => [...document.querySelectorAll('.slide')[2].querySelectorAll('.card.hot .no')].map(e => e.textContent).join());
     rec('순환 강조: 그림이 다 나오기 전에는 돌지 않음 · P03 고리는 처음부터 · 카드는 클릭', preLoop && p03.cy > 0 && p03.cardCy === 0 && p03.hot === 0 && /NAVIGATION/.test(p03b), JSON.stringify(p03) + p03b);
-    const s21 = 23;   /* 24장 P19: 클릭 1 · 2 → 3 · 4 · 5 는 자동 */
+    const s21 = 24;   /* 25장 P19: 클릭 1 · 2 → 3 · 4 · 5 는 자동 */
     await page.evaluate(n => window.__deck.goTo(n), s21); await sleep(60);
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(60);
     const b0 = await sub(page); await sleep(1100 * 3 + 400);
     const b1 = await sub(page);
-    rec('자동 진행: 마지막 클릭 뒤 남은 단계가 이어서 (24장 P19 클릭 2 → 3 · 4 · 5)', b0 === 2 && b1 === 5, b0 + ' → ' + b1);
+    rec('자동 진행: 마지막 클릭 뒤 남은 단계가 이어서 (25장 P19 클릭 2 → 3 · 4 · 5)', b0 === 2 && b1 === 5, b0 + ' → ' + b1);
 
     /* ── 클릭 없는 장(data-keys=""): 모든 단계가 저절로 나오고, → 한 번이면 다음 장 ── */
     await page.evaluate(() => window.__deck.goTo(6)); await sleep(700 + 1100 * 4 + 400);
@@ -300,7 +300,16 @@ async function sweep(page, tag){
     await page.keyboard.press('ArrowRight'); await sleep(1300);
     const tm = await page.$eval('#brk-timer', e => e.textContent);
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await sleep(100);
-    rec('휴식 타이머: 시작하면 줄어들고 떠나면 5:00', tm === '4:59' || tm === '4:58', tm + ' → ' + await page.$eval('#brk-timer', e => e.textContent));
+    const tmBack = await page.$eval('#brk-timer', e => e.textContent);
+    rec('휴식 타이머: 시작하면 줄어들고 떠나면 3:00', (tm === '2:59' || tm === '2:58') && tmBack === '3:00', tm + ' → ' + tmBack);
+    /* 휴식 1 (Part 1 → Part 2): 3분 타이머 · 답 그래프 */
+    const bk1 = await page.evaluate(() => { const sl = [...document.querySelectorAll('section.slide.brk')]; return {n: sl.length, i: [...document.querySelectorAll('section.slide')].indexOf(sl[0]), sec: sl[0].getAttribute('data-sec'), next: sl[0].nextElementSibling && sl[0].nextElementSibling.classList.contains('part')}; });
+    await page.evaluate(n => window.__deck.goTo(n), bk1.i); await sleep(100);
+    await page.keyboard.press('ArrowRight'); await sleep(1300);
+    const tm1 = await page.evaluate(i => document.querySelectorAll('section.slide')[i].querySelector('.timer').textContent, bk1.i);
+    await page.keyboard.press('ArrowRight'); await sleep(1800);
+    const rp = await page.evaluate(i => document.querySelectorAll('section.slide')[i].querySelectorAll('.brk-resp path.pl-y').length, bk1.i);
+    rec('휴식 두 번: Part 1 뒤 3분 휴식 · 타이머 줄어듦 · 답 그래프', bk1.n === 2 && bk1.sec === '1' && bk1.next && (tm1 === '2:59' || tm1 === '2:58') && rp === 1, JSON.stringify(bk1) + ' ' + tm1 + ' ' + rp);
 
     /* ── 주소 #번호로 바로 열기 ── */
     await page.goto(FILE + '#30', { waitUntil: 'networkidle2' }); await sleep(300);

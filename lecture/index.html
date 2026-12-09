@@ -433,6 +433,14 @@ h1.giant .cyan{color:var(--accent2)}
 .part .pmeta b{display:block;font-size:64px;font-weight:900;letter-spacing:-.03em;color:var(--paper);line-height:1}
 .part .loopmark{position:absolute;right:110px;top:300px;width:460px;height:300px}
 
+/* ---------- P44 확인 질문 ---------- */
+.qz{display:grid;grid-template-columns:132px 1fr 1fr;gap:10px 12px}
+.qz .qh{display:flex;flex-direction:column;justify-content:center;border-left:5px solid var(--accent);padding-left:14px;font-size:30px;font-weight:900;line-height:1.1}
+.qz .qh small{font-size:14px;font-weight:700;color:var(--grey);margin-top:6px;letter-spacing:.02em}
+.qz .qc{border:2px solid var(--ink);padding:12px 16px;display:flex;flex-direction:column;gap:6px;background:var(--paper)}
+.qz .qc h4{font-size:20px;font-weight:800;line-height:1.3;margin:0}
+.qz .qc p{font-size:16px;line-height:1.5;color:var(--ink);font-weight:500;margin:0}
+.qz .qc p b{color:var(--accent);font-weight:800}
 /* ---------- 휴식 ---------- */
 .brk .big{font-size:130px;font-weight:900;letter-spacing:-.05em;line-height:1}
 .brk .timer{font-size:150px;font-weight:900;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums;color:var(--accent)}
@@ -1823,7 +1831,37 @@ body.notes #notes{display:block}
     <p data-at="2">발생빈도도 비행시간당 확률로 등급을 나눕니다. <b>Probable</b> 은 10<sup>−5</sup> 초과, <b>Remote</b> 는 10<sup>−5</sup> 이하, <b>Extremely Remote</b> 는 10<sup>−7</sup> 이하, <b>Extremely Improbable</b> 은 10<sup>−9</sup> 이하입니다. 이 수치는 FAA 의 수송기 시스템 안전 지침, <b>AC 25.1309-1B</b> 에서 나왔고, 적용 기준이 다른 체계는 수치도 다릅니다. 그리고 심각할수록 더 드물어야 합니다. Minor 는 Probable 이어도 되지만, Major 는 Remote, Hazardous 는 Extremely Remote, Catastrophic 은 Extremely Improbable 이어야 합니다. 표의 주황 칸이 허용되지 않는 조합이고, 이 목표를 서브시스템과 장비로 나눠 내려보냅니다.</p>
     <p data-at="3">목표를 만족하는지는 두 방향으로 봅니다. <b>FTA</b> 는 위에서 아래로, "피치 제어 상실" 같은 사고가 어떤 고장의 조합으로 생기는지 따집니다. 그림은 3채널의 예입니다. 셋 중 둘 이상이 고장 나야 기능을 잃는 구조면 확률이 크게 낮아집니다. 한 번 고장 난 뒤에도 기능을 유지하면서 고장 채널을 가려내야 한다는 요구라면 최소 세 벌이 필요하고, 요구가 다르면 채널 수도 달라집니다. 다만 공통원인 고장은 다중화를 한 번에 우회합니다. <b>FMEA</b> 는 아래에서 위로, 부품 하나가 어떻게 고장 나고 그 영향이 무엇이며 어떻게 검출하는지 표로 정리합니다.</p>
     <p data-at="4">분석 결과가 목표에 못 미치면 설계를 바꿉니다. 채널 수를 늘리거나, 감시를 더하거나, 고장 시 기능 전환을 정하고, 다시 분석합니다. 그렇게 정해진 결과가 앞 장의 다중화 채널과 고장 판별입니다.</p>
-    <p>이제 장비로 얻은 정보를 실제 항공기 운동을 제어하는 데 어떻게 쓰는지 보겠습니다.</p>
+    <p>여기까지가 장비로 상태를 재고 고장에 대비하는 이야기였습니다. 잠깐 쉬고, 그 정보로 항공기 운동을 어떻게 제어하는지 보겠습니다.</p>
+  </aside>
+</section>
+
+<!-- ======================= 휴식 1 (Part 1 → Part 2) ======================= -->
+<section class="slide brk" data-sec="1" data-init="brk" data-keys="1,2" data-brk-s="180">
+  <div class="sec-head" data-a><span class="idx">BREAK</span><h2>휴식 3분</h2><span class="en">Break · 질의 메모</span></div>
+  <div class="split even grow" style="gap:60px">
+    <div class="col" style="justify-content:center">
+      <div class="big" data-a style="--d:.2s">잠시<br>쉬어 갑니다</div>
+      <div class="timer" data-a style="--d:.4s">3:00</div>
+      <p class="cap brk-hint">→ 를 누르면 타이머가 시작됩니다 · 궁금한 점은 메모해 두세요</p>
+    </div>
+    <div class="col" style="justify-content:center;gap:24px">
+      <div class="card" data-a style="--d:.5s;padding:26px 30px;border-width:3px">
+        <span class="no">휴식 전 질문</span>
+        <h3 style="font-size:38px;line-height:1.35">조종면을 원하는 각도로 움직이면<br>항공기는 <span class="c-o">바로</span> 원하는 자세가 될까?</h3>
+      </div>
+      <div data-step="2" class="col" style="gap:12px">
+        <div class="card" style="padding:18px 24px;background:var(--ink);color:var(--paper)">
+          <span class="no">휴식 뒤 답</span>
+          <p style="font-size:22px;color:var(--paper)">아니다. 항공기에도 <b class="c-o">관성과 감쇠</b>가 있어 늦게 따라오고, 지나쳤다가 출렁이며 자리를 잡는다. 그래서 운동을 먼저 알고 제어법칙을 설계한다.</p>
+        </div>
+        <figure class="fig" style="height:300px"><svg viewBox="0 0 820 300" class="brk-resp"></svg></figure>
+      </div>
+    </div>
+  </div>
+  <aside class="note" data-t="180">
+    <p>여기까지가 <b>시스템</b>이었습니다. 3분 쉬겠습니다. 쉬기 전에 질문 하나 드리겠습니다. <b>조종면을 원하는 각도로 움직이면, 항공기는 바로 원하는 자세가 될까요?</b> 생각해 보시고, 궁금한 점도 메모해 두세요.</p>
+    <p data-at="1">(타이머 시작 — 3분)</p>
+    <p data-at="2">답입니다. 바로 되지 않습니다. 항공기에도 관성과 감쇠가 있어서, 그래프처럼 조종면을 계단으로 움직여도 자세는 늦게 따라오고, 지나쳤다가 출렁이며 자리를 잡습니다. 그래서 Part 2 에서는 항공기가 어떻게 움직이는지부터 보고, 그 움직임에 맞는 제어법칙을 어떻게 만드는지 보겠습니다.</p>
   </aside>
 </section>
 
@@ -2390,13 +2428,13 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= 휴식 ======================= -->
-<section class="slide brk" data-sec="2" data-init="brk" data-keys="1,2">
-  <div class="sec-head" data-a><span class="idx">BREAK</span><h2>휴식 5분</h2><span class="en">Break · 질의 메모</span></div>
+<section class="slide brk" data-sec="2" data-init="brk" data-keys="1,2" data-brk-s="180">
+  <div class="sec-head" data-a><span class="idx">BREAK</span><h2>휴식 3분</h2><span class="en">Break · 질의 메모</span></div>
   <div class="split even grow" style="gap:60px">
     <div class="col" style="justify-content:center">
       <div class="big" data-a style="--d:.2s">잠시<br>쉬어 갑니다</div>
-      <div class="timer" id="brk-timer" data-a style="--d:.4s">5:00</div>
-      <p class="cap" id="brk-hint">→ 를 누르면 타이머가 시작됩니다 · 궁금한 점은 메모해 두세요</p>
+      <div class="timer" id="brk-timer" data-a style="--d:.4s">3:00</div>
+      <p class="cap brk-hint" id="brk-hint">→ 를 누르면 타이머가 시작됩니다 · 궁금한 점은 메모해 두세요</p>
     </div>
     <div class="col" style="justify-content:center;gap:24px">
       <div class="card" data-a style="--d:.5s;padding:26px 30px;border-width:3px">
@@ -2406,16 +2444,16 @@ body.notes #notes{display:block}
       <div data-step="2" class="col" style="gap:12px">
         <div class="card" style="padding:18px 24px;background:var(--ink);color:var(--paper)">
           <span class="no">휴식 뒤 답</span>
-          <p style="font-size:22px;color:var(--paper)">일반적으로 <b class="c-o">위상 지연이 늘고 안정 여유가 줄어들</b> 가능성이 있다. 실제 영향은 전체 제어 구조와 주파수 특성으로 평가해야 한다.</p>
+          <p style="font-size:22px;color:var(--paper)">지연은 <b class="c-o">위상을 늦춰 위상여유를 깎는다</b>. 실제 영향은 전체 제어 구조와 주파수 특성으로 평가해야 한다.</p>
         </div>
         <figure class="fig" style="height:300px"><svg viewBox="0 0 820 300" id="brk-svg"></svg></figure>
         <div class="ctl" style="padding:10px 18px"><label>지연 T <input type="range" min="0" max="1" step=".01" value="0" id="brk-t"><output>0.00 s</output></label></div>
       </div>
     </div>
   </div>
-  <aside class="note" data-t="300">
-    <p>여기까지 오셨으면 5분 쉬겠습니다. 쉬기 전에 질문 하나 드리겠습니다. <b>센서나 작동기의 지연이 늘어나면 폐루프 응답에는 어떤 영향이 있을까요?</b> 생각해 보시고, 궁금한 점도 메모해 두세요.</p>
-    <p data-at="1">(타이머 시작 — 5분)</p>
+  <aside class="note" data-t="180">
+    <p>여기까지 오셨으면 3분 쉬겠습니다. 쉬기 전에 질문 하나 드리겠습니다. <b>센서나 작동기의 지연이 늘어나면 폐루프 응답에는 어떤 영향이 있을까요?</b> 생각해 보시고, 궁금한 점도 메모해 두세요.</p>
+    <p data-at="1">(타이머 시작 — 3분)</p>
     <p data-at="2">답입니다. 지연은 <b>위상을 늦춰 위상여유를 깎습니다</b>. 슬라이더로 지연을 늘려 보면 응답이 점점 출렁이다가 결국 발산합니다. 다만 실제 영향은 전체 제어 구조와 주파수 특성을 보고 평가해야 합니다. P14 의 작동기 지연, P17 의 측정 후 경과시간이 결국 여기로 이어집니다.</p>
   </aside>
 </section>
@@ -2933,38 +2971,46 @@ body.notes #notes{display:block}
 <section class="slide" data-sec="4" data-keys="5,6">
   <div class="sec-head" data-a><span class="idx">P44</span><h2>핵심 정리 및 질의응답</h2><span class="en">Summary · Q&amp;A</span></div>
   <p class="key" data-a style="--d:.15s">비행제어 엔지니어는 <em>장비와 제어법칙, 검증환경의 상호 관계</em>를 이해해야 한다.</p>
-  <div class="split" style="grid-template-columns:780px 1fr;gap:56px">
+  <div class="split" style="grid-template-columns:640px 1fr;gap:48px">
     <figure class="fig">
-      <svg viewBox="0 0 780 640">
-        <g data-step="1"><circle cx="280" cy="230" r="190" fill="rgba(17,17,17,.08)" stroke="#111" stroke-width="3" data-a="pop"/>
-          <text class="bt" x="210" y="150" style="font-size:30px">시스템</text><text class="bs" x="210" y="186" style="font-size:16px;fill:#111">정확하고 유효한 상태정보</text><text class="bs" x="210" y="208" style="font-size:16px;fill:#111">물리적 조종 능력</text></g>
-        <g data-step="2"><circle cx="500" cy="230" r="190" fill="rgba(255,77,0,.12)" stroke="#FF4D00" stroke-width="3" data-a="pop"/>
-          <text class="bt" x="570" y="150" style="font-size:30px;fill:var(--accent)">제어법칙</text><text class="bs" x="570" y="186" style="font-size:16px;fill:#111">안정성 · 명령 추종</text><text class="bs" x="570" y="208" style="font-size:16px;fill:#111">외란 억제</text></g>
-        <g data-step="3"><circle cx="390" cy="420" r="190" fill="rgba(0,151,178,.12)" stroke="#0097B2" stroke-width="3" data-a="pop"/>
-          <text class="bt" x="390" y="540" style="font-size:30px;fill:var(--accent2)">검증</text><text class="bs" x="390" y="574" style="font-size:16px;fill:#111">요구사항 충족의</text><text class="bs" x="390" y="596" style="font-size:16px;fill:#111">객관적 증거</text></g>
-        <g data-step="3"><text class="bt" x="390" y="300" style="font-size:30px;font-weight:900" data-a="pop">Flight</text><text class="bt" x="390" y="338" style="font-size:30px;font-weight:900" data-a="pop">Control</text></g>
+      <svg viewBox="0 0 780 660">
+        <g data-step="1"><circle cx="270" cy="238" r="178" fill="rgba(17,17,17,.06)" stroke="#111" stroke-width="2.5" data-a="pop"/>
+          <text class="bt" x="190" y="166" style="font-size:38px">시스템</text><text class="bs" x="190" y="210" style="font-size:20px;fill:#111">정확하고 유효한</text><text class="bs" x="190" y="236" style="font-size:20px;fill:#111">상태정보</text><text class="bs" x="190" y="262" style="font-size:20px;fill:#111">물리적 조종 능력</text></g>
+        <g data-step="2"><circle cx="510" cy="238" r="178" fill="rgba(255,77,0,.09)" stroke="#FF4D00" stroke-width="2.5" data-a="pop"/>
+          <text class="bt" x="590" y="166" style="font-size:38px;fill:var(--accent)">제어법칙</text><text class="bs" x="590" y="210" style="font-size:20px;fill:#111">안정성</text><text class="bs" x="590" y="236" style="font-size:20px;fill:#111">명령 추종</text><text class="bs" x="590" y="262" style="font-size:20px;fill:#111">외란 억제</text></g>
+        <g data-step="3"><circle cx="390" cy="446" r="178" fill="rgba(0,151,178,.09)" stroke="#0097B2" stroke-width="2.5" data-a="pop"/>
+          <text class="bt" x="390" y="530" style="font-size:38px;fill:var(--accent2)">검증</text><text class="bs" x="390" y="572" style="font-size:20px;fill:#111">요구사항 충족의</text><text class="bs" x="390" y="598" style="font-size:20px;fill:#111">객관적 증거</text></g>
+        <g data-step="3"><g data-a="pop" style="--d:.3s"><circle cx="390" cy="307" r="62" fill="#111"/><text class="bt k" x="390" y="292" style="font-size:22px;font-weight:900">Flight</text><text class="bt k" x="390" y="322" style="font-size:22px;font-weight:900">Control</text></g></g>
       </svg>
     </figure>
     <div class="col">
-      <div data-step="4" class="col" style="gap:12px">
-        <div class="mini-h">확인 질문</div>
-        <div class="card" style="padding:14px 20px;gap:4px"><h3 style="font-size:24px">1. IMU 와 INS 의 차이는?</h3><p data-step="5" style="color:var(--accent);font-weight:700">IMU 는 관성측정값을 주고, INS 는 그것으로 항법 상태를 추정한다.</p></div>
-        <div class="card" style="padding:14px 20px;gap:4px"><h3 style="font-size:24px">2. 대기속도와 지상속도가 달라지는 이유는?</h3><p data-step="5" style="color:var(--accent);font-weight:700">공기 질량과 지면 사이에 바람이 있을 수 있기 때문이다.</p></div>
-        <div class="card" style="padding:14px 20px;gap:4px"><h3 style="font-size:24px">3. SILS 와 HILS 의 주요 차이는?</h3><p data-step="5" style="color:var(--accent);font-weight:700">HILS 는 실제 하드웨어가 실시간 가상환경과 연동돼 하드웨어 · 인터페이스 특성까지 본다.</p></div>
+      <div data-step="4" class="col" style="gap:10px">
+        <div class="mini-h">확인 질문 — 처음의 세 질문마다 둘</div>
+        <div class="qz">
+          <div class="qh">Q1<small>무엇으로 · 시스템</small></div>
+          <div class="qc"><h4>1. IMU 와 INS 의 차이는?</h4><p data-step="5">IMU 는 각속도 · 비력을 <b>측정</b>하는 센서, INS 는 그 값을 <b>적분해</b> 자세 · 속도 · 위치를 <b>계산</b>하는 시스템.</p></div>
+          <div class="qc"><h4>2. 센서 3개 중 하나가 서서히 벗어나면?</h4><p data-step="5"><b>중간값</b>을 쓰고, 중간값에서 <b>임계값</b> 넘게 벗어난 상태가 <b>지속시간</b> 이상이면 고장 판정 · 격리.</p></div>
+          <div class="qh">Q2<small>어떻게 · 제어법칙</small></div>
+          <div class="qc"><h4>3. 돌풍을 맞으면 개루프와 폐루프는?</h4><p data-step="5">개루프는 밀려난 채로 가고, 폐루프는 <b>오차(e = r − y)를 되먹임</b>해 목표로 돌아온다.</p></div>
+          <div class="qc"><h4>4. 센서 · 작동기 지연이 커지면?</h4><p data-step="5">위상이 늦어져 <b>위상여유가 줄고</b>, 응답이 <b>출렁이다 발산</b>한다.</p></div>
+          <div class="qh">Q3<small>확인 · 검증</small></div>
+          <div class="qc"><h4>5. HILS 에서 실제와 모델은?</h4><p data-step="5">실제 = <b>FLCC 하드웨어 · 탑재 SW</b>, 모델 = 항공기 운동 · 환경 · 센서 · 작동기. 실시간 폐루프로 시험하고 위험한 고장도 주입한다.</p></div>
+          <div class="qc"><h4>6. Verification 과 Validation 의 차이는?</h4><p data-step="5">Verification = <b>명시된 요구사항</b>을 충족하는가, Validation = <b>의도된 사용 · 운용 목적</b>에 맞는가.</p></div>
+        </div>
       </div>
-      <div data-step="6" class="card" style="margin-top:auto;padding:20px 26px;background:var(--ink);color:var(--paper);gap:8px">
-        <p style="color:var(--paper);font-size:23px;line-height:1.55;font-weight:700">비행제어의 핵심은 좋은 알고리즘만이 아니라, 실제 장비와 소프트웨어를 <span class="c-o">하나의 폐루프로 통합하고 검증</span>하는 데 있다.</p>
-        <p style="font-size:40px;font-weight:900;color:var(--accent);letter-spacing:-.02em">Q &amp; A</p>
+      <div data-step="6" class="card" style="margin-top:auto;padding:16px 24px;background:var(--ink);color:var(--paper);gap:4px;flex-direction:row;align-items:center;justify-content:space-between">
+        <p style="color:var(--paper);font-size:21px;line-height:1.5;font-weight:700;max-width:760px">비행제어의 핵심은 좋은 알고리즘만이 아니라, 실제 장비와 소프트웨어를 <span class="c-o">하나의 폐루프로 통합하고 검증</span>하는 데 있다.</p>
+        <p style="font-size:40px;font-weight:900;color:var(--accent);letter-spacing:-.02em;white-space:nowrap">Q &amp; A</p>
       </div>
     </div>
   </div>
-  <aside class="note" data-t="740">
+  <aside class="note" data-t="680">
     <p>마지막 정리입니다.</p>
     <p data-at="1"><b>시스템</b>은 정확하고 유효한 상태정보와, 실제로 조종면을 움직이는 물리적 능력을 줍니다.</p>
     <p data-at="2"><b>제어법칙</b>은 그 위에서 안정성, 명령 추종, 외란 억제를 만듭니다.</p>
     <p data-at="3"><b>검증</b>은 이 모두가 요구사항을 충족한다는 객관적인 증거를 확보합니다. 세 가지가 겹치는 곳이 비행제어입니다.</p>
-    <p data-at="4">시간에 따라 확인 질문을 한두 개 드리겠습니다. IMU 와 INS 의 차이는 무엇일까요? 대기속도와 지상속도는 왜 달라질까요? SILS 와 HILS 의 차이는요?</p>
-    <p data-at="5">답입니다. IMU 는 관성측정값을 주고 INS 는 그것으로 항법 상태를 추정합니다. 대기속도와 지상속도는 공기와 지면 사이에 바람이 있을 수 있어서 달라집니다. SILS 는 PC 에서 코드의 논리를 보고, HILS 는 실제 하드웨어를 실시간으로 붙여 인터페이스와 시간 특성까지 봅니다.</p>
+    <p data-at="4">확인 질문 여섯 개입니다. 처음의 세 질문마다 두 개씩입니다. 하나, IMU 와 INS 의 차이는? 둘, 같은 값을 재는 센서 세 개 중 하나가 서서히 벗어나면 어떤 값을 쓰고 언제 고장으로 판정할까요? 셋, 고도 유지 중 돌풍을 맞으면 개루프와 폐루프는 어떻게 다를까요? 넷, 센서나 작동기의 지연이 커지면 폐루프 응답은? 다섯, HILS 에서 실제인 것과 모델인 것은? 여섯, Verification 과 Validation 의 차이는?</p>
+    <p data-at="5">답입니다. 하나, IMU 는 각속도와 비력을 측정하는 센서이고, INS 는 그 값을 적분해 자세, 속도, 위치를 계산하는 시스템입니다. 둘, 세 값의 중간값을 쓰고, 중간값에서 임계값 넘게 벗어난 상태가 지속시간 이상 이어지면 고장으로 판정해 격리합니다. 셋, 개루프는 밀려난 채로 가고, 폐루프는 측정 고도와 목표의 차이, 오차를 되먹임해 목표로 돌아옵니다. 넷, 지연은 위상을 늦춰 위상여유를 줄이고, 응답이 출렁이다 더 커지면 발산합니다. 다섯, 실제는 FLCC 하드웨어와 탑재 소프트웨어이고, 모델은 항공기 운동, 환경, 센서, 작동기입니다. 실제 장비를 실시간 폐루프로 시험하고, 비행에서 하기 위험한 고장도 안전하게 주입해 볼 수 있습니다. 여섯, Verification 은 명시된 요구사항을 충족하는가, Validation 은 의도된 사용과 운용 목적에 맞는가입니다.</p>
     <p data-at="6">마무리하겠습니다. 비행제어의 핵심은 좋은 알고리즘을 만드는 것에만 있지 않습니다. 실제 장비와 소프트웨어를 하나의 폐루프로 통합하고, 요구된 기능과 성능을 검증하는 데 있습니다. 질문 받겠습니다.</p>
   </aside>
 </section>
@@ -4050,12 +4096,23 @@ INIT.bode = function(sl){
 
 /* 휴식 — 5분 타이머 · 지연을 늘리면 응답이 어떻게 되는가 */
 INIT.brk = function(sl){
-  var el = sl.querySelector('#brk-timer'), hint = sl.querySelector('#brk-hint'), iv = 0, end = 0;
+  var el = sl.querySelector('.timer'), hint = sl.querySelector('.brk-hint'), iv = 0, end = 0, S = +(sl.getAttribute('data-brk-s') || 300);
   function show(s){ s = Math.max(0, Math.ceil(s)); el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function tick(){ var s = (end - Date.now()) / 1000; show(s); if(s <= 0){ clearInterval(iv); iv = 0; hint.textContent = '다시 시작합니다'; } }
-  function start(){ if(iv) return; end = Date.now() + 300000; hint.textContent = '휴식 중 · 남은 시간'; tick(); iv = setInterval(tick, 250); }
-  function stop(){ clearInterval(iv); iv = 0; show(300); hint.textContent = '→ 를 누르면 타이머가 시작됩니다 · 궁금한 점은 메모해 두세요'; }
+  function start(){ if(iv) return; end = Date.now() + S * 1000; hint.textContent = '휴식 중 · 남은 시간'; tick(); iv = setInterval(tick, 250); }
+  function stop(){ clearInterval(iv); iv = 0; show(S); hint.textContent = '→ 를 누르면 타이머가 시작됩니다 · 궁금한 점은 메모해 두세요'; }
+  var rs = sl.querySelector('.brk-resp');
+  if(rs){   /* 휴식 1: 승강타를 계단으로 움직였을 때 피치각 응답 — 늦게 따라오고 출렁인다 */
+    var pr = new Plot(rs, {x: [0, 10], y: [0, 1.6], box: [60, 20, 720, 230], xt: [0, 2, 4, 6, 8, 10], yt: [0, 1], fx: function(v){ return v + ' s'; }});
+    pr.line([[0, 0], [1, 0], [1, 1], [10, 1]], 'pl-c', {style: 'stroke-width:2'});
+    var zr = .3, wn = 2.4, wd = wn * Math.sqrt(1 - zr * zr), rp = [];
+    for(var q = 0; q <= 10.001; q += .02){ var u = q - 1; rp.push([q, u <= 0 ? 0 : 1 - Math.exp(-zr * wn * u) * (Math.cos(wd * u) + zr / Math.sqrt(1 - zr * zr) * Math.sin(wd * u))]); }
+    pr.line(rp, 'pl-y draw', {style: 'stroke-width:4;--dur:1.6s'});
+    T(rs, 780, 44, '피치각 — 늦게 따라오고 출렁인다', 'pl-ann', {'text-anchor': 'end'});
+    T(rs, 780, 72, '점선 = 조종면 계단 입력', 'pl-ann k', {'text-anchor': 'end', style: 'font-size:15px'});
+  }
   var svg = sl.querySelector('#brk-svg'), inp = sl.querySelector('#brk-t');
+  if(!svg) return {step: function(n){ if(n >= 1) start(); else stop(); }, leave: function(){ stop(); }};
   var pl = new Plot(svg, {x: [0, 20], y: [0, 2], box: [60, 20, 720, 230], xt: [0, 5, 10, 15, 20], yt: [0, 1, 2], fx: function(v){ return v + ' s'; }});
   pl.line([[0, 0], [.5, 0], [.5, 1], [20, 1]], 'pl-c', {style: 'stroke-width:2'});
   var ln = pl.line([], 'pl-y', {style: 'stroke-width:4'}), lab = T(svg, 780, 44, '', 'pl-ann', {'text-anchor': 'end'});
