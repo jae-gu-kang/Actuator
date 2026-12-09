@@ -17,6 +17,7 @@
    번호 목록(1 · 2 · 3 · 4, Q1–Q3)이 있는 장은 번호 항목이 처음 강조되는 단계마다 클릭,
    번호 목록이 없는 장은 핵심 1–2 단계만 클릭.
    data-once 장은 클릭 없이 들어오자마자 한 번에 모두 보인다.
+   data-auto-ms 장은 클릭 없이 그 간격(ms)으로 천천히 한 단계씩 끝까지 이어서 보인다 (P35).
    ========================================================= */
 :root{
   --paper:#F4F1E8;
@@ -2646,7 +2647,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P35 ======================= -->
-<section class="slide" data-sec="3" data-init="senmodel" data-keys="" data-once>
+<section class="slide" data-sec="3" data-init="senmodel" data-keys="" data-auto-ms="2600">
   <div class="sec-head" data-a><span class="idx">P35</span><h2>센서 · 작동기 · 환경 모델</h2><span class="en">Sensor · actuator · environment models</span></div>
   <p class="key" data-a style="--d:.15s">현실적인 검증을 위해 이상적인 운동뿐 아니라 <em>장비와 환경의 비이상적 특성</em>도 모델링한다.</p>
   <div class="split" style="grid-template-columns:520px 1fr">
@@ -4808,13 +4809,14 @@ INIT.integ = function(sl){
     if(!play || reduce || s.hasAttribute('data-once')){ s._st = end; applyStep(i, dir); return; }
     s._st = v ? s._keys[v - 1] : 0;
     applyStep(i, dir);
+    var ms = +s.getAttribute('data-auto-ms') || AUTO, ms0 = s.hasAttribute('data-auto-ms') ? Math.max(AUTO_FIRST, ms / 2) : AUTO_FIRST;
     (function tick(first){
       if(s._st >= end) return;
       s._tm = setTimeout(function(){
         s._tm = null;
         if(i !== cur || s._v !== v) return;
         s._st++; applyStep(i, 1); tick(false);
-      }, first ? AUTO_FIRST : AUTO);
+      }, first ? ms0 : ms);
     })(v === 0);
   }
   function goTo(n, atEnd){

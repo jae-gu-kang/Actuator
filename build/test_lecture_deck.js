@@ -121,7 +121,7 @@ async function sweep(page, tag){
       /* 번호 항목 + 분류 카드(.card[data-hot], 예: P03 항법 · 유도 · 제어) */
       const items = [...s.querySelectorAll('[data-hot],[data-step]')].filter(e => !e.closest('aside') && ([...e.children].some(isNum) || (e.classList.contains('card') && e.hasAttribute('data-hot'))));
       const first = [...new Set(items.map(e => e.hasAttribute('data-hot') ? Math.min(...e.getAttribute('data-hot').split(',').map(Number)) : +e.getAttribute('data-step')))].sort((a, b) => a - b);
-      const okN = s.hasAttribute('data-once') ? ks.length === 0 : first.length ? ks.join() === first.join() : ks.length <= 2;
+      const okN = (s.hasAttribute('data-once') || s.hasAttribute('data-auto-ms')) ? ks.length === 0 : first.length ? ks.join() === first.join() : ks.length <= 2;
       return (!okN || ks.some(k => ats.indexOf(k) < 0) || (window.__deck.maxSub(i) && !s.hasAttribute('data-keys'))) ? i + 1 + ':' + ks + '/' + first : 0; }).filter(Boolean));
     rec('클릭 단계: 번호 항목마다 · 그 밖의 장은 1–2번 · 클릭마다 대본 문단', keyBad.length === 0, keyBad.join(' '));
 
@@ -204,7 +204,7 @@ async function sweep(page, tag){
     await page.evaluate(() => window.__deck.goTo(12)); await sleep(80);
     const o0 = await page.evaluate(() => [window.__deck.sub(), window.__deck.maxSub(12), window.__deck.maxStep(12), document.querySelectorAll('.slide').length && [...document.querySelectorAll('.slide[data-once]')].length]);
     await page.keyboard.press('ArrowRight'); await sleep(60);
-    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 17장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 17 && (await pos(page)).join() === '13,0', o0.join() + ' · ' + (await pos(page)));
+    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 16장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 16 && (await pos(page)).join() === '13,0', o0.join() + ' · ' + (await pos(page)));
 
     /* ── 오른쪽 위 탭: 누르면 그 부분의 첫 장으로 (다음 · 이전 장 넘김은 일어나지 않음) ── */
     {
@@ -283,6 +283,11 @@ async function sweep(page, tag){
     rec('P11 바람: 뒷바람 15 → 지상속도 115', (await page.$eval('#p11-r2', e => e.textContent)) === '115 m/s');
 
     s = await slideOf('#p35-seg'); await page.evaluate(n => window.__deck.goTo(n), s); await sleep(150);
+    /* P35: 클릭 없이 2.6초 간격으로 천천히 한 단계씩 (잡음 → … → 갱신주기 → 작동기 · 환경 · 충실도) */
+    const au = [];
+    for(const ms of [300, 1500, 2600, 2600, 2600, 2600, 2600]){ await sleep(ms); au.push(await page.evaluate(() => [window.__deck.sub(), document.querySelectorAll('#p35-seg button.on').length].join(':'))); }
+    rec('P35: 클릭 없이 천천히 차례로 끝까지 (센서 효과 하나씩 → 나머지 항목)', au.join() === '0:0,1:1,2:2,3:3,4:4,5:5,6:5', au.join());
+    await page.evaluate(n => window.__deck.goTo(n), s - 1); await page.evaluate(n => window.__deck.goTo(n, true), s); await sleep(150);
     const sen0 = await page.$eval('#p35-svg path.pl-y', p => p.getAttribute('d'));
     await page.click('#p35-seg button[data-k="hold"]'); await sleep(80);
     const sen1 = await page.$eval('#p35-svg path.pl-y', p => p.getAttribute('d'));
