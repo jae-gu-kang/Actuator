@@ -382,6 +382,12 @@ async function sweep(page, tag){
       const cdA = await p4.evaluate(() => [document.querySelector('#intro .cd-time b').textContent, document.querySelector('#intro .i-sw').width > 0, window.__cdm.on()]);
       await p4.keyboard.press('ArrowUp'); await sleep(250);
       const cdB = await p4.evaluate(() => window.__cd.left());
+      const sk0 = await p4.evaluate(() => window.__cd.left());
+      await p4.keyboard.press('ArrowLeft'); await sleep(150);
+      const sk1 = await p4.evaluate(() => window.__cd.left());
+      await p4.keyboard.press('ArrowRight'); await p4.keyboard.press('ArrowRight'); await sleep(150);
+      const sk2 = await p4.evaluate(() => [window.__cd.left(), document.getElementById('intro').getAttribute('data-st')]);
+      rec('카운트다운: ← 10초 되감기 · → 10초 빨리감기 (→ 로 넘어가지 않음)', sk1 - sk0 >= 9 && sk1 - sk0 <= 11 && sk1 - sk2[0] >= 19 && sk1 - sk2[0] <= 21 && sk2[1] === 'cd', [sk0, sk1, sk2].join(' · '));
       await p4.evaluate(() => window.__cd.set(9)); await sleep(600);
       const cdC = await p4.evaluate(() => [document.querySelector('#intro .i-cd').classList.contains('last'), document.querySelector('#intro .cd-big').textContent, getComputedStyle(document.querySelector('#intro .cd-time')).opacity]);
       await p4.evaluate(() => window.__cd.set(1)); await sleep(1600);
@@ -389,7 +395,13 @@ async function sweep(page, tag){
       rec('카운트다운: 클릭 → 5분 · 군집 · 음악, ↑ 1분 더, 마지막 10초 큰 숫자, 0 이 되면 영상 자동',
         c1 === 'cd,true,-1' && /^(5:00|4:59)$/.test(cdA[0]) && cdA[1] && cdA[2] && cdB > 340 && cdC[0] && /^[89]$/.test(cdC[1]) && a1 === 'video,true,-1',
         [c1, cdA.join('/'), cdB, cdC.join('/'), a1].join(' · '));
-      await p4.keyboard.press('ArrowRight'); await sleep(300);
+      const vd = await p4.evaluate(async () => { const v = document.querySelector('#intro video'); for(let i = 0; i < 30 && !(v.duration > 25); i++) await new Promise(r => setTimeout(r, 100)); v.pause(); v.currentTime = 5; await new Promise(r => setTimeout(r, 150)); return v.duration; });
+      await p4.keyboard.press('ArrowRight'); await sleep(200);
+      const vt1 = await p4.evaluate(() => document.querySelector('#intro video').currentTime);
+      await p4.keyboard.press('ArrowLeft'); await sleep(200);
+      const vt2 = await p4.evaluate(() => [document.querySelector('#intro video').currentTime, document.getElementById('intro').getAttribute('data-st')]);
+      rec('여는 영상: → 10초 빨리감기 · ← 10초 되감기', vd > 25 && Math.abs(vt1 - 15) < 1 && Math.abs(vt2[0] - 5) < 1 && vt2[1] === 'video', [vd, vt1, vt2].join(' · '));
+      await p4.keyboard.press('PageDown'); await sleep(300);
       const a2 = await st();
       const qs = await p4.$$eval('#intro .i-row .i-q', n => n.map(x => x.textContent));
       await p4.keyboard.press('ArrowRight'); await sleep(900);
