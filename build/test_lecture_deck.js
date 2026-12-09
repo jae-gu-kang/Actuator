@@ -204,7 +204,7 @@ async function sweep(page, tag){
     await page.evaluate(() => window.__deck.goTo(12)); await sleep(80);
     const o0 = await page.evaluate(() => [window.__deck.sub(), window.__deck.maxSub(12), window.__deck.maxStep(12), document.querySelectorAll('.slide').length && [...document.querySelectorAll('.slide[data-once]')].length]);
     await page.keyboard.press('ArrowRight'); await sleep(60);
-    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 18장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 18 && (await pos(page)).join() === '13,0', o0.join() + ' · ' + (await pos(page)));
+    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 17장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 17 && (await pos(page)).join() === '13,0', o0.join() + ' · ' + (await pos(page)));
 
     /* ── 오른쪽 위 탭: 누르면 그 부분의 첫 장으로 (다음 · 이전 장 넘김은 일어나지 않음) ── */
     {

@@ -1898,19 +1898,19 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P19 ======================= -->
-<section class="slide" data-sec="2" data-keys="" data-once>
+<section class="slide" data-sec="2" data-keys="1">
   <div class="sec-head" data-a><span class="idx">P19</span><h2>항공기의 6자유도 운동과 좌표계</h2><span class="en">Six degrees of freedom</span></div>
   <p class="key" data-a style="--d:.15s">비행제어의 대상은 공간에서 <em>병진운동과 회전운동</em>을 하는 항공기이다.</p>
   <div class="split wide">
     <ul class="pts">
       <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>병진 3 + 회전 3</b>앞뒤 · 좌우 · 위아래로 움직이고, 세 축 둘레로 돈다</span></li>
       <li data-a style="--d:.4s" data-hot="1"><i>2</i><span><b>동체축(Body Axis)</b>전방 X · 우측 Y · 하방 Z — 일반적인 우수 좌표계 예</span></li>
-      <li data-a style="--d:.5s" data-hot="2,3,4"><i>3</i><span><b>자세각 φ · θ · ψ</b>Roll · Pitch · Yaw</span></li>
-      <li data-a style="--d:.6s" data-hot="2,3,4,5"><i>4</i><span><b>동체축 각속도 p · q · r</b>자세각의 시간 미분과는 일반적으로 다르다</span></li>
+      <li data-a style="--d:.5s" data-hot="1"><i>3</i><span><b>자세각 φ · θ · ψ</b>Roll · Pitch · Yaw</span></li>
+      <li data-a style="--d:.6s" data-hot="1,2"><i>4</i><span><b>동체축 각속도 p · q · r</b>자세각의 시간 미분과는 일반적으로 다르다</span></li>
     </ul>
     <div class="col">
       <div class="dof">
-        <div class="card" data-step="1" data-a>
+        <div class="card" data-a style="--d:.3s">
           <span class="no">병진 3</span><h3>X · Y · Z</h3>
           <svg viewBox="-200 -170 400 340">
             <use href="#ac-top" x="-150" y="-124" width="300" height="248" class="ac" opacity=".9"/>
@@ -1921,26 +1921,26 @@ body.notes #notes{display:block}
           </svg>
           <p>위에서 본 그림</p>
         </div>
-        <div class="card" data-step="2" data-a>
+        <div class="card" data-step="1" data-a>
           <span class="no">X 축 둘레</span><h3>Roll <span class="sym">φ</span></h3>
           <svg viewBox="-200 -130 400 260"><g class="rot roll"><use href="#ac-front" x="-180" y="-80" width="360" height="120" class="ac"/></g>
             <path class="ln g d" d="M-190 0 H190"/></svg>
           <p>각속도 <b class="c-o" style="font-family:var(--math);font-style:italic">p</b> · 앞에서 본 그림</p>
         </div>
-        <div class="card" data-step="3" data-a>
+        <div class="card" data-step="1" data-a style="--d:.12s">
           <span class="no">Y 축 둘레</span><h3>Pitch <span class="sym">θ</span></h3>
           <svg viewBox="-200 -130 400 260"><g class="rot pitch"><use href="#ac-side" x="-170" y="-90" width="340" height="140" class="ac"/></g>
             <path class="ln g d" d="M-190 0 H190"/></svg>
           <p>각속도 <b class="c-o" style="font-family:var(--math);font-style:italic">q</b> · 옆에서 본 그림</p>
         </div>
-        <div class="card" data-step="4" data-a>
+        <div class="card" data-step="1" data-a style="--d:.24s">
           <span class="no">Z 축 둘레</span><h3>Yaw <span class="sym">ψ</span></h3>
           <svg viewBox="-200 -170 400 340"><g class="rot yaw"><use href="#ac-top" x="-150" y="-124" width="300" height="248" class="ac"/></g>
             <path class="ln g d" d="M-190 0 H190"/></svg>
           <p>각속도 <b class="c-o" style="font-family:var(--math);font-style:italic">r</b> · 위에서 본 그림</p>
         </div>
       </div>
-      <div class="card" data-step="5" style="flex-direction:row;align-items:center;gap:22px;padding:16px 24px;border-color:var(--accent)">
+      <div class="card" data-step="2" style="flex-direction:row;align-items:center;gap:22px;padding:16px 24px;border-color:var(--accent)">
         <span class="eq" style="font-size:32px">(<i>p, q, r</i>) ≠ (<i>φ̇, θ̇, ψ̇</i>)</span>
         <p style="font-size:20px;color:var(--ink)">자세각과 동체축 각속도는 다른 물리량 — 일반적인 자세에서 각각 같지 않다. 동체좌표계 · 항법좌표계도 구분한다.</p>
       </div>
@@ -1949,10 +1949,10 @@ body.notes #notes{display:block}
   <aside class="note" data-t="120">
     <p>Part 2 는 제어 대상인 항공기의 운동부터 시작합니다.</p>
     <p>항공기는 공간에서 앞뒤, 좌우, 위아래로 움직이는 <b>병진 3자유도</b>와 세 축 둘레로 도는 <b>회전 3자유도</b>, 합쳐서 6자유도로 움직입니다. 기체에 붙은 축, 동체축은 보통 앞쪽이 X, 오른쪽이 Y, 아래쪽이 Z 입니다.</p>
-    <p>X 축 둘레로 도는 것이 Roll, 자세각 φ, 각속도 p 입니다.</p>
+    <p data-at="1">X 축 둘레로 도는 것이 Roll, 자세각 φ, 각속도 p 입니다.</p>
     <p>Y 축 둘레가 Pitch, θ 와 q 입니다.</p>
     <p>Z 축 둘레가 Yaw, ψ 와 r 입니다.</p>
-    <p>하나 주의할 점이 있습니다. 자세각과 동체축 각속도는 <b>다른 물리량</b>입니다. 일반적인 자세에서 p, q, r 은 오일러각을 시간으로 미분한 것과 각각 같지 않습니다. 오늘은 좌표변환 수식보다 축과 물리적 의미만 기억해 주시면 됩니다.</p>
+    <p data-at="2">하나 주의할 점이 있습니다. 자세각과 동체축 각속도는 <b>다른 물리량</b>입니다. 일반적인 자세에서 p, q, r 은 오일러각을 시간으로 미분한 것과 각각 같지 않습니다. 오늘은 좌표변환 수식보다 축과 물리적 의미만 기억해 주시면 됩니다.</p>
   </aside>
 </section>
 
