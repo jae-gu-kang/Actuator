@@ -430,6 +430,21 @@ h1.giant .cyan{color:var(--accent2)}
 .part .plist div{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid rgba(242,240,235,.16);font-size:21px;font-weight:700}
 .part .plist span{font-size:17px;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums;letter-spacing:.04em}
 .part .plist em{font-style:normal;font-size:15px;color:rgba(242,240,235,.45);font-variant-numeric:tabular-nums}
+/* 퀴즈 간지 — 쪽 번호에 넣지 않는다. 질문 → (생각 막대 12초) → 클릭하면 답 */
+.quiz{justify-content:center;padding:118px 160px 84px}
+.quiz .qz-k{display:flex;align-items:baseline;gap:14px;font-size:22px;font-weight:800;letter-spacing:.28em;color:rgba(242,240,235,.45)}
+.quiz .qz-k b{font-size:30px;font-weight:900;letter-spacing:.24em;color:var(--accent)}
+.quiz .qz-k em{font-style:normal;margin-left:28px;padding-left:28px;border-left:2px solid rgba(242,240,235,.25);letter-spacing:.14em;color:rgba(242,240,235,.6)}
+.quiz .qz-q{margin-top:34px;font-size:84px;line-height:1.22;font-weight:900;letter-spacing:-.045em;color:var(--paper)}
+.quiz .qz-bar{margin-top:56px;display:flex;align-items:center;gap:22px;font-size:20px;font-weight:700;letter-spacing:.3em;color:rgba(242,240,235,.45)}
+.quiz .qz-bar i{position:relative;display:block;width:520px;height:4px;background:rgba(242,240,235,.15);overflow:hidden}
+.quiz .qz-bar i::after{content:'';position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left}
+.quiz.active .qz-bar i::after{animation:qzThink 12s linear .6s forwards}
+@keyframes qzThink{to{transform:scaleX(1)}}
+.quiz .qz-a{position:absolute;left:160px;right:160px;bottom:150px;padding:30px 40px;border-left:6px solid var(--accent);background:rgba(242,240,235,.07)}
+.quiz .qz-a .no{display:block;font-size:18px;font-weight:900;letter-spacing:.3em;color:var(--accent);margin-bottom:10px}
+.quiz .qz-a p{font-size:36px;line-height:1.5;font-weight:600;color:rgba(242,240,235,.85)}
+.quiz .qz-a b{color:var(--paper);font-weight:900}
 .part .pmeta{position:absolute;right:110px;top:130px;text-align:right;font-size:18px;font-weight:700;letter-spacing:.16em;color:rgba(242,240,235,.5);line-height:1.9}
 .part .pmeta b{display:block;font-size:64px;font-weight:900;letter-spacing:-.03em;color:var(--paper);line-height:1}
 .part .loopmark{position:absolute;right:110px;top:300px;width:460px;height:300px}
@@ -973,7 +988,7 @@ body.notes #notes{display:block}
   <div class="pno" data-a="fade">PART 1</div>
   <div class="ptitle" data-a style="--d:.15s">비행제어<br><span class="outline">시스템</span></div>
   <div class="pen" data-a style="--d:.35s">FLIGHT CONTROL SYSTEM — 장비 · 신호 · 통합</div>
-  <div class="pmeta" data-a style="--d:.5s"><b>39분</b>P03-2 – P18-1 · 17페이지</div>
+  <div class="pmeta" data-a style="--d:.5s"><b>41분</b>P03-2 – P18-1 · 17페이지 · 퀴즈 2</div>
   <svg class="loopmark" viewBox="0 0 460 300" data-a="fade" style="--d:.7s" aria-hidden="true">
     <path id="pt1-loop" class="ln" d="M120 60 H340 Q400 60 400 120 V180 Q400 240 340 240 H120 Q60 240 60 180 V120 Q60 60 120 60 Z" style="stroke:rgba(242,240,235,.35)"/>
     <circle r="8" class="fd"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#pt1-loop"/></animateMotion></circle>
@@ -1002,7 +1017,7 @@ body.notes #notes{display:block}
     <div><span>P18-1</span>신뢰성 · 안전성 분석<em>2분</em></div>
   </div>
   <aside class="note" data-t="0">
-    <p>(전환 장 — 계획 시간은 P03 에 포함) 첫 번째 파트, <b>비행제어시스템</b>입니다. 39분 동안 시스템 설계 업무에서 시작해 센서, 컴퓨터, 작동기까지 장비를 하나씩 보고, 장비들이 어떻게 연결되고 고장에 어떻게 대비하는지까지 보겠습니다.</p>
+    <p>(전환 장 — 계획 시간은 P03 에 포함) 첫 번째 파트, <b>비행제어시스템</b>입니다. 41분 동안 시스템 설계 업무에서 시작해 센서, 컴퓨터, 작동기까지 장비를 하나씩 보고, 장비들이 어떻게 연결되고 고장에 어떻게 대비하는지까지 보겠습니다.</p>
   </aside>
 </section>
 
@@ -1321,6 +1336,18 @@ body.notes #notes{display:block}
     <p>그래서 출발점, 즉 <b>초기정렬</b>이 중요합니다. 처음 자세나 위치가 틀리면 그 오차를 안고 계속 계산합니다.</p>
     <p>관성항법은 외부 전파 없이도 동작한다는 큰 장점이 있지만, 그래프처럼 작은 센서 오차도 <b>적분을 거치면서 시간이 갈수록 커집니다</b>.</p>
     <p>특히 자이로 바이어스는 자세 오차를 만들고, 그 자세로 가속도를 옮기니까 위치 오차가 더 빠르게 커집니다. 이 약점을 GNSS 로 보완하는 것이 다음 장입니다.</p>
+  </aside>
+</section>
+
+<!-- ======================= QUIZ 1 (쪽 번호에 넣지 않는 간지) ======================= -->
+<section class="slide dark quiz" data-sec="1" data-keys="1" data-quiz="1">
+  <div class="qz-k" data-a="fade"><b>QUIZ 1</b><span>/ 6</span><em>Q1 무엇으로 · 시스템</em></div>
+  <h2 class="qz-q" data-a style="--d:.15s">IMU 와 INS 의 차이는?</h2>
+  <div class="qz-bar" data-until="1" aria-hidden="true"><i></i><span>생각해 보세요</span></div>
+  <div class="qz-a" data-step="1"><span class="no">답</span><p>IMU 는 각속도 · 비력을 <b>측정</b>하는 센서, INS 는 그 값을 <b>적분해</b> 자세 · 속도 · 위치를 <b>계산</b>하는 시스템.</p></div>
+  <aside class="note" data-t="60">
+    <p>(퀴즈 간지) 잠깐 퀴즈입니다. 방금 본 <b>IMU 와 INS 의 차이</b>는 무엇일까요? 잠시 생각해 보세요.</p>
+    <p data-at="1">답입니다. IMU 는 각속도와 비력을 측정하는 센서이고, INS 는 그 값을 적분해 자세, 속도, 위치를 계산하는 시스템입니다.</p>
   </aside>
 </section>
 
@@ -1872,6 +1899,18 @@ body.notes #notes{display:block}
   </aside>
 </section>
 
+<!-- ======================= QUIZ 2 (쪽 번호에 넣지 않는 간지) ======================= -->
+<section class="slide dark quiz" data-sec="1" data-keys="1" data-quiz="2">
+  <div class="qz-k" data-a="fade"><b>QUIZ 2</b><span>/ 6</span><em>Q1 무엇으로 · 시스템</em></div>
+  <h2 class="qz-q" data-a style="--d:.15s">같은 값을 재는 센서 3개 중<br>하나가 서서히 벗어나면?</h2>
+  <div class="qz-bar" data-until="1" aria-hidden="true"><i></i><span>생각해 보세요</span></div>
+  <div class="qz-a" data-step="1"><span class="no">답</span><p><b>중간값</b>을 쓰고, 중간값에서 <b>임계값</b> 넘게 벗어난 상태가 <b>지속시간</b> 이상이면 고장 판정 · 격리.</p></div>
+  <aside class="note" data-t="60">
+    <p>(퀴즈 간지) 퀴즈입니다. 같은 값을 재는 센서 세 개 중 하나가 <b>서서히 벗어나면</b>, 어떤 값을 쓰고 언제 고장으로 판정할까요?</p>
+    <p data-at="1">답입니다. 세 값의 중간값을 씁니다. 그리고 중간값에서 임계값 넘게 벗어난 상태가 지속시간 이상 이어지면 고장으로 판정해 격리합니다.</p>
+  </aside>
+</section>
+
 <!-- ======================= 휴식 1 (Part 1 → Part 2) ======================= -->
 <section class="slide brk" data-sec="1" data-init="brk" data-keys="1,2" data-brk-s="180">
   <div class="sec-head" data-a><span class="idx">BREAK</span><h2>휴식 3분</h2><span class="en">Break · 질의 메모</span></div>
@@ -1907,7 +1946,7 @@ body.notes #notes{display:block}
   <div class="pno" data-a="fade">PART 2</div>
   <div class="ptitle" data-a style="--d:.15s">비행제어<br><span class="outline">법칙</span></div>
   <div class="pen" data-a style="--d:.35s">FLIGHT CONTROL LAW — 비행역학 · 제어 · 설계 · 성능</div>
-  <div class="pmeta" data-a style="--d:.5s"><b>31분</b>P19 – P32 · 14페이지</div>
+  <div class="pmeta" data-a style="--d:.5s"><b>33분</b>P19 – P32 · 14페이지 · 퀴즈 2</div>
   <svg class="loopmark" viewBox="0 0 460 300" aria-hidden="true">
     <path class="ln d" d="M20 90 H450" style="stroke:rgba(242,240,235,.5)"/>
     <path class="ln draw" pathLength="1" style="--d:.6s;--dur:2s;stroke:var(--accent);stroke-width:5" d="M20 260 L60 260 C110 260 120 60 170 66 C220 72 230 112 270 104 C310 96 320 86 360 90 L450 90"/>
@@ -2175,6 +2214,18 @@ body.notes #notes{display:block}
     <p>외란이 없을 때는 둘이 똑같습니다. 그래프는 같은 단순 모델로 계산한 것인데, 개루프는 폐루프가 냈던 조종면 명령을 그대로 녹화해서 재생했습니다. 그래서 결과가 같습니다.</p>
     <p>그런데 18초쯤 <b>돌풍</b>이 들어오면 차이가 납니다. 개루프는 같은 명령을 그대로 재생하니까 밀려난 채로 가고, 폐루프는 오차를 보고 다시 목표로 돌아옵니다. 이것이 피드백의 힘입니다.</p>
     <p>다만 피드백이 항상 좋기만 한 것은 아닙니다. 부호가 틀리면 오차를 오히려 키우고, 이득이 너무 크거나 지연이 크면 진동합니다. 이건 P32 와 휴식 질문에서 다시 봅니다.</p>
+  </aside>
+</section>
+
+<!-- ======================= QUIZ 3 (쪽 번호에 넣지 않는 간지) ======================= -->
+<section class="slide dark quiz" data-sec="2" data-keys="1" data-quiz="3">
+  <div class="qz-k" data-a="fade"><b>QUIZ 3</b><span>/ 6</span><em>Q2 어떻게 · 제어법칙</em></div>
+  <h2 class="qz-q" data-a style="--d:.15s">고도 유지 중 돌풍을 맞으면<br>개루프와 폐루프는?</h2>
+  <div class="qz-bar" data-until="1" aria-hidden="true"><i></i><span>생각해 보세요</span></div>
+  <div class="qz-a" data-step="1"><span class="no">답</span><p>개루프는 밀려난 채로 가고, 폐루프는 <b>오차(e = r − y)를 되먹임</b>해 목표로 돌아온다.</p></div>
+  <aside class="note" data-t="60">
+    <p>(퀴즈 간지) 퀴즈입니다. 고도 유지 중 돌풍을 맞으면 <b>개루프와 폐루프</b>는 어떻게 다를까요?</p>
+    <p data-at="1">답입니다. 개루프는 밀려난 채로 가고, 폐루프는 측정 고도와 목표의 차이, 오차를 되먹임해 목표로 돌아옵니다.</p>
   </aside>
 </section>
 
@@ -2464,6 +2515,18 @@ body.notes #notes{display:block}
   </aside>
 </section>
 
+<!-- ======================= QUIZ 4 (쪽 번호에 넣지 않는 간지) ======================= -->
+<section class="slide dark quiz" data-sec="2" data-keys="1" data-quiz="4">
+  <div class="qz-k" data-a="fade"><b>QUIZ 4</b><span>/ 6</span><em>Q2 어떻게 · 제어법칙</em></div>
+  <h2 class="qz-q" data-a style="--d:.15s">센서 · 작동기 지연이 커지면<br>폐루프 응답은?</h2>
+  <div class="qz-bar" data-until="1" aria-hidden="true"><i></i><span>생각해 보세요</span></div>
+  <div class="qz-a" data-step="1"><span class="no">답</span><p>위상이 늦어져 <b>위상여유가 줄고</b>, 응답이 <b>출렁이다 발산</b>한다.</p></div>
+  <aside class="note" data-t="60">
+    <p>(퀴즈 간지) 퀴즈입니다. 센서나 작동기의 <b>지연</b>이 커지면 폐루프 응답은 어떻게 될까요?</p>
+    <p data-at="1">답입니다. 지연은 위상을 늦춰 위상여유를 줄이고, 응답이 출렁이다 더 커지면 발산합니다.</p>
+  </aside>
+</section>
+
 <!-- ======================= 휴식 ======================= -->
 <section class="slide brk" data-sec="2" data-init="brk" data-keys="1,2" data-brk-s="180">
   <div class="sec-head" data-a><span class="idx">BREAK</span><h2>휴식 3분</h2><span class="en">Break · 질의 메모</span></div>
@@ -2500,7 +2563,7 @@ body.notes #notes{display:block}
   <div class="pno" data-a="fade">PART 3</div>
   <div class="ptitle" data-a style="--d:.15s">비행제어<br><span class="outline">검증환경</span></div>
   <div class="pen" data-a style="--d:.35s">VERIFICATION — 모델 기반 검증 · HILS · 시험</div>
-  <div class="pmeta" data-a style="--d:.5s"><b>23분</b>P33 – P42 · 10페이지</div>
+  <div class="pmeta" data-a style="--d:.5s"><b>25분</b>P33 – P42 · 10페이지 · 퀴즈 2</div>
   <svg class="loopmark" viewBox="0 0 460 300" data-a="fade" style="--d:.7s" aria-hidden="true">
     <path id="pt3-loop" class="ln" d="M120 70 H340 Q400 70 400 150 Q400 230 340 230 H120 Q60 230 60 150 Q60 70 120 70 Z" style="stroke:rgba(242,240,235,.35)"/>
     <circle r="8" class="fd"><animateMotion dur="3.4s" repeatCount="indefinite"><mpath href="#pt3-loop"/></animateMotion></circle>
@@ -2520,7 +2583,7 @@ body.notes #notes{display:block}
     <div><span>P42</span>지상시험과 비행시험<em>2분</em></div>
   </div>
   <aside class="note" data-t="0">
-    <p>(전환 장) 다시 시작하겠습니다. 마지막 파트, <b>비행제어 검증환경</b>입니다. 설계와 해석에서 양호한 결과가 나왔다고 실제 하드웨어와 소프트웨어에서도 같은 결과가 보장되지는 않습니다. 그래서 어떻게 확인하는지를 23분 동안 보겠습니다.</p>
+    <p>(전환 장) 다시 시작하겠습니다. 마지막 파트, <b>비행제어 검증환경</b>입니다. 설계와 해석에서 양호한 결과가 나왔다고 실제 하드웨어와 소프트웨어에서도 같은 결과가 보장되지는 않습니다. 그래서 어떻게 확인하는지를 25분 동안 보겠습니다.</p>
   </aside>
 </section>
 
@@ -2575,6 +2638,18 @@ body.notes #notes{display:block}
     <p data-at="3">이때 가로선이 중요합니다. 어떤 요구사항을 어떤 시험절차로 확인했고 결과가 무엇인지 이어지는 것, <b>추적성</b>입니다.</p>
     <p data-at="4">두 단어를 구분해 두세요. <b>Verification</b> 은 명시된 요구사항을 충족하는가, <b>Validation</b> 은 의도된 사용과 운용 목적에 적합한가입니다.</p>
     <p data-at="5">그리고 실제 개발은 V 자를 한 번 내려갔다 올라오는 게 아니라 반복적으로 진행됩니다. 분석, 검사, 시연, 시험 같은 검증 방법을 조합해서 씁니다.</p>
+  </aside>
+</section>
+
+<!-- ======================= QUIZ 5 (쪽 번호에 넣지 않는 간지) ======================= -->
+<section class="slide dark quiz" data-sec="3" data-keys="1" data-quiz="5">
+  <div class="qz-k" data-a="fade"><b>QUIZ 5</b><span>/ 6</span><em>Q3 확인 · 검증</em></div>
+  <h2 class="qz-q" data-a style="--d:.15s">Verification 과 Validation 의<br>차이는?</h2>
+  <div class="qz-bar" data-until="1" aria-hidden="true"><i></i><span>생각해 보세요</span></div>
+  <div class="qz-a" data-step="1"><span class="no">답</span><p>Verification = <b>명시된 요구사항</b>을 충족하는가, Validation = <b>의도된 사용 · 운용 목적</b>에 맞는가.</p></div>
+  <aside class="note" data-t="60">
+    <p>(퀴즈 간지) 퀴즈입니다. 방금 구분한 <b>Verification 과 Validation</b> 의 차이는?</p>
+    <p data-at="1">답입니다. Verification 은 명시된 요구사항을 충족하는가, Validation 은 의도된 사용과 운용 목적에 맞는가입니다.</p>
   </aside>
 </section>
 
@@ -2788,6 +2863,18 @@ body.notes #notes{display:block}
     <p data-at="3">둘 사이를 <b>통신과 I/O</b> 가 잇습니다. 실제 FLCC 가 기대하는 형태 그대로 데이터를 주고받아야 합니다. 센서 모델의 값이 센서 데이터로 FLCC 에 들어가고, FLCC 가 낸 제어 명령은 다시 가상 작동기로 갑니다.</p>
     <p data-at="4">그러면 고리가 닫힙니다. FLCC 는 자기가 진짜 항공기를 조종한다고 생각하고 실제 비행제어 소프트웨어를 돌리고, 그 명령이 가상 항공기의 운동을 바꾸고, 바뀐 운동이 다시 센서 데이터로 돌아옵니다.</p>
     <p data-at="5">여기에 시나리오를 관리하고 데이터를 기록하는 <b>시험통제 컴퓨터</b>가 붙습니다. 실제 작동기나 센서를 HILS 에 넣을 수도 있고, 그러면 해당 모델과 I/O 구성을 시험 목적에 맞게 바꿉니다.</p>
+  </aside>
+</section>
+
+<!-- ======================= QUIZ 6 (쪽 번호에 넣지 않는 간지) ======================= -->
+<section class="slide dark quiz" data-sec="3" data-keys="1" data-quiz="6">
+  <div class="qz-k" data-a="fade"><b>QUIZ 6</b><span>/ 6</span><em>Q3 확인 · 검증</em></div>
+  <h2 class="qz-q" data-a style="--d:.15s">HILS 에서 실제인 것과<br>모델인 것은?</h2>
+  <div class="qz-bar" data-until="1" aria-hidden="true"><i></i><span>생각해 보세요</span></div>
+  <div class="qz-a" data-step="1"><span class="no">답</span><p>실제 = <b>FLCC 하드웨어 · 탑재 SW</b>, 모델 = 항공기 운동 · 환경 · 센서 · 작동기. 실시간 폐루프로 시험하고 위험한 고장도 주입한다.</p></div>
+  <aside class="note" data-t="60">
+    <p>(퀴즈 간지) 퀴즈입니다. <b>HILS</b> 에서 실제인 것과 모델인 것은 무엇일까요?</p>
+    <p data-at="1">답입니다. 실제는 FLCC 하드웨어와 탑재 소프트웨어이고, 모델은 항공기 운동, 환경, 센서, 작동기입니다. 실제 장비를 실시간 폐루프로 시험하고, 비행에서 하기 위험한 고장도 안전하게 주입해 볼 수 있습니다.</p>
   </aside>
 </section>
 
@@ -3005,7 +3092,7 @@ body.notes #notes{display:block}
 </section>
 
 <!-- ======================= P44 ======================= -->
-<section class="slide" data-sec="4" data-keys="5,6" data-init="p44">
+<section class="slide" data-sec="4" data-keys="4,5" data-init="p44">
   <div class="sec-head" data-a><span class="idx">P44</span><h2>핵심 정리 및 질의응답</h2><span class="en">Summary · Q&amp;A</span></div>
   <p class="key" data-a style="--d:.15s">비행제어 엔지니어는 <em>장비와 제어법칙, 검증환경의 상호 관계</em>를 이해해야 한다.</p>
   <div class="split" style="grid-template-columns:640px 1fr;gap:48px">
@@ -3022,32 +3109,31 @@ body.notes #notes{display:block}
     </figure>
     <div class="col">
       <div data-step="4" class="col" style="gap:10px">
-        <div class="mini-h">확인 질문 — 처음의 세 질문마다 둘</div>
+        <div class="mini-h">오늘의 퀴즈 6문항 — 처음의 세 질문마다 둘</div>
         <div class="qz">
           <div class="qh">Q1<small>무엇으로 · 시스템</small></div>
-          <div class="qc"><h4>1. IMU 와 INS 의 차이는?</h4><p data-step="5">IMU 는 각속도 · 비력을 <b>측정</b>하는 센서, INS 는 그 값을 <b>적분해</b> 자세 · 속도 · 위치를 <b>계산</b>하는 시스템.</p></div>
-          <div class="qc"><h4>2. 센서 3개 중 하나가 서서히 벗어나면?</h4><p data-step="5"><b>중간값</b>을 쓰고, 중간값에서 <b>임계값</b> 넘게 벗어난 상태가 <b>지속시간</b> 이상이면 고장 판정 · 격리.</p></div>
+          <div class="qc"><h4>1. IMU 와 INS</h4><p>IMU 는 <b>측정</b>, INS 는 적분해 <b>계산</b></p></div>
+          <div class="qc"><h4>2. 센서 하나가 서서히 벗어나면</h4><p><b>중간값</b> · 임계값 · 지속시간으로 판정 · 격리</p></div>
           <div class="qh">Q2<small>어떻게 · 제어법칙</small></div>
-          <div class="qc"><h4>3. 돌풍을 맞으면 개루프와 폐루프는?</h4><p data-step="5">개루프는 밀려난 채로 가고, 폐루프는 <b>오차(e = r − y)를 되먹임</b>해 목표로 돌아온다.</p></div>
-          <div class="qc"><h4>4. 센서 · 작동기 지연이 커지면?</h4><p data-step="5">위상이 늦어져 <b>위상여유가 줄고</b>, 응답이 <b>출렁이다 발산</b>한다.</p></div>
+          <div class="qc"><h4>3. 돌풍: 개루프와 폐루프</h4><p>폐루프는 <b>오차를 되먹임</b>해 목표로 복귀</p></div>
+          <div class="qc"><h4>4. 지연이 커지면</h4><p><b>위상여유 감소</b> → 출렁임 → 발산</p></div>
           <div class="qh">Q3<small>확인 · 검증</small></div>
-          <div class="qc"><h4>5. HILS 에서 실제와 모델은?</h4><p data-step="5">실제 = <b>FLCC 하드웨어 · 탑재 SW</b>, 모델 = 항공기 운동 · 환경 · 센서 · 작동기. 실시간 폐루프로 시험하고 위험한 고장도 주입한다.</p></div>
-          <div class="qc"><h4>6. Verification 과 Validation 의 차이는?</h4><p data-step="5">Verification = <b>명시된 요구사항</b>을 충족하는가, Validation = <b>의도된 사용 · 운용 목적</b>에 맞는가.</p></div>
+          <div class="qc"><h4>5. Verification 과 Validation</h4><p><b>요구사항</b> 충족 / <b>운용 목적</b> 적합</p></div>
+          <div class="qc"><h4>6. HILS 의 실제와 모델</h4><p>실제 = <b>FLCC HW · 탑재 SW</b>, 나머지는 모델</p></div>
         </div>
       </div>
-      <div data-step="6" class="card" style="margin-top:auto;padding:22px 30px;background:var(--ink);color:var(--paper)">
+      <div data-step="5" class="card" style="margin-top:auto;padding:22px 30px;background:var(--ink);color:var(--paper)">
         <p style="color:var(--paper);font-size:31px;line-height:1.42;font-weight:800;letter-spacing:-.02em">비행제어의 핵심은 좋은 알고리즘만이 아니라, 실제 장비와 소프트웨어를 <span class="c-o">하나의 폐루프로 통합하고 검증</span>하는 데 있다.</p>
       </div>
     </div>
   </div>
-  <aside class="note" data-t="680">
+  <aside class="note" data-t="320">
     <p>마지막 정리입니다.</p>
     <p data-at="1"><b>시스템</b>은 정확하고 유효한 상태정보와, 실제로 조종면을 움직이는 물리적 능력을 줍니다.</p>
     <p data-at="2"><b>제어법칙</b>은 그 위에서 안정성, 명령 추종, 외란 억제를 만듭니다.</p>
     <p data-at="3"><b>검증</b>은 이 모두가 요구사항을 충족한다는 객관적인 증거를 확보합니다. 세 가지가 겹치는 곳이 비행제어입니다.</p>
-    <p data-at="4">확인 질문 여섯 개입니다. 처음의 세 질문마다 두 개씩입니다. 하나, IMU 와 INS 의 차이는? 둘, 같은 값을 재는 센서 세 개 중 하나가 서서히 벗어나면 어떤 값을 쓰고 언제 고장으로 판정할까요? 셋, 고도 유지 중 돌풍을 맞으면 개루프와 폐루프는 어떻게 다를까요? 넷, 센서나 작동기의 지연이 커지면 폐루프 응답은? 다섯, HILS 에서 실제인 것과 모델인 것은? 여섯, Verification 과 Validation 의 차이는?</p>
-    <p data-at="5">답입니다. 하나, IMU 는 각속도와 비력을 측정하는 센서이고, INS 는 그 값을 적분해 자세, 속도, 위치를 계산하는 시스템입니다. 둘, 세 값의 중간값을 쓰고, 중간값에서 임계값 넘게 벗어난 상태가 지속시간 이상 이어지면 고장으로 판정해 격리합니다. 셋, 개루프는 밀려난 채로 가고, 폐루프는 측정 고도와 목표의 차이, 오차를 되먹임해 목표로 돌아옵니다. 넷, 지연은 위상을 늦춰 위상여유를 줄이고, 응답이 출렁이다 더 커지면 발산합니다. 다섯, 실제는 FLCC 하드웨어와 탑재 소프트웨어이고, 모델은 항공기 운동, 환경, 센서, 작동기입니다. 실제 장비를 실시간 폐루프로 시험하고, 비행에서 하기 위험한 고장도 안전하게 주입해 볼 수 있습니다. 여섯, Verification 은 명시된 요구사항을 충족하는가, Validation 은 의도된 사용과 운용 목적에 맞는가입니다.</p>
-    <p data-at="6">(맺음 음악 시작) 마무리하겠습니다. 비행제어의 핵심은 좋은 알고리즘을 만드는 것에만 있지 않습니다. 실제 장비와 소프트웨어를 하나의 폐루프로 통합하고, 요구된 기능과 성능을 검증하는 데 있습니다. 질문 받겠습니다.</p>
+    <p data-at="4">중간중간 풀어 본 퀴즈 여섯 문제가 곧 오늘의 요약입니다. 처음의 세 질문마다 두 문제씩, 무엇으로 제어하는가는 IMU 와 INS, 센서 고장 판정, 어떻게 제어하는가는 폐루프와 지연, 제대로 제어하는지 어떻게 확인하는가는 Verification 과 Validation, 그리고 HILS 였습니다.</p>
+    <p data-at="5">(맺음 음악 시작) 마무리하겠습니다. 비행제어의 핵심은 좋은 알고리즘을 만드는 것에만 있지 않습니다. 실제 장비와 소프트웨어를 하나의 폐루프로 통합하고, 요구된 기능과 성능을 검증하는 데 있습니다. 질문 받겠습니다.</p>
   </aside>
 </section>
 
@@ -4383,7 +4469,7 @@ INIT.ending = function(sl){
   return {};
 };
 /* 맺음 음악은 P44 의 마지막 문장(「비행제어의 핵심은 …」)이 나올 때 시작해 맺음 장까지 이어지고, 다른 장으로 가면 서서히 꺼진다 */
-INIT.p44 = function(){ return {step: function(n){ if(n >= 6) EPIC.play(1.5); else EPIC.stop(1.2); }}; };
+INIT.p44 = function(){ return {step: function(n){ if(n >= 5) EPIC.play(1.5); else EPIC.stop(1.2); }}; };
 document.addEventListener('deck:slide', function(e){
   var s = document.querySelectorAll('section.slide')[e.detail]; if(!s) return;
   if(s.classList.contains('s-end')) EPIC.play(.8); else if(s.getAttribute('data-init') !== 'p44') EPIC.stop(2);
@@ -4604,8 +4690,11 @@ INIT.integ = function(sl){
   var body = document.body, stage = document.getElementById('stage');
   var slides = [].slice.call(document.querySelectorAll('.slide'));
   var total = slides.length, cur = -1;
-  /* 표지의 페이지 수 = 실제 장 수 */
-  document.querySelectorAll('.s-title .np').forEach(function(e){ e.textContent = total; });
+  /* 쪽 번호: 퀴즈 간지(.quiz)는 세지 않는다 — 표지의 페이지 수 · 바닥줄 · 대본의 번호는 이 번호 */
+  var pno = [], ptotal = 0;
+  slides.forEach(function(s){ pno.push(s.classList.contains('quiz') ? 0 : ++ptotal); });
+  function plabel(i){ var s = slides[i]; return s.classList.contains('quiz') ? 'QUIZ ' + s.getAttribute('data-quiz') + ' / 6' : String(pno[i]).padStart(2, '0') + ' / ' + ptotal; }
+  document.querySelectorAll('.s-title .np').forEach(function(e){ e.textContent = ptotal; });
   var bar = document.getElementById('bar'), hud = document.getElementById('hud');
   var notes = document.getElementById('notes');
   var MODE = /[?&]script\b/.test(location.search) ? 'script' : 'deck';
@@ -4662,7 +4751,7 @@ INIT.integ = function(sl){
   function mmss(t){ t = Math.max(0, Math.round(t)) || 0; return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
   slides.forEach(function(s, i){
     var r = s.querySelector('.foot .r');
-    if(r) r.textContent = String(i + 1).padStart(2, '0') + ' / ' + total;
+    if(r) r.textContent = plabel(i);
     var mx = 0;
     s.querySelectorAll('[data-step]').forEach(function(e){ mx = Math.max(mx, +e.getAttribute('data-step') || 0); });
     s.querySelectorAll('[data-hot],[data-until]').forEach(function(e){
@@ -4723,7 +4812,7 @@ INIT.integ = function(sl){
     if(hooks[i].step) try { hooks[i].step(st, dir); } catch(err){ console.error(err); }
     loopSync(i);
     if(i === cur){
-      hud.querySelector('.n').textContent = (i + 1) + ' / ' + total + (s._keys.length ? ' · 클릭 ' + s._v + '/' + s._keys.length : '');
+      hud.querySelector('.n').textContent = plabel(i) + (s._keys.length ? ' · 클릭 ' + s._v + '/' + s._keys.length : '');
       markNote(); renderClock();
     }
   }
@@ -4778,7 +4867,7 @@ INIT.integ = function(sl){
     var el = clockT0 === null ? 0 : (Date.now() - clockT0) / 1000;
     var late = el > before + plan[cur];
     notes.querySelector('.top').innerHTML =
-      '<b>' + String(cur + 1).padStart(2, '0') + ' / ' + total + '</b>' +
+      '<b>' + plabel(cur) + '</b>' +
       (slides[cur]._keys.length ? '<span>클릭 <span class="t">' + slides[cur]._v + ' / ' + slides[cur]._keys.length + '</span></span>' : '') +
       '<span>이 장 <span class="t">' + mmss(plan[cur]) + '</span></span>' +
       '<span>여기까지 계획 <span class="t">' + mmss(before + plan[cur]) + '</span> / 전체 ' + mmss(planTotal) + '</span>' +
@@ -4972,6 +5061,7 @@ INIT.integ = function(sl){
     var titles = slides.map(function(sl){
       var h = sl.querySelector('h2, .ptitle, h1');
       var idx = sl.querySelector('.sec-head .idx');
+      if(sl.classList.contains('quiz')) return 'QUIZ ' + sl.getAttribute('data-quiz') + ' ' + (h ? h.textContent.replace(/\s+/g, ' ').trim() : '');
       return (idx ? idx.textContent + ' ' : '') + (h ? h.textContent.replace(/\s+/g, ' ').trim() : '');
     });
     var W = document.createElement('div'); W.id = 'scr';
@@ -4989,7 +5079,7 @@ INIT.integ = function(sl){
       var li = document.createElement('li'), h = document.createElement('div'), n = document.createElement('span'),
           t = document.createElement('b'), m = document.createElement('em'), bd = document.createElement('div');
       h.className = 'c-h'; bd.className = 'c-b';
-      n.textContent = String(i + 1).padStart(2, '0'); t.textContent = titles[i];
+      n.textContent = pno[i] ? String(pno[i]).padStart(2, '0') : 'Q' + sl.getAttribute('data-quiz'); t.textContent = titles[i];
       m.textContent = mmss(plan[i]) + ' · ' + mmss(endAt[i]) + '까지';
       var note = sl.querySelector('aside.note'); bd.innerHTML = note ? note.innerHTML : '';   /* 이 파일 안의 대본 — 외부 입력 아님 */
       /* 클릭 표시(.ck)는 대본 원문에 이미 들어 있다 — 3. 쪽 번호 · 단계 수 */
@@ -5018,7 +5108,7 @@ INIT.integ = function(sl){
       if(i < 0 || i >= total) return;
       st.cur = i; save();
       [].forEach.call(list.children, function(li, k){ li.classList.toggle('on', k === i); li.classList.toggle('past', k < i); });
-      q('.s-pos').textContent = String(i + 1).padStart(2, '0') + ' / ' + total;
+      q('.s-pos').textContent = plabel(i);
       if(scroll){ var li = list.children[i], top = li.getBoundingClientRect().top + window.scrollY - q('.s-top').offsetHeight - 10; window.scrollTo({top: top, behavior: 'smooth'}); }
       tick();
     }

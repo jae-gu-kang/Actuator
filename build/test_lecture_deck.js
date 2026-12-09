@@ -13,7 +13,8 @@ const path = require('path');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FILE = 'file://' + path.resolve(process.argv[2] ||
   path.join(__dirname, '..', 'lecture', 'index.html'));
-const SLIDES = 54;
+const SLIDES = 60;   /* 퀴즈 간지 6장 포함 */
+const PAGES = 54;    /* 쪽 번호 = 퀴즈 간지 제외 */
 const PLAN = 120 * 60;                 /* 강의 120분 (휴식 3분 × 2 · 질의응답 포함) */
 
 const results = [];
@@ -93,7 +94,7 @@ async function sweep(page, tag){
     const total = await page.$$eval('.slide', n => n.length);
     rec('슬라이드 ' + SLIDES + '장', total === SLIDES, 'found ' + total);
     if(total !== SLIDES){ console.error('\nSLIDES 상수를 맞추세요.'); process.exitCode = 1; return; }
-    rec('표지: 120분 · 페이지 수 = 실제 장 수', await page.$eval('.s-title .kicker', (e, n) => e.textContent.includes('120분') && e.textContent.includes(n + '페이지'), SLIDES));
+    rec('표지: 120분 · 페이지 수 = 퀴즈 간지를 뺀 장 수', await page.$eval('.s-title .kicker', (e, n) => e.textContent.includes('120분') && e.textContent.includes(n + '페이지'), PAGES));
     rec('시작 시 활성 1장 · 0단계', (await page.$$eval('.slide.active', n => n.length)) === 1 && (await pos(page)).join() === '0,0');
 
     /* ── 교안과 1:1: P01–P44 가 순서대로 한 번씩 ── */
@@ -151,8 +152,10 @@ async function sweep(page, tag){
     rec('← = 클릭 하나 거둠 (그 클릭 앞 단계까지 그대로)', back.v === steps[8] - 1 && back.st === back.want, JSON.stringify(back));
     rec('거둔 단계의 요소는 다시 숨음', back.hid);
 
-    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (49장 P41: 클릭 2 · 3 → 1 은 자동) ── */
-    await page.evaluate(() => window.__deck.goTo(48)); await sleep(60);
+    /* 쪽 번호(P번호)로 장 위치 찾기 — 퀴즈 간지가 끼어 있어 위치 ≠ 쪽 번호 */
+    const ip = P => page.evaluate(P => [...document.querySelectorAll('.slide')].findIndex(s => { const e = s.querySelector('.sec-head .idx'); return e && e.textContent === P; }), P);
+    /* ── 클릭 사이 단계는 저절로 이어서 나온다 (P41: 클릭 2 · 3 → 1 은 자동) ── */
+    await page.evaluate(n => window.__deck.goTo(n), await ip('P41')); await sleep(60);
     const a0 = await sub(page); await sleep(700 + 400);
     const a1 = await sub(page), v1 = (await pos(page))[1];
     await page.keyboard.press('ArrowRight'); await sleep(60);
@@ -187,7 +190,7 @@ async function sweep(page, tag){
     await page.keyboard.press('ArrowRight'); await sleep(80);
     const p03b = await page.evaluate(() => [...document.querySelectorAll('.slide')[2].querySelectorAll('.card.hot .no')].map(e => e.textContent).join());
     rec('순환 강조: 그림이 다 나오기 전에는 돌지 않음 · P03 고리는 처음부터 · 카드는 클릭', preLoop && p03.cy > 0 && p03.cardCy === 0 && p03.hot === 0 && /NAVIGATION/.test(p03b), JSON.stringify(p03) + p03b);
-    const s21 = 29;   /* 30장 P24: 클릭 1 · 2 → 단계 2 · 3, 4 는 자동 */
+    const s21 = await ip('P24');   /* P24: 클릭 1 · 2 → 단계 2 · 3, 4 는 자동 */
     await page.evaluate(n => window.__deck.goTo(n), s21); await sleep(60);
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(60);
     const b0 = await sub(page); await sleep(1100 + 400);
@@ -201,10 +204,11 @@ async function sweep(page, tag){
     rec('클릭 없는 장: 자동으로 끝까지, → 는 다음 장 (P04)', zk === 0 && z0 === 5 && (await pos(page)).join() === '7,0', zk + ' · ' + z0 + ' · ' + (await pos(page)));
 
     /* ── 한 번에 나오는 장(data-once): 들어오자마자 모든 단계, → 는 다음 장 (13장 P10) ── */
-    await page.evaluate(() => window.__deck.goTo(12)); await sleep(80);
-    const o0 = await page.evaluate(() => [window.__deck.sub(), window.__deck.maxSub(12), window.__deck.maxStep(12), document.querySelectorAll('.slide').length && [...document.querySelectorAll('.slide[data-once]')].length]);
+    const i10 = await ip('P10');
+    await page.evaluate(n => window.__deck.goTo(n), i10); await sleep(80);
+    const o0 = await page.evaluate(n => [window.__deck.sub(), window.__deck.maxSub(n), window.__deck.maxStep(n), document.querySelectorAll('.slide').length && [...document.querySelectorAll('.slide[data-once]')].length], i10);
     await page.keyboard.press('ArrowRight'); await sleep(60);
-    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 16장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 16 && (await pos(page)).join() === '13,0', o0.join() + ' · ' + (await pos(page)));
+    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 16장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 16 && (await pos(page)).join() === (i10 + 1) + ',0', o0.join() + ' · ' + (await pos(page)));
 
     /* ── 오른쪽 위 탭: 누르면 그 부분의 첫 장으로 (다음 · 이전 장 넘김은 일어나지 않음) ── */
     {
@@ -245,8 +249,9 @@ async function sweep(page, tag){
     rec('F5: 새로 고침 대신 전체 화면', f5);
 
     /* ── 쪽 번호 · 단계 점 ── */
-    const foots = await page.$$eval('.slide', ss => ss.map((s, i) => { const r = s.querySelector('.foot .r'); return !r || r.textContent === String(i + 1).padStart(2, '0') + ' / ' + ss.length; }));
-    rec('쪽 번호가 실제 순서와 일치', foots.every(Boolean));
+    const foots = await page.$$eval('.slide', (ss, P) => { let k = 0; return ss.map(s => { const q = s.classList.contains('quiz'), r = s.querySelector('.foot .r'); if(!q) k++;
+      return !r || r.textContent === (q ? 'QUIZ ' + s.getAttribute('data-quiz') + ' / 6' : String(k).padStart(2, '0') + ' / ' + P); }); }, PAGES);
+    rec('쪽 번호가 실제 순서와 일치 (퀴즈 간지는 QUIZ n / 6, 번호에서 빠짐)', foots.every(Boolean));
     const pips = await page.evaluate(() => [...document.querySelectorAll('.slide')].every((s, i) => { const p = s.querySelector('.foot .pips'); return !p || p.children.length === window.__deck.maxStep(i); }));
     rec('바닥줄 점 수 = 클릭 수', pips);
 
@@ -338,7 +343,7 @@ async function sweep(page, tag){
     const e3 = await page.evaluate(() => window.__epic.on());
     await page.keyboard.press('ArrowRight'); await sleep(150); await page.keyboard.press('ArrowRight'); await sleep(150);
     const e4 = await page.evaluate(() => [window.__epic.on(), document.querySelectorAll('section.slide')[window.__deck.cur()].classList.contains('s-end')]);
-    const qa = await page.evaluate(n => /Q\s*&\s*A/.test(document.querySelectorAll('section.slide')[n - 3].querySelector('[data-step="6"]').textContent), SLIDES);
+    const qa = await page.evaluate(n => /Q\s*&\s*A/.test(document.querySelectorAll('section.slide')[n - 3].querySelector('[data-step="5"]').textContent), SLIDES);
     rec('맺음 장 음악: P44 마지막 문장부터 시작 → 맺음 장까지 이어짐 · 앞 단계 · 다른 장에서는 꺼짐, 그 문장 안 Q&A 없음', e0[0] && !e0[1] && !e1 && e2 && !e3 && e4[0] && e4[1] && !qa, [e0, e1, e2, e3, e4, qa].join(' · '));
     /* 맺음 장: 「감사합니다」 없음 · 이름 왼쪽 · 동그란 심화 단추 → 부록 */
     await page.evaluate(n => window.__deck.goTo(n - 2, true), SLIDES); await sleep(400);
@@ -356,6 +361,18 @@ async function sweep(page, tag){
     /* 부록: 심화 자료 전체 목록 · 누르면 심화 겹창 */
     const ap = await page.evaluate(n => { const s = document.querySelectorAll('section.slide')[n - 1]; return {n: s.querySelectorAll('.app-i[data-deep-go]').length, all: window.DEEP_TOPICS.length, idx: s.querySelector('.idx').textContent}; }, SLIDES);
     rec('부록: 맨 끝 장에 개념 심화 자료 전체 목록', ap.n === ap.all && ap.all > 30 && ap.idx === '부록', JSON.stringify(ap));
+    {   /* 퀴즈 간지 6장: 관련 내용 바로 뒤 · 들어오면 질문, 클릭 하나에 답 · 쪽 번호 대신 QUIZ n / 6 */
+      const qz = await page.evaluate(() => { const sl = [...document.querySelectorAll('section.slide')];
+        return sl.map((s, i) => s.classList.contains('quiz') ? [s.getAttribute('data-quiz'), (sl[i - 1].querySelector('.sec-head .idx') || {}).textContent, s.getAttribute('data-keys'), s.querySelector('.foot .r').textContent] : null).filter(Boolean); });
+      const qi = await page.evaluate(() => [...document.querySelectorAll('section.slide')].findIndex(s => s.getAttribute('data-quiz') === '1'));
+      await page.evaluate(n => window.__deck.goTo(n), qi); await sleep(300);
+      const ans0 = await page.evaluate(n => document.querySelectorAll('section.slide')[n].querySelector('.qz-a').classList.contains('on'), qi);
+      await page.keyboard.press('ArrowRight'); await sleep(200);
+      const ans1 = await page.evaluate(n => [document.querySelectorAll('section.slide')[n].querySelector('.qz-a').classList.contains('on'), window.__deck.cur()], qi);
+      rec('퀴즈 간지 6장: P09 · P18-1 · P23 · P32 · P33 · P38 뒤, 질문 → 클릭하면 답, QUIZ n / 6',
+        qz.map(q => q[0] + '@' + q[1]).join() === '1@P09,2@P18-1,3@P23,4@P32,5@P33,6@P38' && qz.every(q => q[2] === '1' && q[3] === 'QUIZ ' + q[0] + ' / 6') && !ans0 && ans1[0] && ans1[1] === qi,
+        JSON.stringify(qz) + ' ' + ans0 + ' ' + ans1);
+    }
     rec('휴식 두 번: Part 1 뒤 3분 휴식 · 타이머 줄어듦 · 답 그래프', bk1.n === 2 && bk1.sec === '1' && bk1.next && (tm1 === '2:59' || tm1 === '2:58') && rp === 1, JSON.stringify(bk1) + ' ' + tm1 + ' ' + rp);
 
     /* ── 주소 #번호로 바로 열기 ── */
