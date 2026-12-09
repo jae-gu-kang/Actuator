@@ -13,7 +13,7 @@ const path = require('path');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const FILE = 'file://' + path.resolve(process.argv[2] ||
   path.join(__dirname, '..', 'lecture', 'index.html'));
-const SLIDES = 53;
+const SLIDES = 54;
 const PLAN = 120 * 60;                 /* 강의 120분 (휴식 3분 × 2 · 질의응답 포함) */
 
 const results = [];
@@ -309,20 +309,28 @@ async function sweep(page, tag){
     const tm1 = await page.evaluate(i => document.querySelectorAll('section.slide')[i].querySelector('.timer').textContent, bk1.i);
     await page.keyboard.press('ArrowRight'); await sleep(1800);
     const rp = await page.evaluate(i => document.querySelectorAll('section.slide')[i].querySelectorAll('.brk-resp path.pl-y').length, bk1.i);
-    /* 배경 음악: 타이머 시작(→)과 함께 켜지고, 답 단계 · 장을 떠나면 꺼짐 · 끄기 단추 */
-    await page.evaluate(n => window.__deck.goTo(n), bk1.i); await sleep(100);
+    /* 배경 음악: 휴식 장에 들어오면 자동으로 켜지고, 답 단계 · 장을 떠나면 꺼짐 · 단추 · 설명 문구 없음 */
+    await page.evaluate(n => window.__deck.goTo(n - 1), bk1.i); await sleep(100);
     const m0 = await page.evaluate(() => window.__bgm.on());
-    await page.keyboard.press('ArrowRight'); await sleep(300);
+    await page.evaluate(n => window.__deck.goTo(n), bk1.i); await sleep(200);
     const m1 = await page.evaluate(() => window.__bgm.on());
-    await page.evaluate(i => document.querySelectorAll('section.slide')[i].querySelector('.brk-mute').click(), bk1.i); await sleep(100);
-    const m2 = await page.evaluate(i => [window.__bgm.on(), document.querySelectorAll('section.slide')[i].querySelector('.brk-mute').textContent], bk1.i);
-    await page.evaluate(i => document.querySelectorAll('section.slide')[i].querySelector('.brk-mute').click(), bk1.i); await sleep(100);
+    const m2 = await page.evaluate(i => { const s = document.querySelectorAll('section.slide')[i]; return !s.querySelector('button') && !/저작권|배경 음악/.test(s.querySelector('.split').textContent); }, bk1.i);
+    await page.keyboard.press('ArrowRight'); await sleep(200);
     const m3 = await page.evaluate(() => window.__bgm.on());
     await page.keyboard.press('ArrowRight'); await sleep(200);
     const m4 = await page.evaluate(() => window.__bgm.on());
     await page.keyboard.press('ArrowRight'); await sleep(200);
     const m5 = await page.evaluate(() => [window.__bgm.on(), window.__deck.cur()]);
-    rec('휴식 배경 음악: → 로 켜짐 · 끄기/켜기 단추 · 답 단계와 다음 장에서 꺼짐', !m0 && m1 && !m2[0] && /꺼짐/.test(m2[1]) && m3 && !m4 && !m5[0] && m5[1] === bk1.i + 1, [m0, m1, m2, m3, m4, m5].join(' · '));
+    rec('휴식 배경 음악: 들어오면 자동 재생 · 단추 · 설명 없음 · 답 단계와 다음 장에서 꺼짐', !m0 && m1 && m2 && m3 && !m4 && !m5[0] && m5[1] === bk1.i + 1, [m0, m1, m2, m3, m4, m5].join(' · '));
+    /* 맺음 장: 들어오자마자 웅장한 음악, 떠나면 꺼짐 */
+    await page.evaluate(n => window.__deck.goTo(n - 2), SLIDES); await sleep(150);
+    const e0 = await page.evaluate(() => [window.__epic.on(), window.__bgm.on()]);
+    await page.evaluate(n => window.__deck.goTo(n - 3), SLIDES); await sleep(150);
+    const e1 = await page.evaluate(() => window.__epic.on());
+    rec('맺음 장 음악: 들어오면 자동 재생 · 떠나면 꺼짐', e0[0] && !e0[1] && !e1, e0 + ' · ' + e1);
+    /* 부록: 심화 자료 전체 목록 · 누르면 심화 겹창 */
+    const ap = await page.evaluate(n => { const s = document.querySelectorAll('section.slide')[n - 1]; return {n: s.querySelectorAll('.app-i[data-deep-go]').length, all: window.DEEP_TOPICS.length, idx: s.querySelector('.idx').textContent}; }, SLIDES);
+    rec('부록: 맨 끝 장에 개념 심화 자료 전체 목록', ap.n === ap.all && ap.all > 30 && ap.idx === '부록', JSON.stringify(ap));
     rec('휴식 두 번: Part 1 뒤 3분 휴식 · 타이머 줄어듦 · 답 그래프', bk1.n === 2 && bk1.sec === '1' && bk1.next && (tm1 === '2:59' || tm1 === '2:58') && rp === 1, JSON.stringify(bk1) + ' ' + tm1 + ' ' + rp);
 
     /* ── 주소 #번호로 바로 열기 ── */
