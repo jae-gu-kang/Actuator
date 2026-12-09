@@ -187,12 +187,12 @@ async function sweep(page, tag){
     await page.keyboard.press('ArrowRight'); await sleep(80);
     const p03b = await page.evaluate(() => [...document.querySelectorAll('.slide')[2].querySelectorAll('.card.hot .no')].map(e => e.textContent).join());
     rec('순환 강조: 그림이 다 나오기 전에는 돌지 않음 · P03 고리는 처음부터 · 카드는 클릭', preLoop && p03.cy > 0 && p03.cardCy === 0 && p03.hot === 0 && /NAVIGATION/.test(p03b), JSON.stringify(p03) + p03b);
-    const s21 = 24;   /* 25장 P19: 클릭 1 · 2 → 3 · 4 · 5 는 자동 */
+    const s21 = 29;   /* 30장 P24: 클릭 1 · 2 → 단계 2 · 3, 4 는 자동 */
     await page.evaluate(n => window.__deck.goTo(n), s21); await sleep(60);
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await sleep(60);
-    const b0 = await sub(page); await sleep(1100 * 3 + 400);
+    const b0 = await sub(page); await sleep(1100 + 400);
     const b1 = await sub(page);
-    rec('자동 진행: 마지막 클릭 뒤 남은 단계가 이어서 (25장 P19 클릭 2 → 3 · 4 · 5)', b0 === 2 && b1 === 5, b0 + ' → ' + b1);
+    rec('자동 진행: 마지막 클릭 뒤 남은 단계가 이어서 (30장 P24 클릭 2 → 3 · 4)', b0 === 3 && b1 === 4, b0 + ' → ' + b1);
 
     /* ── 클릭 없는 장(data-keys=""): 모든 단계가 저절로 나오고, → 한 번이면 다음 장 ── */
     await page.evaluate(() => window.__deck.goTo(6)); await sleep(700 + 1100 * 4 + 400);
@@ -204,7 +204,7 @@ async function sweep(page, tag){
     await page.evaluate(() => window.__deck.goTo(12)); await sleep(80);
     const o0 = await page.evaluate(() => [window.__deck.sub(), window.__deck.maxSub(12), window.__deck.maxStep(12), document.querySelectorAll('.slide').length && [...document.querySelectorAll('.slide[data-once]')].length]);
     await page.keyboard.press('ArrowRight'); await sleep(60);
-    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 17장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 17 && (await pos(page)).join() === '13,0', o0.join() + ' · ' + (await pos(page)));
+    rec('한 번에 나오는 장: 들어오자마자 끝 단계, 클릭 0, → 는 다음 장 (P10 · 18장)', o0[0] === o0[1] && o0[1] > 0 && o0[2] === 0 && o0[3] === 18 && (await pos(page)).join() === '13,0', o0.join() + ' · ' + (await pos(page)));
 
     /* ── 오른쪽 위 탭: 누르면 그 부분의 첫 장으로 (다음 · 이전 장 넘김은 일어나지 않음) ── */
     {
