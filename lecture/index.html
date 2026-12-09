@@ -4297,7 +4297,7 @@ var EPIC = (function(){
   }, .32);
 })();
 /* 카운트다운 — 희망찬 앰비언트 일렉트로닉, 112 BPM, F♯m – D – A – E.
-   남은 시간에 따라 층이 쌓인다: 패드 · 아르페지오 → 킥 · 하이햇 · 베이스 → 박수 · 현악 스피카토 → 바이올린 선율 → 마지막 10초는 북이 빠지고 팀파니로 초를 센다. */
+   남은 시간에 따라 층이 쌓인다: 패드 · 아르페지오 → 킥 · 하이햇 · 베이스 → 박수 · 현악 스피카토 → 바이올린 선율(마지막 10초까지 그대로). */
 var CDM = (function(){
   var CH = [[54, 57, 61, 64], [50, 54, 57, 62], [45, 49, 52, 57], [52, 56, 59, 64]], MEL = [73, 76, 73, 71, 69, 71, 73, 76], lvl = 0;
   var m = AUD.Music(112, .28, .3, function(k, t, A){
@@ -5126,11 +5126,12 @@ INIT.integ = function(sl){
   iv.addEventListener('error', function(){ iBroken = true; if(intro.getAttribute('data-st') === 'video') iStage('qs'); });
   iv.addEventListener('ended', function(){ iStage('qs'); });
   /* 카운트다운 (5분) — 빛나는 노드 군집이 위협 구역을 피해 목표점을 찾아다니고, 음악이 남은 시간에 따라 쌓인다.
-     마지막 10초는 큰 숫자 + 팀파니, 0 이 되면 여는 영상으로. ↑ ↓ = 1분 늘리기 · 줄이기, → · 건너뛰기 = 바로 영상 */
+     마지막 10초는 큰 숫자(효과음 없이 음악은 계속), 0 이 되면 여는 영상으로. ↑ ↓ = 1분 늘리기 · 줄이기, → · 건너뛰기 = 바로 영상 */
   var CDX = (function(){
     var box = intro.querySelector('.i-cd'), cv = intro.querySelector('.i-sw'), g = cv.getContext('2d'), tm = box.querySelector('.cd-time b'), big = box.querySelector('.cd-big');
     /* 그림체는 aiKE-brain 지식 그래프를 따른다: 남색 방사 그라데이션 배경 · 비네트, 작은 빛 점 + 후광,
        가까운 노드끼리 가는 선(가까울수록 진하게), 새로 이어지면 번쩍, 이웃이 많을수록 은은히 밝음, 선 위로 흐르는 빛 펄스.
+       노드는 위에서 본 비행기 실루엣(진행 방향으로 회전), 배경은 계산으로 만든 어두운 지도(해안선 · 등고선 · 위경도 격자).
        움직임은 군집: 세 무리가 목표점을 찾아가고(도착하면 다음 목표), 떠다니는 위협 구역을 돌아 피한다. */
     var end = 0, iv = 0, raf = 0, last = -1, W = 0, H = 0, DPR = 1, B = [], OB = [], WP = [], PU = [], form = false, S = 1, LINK = 110, tPrev = 0, fr = 0;
     var PAL = ['191,90,242', '100,210,255', '143,168,255', '230,236,255'];
@@ -5138,13 +5139,64 @@ INIT.integ = function(sl){
     function freePt(){ for(var k = 0; k < 40; k++){ var p = {x: rnd(.1, .9) * W, y: rnd(.18, .88) * H}; if(OB.every(function(o){ return Math.hypot(p.x - o.x, p.y - o.y) > o.r + 70 * S; })) return p; } return {x: W / 2, y: H / 2}; }
     function size(){ DPR = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0);
       S = Math.max(.8, Math.min(1.4, Math.sqrt(W * H) / 1100)); LINK = 115 * S; }
+    /* 배경 지도 — 계산으로 만든 지형(한 번만 그려 둔다): 어두운 바다와 땅, 해안선 · 등고선(마칭 스퀘어), 위경도 격자와 눈금, 축척 · 방위 */
+    var MAP = null, PLANE = null;
+    function mkNoise(seed){ var P = []; for(var i = 0; i < 512; i++) P.push(Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453 % 1);
+      function h(x, y){ var v = P[(x * 31 + y * 17 + 1024) & 511]; return v - Math.floor(v); }
+      function sm(v){ return v * v * (3 - 2 * v); }
+      function vn(x, y){ var xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi);
+        var a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1); return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf; }
+      return function(x, y){ var s = 0, amp = .5, f = 1; for(var o = 0; o < 5; o++){ s += vn(x * f, y * f) * amp; amp *= .5; f *= 2.03; } return s; }; }
+    function renderMap(){
+      var C = 6, gw = Math.ceil(W / C) + 1, gh = Math.ceil(H / C) + 1, nz = mkNoise(Math.random() * 100), F = new Float32Array(gw * gh), x, y;
+      for(y = 0; y < gh; y++) for(x = 0; x < gw; x++){ var u = x * C / Math.max(W, H), v = y * C / Math.max(W, H);
+        F[y * gw + x] = nz(u * 3.2 + 7, v * 3.2 + 3) + (.62 - Math.hypot(x * C / W - .62, y * C / H - .45)) * .55; }
+      var SEA = .58, m = document.createElement('canvas'); m.width = W * DPR; m.height = H * DPR; var c = m.getContext('2d'); c.setTransform(DPR, 0, 0, DPR, 0, 0);
+      var sm = document.createElement('canvas'); sm.width = gw; sm.height = gh; var sc = sm.getContext('2d'), im = sc.createImageData(gw, gh);
+      for(var i = 0; i < gw * gh; i++){ var e = F[i], k = i * 4;
+        if(e > SEA){ var hgt = Math.min(1, (e - SEA) / .35); im.data[k] = 20 + hgt * 22; im.data[k + 1] = 27 + hgt * 24; im.data[k + 2] = 42 + hgt * 26; }
+        else { var dp = Math.min(1, (SEA - e) / .4); im.data[k] = 5 - dp * 3; im.data[k + 1] = 8 - dp * 4; im.data[k + 2] = 17 - dp * 7; }
+        im.data[k + 3] = 255; }
+      sc.putImageData(im, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(sm, 0, 0, gw, gh, -C / 2, -C / 2, gw * C, gh * C);
+      function iso(lv, col, lw, dash){ c.strokeStyle = col; c.lineWidth = lw; c.setLineDash(dash || []); c.beginPath();
+        for(var yy = 0; yy < gh - 1; yy++) for(var xx = 0; xx < gw - 1; xx++){
+          var a0 = F[yy * gw + xx], a1 = F[yy * gw + xx + 1], a2 = F[(yy + 1) * gw + xx + 1], a3 = F[(yy + 1) * gw + xx];
+          var idx = (a0 > lv ? 8 : 0) | (a1 > lv ? 4 : 0) | (a2 > lv ? 2 : 0) | (a3 > lv ? 1 : 0); if(idx === 0 || idx === 15) continue;
+          var X = xx * C, Y = yy * C, L = function(p, q){ return (lv - p) / (q - p) * C; };
+          var T = [X + L(a0, a1), Y], R = [X + C, Y + L(a1, a2)], B = [X + L(a3, a2), Y + C], Lf = [X, Y + L(a0, a3)];
+          var segs = {1: [Lf, B], 2: [B, R], 3: [Lf, R], 4: [T, R], 5: [Lf, T, B, R], 6: [T, B], 7: [Lf, T], 8: [Lf, T], 9: [T, B], 10: [Lf, B, T, R], 11: [T, R], 12: [Lf, R], 13: [B, R], 14: [Lf, B]}[idx];
+          for(var s = 0; s < segs.length; s += 2){ c.moveTo(segs[s][0], segs[s][1]); c.lineTo(segs[s + 1][0], segs[s + 1][1]); } }
+        c.stroke(); c.setLineDash([]); }
+      [-.08, -.16, -.26].forEach(function(d){ iso(SEA + d, 'rgba(100,170,255,.08)', .6, [2, 4]); });
+      [.06, .12, .18, .24, .3].forEach(function(d, i){ iso(SEA + d, 'rgba(160,185,235,' + (.12 - i * .015) + ')', .6); });
+      iso(SEA + .004, 'rgba(120,200,255,.12)', 4);
+      iso(SEA, 'rgba(140,210,255,.5)', 1.2);
+      /* 위경도 격자와 눈금 */
+      var step = Math.round(Math.min(W, H) / 5), lat0 = 38, lon0 = 125, fz = Math.max(10, Math.round(10 * S));
+      c.font = '600 ' + fz + 'px ui-monospace,Menlo,monospace'; c.fillStyle = 'rgba(150,180,255,.38)'; c.strokeStyle = 'rgba(140,170,255,.07)'; c.lineWidth = 1;
+      for(x = step * .5, i = 0; x < W; x += step, i++){ c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); c.fillText((lon0 + i * .5).toFixed(1) + '°E', x + 4, H - 10); }
+      for(y = step * .5, i = 0; y < H; y += step, i++){ c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.fillText((lat0 - i * .5).toFixed(1) + '°N', 8, y - 5); }
+      /* 축척 막대 · 방위 */
+      var bx = W * .06, by = H - 46 * S, bl = step * .8; c.strokeStyle = 'rgba(180,200,255,.35)'; c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + bl, by); [0, .5, 1].forEach(function(f){ c.moveTo(bx + bl * f, by - 5); c.lineTo(bx + bl * f, by + 5); }); c.stroke();
+      c.fillText('0', bx - 3, by - 10); c.fillText('25', bx + bl * .5 - 6, by - 10); c.fillText('50 km', bx + bl - 8, by - 10);
+      var nx = W - 60 * S, ny = 64 * S; c.strokeStyle = 'rgba(180,200,255,.4)'; c.beginPath(); c.arc(nx, ny, 18 * S, 0, 7); c.stroke();
+      c.fillStyle = 'rgba(180,200,255,.5)'; c.beginPath(); c.moveTo(nx, ny - 15 * S); c.lineTo(nx + 5 * S, ny + 4 * S); c.lineTo(nx, ny); c.lineTo(nx - 5 * S, ny + 4 * S); c.closePath(); c.fill();
+      c.fillText('N', nx - 4, ny - 24 * S);
+      MAP = m;
+    }
+    /* 위에서 본 비행기 실루엣 (앞 = +x) */
+    function planePath(){ var p = new Path2D();
+      p.moveTo(8, 0); p.quadraticCurveTo(7, -1.1, 4.5, -1.2); p.lineTo(1.5, -1.2); p.lineTo(-2, -7.5); p.lineTo(-3.6, -7.5); p.lineTo(-1.8, -1.2); p.lineTo(-5.2, -1.1);
+      p.lineTo(-7, -3.6); p.lineTo(-8.2, -3.6); p.lineTo(-7.2, -.6); p.lineTo(-7.6, 0); p.lineTo(-7.2, .6); p.lineTo(-8.2, 3.6); p.lineTo(-7, 3.6); p.lineTo(-5.2, 1.1);
+      p.lineTo(-1.8, 1.2); p.lineTo(-3.6, 7.5); p.lineTo(-2, 7.5); p.lineTo(1.5, 1.2); p.lineTo(4.5, 1.2); p.quadraticCurveTo(7, 1.1, 8, 0); p.closePath(); return p; }
     function init(){
-      size();
+      size(); renderMap(); if(!PLANE) PLANE = planePath();
       OB = []; for(var i = 0; i < 3; i++) OB.push({x: rnd(.25, .75) * W, y: rnd(.3, .75) * H, r: rnd(80, 130) * S, vx: rnd(-9, 9), vy: rnd(-6, 6), ph: Math.random() * 6});
       WP = [freePt(), freePt(), freePt()].map(function(p){ p.born = performance.now(); return p; });
       var n = Math.round(Math.max(80, Math.min(130, W * H / 11000)));
       B = []; for(i = 0; i < n; i++) B.push({x: rnd(0, W), y: rnd(0, H), vx: rnd(-30, 30), vy: rnd(-30, 30), g: i % 3, lead: i < 3, ang: i / n * Math.PI * 2, seed: rnd(0, 100),
-        r: (i < 3 ? 2.6 : rnd(1, 2.3)) * S, rgb: i < 3 ? '255,214,10' : PAL[(Math.random() * PAL.length) | 0], links: 0, prev: 0, flash: 0, glow: 0});
+        r: (i < 3 ? 2.6 : rnd(1, 2.3)) * S, rgb: i < 3 ? '255,214,10' : PAL[(Math.random() * PAL.length) | 0], links: 0, prev: 0, flash: 0, glow: 0, h: Math.random() * 6.28});
       form = false; PU = []; tPrev = 0;
     }
     function step(dt, now){
@@ -5174,8 +5226,7 @@ INIT.integ = function(sl){
       }
     }
     function draw(now){
-      var bg = g.createRadialGradient(W / 2, H * .42, 0, W / 2, H * .42, Math.max(W, H) * .75);
-      bg.addColorStop(0, '#0c1020'); bg.addColorStop(.55, '#070912'); bg.addColorStop(1, '#04050a'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.drawImage(MAP, 0, 0, W, H);
       /* 위협 구역 — 따뜻한 빛의 흐린 테두리 */
       if(!form) OB.forEach(function(o){ var pr = 1 + Math.sin(o.ph * 1.6) * .03, gr = g.createRadialGradient(o.x, o.y, o.r * .2, o.x, o.y, o.r * pr);
         gr.addColorStop(0, 'rgba(255,120,60,0)'); gr.addColorStop(.8, 'rgba(255,120,60,.025)'); gr.addColorStop(1, 'rgba(255,120,60,.07)');
@@ -5203,22 +5254,25 @@ INIT.integ = function(sl){
       for(i = 0; i < N; i++){ var b = B[i];
         if(b.links > b.prev) b.flash = 1; b.prev = b.links; b.flash *= .93;
         b.glow += (Math.min(b.links, 5) * .14 + b.flash * .6 + (b.lead ? .5 : 0) - b.glow) * .08;
-        var halo = b.r * (3.6 + b.glow * 4.5), gh = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, halo);
-        gh.addColorStop(0, 'rgba(' + b.rgb + ',' + (.24 + b.glow * .36).toFixed(3) + ')'); gh.addColorStop(1, 'rgba(' + b.rgb + ',0)');
+        var halo = b.r * (4.2 + b.glow * 4), gh = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, halo);
+        gh.addColorStop(0, 'rgba(' + b.rgb + ',' + (.2 + b.glow * .3).toFixed(3) + ')'); gh.addColorStop(1, 'rgba(' + b.rgb + ',0)');
         g.fillStyle = gh; g.beginPath(); g.arc(b.x, b.y, halo, 0, 7); g.fill();
-        g.fillStyle = 'rgba(240,246,255,' + Math.min(1, .55 + b.glow * .45).toFixed(3) + ')'; g.beginPath(); g.arc(b.x, b.y, b.r * (1 + b.flash * .6), 0, 7); g.fill(); }
+        var hd = Math.atan2(b.vy, b.vx), dh = Math.atan2(Math.sin(hd - b.h), Math.cos(hd - b.h)); b.h += dh * .15;
+        var ps = (b.lead ? 1.55 : .95 + b.r / 5) * S * (1 + b.flash * .15);
+        g.save(); g.translate(b.x, b.y); g.rotate(b.h); g.scale(ps, ps);
+        g.fillStyle = b.lead ? 'rgba(255,224,120,.95)' : 'rgba(' + b.rgb + ',.9)'; g.fill(PLANE);
+        g.fillStyle = 'rgba(240,246,255,' + Math.min(1, .45 + b.glow * .5).toFixed(3) + ')'; g.beginPath(); g.ellipse(2, 0, 4.5, .8, 0, 0, 7); g.fill();
+        g.restore(); }
     }
     function frame(now){ var dt = tPrev ? Math.min(.05, (now - tPrev) / 1000) : .016; tPrev = now; fr++; step(dt, now); draw(now); raf = requestAnimationFrame(frame); }
     function left(){ return Math.max(0, Math.ceil((end - Date.now()) / 1000)); }
     function tick(){
       var r = left(), mm = Math.floor(r / 60), ss = r % 60;
       tm.textContent = mm + ':' + String(ss).padStart(2, '0');
-      CDM.level(r > 240 ? 0 : r > 150 ? 1 : r > 60 ? 2 : r > 10 ? 3 : 4);
+      CDM.level(r > 240 ? 0 : r > 150 ? 1 : r > 60 ? 2 : 3);   /* 마지막 10초에도 음악은 그대로 (숫자 효과음 없음) */
       box.classList.toggle('last', r <= 10 && r > 0); form = r <= 10;
       if(r <= 10 && r > 0 && r !== last){
         big.textContent = r; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
-        AUD.one('timp', r > 5 ? 1 : 0, .35 + (10 - r) * .05, r > 5 ? 73.4 / 71 : 58.27 / 46.1);
-        if(r === 4) AUD.one('swell', 0, .3, 1);
       }
       last = r;
       if(r <= 0){ stop(); iStage('video'); }
@@ -5230,7 +5284,7 @@ INIT.integ = function(sl){
     function stop(){ if(iv){ clearInterval(iv); iv = 0; } if(raf){ cancelAnimationFrame(raf); raf = 0; } CDM.stop(1.2); box.classList.remove('last'); }
     function adj(d){ if(!iv) return; end = Math.max(Date.now() + 11000, end + d * 1000); tick(); }
     function seek(d){ if(!iv) return; end = Math.max(Date.now(), end - d * 1000); last = -1; tick(); }
-    window.addEventListener('resize', function(){ if(raf) size(); });
+    window.addEventListener('resize', function(){ if(raf){ size(); renderMap(); } });
     return {start: start, stop: stop, adj: adj, seek: seek, left: left, set: function(s){ end = Date.now() + s * 1000; last = -1; tick(); }};
   })();
   window.__cd = CDX;
