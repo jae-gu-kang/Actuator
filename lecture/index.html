@@ -559,6 +559,11 @@ body.notes #notes{display:block}
 .e-thx{position:absolute;right:120px;bottom:64px;display:flex;align-items:baseline;gap:22px;font-size:22px;font-weight:800;letter-spacing:.2em;color:rgba(244,241,232,.55)}
 .e-thx b{font-size:30px;letter-spacing:-.01em;color:var(--paper)}
 /* 심화 겹창 — 장표 위에 심화 페이지를 띄운다(페이지 이동이 없어 전체화면 유지) */
+/* P18: 그래프가 그림 칸 가득 → 클릭 2 에서 '채널 간 비교' 칸으로 줄어듦 */
+#p18-gr{transform-origin:0 0;transition:transform 1s cubic-bezier(.4,0,.2,1)}
+#p18-fig:has(.p18-s4.on) #p18-gr{transform:translate(300px,366px) scale(.44)}
+#p18-gr text{transition:opacity .4s}
+#p18-fig:has(.p18-s4.on) #p18-gr text:not(.p18-big){opacity:0}
 #deepov{position:fixed;inset:0;z-index:300;background:#F4F1E8;display:none}
 #deepov.on{display:block}
 #deepov iframe{display:block;width:100%;height:100%;border:0;background:#F4F1E8}
@@ -923,7 +928,7 @@ body.notes #notes{display:block}
   <div class="pno" data-a="fade">PART 1</div>
   <div class="ptitle" data-a style="--d:.15s">비행제어<br><span class="outline">시스템</span></div>
   <div class="pen" data-a style="--d:.35s">FLIGHT CONTROL SYSTEM — 장비 · 신호 · 통합</div>
-  <div class="pmeta" data-a style="--d:.5s"><b>40분</b>P03-2 – P18-2 · 18페이지</div>
+  <div class="pmeta" data-a style="--d:.5s"><b>39분</b>P03-2 – P18-1 · 17페이지</div>
   <svg class="loopmark" viewBox="0 0 460 300" data-a="fade" style="--d:.7s" aria-hidden="true">
     <path id="pt1-loop" class="ln" d="M120 60 H340 Q400 60 400 120 V180 Q400 240 340 240 H120 Q60 240 60 180 V120 Q60 60 120 60 Z" style="stroke:rgba(242,240,235,.35)"/>
     <circle r="8" class="fd"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#pt1-loop"/></animateMotion></circle>
@@ -948,12 +953,11 @@ body.notes #notes{display:block}
     <div><span>P15</span>항재밍장치<em>2분</em></div>
     <div><span>P16</span>전파고도계와 고도 정보<em>2분</em></div>
     <div><span>P17</span>통신 인터페이스와 시간동기화<em>3분</em></div>
-    <div><span>P18</span>이중화 · 상태감시 · 고장관리<em>2분</em></div>
+    <div><span>P18</span>다중화 · 고장 판별 · 기능 전환<em>3분</em></div>
     <div><span>P18-1</span>신뢰성 · 안전성 분석<em>2분</em></div>
-    <div><span>P18-2</span>다중화 채널과 고장 판별<em>2분</em></div>
   </div>
   <aside class="note" data-t="0">
-    <p>(전환 장 — 계획 시간은 P03 에 포함) 첫 번째 파트, <b>비행제어시스템</b>입니다. 40분 동안 시스템 설계 업무에서 시작해 센서, 컴퓨터, 작동기까지 장비를 하나씩 보고, 장비들이 어떻게 연결되고 고장에 어떻게 대비하는지까지 보겠습니다.</p>
+    <p>(전환 장 — 계획 시간은 P03 에 포함) 첫 번째 파트, <b>비행제어시스템</b>입니다. 39분 동안 시스템 설계 업무에서 시작해 센서, 컴퓨터, 작동기까지 장비를 하나씩 보고, 장비들이 어떻게 연결되고 고장에 어떻게 대비하는지까지 보겠습니다.</p>
   </aside>
 </section>
 
@@ -964,7 +968,7 @@ body.notes #notes{display:block}
   <div class="split wide">
     <ul class="pts">
       <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>시스템 · 서브시스템 요구도 설계</b>무엇을, 얼마나 잘 해야 하는가 — 기능 · 성능 · 인터페이스 · 안전</span></li>
-      <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>시스템 아키텍처 설계</b>기능을 장비 · 소프트웨어에 배분하고 구성 · 연결 · 이중화를 정한다</span></li>
+      <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>시스템 아키텍처 설계</b>기능을 장비 · 소프트웨어에 배분하고 구성 · 연결 · 다중화를 정한다</span></li>
       <li data-a style="--d:.5s" data-hot="3"><i>3</i><span><b>시스템 · 서브시스템 상세 설계</b>장비 사양 · ICD · 시간 예산 · 모드와 고장관리 로직</span></li>
       <li data-a style="--d:.6s" data-hot="4"><i>4</i><span><b>시스템 신뢰성 · 안전성 분석</b>고장이 나면? — 처음부터 끝까지 나란히, 설계에 다시 반영</span></li>
     </ul>
@@ -978,7 +982,7 @@ body.notes #notes{display:block}
         </g>
         <g data-step="2">
           <path class="ln ar" d="M170 140 V184"/>
-          <g data-hot="2"><rect class="bx" x="120" y="190" width="520" height="110" rx="8" style="stroke-width:3"/><text class="bt" x="380" y="228" style="font-size:24px">아키텍처 설계</text><text class="bs" x="380" y="268" style="font-size:17px">기능 배분 · 장비 구성 · 연결 · 이중화 구조</text></g>
+          <g data-hot="2"><rect class="bx" x="120" y="190" width="520" height="110" rx="8" style="stroke-width:3"/><text class="bt" x="380" y="228" style="font-size:24px">아키텍처 설계</text><text class="bs" x="380" y="268" style="font-size:17px">기능 배분 · 장비 구성 · 연결 · 다중화 구조</text></g>
           <text class="bs l" x="666" y="230" style="font-size:17px">산출물 · 시스템 구성도, 기능 배분표</text>
           <text class="bs t l" x="666" y="262" style="font-size:17px">→ P04 · P05</text>
         </g>
@@ -995,7 +999,7 @@ body.notes #notes{display:block}
           <g><rect class="bx o" x="20" y="540" width="1120" height="104" rx="8" style="fill:#FFF3EC;stroke-width:3"/>
             <text class="bt l" x="320" y="576" style="font-size:22px">신뢰성 · 안전성 분석</text>
             <text class="bs l" x="320" y="614" style="font-size:17px">고장의 영향 · 발생 가능성 평가 → 요구도 · 아키텍처 · 설계에 반영</text></g>
-          <text class="bs t r" x="1116" y="576" style="font-size:17px">→ P18 – P18-2</text>
+          <text class="bs t r" x="1116" y="576" style="font-size:17px">→ P18 · P18-1</text>
         </g>
       </svg>
     </figure>
@@ -1005,7 +1009,7 @@ body.notes #notes{display:block}
     <p data-at="1">첫째, <b>요구도 설계</b>입니다. 시스템이 무엇을 해야 하고 얼마나 잘 해야 하는지를 씁니다. 기능, 성능, 인터페이스, 안전 요구가 들어가고, 시스템 요구도를 서브시스템과 장비 요구도로 나눠 내려보냅니다. 나눌 때마다 위아래가 이어져 있어야 나중에 시험으로 확인할 수 있습니다. 이 추적성은 P33 에서 다시 봅니다.</p>
     <p data-at="2">둘째, <b>아키텍처 설계</b>입니다. 요구된 기능을 어떤 장비와 소프트웨어가 맡을지 나누고, 장비를 어떻게 연결할지, 몇 벌로 둘지를 정합니다. 바로 다음 장 P04 의 구성도가 그 결과입니다. 정답이 하나가 아니라서 성능, 무게, 전력, 비용, 신뢰성을 놓고 대안을 비교해 고릅니다.</p>
     <p data-at="3">셋째, <b>상세 설계</b>입니다. 장비마다 사양을 정하고, 장비 사이에 주고받는 신호를 ICD 로 정의하고, 주기와 지연 같은 시간 예산, 모드와 고장관리 로직을 구체화합니다. P06 부터 P17 까지 볼 장비 특성과 인터페이스가 이 단계에서 다루는 내용입니다.</p>
-    <p data-at="4">넷째, <b>신뢰성 · 안전성 분석</b>입니다. 마지막 단계가 아니라 처음부터 끝까지 나란히 갑니다. 고장이 나면 어떤 일이 생기고 얼마나 자주 날 수 있는지 분석해서, 그 결과를 요구도, 아키텍처, 상세 설계에 다시 반영합니다. 이중화를 몇 벌로 할지가 여기서 정해집니다. P18 부터 P18-2 까지 자세히 봅니다.</p>
+    <p data-at="4">넷째, <b>신뢰성 · 안전성 분석</b>입니다. 마지막 단계가 아니라 처음부터 끝까지 나란히 갑니다. 고장이 나면 어떤 일이 생기고 얼마나 자주 날 수 있는지 분석해서, 그 결과를 요구도, 아키텍처, 상세 설계에 다시 반영합니다. 다중화를 몇 벌로 할지가 여기서 정해집니다. P18 과 그다음 장에서 자세히 봅니다.</p>
   </aside>
 </section>
 
@@ -1058,7 +1062,7 @@ body.notes #notes{display:block}
       <g data-step="5">
         <rect class="bx dash" x="0" y="556" width="1700" height="64" rx="8" style="fill:#EAE5D7"/>
         <text class="bt l" x="28" y="588" style="font-size:21px">지원</text>
-        <text class="bs l" x="100" y="588" style="font-size:20px;fill:var(--ink);font-weight:700">통신 인터페이스 · 전원 · 상태감시 · 이중화 · 항재밍(GNSS 수신 경로)</text>
+        <text class="bs l" x="100" y="588" style="font-size:20px;fill:var(--ink);font-weight:700">통신 인터페이스 · 전원 · 상태감시 · 다중화 · 항재밍(GNSS 수신 경로)</text>
         <text class="bs r" x="1676" y="588">FLCC 에 직접 연결되지 않고 데이터 집중 장비 · 항법컴퓨터를 거치기도 함</text>
       </g>
     </svg>
@@ -1069,7 +1073,7 @@ body.notes #notes{display:block}
     <p data-at="2">이 정보가 가운데의 <b>비행제어컴퓨터, FLCC</b>로 모입니다. Flight Control Computer 라고 해서 FCC 라고도 부릅니다.</p>
     <p data-at="3">FLCC 는 <b>조종면 명령</b>을 작동기로 보내고, 작동기가 조종면을 움직여 항공기에 힘과 모멘트를 줍니다. 체계에 따라 추진계통 명령도 나갑니다.</p>
     <p data-at="4">그리고 가장 중요한 선, 항공기가 움직이면 그 운동을 <b>센서가 다시 잽니다</b>. 이 고리가 비행제어시스템의 중심입니다.</p>
-    <p data-at="5">아래에는 통신, 전원, 상태감시, 이중화 같은 지원 기능이 깔려 있습니다. 모든 장비가 FLCC 에 직접 붙는 것은 아니고, 데이터 집중 장비나 별도 항법컴퓨터를 거치기도 합니다.</p>
+    <p data-at="5">아래에는 통신, 전원, 상태감시, 다중화 같은 지원 기능이 깔려 있습니다. 모든 장비가 FLCC 에 직접 붙는 것은 아니고, 데이터 집중 장비나 별도 항법컴퓨터를 거치기도 합니다.</p>
   </aside>
 </section>
 
@@ -1668,35 +1672,87 @@ body.notes #notes{display:block}
   </aside>
 </section>
 
-<!-- ======================= P18 ======================= -->
-<section class="slide" data-sec="1" data-init="redund" data-keys="1,2,3,4">
-  <div class="sec-head" data-a><span class="idx">P18</span><h2>이중화, 상태감시 및 고장관리</h2><span class="en">Redundancy · monitoring · fault management</span></div>
-  <p class="key" data-a style="--d:.15s">안전한 비행제어에는 <em>고장 검출, 고장 영향 관리, 적절한 기능 전환</em>이 필요하다.</p>
+<!-- ======================= P18 (P18-2 블록도 합침) ======================= -->
+<section class="slide" data-sec="1" data-init="redund" data-keys="1,4,5,6">
+  <div class="sec-head" data-a><span class="idx">P18</span><h2>다중화, 고장 판별 및 기능 전환</h2><span class="en">Redundancy · fault detection · reconfiguration</span></div>
+  <p class="key" data-a style="--d:.15s">채널을 여러 벌 두고, 입력을 <em>검사 · 비교 · 선택</em>해 고장 채널을 가려내고 <em>기능을 전환</em>한다.</p>
   <div class="split wide">
     <ul class="pts">
-      <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>이중화의 목적</b>하드웨어 · 센서 · 통신을 여러 벌로</span></li>
-      <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>BIT · 유효성 · 상태감시</b>Built-In Test — 스스로 이상을 찾는다</span></li>
-      <li data-a style="--d:.5s" data-hot="3"><i>3</i><span><b>FDIR</b>Fault Detection, Isolation and Recovery</span></li>
-      <li data-a style="--d:.6s" data-hot="4"><i>4</i><span><b>정상 · 제한 · 안전한 상태</b>고장 영향에 맞게 기능을 전환</span></li>
+      <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>다중화</b>같은 값을 여러 채널로 — 하나가 벗어나면 가려낸다</span></li>
+      <li data-a style="--d:.4s" data-hot="4"><i>2</i><span><b>신호 자체 검사</b>BIT · 유효 비트 · 범위 · 변화율</span></li>
+      <li data-a style="--d:.5s" data-hot="5"><i>3</i><span><b>채널 간 비교</b>임계값을 넘은 상태가 지속시간 이상이면 고장 판정</span></li>
+      <li data-a style="--d:.6s" data-hot="6"><i>4</i><span><b>선택 · 격리 · 기능 전환</b>중간값 선택 → 고장 채널 격리 → 정상 · 제한 · 안전한 상태</span></li>
     </ul>
-    <figure class="fig">
-      <div class="tagbox"><span class="tag">개념도 · 교육용 합성 데이터</span></div>
-      <svg viewBox="0 0 1160 680" id="p18-svg"></svg>
+    <figure class="fig" id="p18-fig">
+      <div class="tagbox"><span class="tag">개념도 · 교육용 합성 데이터 · 채널 수와 판별 방법은 체계 요구사항을 따름</span></div>
+      <svg viewBox="0 0 1160 690" id="p18-svg">
+        <g data-step="4" class="p18-s4">
+          <g data-a="left" style="--d:.3s">
+            <rect class="bx" x="10" y="14" width="140" height="52" rx="6"/><text class="bt" x="80" y="40" style="font-size:18px">센서 A</text>
+            <rect class="bx" x="10" y="94" width="140" height="52" rx="6"/><text class="bt" x="80" y="120" style="font-size:18px">센서 B</text>
+            <rect class="bx" x="10" y="174" width="140" height="52" rx="6"/><text class="bt" x="80" y="200" style="font-size:18px">센서 C</text>
+          </g>
+          <path class="ln ar" d="M150 40 H236"/><path class="ln ar" d="M150 120 H236"/><path class="ln ar" d="M150 200 H236"/>
+          <g data-a="pop" style="--d:.4s">
+            <rect class="bx" x="240" y="6" width="520" height="68" rx="8" style="stroke-width:3"/><text class="bs l" x="254" y="20" style="font-size:12px;fill:#111;font-weight:800">FLCC 채널 1</text>
+            <rect class="bx" x="240" y="86" width="520" height="68" rx="8" style="stroke-width:3"/><text class="bs l" x="254" y="100" style="font-size:12px;fill:#111;font-weight:800">FLCC 채널 2</text>
+            <rect class="bx" x="240" y="166" width="520" height="68" rx="8" style="stroke-width:3"/><text class="bs l" x="254" y="180" style="font-size:12px;fill:#111;font-weight:800">FLCC 채널 3</text>
+            <rect class="bx f" x="254" y="34" width="190" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="349" y="51" style="font-size:15px">입력 감시 · 선택</text><rect class="bx" x="464" y="34" width="130" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="529" y="51" style="font-size:15px">제어법칙</text><rect class="bx" x="614" y="34" width="134" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="681" y="51" style="font-size:15px">출력 감시</text>
+            <rect class="bx f" x="254" y="114" width="190" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="349" y="131" style="font-size:15px">입력 감시 · 선택</text><rect class="bx" x="464" y="114" width="130" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="529" y="131" style="font-size:15px">제어법칙</text><rect class="bx" x="614" y="114" width="134" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="681" y="131" style="font-size:15px">출력 감시</text>
+            <rect class="bx f" x="254" y="194" width="190" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="349" y="211" style="font-size:15px">입력 감시 · 선택</text><rect class="bx" x="464" y="194" width="130" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="529" y="211" style="font-size:15px">제어법칙</text><rect class="bx" x="614" y="194" width="134" height="34" rx="5" style="stroke-width:2"/><text class="bt" x="681" y="211" style="font-size:15px">출력 감시</text>
+          </g>
+          <path class="ln t" d="M349 76 V84 M349 156 V164" style="stroke-width:3;marker-start:url(#aht);marker-end:url(#aht)"/>
+          <text class="bs t l" x="360" y="80" style="font-size:12px">CCDL</text><text class="bs t l" x="360" y="160" style="font-size:12px">CCDL</text>
+          <path class="ln ar" d="M760 40 H830 V98 H876"/><path class="ln ar" d="M760 120 H876"/><path class="ln ar" d="M760 200 H830 V142 H876"/>
+          <g data-a="right" style="--d:.5s">
+            <rect class="bx k" x="880" y="72" width="260" height="96" rx="8"/><text class="bt k" x="1010" y="106" style="font-size:22px">작동기</text><text class="bs" x="1010" y="138" style="font-size:14px;fill:rgba(244,241,232,.8)">채널별 구동부</text>
+          </g>
+          <text class="bs t" x="1010" y="196" style="font-size:14px">CCDL = 채널 간 데이터 링크</text>
+          <text class="bs" x="1010" y="220" style="font-size:14px;fill:#111">예: 3채널 · 채널 수는 안전 목표로 정함</text>
+          <rect x="4" y="250" width="1152" height="436" rx="10" fill="none" stroke="#6F6C66" stroke-width="1.5" stroke-dasharray="6 6"/>
+          <text class="bs l" x="20" y="272" style="font-size:15px;fill:#111;font-weight:800">입력 감시 · 선택 — 한 채널 안에서</text>
+          <rect class="bx" x="16" y="290" width="112" height="60" rx="6"/><text class="bt" x="72" y="310" style="font-size:16px">입력</text><text class="bs" x="72" y="333" style="font-size:14px">A · B · C</text>
+          <path class="ln ar" d="M128 320 H158"/>
+          <rect class="bx o" x="162" y="290" width="240" height="60" rx="6" style="stroke-width:3"/><text class="bt" x="282" y="310" style="font-size:17px">신호 자체 검사</text><text class="bs" x="282" y="333" style="font-size:13px">BIT · 유효 비트 · 범위 · 변화율</text>
+          <text class="bs l" x="20" y="392" style="font-size:14px;fill:#111">유효 비트 = 무효 → 제외</text>
+          <text class="bs l" x="20" y="420" style="font-size:14px;fill:#111">범위 밖 (예: ±90°) → 제외</text>
+          <text class="bs l" x="20" y="448" style="font-size:14px;fill:#111">한 주기 변화 과대 → 제외</text>
+          <text class="bs l" x="20" y="478" style="font-size:13px">신호 하나만 보고 판단</text>
+        </g>
+        <g data-step="5">
+          <path class="ln ar" d="M402 320 H432"/>
+          <rect class="bx o" x="436" y="290" width="290" height="60" rx="6" style="stroke-width:3"/><text class="bt" x="581" y="310" style="font-size:17px">채널 간 비교</text><text class="bs" x="581" y="333" style="font-size:13px">중간값에서 벗어난 크기 · 지속시간</text>
+        </g>
+        <g data-step="6">
+          <path class="ln ar" d="M726 320 H756"/>
+          <rect class="bx o" x="760" y="290" width="170" height="60" rx="6" style="stroke-width:3"/><text class="bt" x="845" y="310" style="font-size:17px">선택</text><text class="bs" x="845" y="333" style="font-size:13px">중간값</text>
+          <path class="ln ar" d="M930 320 H960"/>
+          <rect class="bx k" x="964" y="290" width="176" height="60" rx="6"/><text class="bt k" x="1052" y="320" style="font-size:17px">제어법칙</text>
+          <rect class="bx" x="830" y="384" width="310" height="44" rx="22"/><text class="bt" x="985" y="406" style="font-size:15px">정상 기능 — 모든 채널 · 중간값</text>
+          <path class="ln ar o" d="M985 428 V448"/>
+          <rect class="bx o" x="830" y="452" width="310" height="44" rx="22" style="stroke-width:3"/><text class="bt" x="985" y="474" style="font-size:15px">C 격리 → 남은 채널로 계속</text>
+          <path class="ln ar o" d="M985 496 V516"/>
+          <rect class="bx o" x="830" y="520" width="310" height="66" rx="8" style="fill:#FFF3EC;stroke-width:3"/><text class="bt" x="985" y="542" style="font-size:14px">둘이 어긋나면 자체 검사로 가려냄</text><text class="bs" x="985" y="566" style="font-size:13px;fill:#111">못 가리면 제한 기능 · 안전한 상태로</text>
+          <text class="bs l" x="830" y="612" style="font-size:13px;fill:#111">공통원인 고장은 다중화로 막지 못함</text>
+          <text class="bs l" x="830" y="634" style="font-size:13px">→ 몇 벌을 둘지는 다음 장, 안전성 분석</text>
+        </g>
+        <g class="p18-gr" id="p18-gr"></g>
+      </svg>
     </figure>
   </div>
-  <aside class="note" data-t="120">
-    <p>이제 <b>고장에 어떻게 대비하는가</b>입니다.</p>
-    <p data-at="1">중요한 장비는 여러 벌로 둡니다. 그림은 같은 값을 재는 센서 세 개입니다. 평소에는 세 값이 거의 같습니다.</p>
-    <p data-at="2">그런데 어느 순간 C 센서가 혼자 벗어나기 시작합니다. 장비 스스로 이상을 찾는 BIT, 데이터 유효성 확인, 상태감시가 이런 것을 잡아내려는 기능입니다.</p>
-    <p data-at="3">센서가 세 개면 가운데 값을 고르는 방식으로 이상한 하나를 걸러낼 수 있습니다. 주황 선이 그렇게 고른 출력입니다. 일정 시간 이상 벗어나면 C 를 고장으로 판정해 격리합니다. 이 검출 · 격리 · 복구의 흐름을 <b>FDIR</b> 이라고 합니다.</p>
-    <p data-at="4">하지만 이중화가 모든 고장을 해결하지는 않습니다. 센서가 두 개뿐인데 서로 다른 값을 내면 단순 비교로는 어느 쪽이 맞는지 판정할 수 없을 수 있고, 같은 원인으로 함께 고장 나는 <b>공통원인 고장</b>도 있습니다. 그래서 정상 기능, 제한 기능, 안전한 상태를 구분하고 상황에 맞게 전환합니다. 구체적인 전환 로직과 허용 고장 범위는 안전성 분석과 체계 요구사항으로 정합니다.</p>
+  <aside class="note" data-t="180">
+    <p>이제 <b>고장에 어떻게 대비하는가</b>입니다. 중요한 장비는 여러 벌로 둡니다. 이것을 <b>다중화</b>라고 합니다.</p>
+    <p data-at="1">그림은 같은 값을 재는 센서 세 개입니다. 평소에는 세 값이 거의 같습니다. 그런데 어느 순간 C 센서가 혼자 벗어나기 시작합니다. 세 값 가운데 <b>중간값</b>을 고르면 주황 선처럼 출력은 흔들리지 않고, 벗어난 상태가 이어지면 C 를 고장으로 판정해 격리합니다. 이 검출 · 격리 · 복구의 흐름을 <b>FDIR</b> 이라고 합니다. 이걸 실제로 어떤 구조로 하는지 보겠습니다.</p>
+    <p data-at="4">위는 다중화 채널 구성의 예입니다. 여기서는 세 채널로 그렸지만, 채널 수는 안전 목표에 따라 두 벌에서 네 벌까지 달라집니다. 센서, FLCC, 작동기 구동부가 채널마다 있고, 채널끼리는 <b>CCDL</b>, 채널 간 데이터 링크로 입력값을 나눠서 채널마다 모든 값을 봅니다. 아래는 한 채널 안에서 입력을 판별하는 순서입니다. 먼저 신호 하나하나를 <b>스스로 검사</b>합니다. BIT 결과와 유효 비트, 물리적으로 가능한 범위, 한 주기 사이 변화율을 보고, 걸리면 비교할 것도 없이 뺍니다.</p>
+    <p data-at="5">다음은 <b>채널 간 비교</b>입니다. 아까 본 그래프가 바로 이 단계입니다. 값이 중간값에서 임계값 넘게 벗어났다고 바로 고장으로 보지 않고, 벗어난 상태가 정해진 <b>지속시간</b> 이상 이어질 때 판정합니다. 잡음이나 순간적인 튐에 잘못 판정하지 않기 위해서입니다.</p>
+    <p data-at="6">통과한 값 가운데 중간값을 골라 제어법칙에 씁니다. 고장 채널을 격리하면 남은 채널로 계속 갑니다. 두 채널만 남았는데 서로 어긋나면 비교만으로는 누가 맞는지 모르니 자체 검사로 가려내고, 그래도 안 되면 <b>정상 기능에서 제한 기능, 안전한 상태</b>로 전환합니다. 같은 원인으로 함께 고장 나는 <b>공통원인 고장</b>은 다중화로도 막지 못합니다. 그럼 채널을 몇 벌 둘지는 무엇으로 정할까요? 다음 장입니다.</p>
   </aside>
 </section>
 
 <!-- ======================= P18-1 (추가: 신뢰성 · 안전성 분석) ======================= -->
 <section class="slide" data-sec="1" data-keys="1,2,3,4">
   <div class="sec-head" data-a><span class="idx">P18-1</span><h2>시스템 신뢰성 · 안전성 분석</h2><span class="en">Reliability · safety analysis</span></div>
-  <p class="key" data-a style="--d:.15s">이중화 수준과 고장관리는 <em>고장의 영향과 발생 가능성</em>을 분석해서 정한다.</p>
+  <p class="key" data-a style="--d:.15s">다중화 수준과 고장관리는 <em>고장의 영향과 발생 가능성</em>을 분석해서 정한다.</p>
   <div class="split wide">
     <ul class="pts">
       <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>기능 위험 평가 (FHA)</b>Catastrophic · Hazardous · Major · Minor · No Safety Effect</span></li>
@@ -1742,9 +1798,9 @@ body.notes #notes{display:block}
           <rect class="bx" x="612" y="286" width="96" height="50" rx="6"/><text class="bt" x="660" y="311" style="font-size:16px">채널 1 고장</text>
           <rect class="bx" x="712" y="286" width="96" height="50" rx="6"/><text class="bt" x="760" y="311" style="font-size:16px">채널 2 고장</text>
           <rect class="bx" x="812" y="286" width="96" height="50" rx="6"/><text class="bt" x="860" y="311" style="font-size:16px">채널 3 고장</text>
-          <text class="bs" x="760" y="362" style="font-size:15px">셋 중 둘 이상 고장이어야 → 확률이 크게 낮아짐</text>
+          <text class="bs" x="760" y="362" style="font-size:15px">3채널 예: 둘 이상 고장이어야 → 확률이 크게 낮아짐</text>
           <rect class="bx o dash" x="930" y="206" width="170" height="56" rx="6"/><text class="bt" x="1015" y="234" style="font-size:18px">공통원인 고장</text>
-          <text class="bs o" x="1015" y="284" style="font-size:15px">이중화를 한 번에 우회</text>
+          <text class="bs o" x="1015" y="284" style="font-size:15px">다중화를 한 번에 우회</text>
           <text class="bs t l" x="20" y="452" style="font-size:18px">FMEA</text>
           <text class="bs l" x="84" y="452" style="font-size:15px">아래 → 위 · 부품 하나의 고장 모드 · 영향 · 검출</text>
           <rect x="20" y="468" width="1120" height="40" fill="#EAE5D7"/>
@@ -1756,107 +1812,17 @@ body.notes #notes{display:block}
         <g data-step="4">
           <rect class="bx o" x="20" y="588" width="1120" height="96" rx="8" style="fill:#FFF3EC;stroke-width:3"/>
           <text class="bt l" x="44" y="620" style="font-size:21px">목표 미달이면 설계를 바꾸고 다시 분석</text>
-          <text class="bs l" x="44" y="658" style="font-size:17px;fill:#111">채널 수 · 고장 판별 · 기능 전환 → 다음 장 P18-2 다중화 채널과 고장 판별</text>
+          <text class="bs l" x="44" y="658" style="font-size:17px;fill:#111">채널 수 · 고장 판별 · 기능 전환 → 그 결과가 P18 의 다중화와 고장 판별</text>
         </g>
       </svg>
     </figure>
   </div>
   <aside class="note" data-t="120">
-    <p>앞 장에서 센서를 세 벌 두는 이중화를 봤습니다. 그럼 왜 세 벌일까요? 그걸 정하는 것이 <b>신뢰성 · 안전성 분석</b>입니다.</p>
+    <p>앞 장에서 채널을 여러 벌 두는 다중화를 봤습니다. 그럼 몇 벌을 둘지는 무엇으로 정할까요? 그걸 정하는 것이 <b>신뢰성 · 안전성 분석</b>입니다.</p>
     <p data-at="1">먼저 <b>기능 위험 평가, FHA</b> 입니다. 장비가 아니라 기능을 놓고, 그 기능을 잃거나 잘못 동작하면 얼마나 위험한지 심각도를 매깁니다. 현장에서는 영어 그대로 <b>Catastrophic, Hazardous, Major, Minor, No Safety Effect</b> 다섯 등급으로 부릅니다. 화면 표시 하나가 틀리는 것은 Minor 쯤이지만, 피치 제어를 잃는 것은 Catastrophic 입니다.</p>
     <p data-at="2">발생빈도도 비행시간당 확률로 등급을 나눕니다. <b>Probable</b> 은 10<sup>−5</sup> 초과, <b>Remote</b> 는 10<sup>−5</sup> 이하, <b>Extremely Remote</b> 는 10<sup>−7</sup> 이하, <b>Extremely Improbable</b> 은 10<sup>−9</sup> 이하입니다. 이 수치는 FAA 의 수송기 시스템 안전 지침, <b>AC 25.1309-1B</b> 에서 나왔고, 적용 기준이 다른 체계는 수치도 다릅니다. 그리고 심각할수록 더 드물어야 합니다. Minor 는 Probable 이어도 되지만, Major 는 Remote, Hazardous 는 Extremely Remote, Catastrophic 은 Extremely Improbable 이어야 합니다. 표의 주황 칸이 허용되지 않는 조합이고, 이 목표를 서브시스템과 장비로 나눠 내려보냅니다.</p>
-    <p data-at="3">목표를 만족하는지는 두 방향으로 봅니다. <b>FTA</b> 는 위에서 아래로, "피치 제어 상실" 같은 사고가 어떤 고장의 조합으로 생기는지 따집니다. 그림처럼 세 채널 중 둘 이상이 고장 나야 기능을 잃는 구조면 확률이 크게 낮아집니다. 다만 공통원인 고장은 이중화를 한 번에 우회합니다. <b>FMEA</b> 는 아래에서 위로, 부품 하나가 어떻게 고장 나고 그 영향이 무엇이며 어떻게 검출하는지 표로 정리합니다.</p>
-    <p data-at="4">분석 결과가 목표에 못 미치면 설계를 바꿉니다. 채널 수를 늘리거나, 감시를 더하거나, 고장 시 기능 전환을 정하고, 다시 분석합니다. 그렇게 정해지는 것이 다음 장의 다중화 채널과 고장 판별 방법입니다.</p>
-  </aside>
-</section>
-
-<!-- ======================= P18-2 (추가: 다중화 채널과 고장 판별) ======================= -->
-<section class="slide" data-sec="1" data-keys="1,2,3,4">
-  <div class="sec-head" data-a><span class="idx">P18-2</span><h2>다중화 채널과 고장 판별</h2><span class="en">Redundant channels · fault detection</span></div>
-  <p class="key" data-a style="--d:.15s">안전 목표를 맞추려면 <em>채널을 여러 벌</em> 두고, 들어온 입력을 <em>검사 · 비교 · 선택</em>해 고장 채널을 가려낸다.</p>
-  <div class="split wide">
-    <ul class="pts">
-      <li data-a style="--d:.3s" data-hot="1"><i>1</i><span><b>삼중 채널 구성</b>센서 · FLCC · 작동기 구동부를 채널마다 · CCDL 로 값 공유</span></li>
-      <li data-a style="--d:.4s" data-hot="2"><i>2</i><span><b>신호 자체 검사</b>BIT · 유효 비트 · 범위 · 변화율</span></li>
-      <li data-a style="--d:.5s" data-hot="3"><i>3</i><span><b>채널 간 비교</b>임계값을 넘은 상태가 지속시간 이상이면 고장 판정</span></li>
-      <li data-a style="--d:.6s" data-hot="4"><i>4</i><span><b>선택 · 격리 · 재구성</b>중간값 선택 → 고장 채널 격리 → 3 → 2 → 기능 전환</span></li>
-    </ul>
-    <figure class="fig">
-      <div class="tagbox"><span class="tag">개념도 · 채널 수와 판별 방법은 체계 요구사항을 따름</span></div>
-      <svg viewBox="0 0 1160 690">
-        <g data-step="1">
-          <g data-a="left" style="--d:0s">
-            <rect class="bx" x="10" y="22" width="150" height="58" rx="6"/><text class="bt" x="85" y="51" style="font-size:19px">센서 A</text>
-            <rect class="bx" x="10" y="116" width="150" height="58" rx="6"/><text class="bt" x="85" y="145" style="font-size:19px">센서 B</text>
-            <rect class="bx" x="10" y="210" width="150" height="58" rx="6"/><text class="bt" x="85" y="239" style="font-size:19px">센서 C</text>
-          </g>
-          <path class="ln ar" d="M160 51 H246"/><path class="ln ar" d="M160 145 H246"/><path class="ln ar" d="M160 239 H246"/>
-          <g data-a="pop" style="--d:.2s">
-            <rect class="bx" x="250" y="14" width="530" height="74" rx="8" style="stroke-width:3"/><text class="bs l" x="264" y="32" style="font-size:13px;fill:#111;font-weight:800">FLCC 채널 1</text>
-            <rect class="bx" x="250" y="108" width="530" height="74" rx="8" style="stroke-width:3"/><text class="bs l" x="264" y="126" style="font-size:13px;fill:#111;font-weight:800">FLCC 채널 2</text>
-            <rect class="bx" x="250" y="202" width="530" height="74" rx="8" style="stroke-width:3"/><text class="bs l" x="264" y="220" style="font-size:13px;fill:#111;font-weight:800">FLCC 채널 3</text>
-            <rect class="bx f" x="264" y="40" width="190" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="359" y="60" style="font-size:16px">입력 감시 · 선택</text>
-            <rect class="bx" x="474" y="40" width="130" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="539" y="60" style="font-size:16px">제어법칙</text>
-            <rect class="bx" x="624" y="40" width="142" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="695" y="60" style="font-size:16px">출력 감시</text>
-            <rect class="bx f" x="264" y="134" width="190" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="359" y="154" style="font-size:16px">입력 감시 · 선택</text>
-            <rect class="bx" x="474" y="134" width="130" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="539" y="154" style="font-size:16px">제어법칙</text>
-            <rect class="bx" x="624" y="134" width="142" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="695" y="154" style="font-size:16px">출력 감시</text>
-            <rect class="bx f" x="264" y="228" width="190" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="359" y="248" style="font-size:16px">입력 감시 · 선택</text>
-            <rect class="bx" x="474" y="228" width="130" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="539" y="248" style="font-size:16px">제어법칙</text>
-            <rect class="bx" x="624" y="228" width="142" height="40" rx="5" style="stroke-width:2"/><text class="bt" x="695" y="248" style="font-size:16px">출력 감시</text>
-          </g>
-          <path class="ln t w" d="M359 88 V108 M359 182 V202" style="marker-start:url(#aht);marker-end:url(#aht)"/>
-          <text class="bs t l" x="372" y="98" style="font-size:14px">CCDL</text><text class="bs t l" x="372" y="192" style="font-size:14px">CCDL</text>
-          <path class="ln ar" d="M780 51 H860 V118 H896"/><path class="ln ar" d="M780 145 H896"/><path class="ln ar" d="M780 239 H860 V172 H896"/>
-          <g data-a="right" style="--d:.4s">
-            <rect class="bx k" x="900" y="96" width="240" height="98" rx="8"/><text class="bt k" x="1020" y="132" style="font-size:22px">작동기</text><text class="bs" x="1020" y="164" style="font-size:14px;fill:rgba(244,241,232,.8)">채널별 구동부 3벌</text>
-          </g>
-          <text class="bs t" x="1020" y="232" style="font-size:14px">CCDL = 채널 간 데이터 링크</text>
-          <text class="bs t" x="1020" y="254" style="font-size:14px">채널마다 A · B · C 를 모두 본다</text>
-          <rect x="10" y="330" width="1140" height="356" rx="10" fill="none" stroke="#6F6C66" stroke-width="1.5" stroke-dasharray="6 6"/>
-          <text class="bs l" x="26" y="354" style="font-size:16px;fill:#111;font-weight:800">입력 감시 · 선택 — 한 채널 안에서</text>
-          <rect class="bx" x="26" y="376" width="128" height="74" rx="6"/><text class="bt" x="90" y="402" style="font-size:17px">입력</text><text class="bs" x="90" y="428" style="font-size:15px">A · B · C</text>
-        </g>
-        <g data-step="2">
-          <path class="ln ar" d="M154 413 H190"/>
-          <rect class="bx o" x="194" y="376" width="250" height="74" rx="6" style="stroke-width:3"/><text class="bt" x="319" y="402" style="font-size:18px">신호 자체 검사</text><text class="bs" x="319" y="428" style="font-size:14px">BIT · 유효 비트 · 범위 · 변화율</text>
-          <text class="bs l" x="198" y="482" style="font-size:15px;fill:#111">유효 비트 = 무효 → 제외</text>
-          <text class="bs l" x="198" y="510" style="font-size:15px;fill:#111">범위 밖 (예: 자세 ±90° 초과) → 제외</text>
-          <text class="bs l" x="198" y="538" style="font-size:15px;fill:#111">한 주기에 너무 크게 변함 → 제외</text>
-          <text class="bs l" x="198" y="566" style="font-size:14px">신호 하나만 보고 판단</text>
-        </g>
-        <g data-step="3">
-          <path class="ln ar" d="M444 413 H480"/>
-          <rect class="bx o" x="484" y="376" width="270" height="74" rx="6" style="stroke-width:3"/><text class="bt" x="619" y="402" style="font-size:18px">채널 간 비교</text><text class="bs" x="619" y="428" style="font-size:14px">각 값 − 중간값 의 크기</text>
-          <path d="M500 580 H740" stroke="#111" stroke-width="1.5"/><path d="M500 470 V580" stroke="#111" stroke-width="1.5"/>
-          <text class="bs l" x="506" y="478" style="font-size:13px">|C − 중간값|</text>
-          <path class="ln o d" d="M500 526 H740" style="stroke-width:2"/><text class="bs o r" x="740" y="514" style="font-size:13px">임계값</text>
-          <path class="ln draw" d="M500 572 L520 568 L540 574 L560 566 L580 570 L600 556 L620 536 L640 520 L660 508 L680 498 L700 490 L720 484 L740 480" style="stroke-width:3"/>
-          <path class="ln o" d="M627 548 V600 M697 548 V600 M627 594 H697" style="stroke-width:2"/>
-          <text class="bs o" x="662" y="612" style="font-size:13px">지속시간</text>
-          <path class="ln o w" d="M697 462 V580"/><text class="bs o l" x="704" y="462" style="font-size:14px">고장 판정</text>
-          <text class="bs l" x="500" y="640" style="font-size:14px">순간 튐 · 잡음에 잘못 판정하지 않도록</text>
-        </g>
-        <g data-step="4">
-          <path class="ln ar" d="M754 413 H790"/>
-          <rect class="bx o" x="794" y="376" width="180" height="74" rx="6" style="stroke-width:3"/><text class="bt" x="884" y="402" style="font-size:18px">선택</text><text class="bs" x="884" y="428" style="font-size:14px">중간값 (3개)</text>
-          <path class="ln ar" d="M974 413 H1010"/>
-          <rect class="bx k" x="1014" y="376" width="122" height="74" rx="6"/><text class="bt k" x="1075" y="413" style="font-size:18px">제어법칙</text>
-          <rect class="bx" x="794" y="474" width="342" height="44" rx="22"/><text class="bt" x="965" y="496" style="font-size:16px">3채널 정상 → 중간값</text>
-          <path class="ln ar o" d="M965 518 V540"/>
-          <rect class="bx o" x="794" y="544" width="342" height="44" rx="22" style="stroke-width:3"/><text class="bt" x="965" y="566" style="font-size:16px">C 격리 → 2채널 (평균 · 비교)</text>
-          <path class="ln ar o" d="M965 588 V610"/>
-          <rect class="bx o" x="794" y="614" width="342" height="62" rx="8" style="fill:#FFF3EC;stroke-width:3"/><text class="bt" x="965" y="636" style="font-size:15px">둘이 어긋나면 자체 검사로 가려냄</text><text class="bs" x="965" y="660" style="font-size:14px;fill:#111">못 가리면 제한 기능 · 안전한 상태로</text>
-        </g>
-      </svg>
-    </figure>
-  </div>
-  <aside class="note" data-t="120">
-    <p>그럼 안전 목표를 맞추려고 실제로 채널을 어떻게 두고, 고장을 어떻게 가려내는지 블록도로 보겠습니다.</p>
-    <p data-at="1">위는 <b>삼중 채널</b> 구성의 예입니다. 센서, FLCC, 작동기 구동부가 채널마다 한 벌씩 있고, 채널끼리는 <b>CCDL</b>, 채널 간 데이터 링크로 서로의 입력값을 나눕니다. 그래서 채널마다 A, B, C 세 값을 모두 볼 수 있습니다. 아래는 그 세 값을 한 채널 안에서 어떻게 판별하는지입니다.</p>
-    <p data-at="2">먼저 신호 하나하나를 <b>스스로 검사</b>합니다. 장비가 보내는 BIT 결과와 유효 비트를 보고, 값이 물리적으로 가능한 범위 안인지, 한 주기 사이에 너무 크게 변하지 않았는지 봅니다. 여기서 걸리면 비교할 것도 없이 뺍니다.</p>
-    <p data-at="3">다음은 <b>채널 간 비교</b>입니다. 각 값이 중간값과 얼마나 다른지 봅니다. 차이가 임계값을 넘었다고 바로 고장으로 보지 않고, 넘은 상태가 정해진 <b>지속시간</b> 이상 이어질 때 고장으로 판정합니다. 잡음이나 순간적인 튐에 잘못 판정하지 않기 위해서입니다. 임계값과 지속시간은 정상 오차와 고장의 영향 사이에서 정합니다.</p>
-    <p data-at="4">통과한 값 가운데 <b>중간값</b>을 골라 제어법칙에 씁니다. 고장으로 판정한 채널은 격리하고 두 채널로 계속 갑니다. 두 채널이 어긋나면 비교만으로는 누가 맞는지 모르니, 자체 검사로 가려내거나 그게 안 되면 제한 기능이나 안전한 상태로 넘어갑니다. 한 번 고장 난 뒤에도 기능을 유지하면서 고장 채널을 가려내야 하니 세 벌이 필요한 겁니다.</p>
+    <p data-at="3">목표를 만족하는지는 두 방향으로 봅니다. <b>FTA</b> 는 위에서 아래로, "피치 제어 상실" 같은 사고가 어떤 고장의 조합으로 생기는지 따집니다. 그림은 3채널의 예입니다. 셋 중 둘 이상이 고장 나야 기능을 잃는 구조면 확률이 크게 낮아집니다. 한 번 고장 난 뒤에도 기능을 유지하면서 고장 채널을 가려내야 한다는 요구라면 최소 세 벌이 필요하고, 요구가 다르면 채널 수도 달라집니다. 다만 공통원인 고장은 다중화를 한 번에 우회합니다. <b>FMEA</b> 는 아래에서 위로, 부품 하나가 어떻게 고장 나고 그 영향이 무엇이며 어떻게 검출하는지 표로 정리합니다.</p>
+    <p data-at="4">분석 결과가 목표에 못 미치면 설계를 바꿉니다. 채널 수를 늘리거나, 감시를 더하거나, 고장 시 기능 전환을 정하고, 다시 분석합니다. 그렇게 정해진 결과가 앞 장의 다중화 채널과 고장 판별입니다.</p>
     <p>이제 장비로 얻은 정보를 실제 항공기 운동을 제어하는 데 어떻게 쓰는지 보겠습니다.</p>
   </aside>
 </section>
@@ -2992,7 +2958,7 @@ body.notes #notes{display:block}
       </div>
     </div>
   </div>
-  <aside class="note" data-t="680">
+  <aside class="note" data-t="740">
     <p>마지막 정리입니다.</p>
     <p data-at="1"><b>시스템</b>은 정확하고 유효한 상태정보와, 실제로 조종면을 움직이는 물리적 능력을 줍니다.</p>
     <p data-at="2"><b>제어법칙</b>은 그 위에서 안정성, 명령 추종, 외란 억제를 만듭니다.</p>
@@ -3585,18 +3551,19 @@ INIT.sync = function(sl){
   T(g4, X0, 580, '측정값마다 타임스탬프 → 공통 시간 기준으로 측정 시점을 맞춘다', 'bt l', {style: 'font-size:20px;fill:#0097B2'});
 };
 
-/* P18 — 센서 셋 · 하나가 벗어남 · 중앙값 선택 · 고장 판정 */
+/* P18 — 센서 셋 · 하나가 벗어남 · 중앙값 선택 · 고장 판정.
+   그래프는 처음 그림 칸 가득(클릭 1), 클릭 2 에서 블록도의 '채널 간 비교' 칸으로 줄어든다(CSS). */
 INIT.redund = function(sl){
-  var svg = sl.querySelector('#p18-svg'), r = rng(5), TF = 8;
-  var pl = new Plot(svg, {x: [0, 20], y: [0, 6], box: [80, 40, 1040, 300], xt: [0, 5, 10, 15, 20], yt: [0, 2, 4, 6],
+  var svg = sl.querySelector('#p18-gr'), r = rng(5), TF = 8, TH = .6;
+  var pl = new Plot(svg, {x: [0, 20], y: [0, 6], box: [80, 50, 1040, 520], xt: [0, 5, 10, 15, 20], yt: [0, 2, 4, 6],
     fx: function(v){ return v + ' s'; }, xl: '시간', yl: '같은 물리량을 재는 센서 3개'});
-  var A = [], B = [], C0 = [], C1 = [], V = [], flagT = null, over = 0, dt = .05;
+  var A = [], B = [], C0 = [], C1 = [], V = [], flagT = null, tc = null, over = 0, dt = .05;
   for(var t = 0; t <= 20.001; t += dt){
     var s = 2.4 + .8 * Math.sin(.5 * t) + .35 * Math.sin(1.3 * t);
     var a = s + gauss(r) * .04, b = s + .06 + gauss(r) * .04, c = s - .05 + gauss(r) * .04 + (t > TF ? .32 * (t - TF) : 0);
     A.push([t, a]); B.push([t, b]); (t <= TF ? C0 : C1).push([t, c]); if(t > TF && C1.length === 1) C0.push([t, c]);
     var m = flagT === null ? [a, b, c].sort(function(x, y){ return x - y; })[1] : (a + b) / 2;
-    if(flagT === null && Math.abs(c - m) > .6){ over += dt; if(over > 1) flagT = t; } else if(flagT === null) over = 0;
+    if(flagT === null && Math.abs(c - m) > TH){ over += dt; if(over > 1){ flagT = t; tc = t - over; } } else if(flagT === null) over = 0;
     V.push([t, m]);
   }
   var g1 = E('g', {'data-step': 1}, svg);
@@ -3606,26 +3573,23 @@ INIT.redund = function(sl){
   T(g1, pl.sx(.3), pl.sy(4.4), 'A · B · C 거의 같다', 'pl-ann k', {'text-anchor': 'start'});
   var g2 = E('g', {'data-step': 2}, svg);
   pl.line(C1, 'pl-y2 draw', {style: 'stroke-width:3;--dur:1.2s'}, g2);
-  T(g2, pl.sx(12.6), pl.sy(4.6), 'C 가 혼자 벗어난다', 'pl-ann t', {'text-anchor': 'end'});
+  T(g2, pl.sx(11.0), pl.sy(3.9), 'C 가 혼자 벗어난다', 'pl-ann t', {'text-anchor': 'end'});
   var g3 = E('g', {'data-step': 3}, svg);
   pl.line(V, 'pl-y draw', {style: 'stroke-width:5;--dur:1.4s'}, g3);
-  E('path', {d: 'M' + pl.sx(flagT) + ' 40 V340', 'class': 'ln o d'}, g3);
-  T(g3, pl.sx(flagT) + 10, 64, 'C 고장 판정 · 격리', 'pl-ann', {'text-anchor': 'start'});
-  T(g3, pl.sx(19.8), pl.sy(1.1), '선택된 출력 (중앙값)', 'pl-ann', {'text-anchor': 'end'});
-  [['A 정상', '#111', 0], ['B 정상', '#111', 1], ['C 격리', '#FF4D00', 2]].forEach(function(c){
-    var x = 80 + c[2] * 170;
-    E('rect', {x: x, y: 398, width: 150, height: 44, rx: 22, fill: c[2] === 2 ? '#FF4D00' : '#F4F1E8', stroke: c[1], 'stroke-width': 2.5}, g3);
-    T(g3, x + 75, 420, c[0], 'bt', {style: 'font-size:19px;fill:' + (c[2] === 2 ? '#F4F1E8' : '#111')});
-  });
-  var g4 = E('g', {'data-step': 4}, svg);
-  [['정상 기능', 0], ['제한 기능', 1], ['안전한 상태', 2]].forEach(function(b){
-    var x = 80 + b[1] * 330;
-    E('rect', {x: x, y: 480, width: 260, height: 70, rx: 8, 'class': 'bx' + (b[1] === 1 ? ' o' : ''), style: 'stroke-width:3'}, g4);
-    T(g4, x + 130, 515, b[0], 'bt', {style: 'font-size:22px'});
-    if(b[1] < 2) E('path', {d: 'M' + (x + 262) + ' 515 H' + (x + 324), 'class': 'ln ar'}, g4);
-  });
-  T(g4, 80, 600, '센서가 둘뿐인데 값이 다르면? 단순 비교로는 어느 쪽이 맞는지 판정하기 어려울 수 있다', 'bs l', {style: 'font-size:18px;fill:#111;font-weight:700'});
-  T(g4, 80, 632, '같은 원인으로 함께 고장 나는 공통원인 고장 · 전환 로직은 안전성 분석과 요구사항으로 정한다', 'bs l', {style: 'font-size:18px'});
+  E('path', {d: 'M' + pl.sx(flagT) + ' 50 V570', 'class': 'ln o d'}, g3);
+  T(g3, pl.sx(flagT) + 10, 76, 'C 고장 판정 · 격리', 'pl-ann', {'text-anchor': 'start'});
+  T(g3, pl.sx(19.8), pl.sy(1.1), '선택된 출력 (중간값)', 'pl-ann', {'text-anchor': 'end'});
+  /* 클릭 3: 작아진 그래프 위에 임계값 띠와 지속시간 (글자는 크게 — 줄어든 뒤에 읽히도록) */
+  var g5 = E('g', {'data-step': 5}, svg);
+  var up = V.map(function(p){ return [p[0], p[1] + TH]; }), dn = V.map(function(p){ return [p[0], p[1] - TH]; });
+  E('path', {d: pl.d(up) + pl.d(dn.slice().reverse()).replace(/^M/, 'L') + 'Z', fill: 'rgba(255,77,0,.16)', stroke: 'none'}, g5);
+  pl.line(up, 'ln o', {style: 'stroke-width:3;opacity:.7'}, g5);
+  pl.line(dn, 'ln o', {style: 'stroke-width:3;opacity:.7'}, g5);
+  T(g5, pl.sx(.4), pl.sy(5.3), '중간값 ± 임계값', 'pl-ann p18-big', {'text-anchor': 'start', style: 'font-size:36px'});
+  var yb = pl.sy(5.6);
+  E('path', {d: 'M' + pl.sx(tc) + ' ' + (yb - 18) + ' V' + (yb + 18) + ' M' + pl.sx(tc) + ' ' + yb + ' H' + pl.sx(flagT) + ' M' + pl.sx(flagT) + ' ' + (yb - 18) + ' V' + (yb + 18), 'class': 'ln o', style: 'stroke-width:6'}, g5);
+  T(g5, (pl.sx(tc) + pl.sx(flagT)) / 2, yb - 30, '지속시간', 'pl-ann p18-big', {'text-anchor': 'middle', style: 'font-size:36px'});
+  T(g5, pl.sx(flagT) - 14, pl.sy(4.9), '고장 판정', 'pl-ann p18-big', {'text-anchor': 'end', style: 'font-size:36px'});
 };
 /* P21 — 감쇠 · 지속 · 발산 진동 */
 INIT.stab = function(sl){

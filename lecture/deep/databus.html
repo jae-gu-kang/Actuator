@@ -24,11 +24,11 @@
   <div class="grid4">
     <div class="card hl"><span class="no">1</span><h4>결정성</h4><p>언제 보내고 언제 도착하는지 <b>최악의 경우까지</b> 미리 계산할 수 있어야 합니다. "대체로 빠르다"는 부족합니다.</p></div>
     <div class="card"><span class="no">2</span><h4>무결성</h4><p>잡음 · 고장으로 비트가 바뀌거나, 장비가 멈춰 같은 값을 반복해도 <b>받는 쪽이 알아챌 수</b> 있어야 합니다.</p></div>
-    <div class="card"><span class="no">3</span><h4>이중화</h4><p>선 하나가 끊겨도 통신이 이어지도록 <b>버스 두 벌</b>(A/B) 같은 구조가 표준 안에 들어 있습니다.</p></div>
+    <div class="card"><span class="no">3</span><h4>다중화</h4><p>선 하나가 끊겨도 통신이 이어지도록 <b>버스 두 벌</b>(A/B) 같은 구조가 표준 안에 들어 있습니다.</p></div>
     <div class="card t"><span class="no">4</span><h4>검증된 부품</h4><p>송수신 칩, 커넥터, 시험 장비, 인증 자료가 이미 쌓여 있어 <b>개발 · 인증 부담</b>이 줄어듭니다.</p></div>
   </div>
   <p>그리고 표준 버스가 정해 주는 것은 <b>전기 신호와 전송 규칙</b>까지입니다. 그 위에 "이 워드의 이 비트가 피치각이고, 단위는 deg, 기수 올림이 +, 주기는 몇 ms, 최대 지연은 몇 ms" 를 정하는 것은 장표 P17 의 <b>ICD(인터페이스 통제문서)</b>입니다. 버스는 도로, ICD 는 화물 목록이라고 생각하시면 됩니다. 버스가 멀쩡해도 ICD 가 어긋나면 시스템은 오동작합니다.</p>
-  <div class="key">항공 데이터버스의 핵심은 속도가 아니라 <em>결정성 · 무결성 · 이중화</em>입니다. 무엇을 실어 보내는지는 <em>ICD</em> 가 정합니다.</div>
+  <div class="key">항공 데이터버스의 핵심은 속도가 아니라 <em>결정성 · 무결성 · 다중화</em>입니다. 무엇을 실어 보내는지는 <em>ICD</em> 가 정합니다.</div>
 </section>
 
 <section id="a429">
@@ -131,7 +131,7 @@
 <section id="compare">
   <h2 data-short="한눈에 비교">한눈에 비교</h2>
   <div class="tbl-wrap"><table class="tbl">
-    <thead><tr><th>버스</th><th>속도</th><th>토폴로지</th><th>접근 방식</th><th>결정성</th><th>이중화</th><th>대표 용도</th></tr></thead>
+    <thead><tr><th>버스</th><th>속도</th><th>토폴로지</th><th>접근 방식</th><th>결정성</th><th>다중화</th><th>대표 용도</th></tr></thead>
     <tbody>
       <tr><th>ARINC 429</th><td class="num">12.5 / 100 kbps</td><td>송신 1 : 수신 ≤ 20</td><td>단방향, 송신기 독점</td><td>높음</td><td>배선을 여러 벌</td><td>민항기 항전 전반</td></tr>
       <tr class="hot"><th>MIL-STD-1553B</th><td class="num">1 Mbps</td><td>다중 분기 버스, RT ≤ 31</td><td>BC 명령 / RT 응답</td><td>매우 높음 (BC 순서표)</td><td>버스 A/B 내장</td><td>군용기 항전 · 무장 · 비행제어</td></tr>
@@ -150,7 +150,7 @@
     <div class="card"><span class="no">비트가 바뀌었나</span><h4>패리티 · CRC</h4><p><b>패리티</b>(ARINC 429 · 1553 워드마다 1비트)는 홀수 개 비트 오류를 잡습니다. <b>CRC</b>(CAN 15비트, 이더넷 32비트)는 프레임 전체를 다항식으로 나눈 나머지로, 연속된 여러 비트 오류(버스트)도 거의 다 잡습니다.</p></div>
     <div class="card"><span class="no">값이 유효한가</span><h4>SSM · 유효 비트</h4><p>송신 장비가 "이 값은 계산 못 했음", "고장", "시험 중" 이라고 <b>스스로 알려 주는</b> 표시입니다. 비트는 멀쩡하게 왔어도 값을 쓰면 안 되는 경우를 걸러 냅니다.</p></div>
     <div class="card hl"><span class="no">살아 있나</span><h4>신선도 카운터(롤링 카운터)</h4><p>송신할 때마다 1씩 늘리는 작은 카운터(예: 0 – 15). 수신 쪽은 카운터가 <b>바뀌는지</b> 봅니다. 송신 장비 소프트웨어가 멈춰 같은 메시지를 되풀이해도(고착) 잡아냅니다.</p></div>
-    <div class="card t"><span class="no">제때 왔나</span><h4>타임아웃 · 범위 검사</h4><p>정해진 주기 안에 새 메시지가 없으면 무효. 값이 물리적으로 불가능한 범위나 변화율이면 의심. 여러 채널을 비교하는 감시는 <a href="redundancy.html">이중화 · 고장관리</a>에서 다룹니다.</p></div>
+    <div class="card t"><span class="no">제때 왔나</span><h4>타임아웃 · 범위 검사</h4><p>정해진 주기 안에 새 메시지가 없으면 무효. 값이 물리적으로 불가능한 범위나 변화율이면 의심. 여러 채널을 비교하는 감시는 <a href="redundancy.html">다중화 · 고장관리</a>에서 다룹니다.</p></div>
   </div>
   <figure class="fig">
     <svg viewBox="0 0 1000 330" id="db-roll" role="img" aria-label="롤링 카운터로 고착 데이터 검출"></svg>

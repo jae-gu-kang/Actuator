@@ -32,7 +32,7 @@ window.DEEP_TOPICS = [
   {id: 'flcc-sw', short: 'FLCC SW 구성', g: 1, slides: ['P06', 'P07'], title: 'FLCC 소프트웨어(OFP) 구성', sub: '탑재 SW 의 조건 · 응용 / 데이터 / 입출력 / 컴퓨터 관리 계층'},
   {id: 'realtime', short: '실시간·지터', g: 1, slides: ['P07', 'P06', 'P39'], title: '실시간 처리와 지터', sub: '프레임 · 레이트 그룹 · WCET · 출력 래칭 · 이산화 지연'},
   {id: 'databus', short: '데이터버스', g: 1, slides: ['P17'], title: '항공 데이터버스와 시간동기', sub: 'ARINC 429 · MIL-STD-1553B · RS-422 · CAN · AFDX, PPS · IRIG-B · PTP'},
-  {id: 'redundancy', short: '이중화·고장관리', g: 1, slides: ['P18'], title: '이중화 · 감시 · 고장관리', sub: '채널 구성 · 중간값 투표 · 비교감시 · BIT · 재구성'},
+  {id: 'redundancy', short: '다중화·고장관리', g: 1, slides: ['P18'], title: '다중화 · 감시 · 고장관리', sub: '채널 구성 · 중간값 투표 · 비교감시 · BIT · 재구성'},
   {id: 'safety', short: '안전성 분석', g: 1, slides: ['P18-1'], title: '안전성 분석 상세', sub: 'ARP4761 · FHA · DAL · FTA 계산 · FMEA · 공통원인 분석'},
   /* Part 2 · 제어법칙 */
   {id: 'eom', short: '운동방정식', g: 2, slides: ['P19', 'P34'], title: '6자유도 운동방정식', sub: '힘 · 모멘트 방정식, 기체축 · 안정축, 상태변수'},
