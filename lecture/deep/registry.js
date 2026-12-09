@@ -50,6 +50,6 @@ window.DEEP_TOPICS = [
   {id: 'xils', short: 'XILS 상세', g: 3, slides: ['P36', 'P37', 'P38', 'P39', 'P40'], title: 'MILS · SILS · PILS · HILS 상세', sub: '목적 · 차이 · 실시간 조건 · 인터페이스'},
   {id: 'test-env', short: 'FLCC 검증환경', g: 3, slides: ['P36', 'P37', 'P40', 'P42'], title: 'FLCC 소프트웨어 검증환경', sub: '통합시험 SW · 프로세서 모니터 · 소프트웨어 시험 장비(STE) · 회귀시험'},
   {id: 'fault-injection', short: '고장주입', g: 3, slides: ['P41'], title: '고장주입과 검증 시나리오', sub: '고장 종류 · 주입 위치 · 판정 기준'},
-  {id: 'flight-test', short: '지상·비행시험', g: 3, slides: ['P42'], title: '지상시험과 비행시험', sub: '구조모드 결합 시험 · 조종 입력 기법 · 비행영역 확장'}
+  {id: 'flight-test', short: '지상·비행시험', g: 3, slides: ['P42'], title: '지상시험과 비행시험', sub: '구조 결합시험(SCT) · 조종 입력 기법 · 비행영역 확장'}
 ];
 window.DEEP_GROUPS = ['', 'Part 1 · 비행제어 시스템', 'Part 2 · 비행제어 법칙', 'Part 3 · 비행제어 검증'];

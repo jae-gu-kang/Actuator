@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <title>지상시험과 비행시험 — 비행제어 개론 심화</title>
-<meta name="description" content="구조모드 결합시험 · 조종 입력 기법 · 비행영역 확장 · 시스템 식별 · 안전 절차">
+<meta name="description" content="구조 결합시험(SCT) · 조종 입력 기법 · 비행영역 확장 · 시스템 식별 · 안전 절차">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
 <link rel="stylesheet" href="deep.css">
 </head>
@@ -40,8 +40,8 @@
   <div class="grid2">
     <div class="card"><span class="no">1 · 장비 시험</span><h4>장비 단위 · 통합 기능 시험</h4><p>FLCC, 작동기, 센서 하나하나가 규격대로 동작하는지(기능 · 성능 · 환경). 그다음 여러 장비를 묶어 인터페이스(ICD)대로 통신하는지 확인합니다.</p></div>
     <div class="card"><span class="no">2 · 계통 시험</span><h4>Iron Bird (계통 시험대)</h4><p>실제 작동기 · 유압 계통 · 조종 링크를 항공기와 같은 배치로 지상 골조에 꾸민 시험대. FLCC 와 시뮬레이터를 붙여 조종사가 조종간을 잡고 "가상 비행"도 합니다. 실제 부하(공력 힌지 모멘트 모사)를 걸기도 합니다.</p></div>
-    <div class="card"><span class="no">3 · 지상 진동시험</span><h4>GVT (Ground Vibration Test)</h4><p>완성된 기체를 부드럽게 받치고 가진기(shaker)로 흔들어, 구조의 고유진동수 · 모드 형상 · 구조 감쇠를 잽니다. 구조 해석 모델(유한요소)을 맞추고, 플러터 해석과 SMI 의 기초 자료가 됩니다.</p></div>
-    <div class="card hl"><span class="no">4 · 구조모드 결합시험</span><h4>SMI (Structural Mode Interaction)</h4><p>비행제어 루프를 켠 채로, 제어 루프가 기체 구조 진동을 키우지 않는지 확인합니다. 다음 절에서 자세히 봅니다.</p></div>
+    <div class="card"><span class="no">3 · 지상 진동시험</span><h4>GVT (Ground Vibration Test)</h4><p>완성된 기체를 부드럽게 받치고 가진기(shaker)로 흔들어, 구조의 고유진동수 · 모드 형상 · 구조 감쇠를 잽니다. 구조 해석 모델(유한요소)을 맞추고, 플러터 해석과 SCT 의 기초 자료가 됩니다.</p></div>
+    <div class="card hl"><span class="no">4 · 구조 결합시험</span><h4>SCT (Structural Coupling Test)</h4><p>비행제어 루프를 켠 채로, 제어 루프가 기체 구조 진동을 키우지 않는지 확인합니다. 다음 절에서 자세히 봅니다.</p></div>
     <div class="card"><span class="no">5 · 전자파</span><h4>EMC / EMI</h4><p>모든 장비를 동시에 켜고 서로 간섭하지 않는지(전자파 적합성), 외부 강전계(HIRF) · 낙뢰에 견디는지. 장비 단위는 DO-160 계열 시험, 항공기 단위는 실기체 시험으로 봅니다.</p></div>
     <div class="card"><span class="no">6 · 엔진 · 택시</span><h4>엔진 시운전과 결합 · 택시 시험</h4><p>엔진 구동 발전기 · 유압 펌프로 전원 · 유압이 바뀌는 순간에도 FLCC 가 정상인지, 엔진 진동이 센서에 섞이는지. 택시에서는 지상 조향, 바퀴 하중 신호(WOW)에 따른 지상/공중 모드 전환, 속도가 붙었을 때의 대기자료를 확인합니다.</p></div>
   </div>
@@ -51,7 +51,7 @@
       <tr><th>장비 · 통합 기능</th><td>기능, 성능, ICD, BIT</td><td>신호 단위 · 부호 · 주기 불일치, 초기화 순서</td></tr>
       <tr><th>Iron Bird</th><td>작동기 · 유압 · 조종 계통 전체 동특성</td><td>유압 압력 강하 시 속도 저하, 백래시, 실제 부하에서의 지연</td></tr>
       <tr><th>GVT</th><td>구조 고유진동수 · 모드 형상 · 감쇠</td><td>해석과 다른 모드 진동수 → 플러터 · 노치 설계 갱신</td></tr>
-      <tr class="hot"><th>SMI</th><td>제어 루프와 구조 모드의 결합 안정성</td><td>구조 모드에서 루프 이득 과다 → 노치 필터 조정</td></tr>
+      <tr class="hot"><th>SCT</th><td>제어 루프와 구조 모드의 결합 안정성</td><td>구조 모드에서 루프 이득 과다 → 노치 필터 조정</td></tr>
       <tr><th>EMC / EMI</th><td>장비 간 간섭, 외부 전자파 내성</td><td>특정 무선기 송신 시 센서 신호 잡음</td></tr>
       <tr><th>엔진 · 택시</th><td>실제 전원 · 유압 · 진동 환경, 지상 모드 논리</td><td>전원 전환 순간의 리셋, WOW 오판정</td></tr>
     </tbody>
@@ -59,7 +59,7 @@
 </section>
 
 <section id="smi">
-  <h2 data-short="구조모드 결합">구조모드 결합시험(SMI)과 노치 필터</h2>
+  <h2 data-short="구조 결합시험(SCT)">구조 결합시험(SCT)과 노치 필터</h2>
   <p>교과서의 항공기는 <b>강체</b>입니다. 실제 동체와 날개는 휩니다. 큰 항공기의 동체 굽힘 1차 모드는 수 Hz, 전투기급은 10 Hz 안팎에 있는 경우가 많습니다. 문제는 IMU 가 그 휘는 구조 위에 붙어 있다는 점입니다.</p>
   <ol>
     <li>구조가 떨리면 자이로 · 가속도계가 그 떨림을 <b>기체 운동으로 착각해</b> 잽니다.</li>
@@ -70,10 +70,10 @@
   <figure class="fig">
     <svg viewBox="0 0 1000 470" id="ft-smi" role="img" aria-label="구조 진동이 제어 루프를 거쳐 다시 구조를 가진하는 고리 움직임"></svg>
     <div class="ctl">
-      <label>구조 모드에서의 루프 이득 <input type="range" id="ft-smi-g" min="0.5" max="2" step="0.05" value="1.4" data-out="#ft-smi-go" data-fmt="2"><output id="ft-smi-go"></output></label>
-      <label><input type="checkbox" id="ft-smi-n"> 노치 필터 넣기</label>
+      <label>구조 모드에서의 루프 이득 <input type="range" id="ft-sct-g" min="0.5" max="2" step="0.05" value="1.4" data-out="#ft-sct-go" data-fmt="2"><output id="ft-sct-go"></output></label>
+      <label><input type="checkbox" id="ft-sct-n"> 노치 필터 넣기</label>
     </div>
-    <figcaption><b>그림 2.</b> 구조모드 결합의 고리. 자이로는 구조의 <b>기울기(회전)</b>를 재므로 굽힘 모드의 마디 근처에서 가장 크게 본다. 노치를 넣으면 그 진동수에서만 이득이 크게 줄어 고리가 끊긴다. 진폭 상한은 작동기 속도 포화로 생기는 지속 진동(한계 사이클)을 뜻한다.</figcaption>
+    <figcaption><b>그림 2.</b> 구조 결합의 고리. 자이로는 구조의 <b>기울기(회전)</b>를 재므로 굽힘 모드의 마디 근처에서 가장 크게 본다. 노치를 넣으면 그 진동수에서만 이득이 크게 줄어 고리가 끊긴다. 진폭 상한은 작동기 속도 포화로 생기는 지속 진동(한계 사이클)을 뜻한다.</figcaption>
   </figure>
   <h3>지상에서 어떻게 시험하나</h3>
   <p>기체를 착륙장치 위(또는 부드러운 받침 위)에 두고 유압 · 전원을 켜고 비행제어 루프를 <b>비행 모드</b>로 둡니다(지상 모드에서는 이득이 달라지므로 시험용 설정을 씁니다). 그리고 루프의 한 지점(보통 작동기 명령)에 사인 스윕 신호를 더해 넣고, 한 바퀴 돌아온 신호와 비교해 <b>개루프 주파수응답</b>을 잽니다. 구조 모드 근처에서 이득이 충분히 작은지(이득 여유), 이득을 일부러 올려도 진동이 안 생기는지 봅니다.</p>
@@ -88,7 +88,7 @@
     <figcaption><b>그림 3.</b> 위: 개루프 크기(회색 점선 = 노치 없음, 주황 = 노치 있음). 12 Hz 구조 모드 봉우리가 0 dB 를 넘으면 위험. 아래: 노치가 만드는 위상. 노치 중심을 낮추면 강체 교차 주파수(1 Hz 부근)에서 위상을 더 많이 잃는다 — 노치는 공짜가 아니다.</figcaption>
   </figure>
   <div class="warn"><span class="h">노치 필터의 대가</span><p>노치는 목표 주파수 아래쪽에서 <b>위상 지연</b>을 만듭니다. 구조 모드가 강체 제어 대역과 가까울수록 위상 여유를 깎아 먹습니다. 또 구조 모드 진동수는 연료량, 외부 장착물, 속도에 따라 바뀌므로 노치를 넓게(또는 여러 개) 잡아야 하고, 그만큼 위상 손실이 커집니다. 그래서 센서를 모드의 영향이 작은 위치에 다는 것, 구조 강성을 높이는 것도 함께 검토합니다.</p></div>
-  <p>지상 SMI 에서는 공기력이 없으므로, 비행 중에 공기력이 더해진 상태(공탄성-서보 결합)는 비행시험 초기에 다시 확인합니다. 지상 결과로 비행 전 노치를 확정하고, 비행에서 여유를 재확인하는 순서입니다.</p>
+  <p>지상 SCT 에서는 공기력이 없으므로, 비행 중에 공기력이 더해진 상태(공탄성-서보 결합)는 비행시험 초기에 다시 확인합니다. 지상 결과로 비행 전 노치를 확정하고, 비행에서 여유를 재확인하는 순서입니다.</p>
 </section>
 
 <section id="buildup">
@@ -259,7 +259,7 @@
 <section class="qa" id="qa">
   <h2 data-short="예상 질문">예상 질문</h2>
   <details open><summary>HILS 에서 다 확인했는데 왜 비행시험이 또 필요한가요?</summary><div><p>HILS 는 모델이 아는 것만 시험합니다. 구조 탄성, 실제 공기력, 실제 배선 · 전자파 환경, 조종사의 체감은 모델에 없거나 예측일 뿐입니다. 비행시험은 그 예측이 맞는지 확인하고, 다르면 모델을 고치는 단계입니다. 대신 HILS 가 충분히 해 두었기 때문에 비행시험은 "확인"에 집중할 수 있고, 위험한 고장 시험 대부분을 지상에서 끝낼 수 있습니다.</p></div></details>
-  <details><summary>GVT 와 SMI 는 무엇이 다른가요?</summary><div><p>GVT 는 비행제어를 끈 상태에서 <b>구조 자체</b>의 고유진동수 · 모드 형상 · 감쇠를 재는 시험입니다. SMI 는 비행제어 루프를 켠 상태에서 <b>센서 → 제어기 → 작동기 → 구조</b>로 이어지는 고리가 구조 진동을 키우지 않는지 보는 시험입니다. GVT 결과로 노치 필터를 설계하고, SMI 로 그 노치가 충분한지 확인하는 순서입니다.</p></div></details>
+  <details><summary>GVT 와 SCT 는 무엇이 다른가요?</summary><div><p>GVT 는 비행제어를 끈 상태에서 <b>구조 자체</b>의 고유진동수 · 모드 형상 · 감쇠를 재는 시험입니다. SCT 는 비행제어 루프를 켠 상태에서 <b>센서 → 제어기 → 작동기 → 구조</b>로 이어지는 고리가 구조 진동을 키우지 않는지 보는 시험입니다. GVT 결과로 노치 필터를 설계하고, SCT 로 그 노치가 충분한지 확인하는 순서입니다.</p></div></details>
   <details><summary>노치 필터만 넣으면 구조 결합 문제는 끝나나요?</summary><div><p>아닙니다. 노치는 목표 진동수 아래쪽에서 위상 지연을 만들어 강체 제어의 위상 여유를 줄입니다. 또 구조 모드 진동수는 연료량 · 외부 장착물 · 속도에 따라 바뀌므로 노치를 넓게 잡아야 하고, 그만큼 손해가 커집니다. 센서 위치, 구조 강성, 작동기 대역폭을 함께 보고, 비행 중 공기력이 더해진 상태도 다시 확인해야 합니다.</p></div></details>
   <details><summary>더블릿과 주파수 스윕 중 무엇을 쓰나요?</summary><div><p>목적에 따라 다릅니다. 특정 모드의 감쇠 · 진동수를 빠르게 확인하거나 시간영역에서 미분계수를 추정할 때는 더블릿 · 3-2-1-1 이 짧고 편합니다. 제어 루프의 이득 · 위상 여유처럼 <b>넓은 대역의 주파수응답</b>이 필요하면 스윕을 씁니다. 스윕은 오래 걸리고 저주파에서 기체가 크게 흔들리므로, 보통 영역 확장의 핵심 점에서만 씁니다.</p></div></details>
   <details><summary>시험 결과가 예측과 다르면 바로 중단하나요?</summary><div><p>시험 카드에 미리 적은 허용 범위와 중단 기준에 따릅니다. 범위 안이면 기록하고 계속하되 다음 점으로 넘어가기 전에 추세를 봅니다. 범위를 벗어나거나 여유가 기준 아래로 내려가면 그 지점에서 확장을 멈추고, 착륙 후 원인(모델 · 장비 · 구현 · 계측)을 구분해 분석합니다. 안전과 직결되는 적색 한계는 즉시 중단입니다.</p></div></details>
@@ -308,9 +308,9 @@
     T(svg, 495, 378, '오른쪽으로 갈수록 실제에 가깝지만 비용 · 위험 · 준비가 커진다', 'tx-s mid');
   })();
 
-  /* ---- 그림 2 : SMI 고리 ---- */
+  /* ---- 그림 2 : SCT 고리 ---- */
   (function(){
-    var svg = document.getElementById('ft-smi'), gIn = document.getElementById('ft-smi-g'), nIn = document.getElementById('ft-smi-n');
+    var svg = document.getElementById('ft-smi'), gIn = document.getElementById('ft-sct-g'), nIn = document.getElementById('ft-sct-n');
     var X0 = 60, L = 360, YC = 230, SX = 0.35;
     function phi(xi){ return Math.cos(2 * Math.PI * xi); }
     function dphi(xi){ return -2 * Math.PI * Math.sin(2 * Math.PI * xi); }
