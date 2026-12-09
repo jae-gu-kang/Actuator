@@ -575,8 +575,15 @@ body.notes #notes{display:block}
 .e-big .c{color:var(--accent2)} .e-big em{font-style:normal;color:var(--accent)}
 .e-wel{position:relative;margin-top:64px;padding-top:40px;border-top:1px solid rgba(244,241,232,.2);display:flex;align-items:baseline;gap:44px}
 .e-wel b{font-size:100px;font-weight:900;letter-spacing:-.045em;color:var(--accent)}
-.e-thx{position:absolute;right:120px;bottom:64px;display:flex;align-items:baseline;gap:22px;font-size:22px;font-weight:800;letter-spacing:.2em;color:rgba(244,241,232,.55)}
-.e-thx b{font-size:30px;letter-spacing:-.01em;color:var(--paper)}
+.e-thx{position:absolute;left:160px;bottom:70px;display:flex;align-items:baseline}
+.e-thx b{font-size:56px;font-weight:900;letter-spacing:-.02em;color:var(--paper)}
+.e-deep{position:absolute;right:120px;bottom:52px;width:176px;height:176px;border-radius:50%;border:2px solid var(--accent2);background:rgba(0,151,178,.14);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font:inherit;cursor:pointer;transition:background .25s,transform .25s;z-index:2}
+.e-deep span{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.e-deep b{font-size:17px;font-weight:800;color:var(--accent2);letter-spacing:.04em;transition:color .25s}
+.e-deep::after{content:'';position:absolute;inset:-10px;border-radius:50%;border:1px solid rgba(0,151,178,.45);animation:eDeep 2.4s ease-out infinite}
+.e-deep:hover{background:var(--accent2);transform:scale(1.04)} .e-deep:hover b{color:var(--paper)}
+@keyframes eDeep{0%{transform:scale(.94);opacity:.9}100%{transform:scale(1.18);opacity:0}}
+@media print{.e-deep::after{display:none}}
 /* 심화 겹창 — 장표 위에 심화 페이지를 띄운다(페이지 이동이 없어 전체화면 유지) */
 /* P18: 그래프가 그림 칸 가득 → 클릭 2 에서 '채널 간 비교' 칸으로 줄어듦 */
 #p18-gr{transform-origin:0 0;transition:transform 1s cubic-bezier(.4,0,.2,1)}
@@ -752,7 +759,7 @@ body.notes #notes{display:block}
   <aside class="note" data-t="60">
     <p>안녕하십니까. 오늘 120분 동안 <b>비행제어 개론</b>을 함께 보겠습니다.</p>
     <p>비행제어라고 하면 흔히 PID 게인 조정이나 비행제어컴퓨터 개발을 떠올리시는데, 오늘은 그보다 넓게 봅니다. 항공기 상태를 재는 센서부터 조종면을 움직이는 작동기, 그 사이의 소프트웨어, 그리고 이것을 확인하는 시험환경까지 <b>하나의 시스템</b>으로 보는 것이 오늘의 목표입니다.</p>
-    <p>그래서 방금 본 세 가지 질문을 들고 가겠습니다. <b>무엇으로</b> 제어하는가 — 장비, <b>어떻게</b> 제어하는가 — 제어법칙, <b>제대로 제어하는지 어떻게 확인</b>하는가 — 검증입니다.</p>
+    <p>그래서 세 가지 질문을 들고 가겠습니다. <b>무엇으로</b> 제어하는가 — 장비, <b>어떻게</b> 제어하는가 — 제어법칙, <b>제대로 제어하는지 어떻게 확인</b>하는가 — 검증입니다.</p>
     <p>오른쪽 위 그림처럼 목표 고도를 찾아가는 <b>자동 고도 유지</b>를 오늘 끝까지 예제로 씁니다.</p>
   </aside>
 </section>
@@ -3071,12 +3078,13 @@ body.notes #notes{display:block}
     <div class="e-l1" data-a style="--d:.3s">오늘은 한 대의 항공기, 하나의 폐루프였습니다.</div>
     <div class="e-big" data-a style="--d:.7s"><span class="c">편대비행 · 군집지능 · 비행자율화</span>,<br>그 다음 하늘을 <em>함께</em> 만들어 갑시다.</div>
     <div class="e-wel" data-a style="--d:1.6s"><b>Welcome aboard.</b></div>
-    <div class="e-thx" data-a="fade" style="--d:2.4s">감사합니다<b>강재구</b></div>
+    <div class="e-thx" data-a="fade" style="--d:2.4s"><b>강재구</b></div>
+    <button type="button" class="e-deep" data-a="fade" style="--d:2.8s" title="부록 — 개념 심화 자료 목록"><span>심화 개념 학습</span><b>바로가기 →</b></button>
   </div>
   <aside class="note" data-t="40">
     <p>처음에 드린 세 가지 질문으로 돌아가 보겠습니다. 무엇으로 제어하는가, 시스템입니다. 어떻게 제어하는가, 제어법칙입니다. 제대로 제어하는지 어떻게 확인하는가, 검증입니다. 오늘은 이 세 가지를 한 대의 항공기, 하나의 폐루프로 따라왔습니다.</p>
     <p data-at="1">그리고 네 번째 질문입니다. 이제 무엇을 함께 만들어 갈 것인가. 여러 대가 정해진 간격과 대형을 지키며 나는 <b>편대비행</b>, 많은 기체가 정보를 나눠 함께 판단하는 <b>군집지능</b>, 상황을 스스로 판단해 경로를 바꾸며 임무를 이어 가는 <b>비행자율화</b>입니다. 모두 오늘 본 폐루프가 기체 한 대를 넘어 기체와 기체 사이로 넓어지는 일입니다.</p>
-    <p data-at="5">그 다음 하늘을 여러분과 함께 만들어 가고 싶습니다. Welcome aboard. 감사합니다.</p>
+    <p data-at="5">그 다음 하늘을 여러분과 함께 만들어 가고 싶습니다. Welcome aboard. 감사합니다. (오른쪽 아래 「심화 개념 학습」 단추를 누르면 부록 목록으로)</p>
   </aside>
 </section>
 
@@ -4192,6 +4200,13 @@ var AUD = (function(){
           g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .12); g.gain.setValueAtTime(v, t + dur - .25); g.gain.linearRampToValueAtTime(0, t + dur);
           o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .05);
         },
+        now: function(){ return ctx.currentTime; },
+        riser: function(t, dur, v){   /* 잡음이 점점 높고 커지는 상승음 */
+          var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), gg = ctx.createGain(); s.buffer = noise; s.loop = true;
+          f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + dur);
+          gg.gain.setValueAtTime(.0001, t); gg.gain.exponentialRampToValueAtTime(v, t + dur * .97); gg.gain.linearRampToValueAtTime(0, t + dur + .03);
+          s.connect(f); f.connect(gg); gg.connect(master); s.start(t); s.stop(t + dur + .06);
+        },
         smp: function(inst, m, t, dur, v, atk, rate){   /* 녹음 샘플 한 음 — 가장 가까운 음을 골라 음높이를 맞춘다 */
           var s = AUD.pick(inst, m); if(!s) return;
           var src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = s.b;
@@ -4246,7 +4261,7 @@ var AUD = (function(){
     var src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = s.b; src.playbackRate.value = rate || 1; g.gain.value = v;
     src.connect(g); g.connect(bus); src.start();
   }
-  return {Music: Music, load: load, pick: pick, reverb: reverb, one: one, ready: function(){ return !!loading; }};
+  return {Music: Music, load: load, pick: pick, reverb: reverb, one: one, now: function(){ return ctx ? ctx.currentTime : 0; }, ready: function(){ return !!loading; }};
 })();
 
 /* 휴식 — 밝은 장조 C – G – Am – F, 104 BPM: 킥 · 클랩 · 하이햇 + 통통 튀는 베이스 + 엇박 화음 + 펜타토닉 멜로디 */
@@ -4304,27 +4319,46 @@ var EPIC = (function(){
 /* 카운트다운 — 희망찬 앰비언트 일렉트로닉, 112 BPM, F♯m – D – A – E.
    남은 시간에 따라 층이 쌓인다: 패드 · 아르페지오 → 킥 · 하이햇 · 베이스 → 박수 · 현악 스피카토 → 바이올린 선율(마지막 10초까지 그대로). */
 var CDM = (function(){
-  var CH = [[54, 57, 61, 64], [50, 54, 57, 62], [45, 49, 52, 57], [52, 56, 59, 64]], MEL = [73, 76, 73, 71, 69, 71, 73, 76], lvl = 0;
+  /* 카운트다운이 끝나는 시각(endAt, 소리 시계)에 맞춰 마지막 16초 고조: 네 박 킥 · 점점 빨라지는 스네어 롤 · 한 옥타브 위 아르페지오 ·
+     잡음 상승음 · 심벌 크레센도 → 마지막 반 박은 숨을 멈추고 → 0 초에 큰 A 장조 화음(현악 · 호른 · 팀파니 · 큰북 · 심벌)이 울리고 잦아든다. */
+  var CH = [[54, 57, 61, 64], [50, 54, 57, 62], [45, 49, 52, 57], [52, 56, 59, 64]], MEL = [73, 76, 73, 71, 69, 71, 73, 76], lvl = 0, endAt = Infinity, hit = false, rise = false, sw = false;
   var m = AUD.Music(112, .28, .3, function(k, t, A){
-    var bar = Math.floor(k / 16), s = k % 16, c = CH[bar % 4], BAR = A.S16 * 16;
-    if(s === 0){ c.forEach(function(n){ A.swell('sawtooth', A.hz(n), t, BAR + .3, .014, 500, lvl >= 3 ? 2200 : 1300, -8); A.swell('sawtooth', A.hz(n), t, BAR + .3, .01, 500, lvl >= 3 ? 2200 : 1300, 8); });
-      if(lvl < 4) A.smp('vln', c[2] + 12, t, BAR, lvl >= 2 ? .1 : .06, .5); }
-    if(lvl < 4){
-      var ar = [c[0], c[1], c[2], c[3], c[2], c[1]][s % 6] + 12;
-      if(s % 2 === 0 || lvl >= 2) A.tone('triangle', A.hz(ar), t, .35, s % 4 === 0 ? .05 : .03);
+    var bar = Math.floor(k / 16), s = k % 16, c = CH[bar % 4], BAR = A.S16 * 16, rem = endAt - t;
+    if(!hit && t + A.S16 > endAt && endAt < Infinity){ hit = true; finale(A, Math.max(t, endAt)); }
+    if(rem <= 0) return;
+    var cl = rem <= 16, prog = cl ? 1 - rem / 16 : 0, L = cl ? 3 : lvl;
+    var nw = A.now() + .02;
+    if(cl && !rise && rem <= 8.2){ rise = true; var r0 = Math.max(nw, endAt - 8); if(endAt - r0 > .5) A.riser(r0, endAt - r0, .22); }
+    if(cl && !sw && rem <= 3.7){ sw = true; if(endAt - 3.56 >= nw) A.smp('swell', 0, endAt - 3.56, 3.6, .32, .05, 1); }
+    if(rem <= A.S16 * 2) return;   /* 마지막 반 박: 숨 멈춤 */
+    if(s === 0){ c.forEach(function(n){ A.swell('sawtooth', A.hz(n), t, BAR + .3, .014 + prog * .01, 500, L >= 3 ? 2200 + prog * 2500 : 1300, -8); A.swell('sawtooth', A.hz(n), t, BAR + .3, .01, 500, L >= 3 ? 2200 : 1300, 8); });
+      A.smp('vln', c[2] + 12, t, BAR, (L >= 2 ? .1 : .06) + prog * .06, .5); }
+    var ar = [c[0], c[1], c[2], c[3], c[2], c[1]][s % 6] + 12 + (cl && rem < 8 ? 12 : 0);
+    if(s % 2 === 0 || L >= 2) A.tone('triangle', A.hz(ar), t, .35, (s % 4 === 0 ? .05 : .03) * (1 + prog * .6));
+    if(L >= 1){
+      if(cl ? s % 4 === 0 : (s === 0 || s === 8 || (L >= 2 && s === 10))) A.tone('sine', 120, t, .3, .38 + prog * .15, 42);
+      if(s % 2 === 1 || (L >= 2 && s % 4 === 2) || cl) A.hit(t, .04, s % 4 === 2 ? .045 : .025, 'highpass', 8500);
+      if(s % 4 === 2) A.tone('sine', A.hz(c[0] - 12), t, .3, .16 + prog * .08);
     }
-    if(lvl >= 1 && lvl < 4){
-      if(s === 0 || s === 8 || (lvl >= 2 && s === 10)) A.tone('sine', 120, t, .3, .38, 42);
-      if(s % 2 === 1 || (lvl >= 2 && s % 4 === 2)) A.hit(t, .04, s % 4 === 2 ? .045 : .025, 'highpass', 8500);
-      if(s % 4 === 2) A.tone('sine', A.hz(c[0] - 12), t, .3, .16);
-    }
-    if(lvl >= 2 && lvl < 4){
+    if(L >= 2){
       if(s === 4 || s === 12) [0, .015, .03].forEach(function(d, i){ A.hit(t + d, .18, .12 - i * .03, 'bandpass', 1500 + i * 400, 1.1); });
-      if(s % 2 === 0) A.smp('vsp', c[s % 8 < 4 ? 0 : 2] + 12, t, .3, .07);
+      if(s % 2 === 0) A.smp('vsp', c[s % 8 < 4 ? 0 : 2] + 12, t, .3, .07 + prog * .05);
     }
-    if(lvl === 3 && s % 8 === 0) A.smp('vln', MEL[(bar % 4) * 2 + s / 8] + 12, t, BAR / 2, .1, .08);
+    if(L === 3 && s % 8 === 0) A.smp('vln', MEL[(bar % 4) * 2 + s / 8] + 12, t, BAR / 2, .1 + prog * .05, .08);
+    /* 스네어 롤: 8분 → 16분 → 32분, 점점 크게 */
+    if(cl){ var sn = function(tt, v){ A.hit(tt, .11, v, 'bandpass', 1900, .8); A.tone('triangle', 190, tt, .07, v * .45); }, v0 = .03 + prog * .11;
+      if(rem > 8){ if(s % 2 === 0) sn(t, v0); } else if(rem > 2.2) sn(t, v0); else { sn(t, v0); sn(t + A.S16 / 2, v0 * .9); } }
   }, .35);
+  function finale(A, t){   /* 0 초: 큰 A 장조 화음이 울리고 잦아든다 */
+    [57, 61, 64, 69, 73].forEach(function(n){ A.smp('vln', n + 12, t, 3.2, .16, .01); });
+    A.smp('vc', 45, t, 3.2, .3, .01); A.smp('hn', 57, t, 3.2, .28, .02); A.smp('hn', 64, t, 3.2, .22, .02);
+    [45, 52, 57, 61].forEach(function(n){ A.swell('sawtooth', A.hz(n), t, 3.2, .02, 3000, 900, 0); });
+    A.smp('timp', 2, t, 3, .7, .003, 110 / 93.5); A.smp('bd', 0, t, 1.6, .7, .003, 1); A.smp('crash', 0, t, 3.4, .45, .003, 1);
+    A.tone('sine', 110, t, .8, .5, 40);
+  }
   m.level = function(n){ lvl = n; };
+  m.endIn = function(sec){ var n = AUD.now(); if(n > 0) endAt = n + sec; };
+  var play0 = m.play; m.play = function(f){ hit = false; rise = false; sw = false; endAt = Infinity; play0.call(m, f); };
   return m;
 })();
 window.__bgm = BGM; window.__epic = EPIC; window.__cdm = CDM;
@@ -4350,7 +4384,11 @@ INIT.appendix = function(sl){
   return {};
 };
 /* 맺음 장 — 들어오자마자 웅장한 음악, 떠나면 서서히 꺼짐 */
-INIT.ending = function(){ return {enter: function(){ EPIC.play(.8); }, leave: function(){ EPIC.stop(2); }}; };
+INIT.ending = function(sl){
+  /* 오른쪽 아래 동그란 단추 → 부록(개념 심화 자료 목록) 장으로 */
+  sl.querySelector('.e-deep').addEventListener('click', function(){ var all = [].slice.call(document.querySelectorAll('section.slide')), i = all.indexOf(document.querySelector('section.slide.s-app')); if(i >= 0 && window.__deck) window.__deck.goTo(i); });
+  return {enter: function(){ EPIC.play(.8); }, leave: function(){ EPIC.stop(2); }};
+};
 /* 휴식 — 5분 타이머 · 지연을 늘리면 응답이 어떻게 되는가 */
 INIT.brk = function(sl){
   var el = sl.querySelector('.timer'), hint = sl.querySelector('.brk-hint'), iv = 0, end = 0, S = +(sl.getAttribute('data-brk-s') || 300);
@@ -5124,12 +5162,13 @@ INIT.integ = function(sl){
 
   /* 8-5. 여는 영상 → 세 가지 질문 → 첫 장
      첫 장으로 열리면(주소에 #번호 없음, ?nointro 아님) 검은 화면에서 클릭을 기다린다.
-     클릭 → 5분 카운트다운(군집 애니메이션 · 음악, 0 이 되면 자동으로 다음) → 영상(media/intro.mp4, 소리 포함 · 전체화면). 대기 화면에서 V = 카운트다운 없이 바로 영상 → 끝나면 검은 배경에 세 가지 질문 Q1 – Q3 → 클릭하면 표지.
+     클릭 → 5분 카운트다운(군집 애니메이션 · 음악, 0 이 되면 자동으로 다음) → 영상(media/intro.mp4, 소리 포함 · 전체화면) → 끝나면 클릭 없이 바로 표지.
+     (세 질문 화면 i-qs 는 지금 흐름에서 쓰지 않는다) 대기 화면에서 V = 카운트다운 없이 바로 영상 → 끝나면 검은 배경에 세 가지 질문 Q1 – Q3 → 클릭하면 표지.
      카운트다운 · 영상 중 ← → 는 10초 되감기 · 빨리감기, PageDown · Space · Enter · 건너뛰기 단추는 다음으로, 클릭은 멈춤/재생, Esc 는 바로 표지. 영상이 없으면 질문 화면부터.
      장표에서 I 키 = 다시 보기. */
   var intro = document.getElementById('intro'), iv = intro.querySelector('video'), iBroken = false;
-  iv.addEventListener('error', function(){ iBroken = true; if(intro.getAttribute('data-st') === 'video') iStage('qs'); });
-  iv.addEventListener('ended', function(){ iStage('qs'); });
+  iv.addEventListener('error', function(){ iBroken = true; if(intro.getAttribute('data-st') === 'video') iDone(); });
+  iv.addEventListener('ended', function(){ iDone(); });   /* 영상이 끝나면 클릭 없이 바로 표지 */
   /* 카운트다운 (5분) — 빛나는 노드 군집이 위협 구역을 피해 목표점을 찾아다니고, 음악이 남은 시간에 따라 쌓인다.
      마지막 10초는 큰 숫자(효과음 없이 음악은 계속), 0 이 되면 여는 영상으로. ↑ ↓ = 1분 늘리기 · 줄이기, → · 건너뛰기 = 바로 영상 */
   var CDX = (function(){
@@ -5311,19 +5350,20 @@ INIT.integ = function(sl){
     function tick(){
       var r = left(), mm = Math.floor(r / 60), ss = r % 60;
       tm.textContent = mm + ':' + String(ss).padStart(2, '0');
-      CDM.level(r > 240 ? 0 : r > 150 ? 1 : r > 60 ? 2 : 3);   /* 마지막 10초에도 음악은 그대로 (숫자 효과음 없음) */
+      CDM.level(r > 240 ? 0 : r > 150 ? 1 : r > 60 ? 2 : 3);   /* 마지막 16초는 음악이 끝 시각에 맞춰 고조 (숫자 효과음 없음) */
+      CDM.endIn(Math.max(0, (end - Date.now()) / 1000));
       box.classList.toggle('last', r <= 10 && r > 0); form = r <= 10;
       if(r <= 10 && r > 0 && r !== last){
         big.textContent = r; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop');
       }
       last = r;
-      if(r <= 0){ stop(); iStage('video'); }
+      if(r <= 0){ stop(3.8); iStage('video'); }
     }
     function start(sec){
       stop(); box.classList.remove('last'); big.classList.remove('pop'); last = -1;
       end = Date.now() + (sec || 300) * 1000; init(); raf = requestAnimationFrame(frame); tick(); iv = setInterval(tick, 200); CDM.play(2.5);
     }
-    function stop(){ if(iv){ clearInterval(iv); iv = 0; } if(raf){ cancelAnimationFrame(raf); raf = 0; } CDM.stop(1.2); box.classList.remove('last'); }
+    function stop(fade){ if(iv){ clearInterval(iv); iv = 0; } if(raf){ cancelAnimationFrame(raf); raf = 0; } CDM.stop(fade || 1.2); box.classList.remove('last'); }
     function adj(d){ if(!iv) return; end = Math.max(Date.now() + 11000, end + d * 1000); tick(); }
     function seek(d){ if(!iv) return; end = Math.max(Date.now(), end - d * 1000); last = -1; tick(); }
     window.addEventListener('resize', function(){ if(raf){ size(); renderMap(); } });
@@ -5335,9 +5375,9 @@ INIT.integ = function(sl){
     intro.setAttribute('data-st', st);
     if(st === 'cd') CDX.start(300);
     if(st === 'video'){
-      if(iBroken){ iStage('qs'); return; }
+      if(iBroken){ iDone(); return; }
       try { iv.currentTime = 0; } catch(err){}
-      var pr = iv.play(); if(pr && pr.catch) pr.catch(function(){ iStage('qs'); });
+      var pr = iv.play(); if(pr && pr.catch) pr.catch(function(){ iDone(); });
     } else { try { iv.pause(); } catch(err){} }
   }
   function iShow(){
@@ -5359,14 +5399,14 @@ INIT.integ = function(sl){
       if(!fullEl()) toggleFull();
       iStage('cd');
     } else if(st === 'cd') iStage('video');
-    else if(st === 'video') iStage('qs');
+    else if(st === 'video') iDone();
     else if(st === 'qs') iDone();
   }
   intro.addEventListener('click', function(e){
     e.stopPropagation();
     if(intro.classList.contains('out')) return;
     var st = intro.getAttribute('data-st');
-    if(st === 'video' && e.target.closest('.i-skip')){ iStage('qs'); return; }
+    if(st === 'video' && e.target.closest('.i-skip')){ iDone(); return; }
     if(st === 'cd'){ if(e.target.closest('.i-skip')) iStage('video'); return; }
     if(st === 'video'){ if(iv.paused) iv.play(); else iv.pause(); return; }
     iNext();
