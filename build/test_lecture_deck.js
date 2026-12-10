@@ -15,7 +15,7 @@ const FILE = 'file://' + path.resolve(process.argv[2] ||
   path.join(__dirname, '..', 'lecture', 'index.html'));
 const SLIDES = 60;   /* 퀴즈 간지 6장 포함 */
 const PAGES = 54;    /* 쪽 번호 = 퀴즈 간지 제외 */
-const PLAN = 120 * 60;                 /* 강의 120분 (휴식 3분 × 2 · 질의응답 포함) */
+const PLAN = 120 * 60;                 /* 강의 120분 (휴식 5분 × 2 · 질의응답 포함) */
 
 const results = [];
 function rec(name, pass, detail){
@@ -311,8 +311,8 @@ async function sweep(page, tag){
     const tm = await page.$eval('#brk-timer', e => e.textContent);
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await sleep(100);
     const tmBack = await page.$eval('#brk-timer', e => e.textContent);
-    rec('휴식 타이머: 시작하면 줄어들고 떠나면 3:00', (tm === '2:59' || tm === '2:58') && tmBack === '3:00', tm + ' → ' + tmBack);
-    /* 휴식 1 (Part 1 → Part 2): 3분 타이머 · 답 그래프 */
+    rec('휴식 타이머: 시작하면 줄어들고 떠나면 5:00', (tm === '4:59' || tm === '4:58') && tmBack === '5:00', tm + ' → ' + tmBack);
+    /* 휴식 1 (Part 1 → Part 2): 5분 타이머 · 답 그래프 */
     const bk1 = await page.evaluate(() => { const sl = [...document.querySelectorAll('section.slide.brk')]; return {n: sl.length, i: [...document.querySelectorAll('section.slide')].indexOf(sl[0]), sec: sl[0].getAttribute('data-sec'), next: sl[0].nextElementSibling && sl[0].nextElementSibling.classList.contains('part')}; });
     await page.evaluate(n => window.__deck.goTo(n), bk1.i); await sleep(100);
     await page.keyboard.press('ArrowRight'); await sleep(1300);
@@ -373,7 +373,7 @@ async function sweep(page, tag){
         qz.map(q => q[0] + '@' + q[1]).join() === '1@P09,2@P18-1,3@P23,4@P32,5@P33,6@P38' && qz.every(q => q[2] === '1' && q[3] === 'QUIZ ' + q[0] + ' / 6') && !ans0 && ans1[0] && ans1[1] === qi,
         JSON.stringify(qz) + ' ' + ans0 + ' ' + ans1);
     }
-    rec('휴식 두 번: Part 1 뒤 3분 휴식 · 타이머 줄어듦 · 답 그래프', bk1.n === 2 && bk1.sec === '1' && bk1.next && (tm1 === '2:59' || tm1 === '2:58') && rp === 1, JSON.stringify(bk1) + ' ' + tm1 + ' ' + rp);
+    rec('휴식 두 번: Part 1 뒤 5분 휴식 · 타이머 줄어듦 · 답 그래프', bk1.n === 2 && bk1.sec === '1' && bk1.next && (tm1 === '4:59' || tm1 === '4:58') && rp === 1, JSON.stringify(bk1) + ' ' + tm1 + ' ' + rp);
 
     /* ── 주소 #번호로 바로 열기 ── */
     await page.goto(FILE + '#30', { waitUntil: 'networkidle2' }); await sleep(300);
