@@ -22,7 +22,7 @@ const CYAN = 0x5fd8ff, AMBER = 0xffb84a;
 
 const canvas = $('view');
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
 catch (e) { fail('이 브라우저에서는 3D 화면(WebGL)을 열 수 없습니다. 다른 브라우저나 기기에서 열어 주세요.'); throw e; }
 function fail(msg) { $('loading').classList.add('error'); $('loadmsg').textContent = msg; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
@@ -154,7 +154,8 @@ const cones = [cone(FOV.eo, 16 / 9, 0x46d3ff, '#8fe6ff', `EO ${FOV.eo}°`, .075)
 const pos = new THREE.Vector3(HOME.x, HOME.y, HOME.z), vel = new THREE.Vector3(), goal = pos.clone();   // 모델 좌표(x, y, z)
 let yaw = HOME.yaw, tiltP = 0, tiltR = 0, rpm = 1, phase = 'HOVER', dragging = false, auto = null;
 const landed = { on: false, x: 0, y: 0, yaw: 0 };
-const show = { beacon: true, fov: false };
+const show = { beacon: true, fov: false, cut: false, part: 'both' };
+const part = () => show.cut ? show.part : 'both';                      // 배경 제거 때 보일 대상: both · ship · uav
 const inDeck = (x, y) => Math.abs(y) < 3.4 && x > -44.6 && x < -28.4;
 function floorAt(x, y) {
   if (inDeck(x, y)) return DECK;
@@ -174,6 +175,7 @@ for (const [sx, sy, sz, x, y, z] of [[.9, .4, 5.2, .05, 1.05, 0], [2.6, .8, .7, 
 function screenOf(v) { tmp.copy(v).project(camera); return [(tmp.x * .5 + .5) * innerWidth, (-tmp.y * .5 + .5) * innerHeight, tmp.z]; }
 const center = () => tmp3.set(0, .9, 0).applyMatrix4(uav.matrixWorld);
 function hit(e) {
+  if (!uav.visible) return false;
   const [sx, sy, sz] = screenOf(center()); if (sz < 1 && Math.hypot(e.clientX - sx, e.clientY - sy) < (e.pointerType === 'touch' ? 36 : 24)) return true;
   ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ptr, camera); return ray.intersectObjects(proxy.children, false).length > 0;
 }
@@ -226,7 +228,23 @@ function steer(dt) {
 
 // ── 버튼 ──
 function toggle(id, key) { const b = $(id); b.addEventListener('click', () => { show[key] = !show[key]; b.setAttribute('aria-pressed', show[key]); }); }
-toggle('bBeacon', 'beacon'); toggle('bFov', 'fov');
+toggle('bBeacon', 'beacon'); toggle('bFov', 'fov'); toggle('bCut', 'cut');
+function applyCut() {
+  sky.visible = sea.visible = !show.cut; ship.visible = part() !== 'uav'; uav.visible = part() !== 'ship'; document.body.classList.toggle('cut', show.cut);
+  if (part() !== 'both') { drop.k = 0; for (const b of beacons) b.k = 0; }
+  for (const b of document.querySelectorAll('[data-part]')) b.setAttribute('aria-pressed', b.dataset.part === show.part);
+}
+$('bCut').addEventListener('click', applyCut);
+for (const b of document.querySelectorAll('[data-part]')) b.addEventListener('click', () => { show.part = b.dataset.part; applyCut(); });   // 배경 제거: 바다 · 하늘을 끄면 투명해진다
+// 투명한 가장자리를 잘라낸다
+function trim(c, pad = 16) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (d[i] > 4) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  if (x1 < 0) return null;
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w, x1 + pad + 1); y1 = Math.min(h, y1 + pad + 1);
+  const cw = x1 - x0, ch = y1 - y0, k = Math.min(1, 2560 / Math.max(cw, ch)), o = document.createElement('canvas'); o.width = Math.round(cw * k); o.height = Math.round(ch * k);
+  const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, x0, y0, cw, ch, 0, 0, o.width, o.height); return o;
+}
 function takeoff(h = 5) { if (landed.on) { landed.on = false; vel.set(0, 0, 0); } setGoal(pos.x, pos.y, DECK + h); }
 $('bLand').addEventListener('click', () => { if (landed.on) takeoff(); else if (auto) { auto = null; setGoal(pos.x, pos.y, pos.z); } else auto = 'transit'; });
 $('bReset').addEventListener('click', () => { auto = null; if (landed.on) takeoff(); setGoal(HOME.x, HOME.y, HOME.z); yawGoal = HOME.yaw; fly('deck'); });
@@ -236,16 +254,19 @@ let toastT = 0;
 function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2400); }
 $('bShot').addEventListener('click', () => {
   if (!heights) return;
+  const cut = show.cut;
   if (!navigator.clipboard?.write || !window.ClipboardItem) return toast('이 브라우저는 이미지 복사를 지원하지 않습니다.');
-  const old = renderer.getPixelRatio(), c = document.createElement('canvas');
+  const old = renderer.getPixelRatio(); let c = document.createElement('canvas');
   try {
-    renderer.setPixelRatio(2560 / Math.max(innerWidth, innerHeight)); renderer.render(scene, camera);
+    renderer.setPixelRatio((cut && !small ? 5120 : 2560) / Math.max(innerWidth, innerHeight));   // 잘라낼 때는 더 크게 그려 해상도를 남긴다
+    renderer.render(scene, camera);
     c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0);
   } finally { renderer.setPixelRatio(old); renderer.render(scene, camera); }
+  if (cut && !(c = trim(c))) return toast('화면에 함정이나 무인기가 없습니다.');
   // toBlob 은 브라우저가 한가할 때까지 변환을 미뤄, 계속 그리는 이 화면에서는 몇 초씩 걸린다(그동안 클립보드가 빈다). 그 자리에서 변환한다.
   const raw = atob(c.toDataURL('image/png').split(',')[1]), png = new Blob([Uint8Array.from(raw, ch => ch.charCodeAt(0))], { type: 'image/png' });
   navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(
-    () => toast('클립보드에 복사했습니다. 붙여넣기 하세요.'),
+    () => toast(cut ? '배경 없이 클립보드에 복사했습니다. 붙여넣기 하세요.' : '클립보드에 복사했습니다. 붙여넣기 하세요.'),
     err => { console.warn(err); toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.'); });
 });
 let yawGoal = HOME.yaw, flight = null, follow = false;
@@ -315,7 +336,7 @@ function effects(dt, T) {
   wU.set(0, .72, 0).applyMatrix4(uav.matrixWorld); links = 0;
   beacons.forEach((b, i) => {
     b.g.getWorldPosition(wB); wB.y += .2; const d = wB.distanceTo(wU), near = d < LINK; if (near) links++;
-    b.k = clamp(b.k + (near && show.beacon ? dt * 1.9 : -dt * 3), 0, 1); const e = b.k * b.k * (3 - 2 * b.k), pulse = .75 + .25 * Math.sin(T * 3.2 + i);
+    b.k = clamp(b.k + (near && show.beacon && part() === 'both' ? dt * 1.9 : -dt * 3), 0, 1); const e = b.k * b.k * (3 - 2 * b.k), pulse = .75 + .25 * Math.sin(T * 3.2 + i);
     b.glow.material.opacity = (near ? .75 : .42) * pulse; b.arc.uniforms.a.value = e; b.arc.uniforms.t.value = T; b.arcMesh.visible = e > .01;
     const on = e > .01; b.core.visible = b.halo.visible = on; if (!on) return;
     const s = [.55, .55, -.35, -.35][i], side = Math.sign(tmp.copy(wB).applyMatrix4(m4.copy(uav.matrixWorld).invert()).z) || 1;
@@ -323,14 +344,14 @@ function effects(dt, T) {
     setLine(b.core, wB, tmp); setLine(b.halo, wB, tmp); b.core.material.dashOffset = -T * 1.5; b.core.material.opacity = .95 * e; b.halo.material.opacity = .2 * e;
   });
   wH.copy(V(H.x, H.y, DECK + .06)); ship.localToWorld(wH);
-  const lat = Math.hypot(wU.x - wH.x, wU.z - wH.z), alt = wU.y - wH.y, over = inDeck(pos.x, pos.y) && alt < 32 && links > 2 && show.beacon;
+  const lat = Math.hypot(wU.x - wH.x, wU.z - wH.z), alt = wU.y - wH.y, over = inDeck(pos.x, pos.y) && alt < 32 && links > 2 && show.beacon && part() === 'both';
   drop.k = clamp(drop.k + (over ? dt * 2 : -dt * 3), 0, 1); const e = drop.k;
   const g = landed.on ? .55 : 1; target.userData.m[0].opacity = e * .95 * g; target.userData.m[1].opacity = e * .16 * g; target.visible = e > .01; const sc = 1 + .025 * Math.sin(T * 3); target.scale.set(sc, 1, sc);
   const beam = e * (landed.on ? 0 : clamp((alt - .9) / .8, 0, 1)); drop.core.visible = drop.halo.visible = beam > .01;
   if (beam > .01) { tmp.set(wU.x, wH.y, wU.z); setLine(drop.core, wU, tmp); setLine(drop.halo, wU, tmp); drop.core.material.opacity = beam * .9; drop.halo.material.opacity = beam * .26; }
   rings.forEach((r, i) => { const u = (T * .33 + i / 3) % 1; r.visible = beam > .01; r.position.set(wU.x, lerp(wU.y - .5, wH.y + .1, u), wU.z); const s = 1 + u * .35; r.scale.set(s, 1, s); r.material.opacity = beam * Math.sin(Math.PI * u) * .9; });
   // 끌 때 위치를 읽기 쉽게 하는 수직선
-  plumb.visible = dragging && beam < .01; if (plumb.visible) setLine(plumb, wU, tmp.set(wU.x, inDeck(pos.x, pos.y) ? DECK : 0, wU.z));
+  plumb.visible = dragging && part() === 'both' && beam < .01; if (plumb.visible) setLine(plumb, wU, tmp.set(wU.x, inDeck(pos.x, pos.y) ? DECK : 0, wU.z));
   // 짐벌은 늘 갑판의 H 를 본다
   if (gimbal) {
     gimbal.getWorldPosition(gp); dirv.copy(wH).sub(gp); const hz = Math.hypot(dirv.x, dirv.z); if (hz < .05) { dirv.x += .05 * Math.cos(yaw); dirv.z -= .05 * Math.sin(yaw); }
@@ -340,7 +361,7 @@ function effects(dt, T) {
   }
   const ground = inDeck(pos.x, pos.y) ? wH.y + .02 : .15;
   for (const c of cones) {
-    const v = show.fov; c.mesh.visible = c.label.visible = v; c.edges.forEach(l => l.visible = v); c.foot.visible = false; if (!v) continue;
+    const v = show.fov && part() !== 'ship'; c.mesh.visible = c.label.visible = v; c.edges.forEach(l => l.visible = v); c.foot.visible = false; if (!v) continue;
     let all = true; const P = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => {
       const r = new THREE.Vector3().copy(dirv).addScaledVector(rt, a * c.tan[0]).addScaledVector(upv, b * c.tan[1]).normalize(); let L = r.y < -1e-3 ? (ground - gp.y) / r.y : 1e9; const cap = landed.on ? 14 : Math.max(26, gp.distanceTo(wH) * 1.35); if (L > cap) { L = cap; all = false; } return r.multiplyScalar(L).add(gp); });
     const A = c.mesh.geometry.attributes.position; A.setXYZ(0, gp.x, gp.y, gp.z); P.forEach((p, i) => A.setXYZ(i + 1, p.x, p.y, p.z)); A.needsUpdate = true;
@@ -357,7 +378,7 @@ const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent
 let hudT = 0, landTxt = '';
 function hud(dt) {
   const [sx, sy, sz] = screenOf(center()), depth = camera.position.distanceTo(tmp3), pxs = 5 / (2 * depth * Math.tan(camera.fov * Math.PI / 360)) * innerHeight, r = $('reticle');
-  const on = sz < 1 && (pxs < 70 || dragging); r.classList.toggle('on', on); if (on) { const s = clamp(pxs * 1.15, 48, 420); r.style.transform = `translate(${sx - s / 2}px, ${sy - s / 2}px)`; r.style.width = r.style.height = s + 'px'; }
+  const on = uav.visible && sz < 1 && (pxs < 70 || dragging); r.classList.toggle('on', on); if (on) { const s = clamp(pxs * 1.15, 48, 420); r.style.transform = `translate(${sx - s / 2}px, ${sy - s / 2}px)`; r.style.width = r.style.height = s + 'px'; }
   if ((hudT -= dt) > 0) return; hudT = .12;
   const lat = Math.hypot(pos.x - H.x, pos.y - H.y), alt = landed.on ? 0 : Math.max(0, pos.z - DECK), beacon = links > 2;
   set('hMode', beacon ? 'BEACON' : 'INS · EO/IR'); $('hud').classList.toggle('linked', beacon);

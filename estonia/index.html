@@ -23,9 +23,9 @@ button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
 #hud dt { color: var(--dim); } #hud dd { text-align: right; font-variant-numeric: tabular-nums; }
 #hMode, #hSt { font-weight: 600; color: #ffc98a; } .linked #hMode, .linked #hSt { color: var(--cyan); }
 #views { position: fixed; top: 16px; right: var(--pad); display: flex; padding: 4px; }
-#views button, #bar2 button { min-height: 40px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--dim); transition: background .15s, color .15s; }
-#views button:hover, #bar2 button:hover { color: var(--text); background: rgba(127,224,255,.10); }
-#views button[aria-pressed=true] { background: rgba(127,224,255,.18); color: var(--text); }
+#views button, #parts button, #bar2 button { min-height: 40px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--dim); transition: background .15s, color .15s; }
+#views button:hover, #parts button:hover, #bar2 button:hover { color: var(--text); background: rgba(127,224,255,.10); }
+#views button[aria-pressed=true], #parts button[aria-pressed=true] { background: rgba(127,224,255,.18); color: var(--text); }
 #bar2 { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; }
 #bar2 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
 .tg { display: inline-flex; align-items: center; gap: 9px; }
@@ -39,6 +39,9 @@ button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
 #hint { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%); font-size: 13.5px; padding: 7px 14px; border-radius: 9px; background: rgba(8,24,38,.62); transition: opacity .5s; pointer-events: none; white-space: nowrap; }
 @media (pointer: fine) { .coarse { display: none; } } @media (pointer: coarse) { .fine { display: none; } }
 #hint.gone { opacity: 0; }
+#parts { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); display: none; padding: 4px; } .cut #parts { display: flex; } .cut #hint { display: none; }
+/* 투명 배경 표시 */
+.cut { background: repeating-conic-gradient(#2b3c49 0 25%, #344753 0 50%) 0 0 / 28px 28px; }
 #toast { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); padding: 9px 16px; font-size: 14px; white-space: nowrap; opacity: 0; transition: opacity .25s; pointer-events: none; } #toast.on { opacity: 1; }
 #note { position: fixed; left: var(--pad); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.55; color: #dbe7ee; text-shadow: 0 1px 4px rgba(0,16,30,.9); pointer-events: none; max-width: 250px; }
 #reticle { position: fixed; top: 0; left: 0; border: 1.5px solid rgba(150,230,255,.85); border-radius: 50%; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: 0 0 12px rgba(60,190,255,.35); }
@@ -49,8 +52,8 @@ button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
 @media (max-width: 720px) {
   #hud { top: 66px; width: 172px; padding: 9px 12px; } #hud h1 { display: none; } #hud dl { font-size: 12px; gap: 2px 8px; }
   #views { left: var(--pad); right: var(--pad); top: 12px; } #views button { flex: 1; padding: 0 6px; }
-  #bar2 { left: var(--pad); right: var(--pad); transform: none; display: grid; grid-template-columns: repeat(6, 1fr); } #bar2 button { grid-column: span 2; } #bar2 .tg { grid-column: span 3; } #bar2 .sep { display: none; } #bar2 button { justify-content: center; padding: 0 8px; }
-  #hint { bottom: 122px; font-size: 12.5px; } #altbox { width: 50px; top: 44%; } #toast { top: auto; bottom: 122px; }
+  #bar2 { left: var(--pad); right: var(--pad); transform: none; display: grid; grid-template-columns: repeat(6, 1fr); } #bar2 button { grid-column: span 2; } #bar2 .tg { gap: 6px; padding: 0 2px; font-size: 13px; } .tg i { transform: scale(.85); margin: 0 -2px; } #bar2 .sep { display: none; } #bar2 button { justify-content: center; padding: 0 8px; }
+  #hint { bottom: 122px; font-size: 12.5px; } #altbox { width: 50px; top: 44%; } #parts { bottom: 122px; } #toast { top: auto; bottom: 180px; }
 }
 @media (max-height: 480px) { #hint { display: none; } #alt { height: 24vh; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -82,9 +85,16 @@ button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
 
 <p id="hint"><span class="fine">무인기를 끌거나 화살표 키로 이동 · Shift+↑↓ 고도</span><span class="coarse">무인기를 끌면 이동</span> · 빈 곳을 끌면 회전 · <span class="fine">휠로 확대</span><span class="coarse">두 손가락으로 확대</span></p>
 
+<div id="parts" class="panel" role="group" aria-label="캡쳐할 대상">
+  <button type="button" data-part="both" aria-pressed="true">둘 다</button>
+  <button type="button" data-part="ship" aria-pressed="false">함정만</button>
+  <button type="button" data-part="uav" aria-pressed="false">무인기만</button>
+</div>
+
 <div id="bar2" class="panel">
   <button type="button" class="tg" id="bBeacon" aria-pressed="true"><i></i>비컨 연결선</button>
   <button type="button" class="tg" id="bFov" aria-pressed="false"><i></i>EO/IR 시야각</button>
+  <button type="button" class="tg" id="bCut" aria-pressed="false"><i></i>배경 제거</button>
   <span class="sep"></span>
   <button type="button" id="bLand">자동 착륙</button>
   <button type="button" id="bReset">처음 위치</button>
