@@ -39,6 +39,7 @@ button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
 #hint { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%); font-size: 13.5px; padding: 7px 14px; border-radius: 9px; background: rgba(8,24,38,.62); transition: opacity .5s; pointer-events: none; white-space: nowrap; }
 @media (pointer: fine) { .coarse { display: none; } } @media (pointer: coarse) { .fine { display: none; } }
 #hint.gone { opacity: 0; }
+#toast { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); padding: 9px 16px; font-size: 14px; white-space: nowrap; opacity: 0; transition: opacity .25s; pointer-events: none; } #toast.on { opacity: 1; }
 #note { position: fixed; left: var(--pad); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.55; color: #dbe7ee; text-shadow: 0 1px 4px rgba(0,16,30,.9); pointer-events: none; max-width: 250px; }
 #reticle { position: fixed; top: 0; left: 0; border: 1.5px solid rgba(150,230,255,.85); border-radius: 50%; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: 0 0 12px rgba(60,190,255,.35); }
 #reticle.on { opacity: 1; } .drag #reticle { border-color: #fff; }
@@ -48,8 +49,8 @@ button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
 @media (max-width: 720px) {
   #hud { top: 66px; width: 172px; padding: 9px 12px; } #hud h1 { display: none; } #hud dl { font-size: 12px; gap: 2px 8px; }
   #views { left: var(--pad); right: var(--pad); top: 12px; } #views button { flex: 1; padding: 0 6px; }
-  #bar2 { left: var(--pad); right: var(--pad); transform: none; display: grid; grid-template-columns: 1fr 1fr; } #bar2 .sep { display: none; } #bar2 button { justify-content: center; padding: 0 8px; }
-  #hint { bottom: 122px; font-size: 12.5px; } #altbox { width: 50px; top: 44%; }
+  #bar2 { left: var(--pad); right: var(--pad); transform: none; display: grid; grid-template-columns: repeat(6, 1fr); } #bar2 button { grid-column: span 2; } #bar2 .tg { grid-column: span 3; } #bar2 .sep { display: none; } #bar2 button { justify-content: center; padding: 0 8px; }
+  #hint { bottom: 122px; font-size: 12.5px; } #altbox { width: 50px; top: 44%; } #toast { top: auto; bottom: 122px; }
 }
 @media (max-height: 480px) { #hint { display: none; } #alt { height: 24vh; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -87,9 +88,12 @@ button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
   <span class="sep"></span>
   <button type="button" id="bLand">자동 착륙</button>
   <button type="button" id="bReset">처음 위치</button>
+  <button type="button" id="bShot">화면 저장</button>
 </div>
 
 <p id="note">함정 HDC-2000 전장 95 m, 무인기 윙스팬 5 m를 같은 축척으로 표시. 참고 이미지를 보고 만든 모델로, 제조사 공식 모델이 아닙니다.</p>
+
+<p id="toast" class="panel" role="status"></p>
 
 <div id="loading" role="status"><span id="loadmsg">함정과 무인기를 불러오는 중</span><div class="track"><div id="bar"></div></div></div>
 <script type="module" src="app.js"></script>

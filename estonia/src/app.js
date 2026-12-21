@@ -208,6 +208,23 @@ function takeoff(h = 5) { if (landed.on) { landed.on = false; vel.set(0, 0, 0); 
 $('bLand').addEventListener('click', () => { if (landed.on) takeoff(); else if (auto) { auto = null; setGoal(pos.x, pos.y, pos.z); } else auto = 'transit'; });
 $('bReset').addEventListener('click', () => { auto = null; if (landed.on) takeoff(); setGoal(HOME.x, HOME.y, HOME.z); yawGoal = HOME.yaw; fly('deck'); });
 $('alt').addEventListener('input', e => { auto = null; if (landed.on && +e.target.value > .3) landed.on = false; setGoal(goal.x, goal.y, DECK + +e.target.value); });
+// 화면 저장: 버튼 · 상태판 없이 3D 장면만, 긴 변이 2560 px 이상이 되게 다시 그려 PNG 로 내려받는다
+let toastT = 0;
+function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2400); }
+$('bShot').addEventListener('click', () => {
+  if (!heights) return;
+  const old = renderer.getPixelRatio(), c = document.createElement('canvas');
+  try {
+    renderer.setPixelRatio(Math.max(old, Math.min(4, 2560 / Math.max(innerWidth, innerHeight)))); renderer.render(scene, camera);
+    c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0);
+  } finally { renderer.setPixelRatio(old); renderer.render(scene, camera); }
+  c.toBlob(b => {
+    if (!b) return toast('이미지를 저장하지 못했습니다. 다시 눌러 주세요.');
+    const d = new Date(), z = n => String(n).padStart(2, '0'), a = document.createElement('a'), u = URL.createObjectURL(b);
+    a.href = u; a.download = `함정_무인기_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+    toast(`이미지를 저장했습니다 (${c.width} × ${c.height})`);
+  }, 'image/png');
+});
 let yawGoal = HOME.yaw, flight = null, follow = false;
 const VIEWS = {
   deck: () => innerWidth < innerHeight ? [V(-60, 5.5, 17), V(-33, -.2, 6.6)] : [V(-58.5, 5.2, 13.6), V(-34.5, -.5, 5.9)],
@@ -305,7 +322,9 @@ function effects(dt, T) {
     const A = c.mesh.geometry.attributes.position; A.setXYZ(0, gp.x, gp.y, gp.z); P.forEach((p, i) => A.setXYZ(i + 1, p.x, p.y, p.z)); A.needsUpdate = true;
     P.forEach((p, i) => { setLine(c.edges[i], gp, p); setLine(c.edges[i + 4], p, P[(i + 1) % 4]); });
     c.foot.visible = all; if (all) { const F = c.foot.geometry.attributes.position; P.forEach((p, i) => F.setXYZ(i, p.x, p.y + .02, p.z)); F.needsUpdate = true; }
-    c.label.position.copy(P[0]).lerp(P[1], .5).lerp(gp, .12);
+    // 글자가 겹치지 않게 EO 는 화면에서 가장 왼쪽 모서리, IR 은 가장 오른쪽 모서리 바깥에 붙인다
+    const left = c === cones[0], xs = P.map(p => { const [x, , z] = screenOf(p); return z < 1 ? x : left ? 1e9 : -1e9; });
+    c.label.position.copy(P[xs.indexOf(left ? Math.min(...xs) : Math.max(...xs))]); c.label.center.set(left ? .80 : .20, .5);
   }
 }
 
