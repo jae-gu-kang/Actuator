@@ -208,22 +208,22 @@ function takeoff(h = 5) { if (landed.on) { landed.on = false; vel.set(0, 0, 0); 
 $('bLand').addEventListener('click', () => { if (landed.on) takeoff(); else if (auto) { auto = null; setGoal(pos.x, pos.y, pos.z); } else auto = 'transit'; });
 $('bReset').addEventListener('click', () => { auto = null; if (landed.on) takeoff(); setGoal(HOME.x, HOME.y, HOME.z); yawGoal = HOME.yaw; fly('deck'); });
 $('alt').addEventListener('input', e => { auto = null; if (landed.on && +e.target.value > .3) landed.on = false; setGoal(goal.x, goal.y, DECK + +e.target.value); });
-// 화면 저장: 버튼 · 상태판 없이 3D 장면만, 긴 변이 2560 px 이상이 되게 다시 그려 PNG 로 내려받는다
+// 스크린캡쳐: 버튼 · 상태판 없이 3D 장면만, 긴 변이 2560 px 이상이 되게 다시 그려 클립보드에 PNG 로 복사한다
 let toastT = 0;
 function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2400); }
 $('bShot').addEventListener('click', () => {
   if (!heights) return;
+  if (!navigator.clipboard?.write || !window.ClipboardItem) return toast('이 브라우저는 이미지 복사를 지원하지 않습니다.');
   const old = renderer.getPixelRatio(), c = document.createElement('canvas');
   try {
     renderer.setPixelRatio(Math.max(old, Math.min(4, 2560 / Math.max(innerWidth, innerHeight)))); renderer.render(scene, camera);
     c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0);
   } finally { renderer.setPixelRatio(old); renderer.render(scene, camera); }
-  c.toBlob(b => {
-    if (!b) return toast('이미지를 저장하지 못했습니다. 다시 눌러 주세요.');
-    const d = new Date(), z = n => String(n).padStart(2, '0'), a = document.createElement('a'), u = URL.createObjectURL(b);
-    a.href = u; a.download = `함정_무인기_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
-    toast(`이미지를 저장했습니다 (${c.width} × ${c.height})`);
-  }, 'image/png');
+  // Safari 는 클릭한 순간에 write 를 불러야 하므로 이미지를 Promise 로 넘긴다
+  const png = new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('toBlob')), 'image/png'));
+  navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(
+    () => toast('클립보드에 복사했습니다. 붙여넣기 하세요.'),
+    err => { console.warn(err); toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.'); });
 });
 let yawGoal = HOME.yaw, flight = null, follow = false;
 const VIEWS = {
