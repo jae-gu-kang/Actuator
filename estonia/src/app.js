@@ -201,6 +201,29 @@ const endDrag = e => { if (!dragging || e.pointerId !== last[2]) return; draggin
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
 controls.addEventListener('start', () => { flight = null; $('hint').classList.add('gone'); });
 
+// ── 키보드: 화살표 = 화면 기준 앞뒤좌우, Shift+↑↓ = 고도 ──
+const keys = new Set();
+addEventListener('keydown', e => {
+  if (!/^Arrow/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || !heights || document.activeElement === $('alt')) return;
+  e.preventDefault(); $('hint').classList.add('gone'); keys.add(e.key);
+  if (!e.repeat) { auto = null; if (landed.on && !(e.shiftKey && e.key === 'ArrowDown')) takeoff(e.shiftKey ? .5 : 3); }
+  keys.shift = e.shiftKey;
+});
+addEventListener('keyup', e => { if (e.key === 'Shift') keys.shift = false; keys.delete(e.key); });
+addEventListener('blur', () => keys.clear());
+$('alt').addEventListener('pointerup', e => e.target.blur());            // 마우스로 고도를 바꾼 뒤에도 화살표가 무인기로 가게
+let steering = false;
+function steer(dt) {
+  const r = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), f = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
+  if (dragging || landed.on) return;
+  if (keys.shift && f) setGoal(goal.x, goal.y, goal.z + f * 5 * dt);
+  const fw = keys.shift ? 0 : f;
+  if (r || fw) {
+    camera.getWorldDirection(tmp); tmp.y = 0; tmp.normalize(); const x = tmp.x * fw - tmp.z * r, z = tmp.z * fw + tmp.x * r, k = (inDeck(pos.x, pos.y) ? 3 : 10) / Math.hypot(x, z);   // 갑판 위에서는 천천히
+    setGoal(pos.x + x * k, pos.y - z * k, goal.z); steering = true;
+  } else if (steering) { steering = false; setGoal(pos.x + vel.x * .35, pos.y + vel.y * .35, goal.z); }
+}
+
 // ── 버튼 ──
 function toggle(id, key) { const b = $(id); b.addEventListener('click', () => { show[key] = !show[key]; b.setAttribute('aria-pressed', show[key]); }); }
 toggle('bBeacon', 'beacon'); toggle('bFov', 'fov');
@@ -208,7 +231,7 @@ function takeoff(h = 5) { if (landed.on) { landed.on = false; vel.set(0, 0, 0); 
 $('bLand').addEventListener('click', () => { if (landed.on) takeoff(); else if (auto) { auto = null; setGoal(pos.x, pos.y, pos.z); } else auto = 'transit'; });
 $('bReset').addEventListener('click', () => { auto = null; if (landed.on) takeoff(); setGoal(HOME.x, HOME.y, HOME.z); yawGoal = HOME.yaw; fly('deck'); });
 $('alt').addEventListener('input', e => { auto = null; if (landed.on && +e.target.value > .3) landed.on = false; setGoal(goal.x, goal.y, DECK + +e.target.value); });
-// 스크린캡쳐: 버튼 · 상태판 없이 3D 장면만, 긴 변이 2560 px 이상이 되게 다시 그려 클립보드에 PNG 로 복사한다
+// 스크린캡쳐: 버튼 · 상태판 없이 3D 장면만, 긴 변 2560 px 로 다시 그려 클립보드에 PNG 로 복사한다
 let toastT = 0;
 function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2400); }
 $('bShot').addEventListener('click', () => {
@@ -216,11 +239,11 @@ $('bShot').addEventListener('click', () => {
   if (!navigator.clipboard?.write || !window.ClipboardItem) return toast('이 브라우저는 이미지 복사를 지원하지 않습니다.');
   const old = renderer.getPixelRatio(), c = document.createElement('canvas');
   try {
-    renderer.setPixelRatio(Math.max(old, Math.min(4, 2560 / Math.max(innerWidth, innerHeight)))); renderer.render(scene, camera);
+    renderer.setPixelRatio(2560 / Math.max(innerWidth, innerHeight)); renderer.render(scene, camera);
     c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0);
   } finally { renderer.setPixelRatio(old); renderer.render(scene, camera); }
-  // Safari 는 클릭한 순간에 write 를 불러야 하므로 이미지를 Promise 로 넘긴다
-  const png = new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('toBlob')), 'image/png'));
+  // toBlob 은 브라우저가 한가할 때까지 변환을 미뤄, 계속 그리는 이 화면에서는 몇 초씩 걸린다(그동안 클립보드가 빈다). 그 자리에서 변환한다.
+  const raw = atob(c.toDataURL('image/png').split(',')[1]), png = new Blob([Uint8Array.from(raw, ch => ch.charCodeAt(0))], { type: 'image/png' });
   navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(
     () => toast('클립보드에 복사했습니다. 붙여넣기 하세요.'),
     err => { console.warn(err); toast('복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.'); });
@@ -240,6 +263,7 @@ for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('cl
 
 // ── 비행 ──
 function step(dt, T) {
+  steer(dt);
   if (auto && !landed.on) {
     const lat = Math.hypot(pos.x - H.x, pos.y - H.y);
     if (auto === 'transit') { const far = lat > 14; setGoal(H.x, H.y, far ? Math.max(DECK + 9, Math.min(goal.z, 24)) : DECK + 6); if (lat < .35 && Math.abs(pos.z - goal.z) < .5) auto = 'descent'; }
