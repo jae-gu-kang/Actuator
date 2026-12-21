@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>함정 · 무인기 착함 3D</title>
+<meta name="description" content="HDC-2000 함정과 수직이착륙 무인기를 같은 축척으로 만든 3D 장면. 무인기를 끌어 옮기고 비컨 연결과 EO/IR 시야각을 볼 수 있습니다.">
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --panel: rgba(8,24,38,.72); --line: rgba(125,205,240,.28); --text: #eef6fb; --dim: #a9c0ce; --cyan: #7fe0ff; --pad: max(16px, env(safe-area-inset-left)); }
+html, body { height: 100%; overflow: hidden; background: #0c2233; color: var(--text); font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: move; outline: none; }
+.over #view { cursor: grab; } .drag #view { cursor: grabbing; } .drag { user-select: none; -webkit-user-select: none; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+button, a, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+#hud { position: fixed; top: 16px; left: var(--pad); width: 232px; padding: 13px 16px 12px; }
+#hud h1 { font-size: 15px; font-weight: 600; margin-bottom: 9px; }
+#hud dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+#hud dt { color: var(--dim); } #hud dd { text-align: right; font-variant-numeric: tabular-nums; }
+#hMode, #hSt { font-weight: 600; color: #ffc98a; } .linked #hMode, .linked #hSt { color: var(--cyan); }
+#views { position: fixed; top: 16px; right: var(--pad); display: flex; padding: 4px; }
+#views button, #bar2 button { min-height: 40px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--dim); transition: background .15s, color .15s; }
+#views button:hover, #bar2 button:hover { color: var(--text); background: rgba(127,224,255,.10); }
+#views button[aria-pressed=true] { background: rgba(127,224,255,.18); color: var(--text); }
+#bar2 { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; }
+#bar2 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.tg { display: inline-flex; align-items: center; gap: 9px; }
+.tg i { width: 30px; height: 18px; border-radius: 9px; background: rgba(169,192,206,.28); position: relative; transition: background .18s; }
+.tg i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #dfeaf0; transition: transform .18s; }
+.tg[aria-pressed=true] { color: var(--text) !important; } .tg[aria-pressed=true] i { background: #1c9ed0; } .tg[aria-pressed=true] i::after { transform: translateX(12px); background: #fff; }
+#bLand { background: #167fae; color: #fff !important; min-width: 92px; } #bLand:hover { background: #1c93c8 !important; }
+#altbox { position: fixed; right: var(--pad); top: 50%; transform: translateY(-50%); width: 58px; padding: 11px 0; display: flex; flex-direction: column; align-items: center; gap: 9px; font-size: 12px; }
+#altbox label { color: var(--dim); } #altv { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
+#alt { writing-mode: vertical-lr; direction: rtl; width: 26px; height: min(210px, 30vh); accent-color: #4cc3ee; cursor: ns-resize; }
+#hint { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%); font-size: 13.5px; padding: 7px 14px; border-radius: 9px; background: rgba(8,24,38,.62); transition: opacity .5s; pointer-events: none; white-space: nowrap; }
+@media (pointer: fine) { .coarse { display: none; } } @media (pointer: coarse) { .fine { display: none; } }
+#hint.gone { opacity: 0; }
+#note { position: fixed; left: var(--pad); bottom: max(20px, env(safe-area-inset-bottom)); font-size: 12px; line-height: 1.55; color: #dbe7ee; text-shadow: 0 1px 4px rgba(0,16,30,.9); pointer-events: none; max-width: 250px; }
+#reticle { position: fixed; top: 0; left: 0; border: 1.5px solid rgba(150,230,255,.85); border-radius: 50%; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: 0 0 12px rgba(60,190,255,.35); }
+#reticle.on { opacity: 1; } .drag #reticle { border-color: #fff; }
+#loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; background: #0c2233; font-size: 15px; transition: opacity .6s, visibility .6s; padding: 24px; text-align: center; z-index: 5; }
+#loading.done { pointer-events: none; opacity: 0; visibility: hidden; } #loading .track { width: 190px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; } #bar { height: 100%; width: 4%; background: var(--cyan); transition: width .3s; } #loading.error .track { display: none; }
+@media (max-width: 1080px) { #note { display: none; } }
+@media (max-width: 720px) {
+  #hud { top: 66px; width: 172px; padding: 9px 12px; } #hud h1 { display: none; } #hud dl { font-size: 12px; gap: 2px 8px; }
+  #views { left: var(--pad); right: var(--pad); top: 12px; } #views button { flex: 1; padding: 0 6px; }
+  #bar2 { left: var(--pad); right: var(--pad); transform: none; display: grid; grid-template-columns: 1fr 1fr; } #bar2 .sep { display: none; } #bar2 button { justify-content: center; padding: 0 8px; }
+  #hint { bottom: 122px; font-size: 12.5px; } #altbox { width: 50px; top: 44%; }
+}
+@media (max-height: 480px) { #hint { display: none; } #alt { height: 24vh; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="함정과 무인기 3D 장면. 빈 곳을 끌면 시점이 돌고, 무인기를 끌면 위치가 바뀝니다."></canvas>
+<div id="reticle" aria-hidden="true"></div>
+
+<section id="hud" class="panel" aria-label="무인기 상태">
+  <h1>무인기 착함 상태</h1>
+  <dl>
+    <dt>항법</dt><dd id="hMode">BEACON</dd>
+    <dt>갑판 기준 고도</dt><dd id="hAlt">0.0 m</dd>
+    <dt>수직 속도</dt><dd id="hVs">0.0 m/s</dd>
+    <dt>착륙점 거리</dt><dd id="hLat">0.00 m</dd>
+    <dt>비컨 연결</dt><dd id="hLink">4 / 4</dd>
+    <dt>상태</dt><dd id="hSt">HOVER</dd>
+  </dl>
+</section>
+
+<nav id="views" class="panel" aria-label="시점">
+  <button type="button" data-view="deck" aria-pressed="true">갑판</button>
+  <button type="button" data-view="all" aria-pressed="false">함정 전체</button>
+  <button type="button" data-view="uav" aria-pressed="false">무인기</button>
+</nav>
+
+<div id="altbox" class="panel"><label for="alt">고도</label><input id="alt" type="range" min="0" max="60" step="0.5" value="4"><output id="altv" for="alt">4 m</output></div>
+
+<p id="hint">무인기를 끌면 이동 · 빈 곳을 끌면 회전 · <span class="fine">휠로 확대</span><span class="coarse">두 손가락으로 확대</span></p>
+
+<div id="bar2" class="panel">
+  <button type="button" class="tg" id="bBeacon" aria-pressed="true"><i></i>비컨 연결선</button>
+  <button type="button" class="tg" id="bFov" aria-pressed="false"><i></i>EO/IR 시야각</button>
+  <span class="sep"></span>
+  <button type="button" id="bLand">자동 착륙</button>
+  <button type="button" id="bReset">처음 위치</button>
+</div>
+
+<p id="note">함정 HDC-2000 전장 95 m, 무인기 윙스팬 5 m를 같은 축척으로 표시. 참고 이미지를 보고 만든 모델로, 제조사 공식 모델이 아닙니다.</p>
+
+<div id="loading" role="status"><span id="loadmsg">함정과 무인기를 불러오는 중</span><div class="track"><div id="bar"></div></div></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
