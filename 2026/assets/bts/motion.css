@@ -1,0 +1,98 @@
+/* bts.html 전용 모션 — 길잡이 무인기 · 감지기 훑기 · 조립 장면 · 편대. 잠깐 나타났다 사라지는 것은 모두 .fx (검사에서 제외) */
+.slide.body .main{position:relative}
+
+/* ---- 길잡이 무인기: 제목 줄이 비행 경로, 위치가 진행률 ---- */
+.fly{position:absolute;left:56px;right:56px;bottom:0;height:0;pointer-events:none}
+.fly i{position:absolute;left:0;bottom:-4px;height:6px;background:var(--lb);width:var(--p1)}
+.fly svg{position:absolute;left:var(--p1);top:1px;width:40px;height:40px;margin:-20px 0 0 -20px;fill:var(--db);overflow:visible}
+.sect .fly svg,.dark .fly svg{fill:#fff}
+.slide.active .fly i{animation:flyw 1.3s cubic-bezier(.5,0,.2,1) .15s both}
+.slide.active .fly svg{animation:flyx 1.3s cubic-bezier(.5,0,.2,1) .15s both}
+@keyframes flyw{from{width:var(--p0)}to{width:var(--p1)}}
+@keyframes flyx{from{left:var(--p0)}to{left:var(--p1)}}
+
+/* ---- 감지기: 도착하면 본문을 한 번 훑고, 그림마다 조준 틀이 잡혔다 사라진다 ---- */
+.scan{position:absolute;top:-14px;bottom:0;left:0;width:170px;opacity:0;pointer-events:none;z-index:3;
+  background:linear-gradient(90deg,rgba(87,187,235,0),rgba(87,187,235,.28) 80%,var(--lb) 98%,rgba(87,187,235,0))}
+.slide.active .scan{animation:scan 1.5s cubic-bezier(.4,0,.3,1) .7s both}
+@keyframes scan{0%{opacity:0;transform:translateX(-170px)}12%{opacity:1}88%{opacity:1}100%{opacity:0;transform:translateX(1730px)}}
+.shot .im{position:relative}
+.shot .im::after{content:'';position:absolute;inset:10px;z-index:2;opacity:0;pointer-events:none;
+  background:
+   linear-gradient(var(--lb),var(--lb)) 0 0/30px 4px,linear-gradient(var(--lb),var(--lb)) 0 0/4px 30px,
+   linear-gradient(var(--lb),var(--lb)) 100% 0/30px 4px,linear-gradient(var(--lb),var(--lb)) 100% 0/4px 30px,
+   linear-gradient(var(--lb),var(--lb)) 0 100%/30px 4px,linear-gradient(var(--lb),var(--lb)) 0 100%/4px 30px,
+   linear-gradient(var(--lb),var(--lb)) 100% 100%/30px 4px,linear-gradient(var(--lb),var(--lb)) 100% 100%/4px 30px;
+  background-repeat:no-repeat}
+.slide.active .shot .im::after{animation:lock 1.5s ease-out both;animation-delay:calc(var(--d,0s) + .9s)}
+@keyframes lock{0%{opacity:0;transform:scale(1.16)}22%{opacity:1;transform:none}32%{opacity:.25}42%{opacity:1}80%{opacity:1}100%{opacity:0}}
+
+/* ---- 간지 · 맺음: 큰 무인기가 가로질러 난다 ---- */
+.sweep,.slide.sect > .sweep.fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.sweep svg.tr{position:absolute;inset:0;width:100%;height:100%}
+.sweep svg.tr path{fill:none;stroke:var(--lb);stroke-width:3;stroke-dasharray:2 14;stroke-linecap:round;opacity:.9;clip-path:inset(0 100% 0 0)}
+.slide.active .sweep svg.tr path{animation:trail 2.8s cubic-bezier(.45,0,.3,1) .35s both}
+@keyframes trail{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.sweep .d{position:absolute;left:0;top:0;width:150px;height:150px;margin:-75px 0 0 -75px;fill:#fff;offset-rotate:auto;offset-distance:0%;opacity:0}
+.slide.active .sweep .d{animation:sweep 2.8s cubic-bezier(.45,0,.3,1) .35s both}
+@keyframes sweep{0%{offset-distance:0%;opacity:1}100%{offset-distance:100%;opacity:1}}
+.end .sweep .d{fill:var(--db);width:64px;height:64px;margin:-32px 0 0 -32px}
+.end .sweep .d.ld{width:92px;height:92px;margin:-46px 0 0 -46px}
+.slide.end.active .sweep .d{animation-duration:5s;animation-delay:2.6s}
+.slide.end.active .sweep svg.tr path{animation-duration:5s;animation-delay:2.6s}
+
+/* ---- 영상 장 ---- */
+.slide.video{background:#000}
+.slide.video video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:5}
+.slide.video .vmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;z-index:4}
+
+/* ---- 조립 장면 ---- */
+.asm{display:grid;grid-template-columns:1fr 600px;gap:40px;flex:1;min-height:0;align-items:center}
+.asm svg{width:100%;height:100%;overflow:visible}
+.asm .part{fill:var(--paper);stroke:var(--db);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;transform-box:fill-box;transform-origin:center}
+.slide.active .asm .part{animation:join 1.7s cubic-bezier(.6,0,.15,1) 2.4s both,alive .9s ease 10.6s forwards}
+@keyframes join{from{transform:translate(var(--tx),var(--ty)) rotate(var(--r))}to{transform:none}}
+@keyframes alive{to{fill:var(--db)}}
+.asm .crack{fill:none;stroke:var(--db);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-dasharray:3 5;opacity:0}
+.slide.active .asm .crack{animation:fadeout 2.4s linear both}
+@keyframes fadeout{0%,70%{opacity:.5}100%{opacity:0}}
+/* BTSA 항공전자: 감지기 · 안테나가 켜지고 전파가 퍼진다 */
+.asm .av{fill:var(--lb);stroke:var(--db);stroke-width:1.5;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center}
+.asm .wave{fill:none;stroke:var(--lb);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linecap:round;opacity:0}
+.slide.active .asm .av{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(4.5s + var(--k,0) * .12s)}
+.slide.active .asm .wave{animation:wave 1.8s ease-out infinite;animation-delay:calc(4.9s + var(--k,0) * .3s)}
+@keyframes pop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}
+@keyframes wave{0%{opacity:0;transform:translateX(-6px)}30%{opacity:1}100%{opacity:0;transform:translateX(10px)}}
+/* BTSC 비행제어: 조종면이 붙고 움직인다 */
+.asm .cs{fill:var(--lb);stroke:var(--db);stroke-width:1.5;vector-effect:non-scaling-stroke;transform-box:fill-box}
+.slide.active .asm .cs{animation:pop2 .4s ease both 6.5s,flap 2.4s ease-in-out 6.9s infinite}
+@keyframes pop2{from{opacity:0}to{opacity:1}}
+@keyframes flap{0%,100%{transform:scaleX(1)}25%{transform:scaleX(.35)}60%{transform:scaleX(1.25)}}
+/* BTSS 소프트웨어: 중심에서 신호가 흐른다 */
+.asm .bus{fill:none;stroke:var(--lb);stroke-width:3;vector-effect:non-scaling-stroke;stroke-dasharray:5 7;opacity:0}
+.slide.active .asm .bus{animation:pop2 .5s ease both 8.5s,flow 1s linear 8.5s infinite}
+@keyframes flow{to{stroke-dashoffset:-12}}
+.asm .core{fill:#fff;stroke:var(--db);stroke-width:2;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center}
+.asm .ring{fill:none;stroke:var(--lb);stroke-width:3;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;opacity:0}
+.slide.active .asm .core{animation:pop .5s cubic-bezier(.3,1.6,.5,1) 8.5s both}
+.slide.active .asm .ring{animation:ring 1.6s ease-out 8.9s infinite}
+@keyframes ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(4.2)}}
+/* 살아난 뒤: 살짝 떠서 흔들린다 */
+.asm .ship{transform-box:fill-box;transform-origin:center}
+.slide.active .asm .ship{animation:hover 3.2s ease-in-out 11.2s infinite}
+@keyframes hover{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-10px) rotate(-1.2deg)}}
+.asm ol{list-style:none;display:flex;flex-direction:column;gap:18px}
+.asm li{border:2px solid var(--db);padding:20px 24px 18px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:baseline;opacity:0}
+.asm li b{font-family:var(--hj);font-size:30px;color:var(--db);background:var(--lb);padding:4px 12px 2px;grid-row:span 2;align-self:start}
+.asm li strong{font-size:31px;color:var(--db);letter-spacing:-.03em}
+.asm li span{font-size:23px;color:var(--char);line-height:1.4}
+.slide.active .asm li{animation:up .7s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .asm li:nth-child(1){animation-delay:4.4s} .slide.active .asm li:nth-child(2){animation-delay:6.4s} .slide.active .asm li:nth-child(3){animation-delay:8.4s}
+.asm li.fin{border:0;padding:8px 0 0;display:block;font-size:40px;font-weight:700;color:var(--db);letter-spacing:-.03em}
+.slide.active .asm li.fin{animation-delay:10.8s}
+
+/* ---- 59명: 한 명씩 빠르게 ---- */
+.slide.active .cast.tight .p{animation:pop .45s cubic-bezier(.3,1.4,.5,1) both;animation-delay:calc(.3s + var(--i,0) * 28ms)}
+
+@media (prefers-reduced-motion:reduce){.fx,.shot .im::after{display:none !important} .slide.active .asm *{animation:none !important;opacity:1 !important}}
+@media print{.fx{display:none !important} .asm *{opacity:1 !important} .asm .part{fill:var(--db)}}
