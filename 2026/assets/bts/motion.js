@@ -39,6 +39,39 @@
     if(s.classList.contains('end')) sweep(s, [860, 1340, 1260, 1000, 1740, 560, 2480, -120], 7);
   });
 
+  /* ---- 조립 장면: 3D 렌더 그림을 삼각형 조각으로 잘라 흩어 놓고, 덧그림(감지기 · 조종면 · 신호)의 자리는 렌더가 알려 준 좌표로 잡는다 ---- */
+  var uav = document.getElementById('uav'), P = window.UAV_PTS;
+  if(uav && P){
+    var IMG = 'assets/bts/uav/', W = 1600, H = 1000;
+    var pt = function(k){ return [P[k][0] * W, P[k][1] * H]; }, f = function(v){ return v.toFixed(1); };
+    var img = function(n, cls){ return '<image class="' + cls + '" href="' + IMG + 'p' + n + '.png" width="' + W + '" height="' + H + '"/>'; };
+    var defs = '', shards = '';
+    (window.UAV_SHARDS || []).forEach(function(s, n){   // 조각은 tools/build_uav_shards.py 가 미리 골라 둔다 (빈 조각 제외 · 잿빛 그림 사용)
+      var q = s.p; defs += '<clipPath id="sh' + n + '"><polygon points="' + q[0] + ',' + q[1] + ' ' + q[2] + ',' + q[3] + ' ' + q[4] + ',' + q[5] + '"/></clipPath>';
+      shards += '<g class="part" clip-path="url(#sh' + n + ')" style="--tx:' + s.tx + 'px;--ty:' + s.ty + 'px;--r:' + s.r + 'deg;transform-origin:' + s.c[0] + 'px ' + s.c[1] + 'px">' + img('0g', '') + '</g>';
+    });
+    var nose = pt('nose'), mid = pt('mid'), ux = nose[0] - mid[0], uy = nose[1] - mid[1], L = Math.sqrt(ux * ux + uy * uy); ux /= L; uy /= L;
+    var arc = function(R, k){ var cx = nose[0] + ux * 30, cy = nose[1] + uy * 30, a0 = Math.atan2(uy, ux), s = .62;
+      var p0 = [cx + R * Math.cos(a0 - s), cy + R * Math.sin(a0 - s)], p1 = [cx + R * Math.cos(a0 + s), cy + R * Math.sin(a0 + s)];
+      return '<path class="wave" style="--k:' + k + '" d="M' + f(p0[0]) + ' ' + f(p0[1]) + 'A' + R + ' ' + R + ' 0 0 1 ' + f(p1[0]) + ' ' + f(p1[1]) + '"/>'; };
+    var dot = function(k, R, i){ var p = pt(k); return '<circle class="av" style="--k:' + i + '" cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="' + R + '"/>'; };
+    var line = function(k){ var p = pt(k); return 'M' + f(mid[0]) + ' ' + f(mid[1]) + 'L' + f(p[0]) + ' ' + f(p[1]); };
+    var ringAt = function(k){ var p = pt(k); return '<circle class="hg" cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="34"/>'; };
+    uav.innerHTML = '<defs>' + defs + '</defs><g class="ship"><g class="shards">' + shards + '</g>' + img(0, 'whole') + img(1, 'pose p1') + img(2, 'pose p2') + img(3, 'pose p3') + img(4, 'pose p4') + '</g>' +
+      '<g class="ship">' + ringAt('elevL') + ringAt('elevR') + ringAt('rudder') +
+      '<path class="bus" d="' + ['fwd', 'elevL', 'elevR', 'rudder'].map(line).join('') + 'M' + f(pt('fwd')[0]) + ' ' + f(pt('fwd')[1]) + 'L' + f(nose[0] - ux * 60) + ' ' + f(nose[1] - uy * 60) + '"/>' +
+      '<circle class="ring" cx="' + f(mid[0]) + '" cy="' + f(mid[1]) + '" r="15"/><circle class="core" cx="' + f(mid[0]) + '" cy="' + f(mid[1]) + '" r="16"/>' +
+      '<circle class="av" style="--k:0" cx="' + f(nose[0] - ux * 26) + '" cy="' + f(nose[1] - uy * 26) + '" r="15"/>' + dot('wingL', 11, 1) + dot('wingR', 11, 2) + arc(70, 0) + arc(110, 1) + arc(150, 2) + '</g>';
+  }
+
+  /* 맺음 장: 큰 2027 이 화면 한가운데에서 문장 속 제자리로 — 제자리 좌표를 재서 넘겨 준다 */
+  var yr = document.querySelector('.fin .year');
+  if(yr){
+    var place = function(){ var x = 0, y = 0, e = yr; while(e && !e.classList.contains('slide')){ x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+      yr.style.setProperty('--mx', (960 - x - yr.offsetWidth / 2) + 'px'); yr.style.setProperty('--my', (540 - y - yr.offsetHeight / 2) + 'px'); };
+    place(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+  }
+
   /* 59명 장: 순서 번호 */
   document.querySelectorAll('.cast.tight').forEach(function(c){ [].forEach.call(c.children, function(p, i){ p.style.setProperty('--i', i); }); });
 

@@ -41,27 +41,8 @@
   <p class="lead" data-a>임무를 마친 무인기는 산산조각이 났다. 우리는 그것을 <b>다시 날게 만드는 사람들</b>이다.</p>
   <div class="main">
     <div class="asm">
-      <svg viewBox="0 0 1040 600" aria-label="흩어진 조각이 모여 무인기가 되고, 세 섹션의 일이 차례로 더해진다">
-        <g class="ship"><g transform="translate(520 300) scale(5.2)">
-          <path class="crack" d="M-70-30L-20 5L-60 40M30-70L5-20L60-40M40 60L10 20"/>
-          <path class="part" style="--tx:-29px;--ty:21px;--r:-38deg" d="M22-8L-18-62L-34-62L-22-8Z"/>
-          <path class="part" style="--tx:24px;--ty:16px;--r:54deg" d="M22 8L-18 62L-34 62L-22 8Z"/>
-          <path class="part" style="--tx:-25px;--ty:-27px;--r:80deg" d="M-38-7L-52-28L-60-28L-54-6Z"/>
-          <path class="part" style="--tx:-16px;--ty:31px;--r:-120deg" d="M-38 7L-52 28L-60 28L-54 6Z"/>
-          <path class="part" style="--tx:19px;--ty:-21px;--r:24deg" d="M60 0C52-7 36-9 18-9L4-8.6L4 8.6L18 9C36 9 52 7 60 0Z"/>
-          <path class="part" style="--tx:-5px;--ty:7px;--r:-16deg" d="M4-8.6L-46-7C-54-6-58-3-60 0C-58 3-54 6-46 7L4 8.6Z"/>
-          <path class="cs" style="transform-origin:right center" d="M-22-30L-31-56L-36-56L-27-30Z"/>
-          <path class="cs" style="transform-origin:right center" d="M-22 30L-31 56L-36 56L-27 30Z"/>
-          <path class="cs" style="transform-origin:right center" d="M-53-12L-58-26L-61-26L-56-12Z"/>
-          <path class="cs" style="transform-origin:right center" d="M-53 12L-58 26L-61 26L-56 12Z"/>
-          <path class="bus" d="M-10 0L44 0M-10 0L-50 0M-10 0L-16-40M-10 0L-16 40"/>
-          <circle class="ring" cx="-10" cy="0" r="4"/><circle class="core" cx="-10" cy="0" r="4.6"/>
-          <circle class="av" style="--k:0" cx="47" cy="0" r="4.2"/>
-          <circle class="av" style="--k:1" cx="-24" cy="-58" r="2.6"/><circle class="av" style="--k:2" cx="-24" cy="58" r="2.6"/>
-          <rect class="av" style="--k:3" x="8" y="-2.6" width="12" height="5.2"/>
-          <path class="wave" style="--k:0" d="M66-9A12 12 0 0 1 66 9"/><path class="wave" style="--k:1" d="M73-15A20 20 0 0 1 73 15"/><path class="wave" style="--k:2" d="M80-21A28 28 0 0 1 80 21"/>
-        </g></g>
-      </svg>
+      <!-- 사용자가 만든 Banshee 3D 모델 렌더(assets/bts/uav · tools/render_uav.py). 조각 · 덧그림은 motion.js 가 채운다 -->
+      <svg id="uav" viewBox="170 190 1290 670" aria-label="흩어진 조각이 모여 무인기가 되고, 세 섹션의 일이 차례로 더해진다"></svg>
       <ol>
         <li><b>BTSA</b><strong>항공전자</strong><span>감지하고, 통신하고, 위치를 안다</span></li>
         <li><b>BTSC</b><strong>비행제어</strong><span>균형을 잡고, 조종면을 움직인다</span></li>
@@ -554,22 +535,16 @@
   </aside>
 </section>
 
-<!-- 19 2026 → 2027 -->
-<section class="slide dark">
-  <div class="year" data-a aria-label="2026에서 2027로">202<span class="roll"><span><b>6</b><b>7</b></span></span></div>
-  <aside class="note" data-t="6">
-    <p>(말없이 기다립니다. 2026이 2027로 바뀐 뒤 다음 장으로.)</p>
-  </aside>
-</section>
-
-<!-- 20 맺음 -->
-<section class="slide end">
+<!-- 맺음: 2026 → 2027 로 바뀌고, 배경이 서서히 밝아지며 그 2027 이 문장 속으로 들어간다 (한 장) -->
+<section class="slide end fin">
+  <div class="night fx"></div>
   <div class="t">
-    <p class="pre" data-a style="--d:.3s;font-family:var(--hj);font-weight:700;letter-spacing:.2em;font-size:30px">BTS 2027 · TO BE CONTINUED</p>
-    <h2 data-a style="--d:1.2s">2027년,<br>우리의 이야기는 계속된다.</h2>
-    <p class="pre" data-a style="--d:2.4s;margin-top:44px"><b>함께, 미래로.</b></p>
+    <p class="pre" data-a="fade" style="--d:7.4s;font-family:var(--hj);font-weight:700;letter-spacing:.2em;font-size:30px">BTS 2027 · TO BE CONTINUED</p>
+    <h2><span class="year" aria-label="2026에서 2027로">202<span class="roll"><span><b>6</b><b>7</b></span></span></span><span data-a="fade" style="--d:6.1s">년,</span><br><span data-a="fade" style="--d:6.5s">우리의 이야기는 계속된다.</span></h2>
+    <p class="pre" data-a="fade" style="--d:8s;margin-top:44px"><b>함께, 미래로.</b></p>
   </div>
-  <aside class="note" data-t="15">
+  <aside class="note" data-t="20">
+    <p>(말없이 기다립니다. 2026이 2027로 바뀌고, 배경이 밝아지며 문장이 완성될 때까지 9초쯤.)</p>
     <p>2027년, 우리의 이야기는 계속됩니다. 함께, 미래로 가겠습니다. 감사합니다.</p>
   </aside>
 </section>
@@ -623,6 +598,8 @@ window.DECK = { sceneDir: 'assets/bts/scene/', tag: 'AI 콘셉트 · 가상 재�
 })();
 </script>
 <script src="assets/deck.js"></script>
+<script src="assets/bts/uav/points.js"></script>
+<script src="assets/bts/uav/shards.js"></script>
 <script src="assets/bts/motion.js"></script>
 </body>
 </html>

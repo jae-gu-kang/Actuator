@@ -38,8 +38,8 @@
 @keyframes sweep{0%{offset-distance:0%;opacity:1}100%{offset-distance:100%;opacity:1}}
 .end .sweep .d{fill:var(--db);width:64px;height:64px;margin:-32px 0 0 -32px}
 .end .sweep .d.ld{width:92px;height:92px;margin:-46px 0 0 -46px}
-.slide.end.active .sweep .d{animation-duration:5s;animation-delay:2.6s}
-.slide.end.active .sweep svg.tr path{animation-duration:5s;animation-delay:2.6s}
+.slide.end.active .sweep .d{animation-duration:5s;animation-delay:8.4s}
+.slide.end.active .sweep svg.tr path{animation-duration:5s;animation-delay:8.4s}
 
 /* ---- 여는 영상 (lecture 의 #intro 와 같은 방식 · 카운트다운과 질문 화면은 뺌) ---- */
 #intro{position:fixed;inset:0;z-index:70;background:#000;color:#fff;display:none;cursor:pointer;overflow:hidden;-webkit-user-select:none;user-select:none}
@@ -64,38 +64,48 @@
 /* ---- 조립 장면 ---- */
 .asm{display:grid;grid-template-columns:1fr 600px;gap:40px;flex:1;min-height:0;align-items:center}
 .asm svg{width:100%;height:100%;overflow:visible}
-.asm .part{fill:var(--paper);stroke:var(--db);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;transform-box:fill-box;transform-origin:center}
-.slide.active .asm .part{animation:join 1.7s cubic-bezier(.6,0,.15,1) 2.4s both,alive .9s ease 10.6s forwards}
+/* 조각: 같은 렌더 그림을 삼각형으로 잘라 흩어 놓았다가 모은다 → 다 모이면 온전한 그림으로 바꾼다 */
+.asm .part{transform-box:view-box}
+.slide.active .asm .part{animation:join 1.7s cubic-bezier(.6,0,.15,1) 2.4s both}
 @keyframes join{from{transform:translate(var(--tx),var(--ty)) rotate(var(--r))}to{transform:none}}
-@keyframes alive{to{fill:var(--db)}}
-.asm .crack{fill:none;stroke:var(--db);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-dasharray:3 5;opacity:0}
-.slide.active .asm .crack{animation:fadeout 2.4s linear both}
-@keyframes fadeout{0%,70%{opacity:.5}100%{opacity:0}}
+.slide.active .asm .shards{animation:gone .3s linear 4.3s forwards}
+@keyframes gone{to{opacity:0}}
+.asm .whole{opacity:0}
+@keyframes pop2{from{opacity:0}to{opacity:1}}
+/* 생명: 처음엔 잿빛, 세 섹션의 일이 끝나면 제 색이 돌아온다 (조각은 미리 만든 잿빛 그림, 온전한 그림은 필터) */
+.asm .whole,.asm .pose{filter:grayscale(1) contrast(.85) brightness(1.08)}
+.slide.active .asm .whole{animation:pop2 .25s linear 4.1s both,alive 1.3s ease 10.6s forwards}
+.slide.active .asm .pose{animation:2.4s steps(1) 6.6s infinite,alive 1.3s ease 10.6s forwards}
+.asm .ship{transform-box:fill-box;transform-origin:center}
+.slide.active .asm .ship{animation:hover 3.2s ease-in-out 11.9s infinite}
+@keyframes alive{to{filter:none}}
+@keyframes hover{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-12px) rotate(-.8deg)}}
 /* BTSA 항공전자: 감지기 · 안테나가 켜지고 전파가 퍼진다 */
-.asm .av{fill:var(--lb);stroke:var(--db);stroke-width:1.5;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center}
-.asm .wave{fill:none;stroke:var(--lb);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linecap:round;opacity:0}
+.asm .av{fill:var(--lb);stroke:#fff;stroke-width:4;transform-box:fill-box;transform-origin:center}
+.asm .wave{fill:none;stroke:var(--lb);stroke-width:6;stroke-linecap:round;opacity:0}
 .slide.active .asm .av{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(4.5s + var(--k,0) * .12s)}
 .slide.active .asm .wave{animation:wave 1.8s ease-out infinite;animation-delay:calc(4.9s + var(--k,0) * .3s)}
 @keyframes pop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}
-@keyframes wave{0%{opacity:0;transform:translateX(-6px)}30%{opacity:1}100%{opacity:0;transform:translateX(10px)}}
-/* BTSC 비행제어: 조종면이 붙고 움직인다 */
-.asm .cs{fill:var(--lb);stroke:var(--db);stroke-width:1.5;vector-effect:non-scaling-stroke;transform-box:fill-box}
-.slide.active .asm .cs{animation:pop2 .4s ease both 6.5s,flap 2.4s ease-in-out 6.9s infinite}
-@keyframes pop2{from{opacity:0}to{opacity:1}}
-@keyframes flap{0%,100%{transform:scaleX(1)}25%{transform:scaleX(.35)}60%{transform:scaleX(1.25)}}
+@keyframes wave{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+/* BTSC 비행제어: 조종면이 실제로 움직인다 (자세 렌더 p1…p4 를 번갈아 보여 준다) */
+.asm .pose{opacity:0}
+.slide.active .asm .p1{animation-name:ps1,alive} .slide.active .asm .p2{animation-name:ps2,alive} .slide.active .asm .p3{animation-name:ps3,alive} .slide.active .asm .p4{animation-name:ps4,alive}
+@keyframes ps1{0%{opacity:0}12.5%{opacity:1}25%{opacity:0}37.5%{opacity:1}50%,100%{opacity:0}}
+@keyframes ps2{0%{opacity:0}25%{opacity:1}37.5%,100%{opacity:0}}
+@keyframes ps3{0%{opacity:0}62.5%{opacity:1}75%{opacity:0}87.5%{opacity:1}100%{opacity:0}}
+@keyframes ps4{0%{opacity:0}75%{opacity:1}87.5%,100%{opacity:0}}
+.asm .hg{fill:none;stroke:var(--lb);stroke-width:5;transform-box:fill-box;transform-origin:center;opacity:0}
+.slide.active .asm .hg{animation:ring2 1.6s ease-out 6.5s infinite}
+@keyframes ring2{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(1.5)}}
 /* BTSS 소프트웨어: 중심에서 신호가 흐른다 */
-.asm .bus{fill:none;stroke:var(--lb);stroke-width:3;vector-effect:non-scaling-stroke;stroke-dasharray:5 7;opacity:0}
+.asm .bus{fill:none;stroke:#fff;stroke-width:5;stroke-dasharray:10 12;stroke-linecap:round;opacity:0}
 .slide.active .asm .bus{animation:pop2 .5s ease both 8.5s,flow 1s linear 8.5s infinite}
-@keyframes flow{to{stroke-dashoffset:-12}}
-.asm .core{fill:#fff;stroke:var(--db);stroke-width:2;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center}
-.asm .ring{fill:none;stroke:var(--lb);stroke-width:3;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;opacity:0}
+@keyframes flow{to{stroke-dashoffset:-22}}
+.asm .core{fill:#fff;stroke:var(--db);stroke-width:5;transform-box:fill-box;transform-origin:center}
+.asm .ring{fill:none;stroke:#fff;stroke-width:5;transform-box:fill-box;transform-origin:center;opacity:0}
 .slide.active .asm .core{animation:pop .5s cubic-bezier(.3,1.6,.5,1) 8.5s both}
 .slide.active .asm .ring{animation:ring 1.6s ease-out 8.9s infinite}
 @keyframes ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(4.2)}}
-/* 살아난 뒤: 살짝 떠서 흔들린다 */
-.asm .ship{transform-box:fill-box;transform-origin:center}
-.slide.active .asm .ship{animation:hover 3.2s ease-in-out 11.2s infinite}
-@keyframes hover{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-10px) rotate(-1.2deg)}}
 .asm ol{list-style:none;display:flex;flex-direction:column;gap:18px}
 .asm li{border:2px solid var(--db);padding:20px 24px 18px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:baseline;opacity:0}
 .asm li b{font-family:var(--hj);font-size:30px;color:var(--db);background:var(--lb);padding:4px 12px 2px;grid-row:span 2;align-self:start}
@@ -110,4 +120,18 @@
 .slide.active .cast.tight .p{animation:pop .45s cubic-bezier(.3,1.4,.5,1) both;animation-delay:calc(.3s + var(--i,0) * 28ms)}
 
 @media (prefers-reduced-motion:reduce){.fx,.shot .im::after{display:none !important} .slide.active .asm *{animation:none !important;opacity:1 !important}}
-@media print{.fx{display:none !important} .asm *{opacity:1 !important} .asm .part{fill:var(--db)}}
+@media print{.fx{display:none !important} .asm li,.asm .whole{opacity:1 !important} .asm .shards,.asm .pose{display:none} }
+
+/* ---- 맺음 한 장: 어두운 화면의 2026 → 2027, 배경이 서서히 밝아지며 2027 이 문장 속 제자리로 ---- */
+.fin .night{position:absolute;inset:0;background:var(--db)}
+.slide.active.fin .night{animation:dawn 2.8s ease-in-out 3.6s forwards}
+@keyframes dawn{to{opacity:0}}
+.fin .t{z-index:1}
+.fin .year{position:relative;inset:auto;display:inline-block;font:inherit;font-size:1em;line-height:1;letter-spacing:inherit;color:#fff;transform-origin:50% 50%;transform:translate(var(--mx,715px),var(--my,190px)) scale(3.9)}
+.fin .year .roll{vertical-align:top}
+.slide.active.fin .year{animation:settle 2.4s cubic-bezier(.6,0,.2,1) 3.9s forwards}
+@keyframes settle{to{transform:none;color:var(--db)}}
+.slide.active.fin [data-a]{animation-name:fadein;animation-duration:1.1s}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.fin .night{display:none} .fin .year{transform:none;color:var(--db)}}
+@media print{.fin .year{transform:none;color:var(--db)}}
