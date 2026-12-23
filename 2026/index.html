@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <meta name="robots" content="noindex,nofollow">
-<title>비행기는 언제 날기 시작할까요? — SW개발팀 2026</title>
+<title>BEYOND THE LIMITS — BTS 2026</title>
+<!-- 「BTS 2026 · BEYOND THE LIMITS」 스토리보드(5분 · 10 에피소드 · 52컷)의 내용을 발표용으로 옮긴 장표.
+     틀 · 색 · 서체 · 엔진은 v14.html(통합 스토리보드 판 · 로컬 전용)과 같다 (assets/deck.css · deck.js). 실명 · 얼굴이 있어 로컬 전용. → 한 번 = 한 장. -->
 <link rel="stylesheet" href="assets/deck.css">
+<link rel="stylesheet" href="assets/bts/motion.css">
 </head>
 <body>
 <div id="stage">
@@ -14,528 +17,544 @@
 <!-- 01 표지 -->
 <section class="slide cover">
   <div class="hero">
-    <div class="kicker" data-a="fade"><span class="dot"></span>SW개발팀 · 2026 · 올해 우리가 지나온 길</div>
-    <h1 class="giant">
-      <span class="row"><span><span class="blk">비행기</span>는 언제</span></span>
-      <span class="row"><span><span class="outline">날기 시작할까요?</span></span></span>
+    <div class="kicker" data-a="fade"><span class="dot"></span>BTS 2026 · YEAR-END</div>
+    <h1 class="giant" style="letter-spacing:-.03em">
+      <span class="row"><span><span class="blk">BEYOND</span></span></span>
+      <span class="row"><span><span class="outline">THE LIMITS</span></span></span>
     </h1>
     <div class="hero-sub" data-a style="--d:1.9s">
       <div>
-        <div class="sub1">대한항공 항공우주사업본부 SW개발팀</div>
-        <div class="sub2">— <b>현행기술</b> · <b>미래 확보기술</b> · <b>다시, 사람</b></div>
+        <div class="sub1">한계를 넘어, 미래를 향해</div>
+        <div class="sub2">— 2026년의 <b>도전</b> · <b>기술 성과</b> · 그리고 <b>함께 만든 사람들</b></div>
       </div>
     </div>
   </div>
   <aside class="note" data-t="20">
-    <p>안녕하십니까. 오늘은 SW개발팀의 2026년을 함께 돌아보려고 합니다.</p>
-    <p>질문 하나로 시작하겠습니다. <b>비행기는, 언제 날기 시작할까요?</b> 활주로를 떠나는 순간일까요. 답은 맨 마지막에 드리겠습니다.</p>
+    <p>안녕하십니까. BTS의 2026년을 돌아보는 시간입니다. 제목은 <b>BEYOND THE LIMITS</b>, 한계를 넘어 미래를 향해입니다.</p>
+    <p>올해의 도전과 기술 성과, 그리고 그것을 함께 만든 사람들 이야기를 차례로 보겠습니다.</p>
   </aside>
 </section>
 
-<!-- 02 드론공방전 -->
-<section class="slide body" data-en="Drone Showdown · Pocheon" data-kind="성과">
-  <header><h2>2026 드론공방전 · 포천</h2></header>
-  <p class="lead" data-a>2026년 가을, 포천. 여러 대의 무인기가 <b>한 몸처럼</b> 날아올랐습니다.</p>
+<!-- 조립: 산산조각 난 무인기에 세 섹션이 생명을 불어넣는다 -->
+<section class="slide body" data-en="Rebuild · Three Sections">
+  <header><h2>다시, 하나의 무인기로 <small>세 섹션의 본연의 임무</small></h2></header>
+  <p class="lead" data-a>임무를 마친 무인기는 산산조각이 났다. 우리는 그것을 <b>다시 날게 만드는 사람들</b>이다.</p>
   <div class="main">
-    <div class="g4 chain" style="--ay:105px">
-      <figure class="shot" data-scene="01a" data-a style="--d:.15s"><figcaption><b>군집 출격</b>산 능선 위로 군집이 날아오른다</figcaption></figure>
-      <figure class="shot" data-scene="01b" data-a style="--d:.3s"><figcaption><b>조상욱 박사님 인터뷰</b>KBS 뉴스</figcaption></figure>
-      <figure class="shot" data-scene="01c" data-a style="--d:.45s"><figcaption><b>급강하</b>그리고, 목표를 향해</figcaption></figure>
-      <figure class="shot" data-scene="01d" data-a style="--d:.6s"><figcaption><b>타격</b>포천 타격 성공</figcaption></figure>
-    </div>
-    <div class="g2" style="grid-template-columns:1.5fr 1fr;align-items:center;margin:auto 0">
-      <p class="say" data-a style="--d:.8s;font-size:35px">“군집으로 넘어오면서, 사람이 이 비행기 하나하나를 일일이 볼 수가 없습니다. 그러다 보니까 비행기가 스스로 어떻게 운영해야 될지 판단해야 하다 보니까.”<cite>조상욱 · KBS 뉴스 인터뷰</cite></p>
-      <div class="box" data-a style="--d:1s;padding:34px 36px"><h3 style="font-size:42px"><small style="font-size:26px">AI Pilot</small>군집비행 · 동시타격<br>시연 성공</h3></div>
+    <div class="asm">
+      <svg viewBox="0 0 1040 600" aria-label="흩어진 조각이 모여 무인기가 되고, 세 섹션의 일이 차례로 더해진다">
+        <g class="ship"><g transform="translate(520 300) scale(5.2)">
+          <path class="crack" d="M-70-30L-20 5L-60 40M30-70L5-20L60-40M40 60L10 20"/>
+          <path class="part" style="--tx:-29px;--ty:21px;--r:-38deg" d="M22-8L-18-62L-34-62L-22-8Z"/>
+          <path class="part" style="--tx:24px;--ty:16px;--r:54deg" d="M22 8L-18 62L-34 62L-22 8Z"/>
+          <path class="part" style="--tx:-25px;--ty:-27px;--r:80deg" d="M-38-7L-52-28L-60-28L-54-6Z"/>
+          <path class="part" style="--tx:-16px;--ty:31px;--r:-120deg" d="M-38 7L-52 28L-60 28L-54 6Z"/>
+          <path class="part" style="--tx:19px;--ty:-21px;--r:24deg" d="M60 0C52-7 36-9 18-9L4-8.6L4 8.6L18 9C36 9 52 7 60 0Z"/>
+          <path class="part" style="--tx:-5px;--ty:7px;--r:-16deg" d="M4-8.6L-46-7C-54-6-58-3-60 0C-58 3-54 6-46 7L4 8.6Z"/>
+          <path class="cs" style="transform-origin:right center" d="M-22-30L-31-56L-36-56L-27-30Z"/>
+          <path class="cs" style="transform-origin:right center" d="M-22 30L-31 56L-36 56L-27 30Z"/>
+          <path class="cs" style="transform-origin:right center" d="M-53-12L-58-26L-61-26L-56-12Z"/>
+          <path class="cs" style="transform-origin:right center" d="M-53 12L-58 26L-61 26L-56 12Z"/>
+          <path class="bus" d="M-10 0L44 0M-10 0L-50 0M-10 0L-16-40M-10 0L-16 40"/>
+          <circle class="ring" cx="-10" cy="0" r="4"/><circle class="core" cx="-10" cy="0" r="4.6"/>
+          <circle class="av" style="--k:0" cx="47" cy="0" r="4.2"/>
+          <circle class="av" style="--k:1" cx="-24" cy="-58" r="2.6"/><circle class="av" style="--k:2" cx="-24" cy="58" r="2.6"/>
+          <rect class="av" style="--k:3" x="8" y="-2.6" width="12" height="5.2"/>
+          <path class="wave" style="--k:0" d="M66-9A12 12 0 0 1 66 9"/><path class="wave" style="--k:1" d="M73-15A20 20 0 0 1 73 15"/><path class="wave" style="--k:2" d="M80-21A28 28 0 0 1 80 21"/>
+        </g></g>
+      </svg>
+      <ol>
+        <li><b>BTSA</b><strong>항공전자</strong><span>감지하고, 통신하고, 위치를 안다</span></li>
+        <li><b>BTSC</b><strong>비행제어</strong><span>균형을 잡고, 조종면을 움직인다</span></li>
+        <li><b>BTSS</b><strong>소프트웨어</strong><span>판단하고, 임무를 수행한다</span></li>
+        <li class="fin">그리고 다시, 날아오른다.</li>
+      </ol>
     </div>
   </div>
   <aside class="note" data-t="35">
-    <p>올해 가을 포천입니다. 드론공방전에서 여러 대의 무인기가 한 몸처럼 날아올라, 목표를 동시에 타격했습니다.</p>
-    <p>조상욱 박사님이 뉴스에서 하신 말씀입니다. 군집이 되면 사람이 한 대 한 대를 볼 수 없으니, <b>비행기가 스스로 판단</b>해야 한다는 것입니다.</p>
-    <p>이 장면 뒤에 누가 있었는지는 뒤에서 다시 보겠습니다. 먼저 이 일을 해낸 팀부터 소개합니다.</p>
+    <p>(화면이 12초쯤 스스로 움직입니다. 그림에 맞춰 천천히.) 시작할 때 본 영상의 마지막처럼, 임무를 마친 무인기는 산산조각이 납니다. 그리고 우리는 그것을 다시 날게 만드는 사람들입니다.</p>
+    <p>BTSA, 항공전자가 눈과 귀를 답니다. BTSC, 비행제어가 균형을 잡고 조종면을 움직입니다. BTSS, 소프트웨어가 판단하고 임무를 수행하게 합니다.</p>
+    <p>세 섹션이 각자 본연의 일을 해야, 무인기는 다시 날아오릅니다. 지금부터 이 무인기를 따라 올해를 돌아보겠습니다.</p>
   </aside>
 </section>
 
-<!-- 03 세 섹션 -->
-<section class="slide body" data-en="Three Sections" data-kind="업무">
-  <header><h2>SW개발팀 <small>세 섹션이 하는 일</small></h2></header>
-  <p class="lead" data-a>한 번의 오류도 허락되지 않는 곳. 방산의 신뢰는, 그렇게 쌓입니다.</p>
+<!-- 02 프롤로그 -->
+<section class="slide body" data-en="Prologue">
+  <header><h2>2026년 <small>프롤로그</small></h2></header>
+  <p class="lead" data-a>기술의 경계가 무너지고, 새로운 시대가 시작되었다. 그 변화의 중심에는 <b>우리가 있었다.</b></p>
   <div class="main">
-    <div class="g2" style="grid-template-columns:820px 1fr;gap:50px;flex:1">
-      <figure class="shot" data-scene="02" data-a style="--d:.15s"><figcaption>대한항공 항공우주사업본부 SW개발팀 · 항공기술연구원</figcaption></figure>
-      <div style="display:flex;flex-direction:column;gap:18px;justify-content:space-between">
-        <div class="box" data-a style="--d:.3s;flex-direction:row;align-items:center;gap:22px">
-          <div class="cast l" data-names="송영배"></div>
-          <div><h3>항공전자 섹션<small>수많은 항공전자장비를 하나로 묶는</small></h3>
-            <div class="tags" style="margin-top:10px"><span>PTS</span><span>데이터링크</span><span>IFF</span><span>트랜스폰더</span></div></div>
-        </div>
-        <div class="box" data-a style="--d:.45s;flex-direction:row;align-items:center;gap:22px">
-          <div class="cast l" data-names="이민우"></div>
-          <div><h3>SW 섹션<small>비행제어컴퓨터를 하드웨어부터 소프트웨어까지 만드는</small></h3>
-            <div class="tags" style="margin-top:10px"><span>FLCC HW·SW</span><span>STE</span></div></div>
-        </div>
-        <div class="box" data-a style="--d:.6s;flex-direction:row;align-items:center;gap:22px">
-          <div class="cast l" data-names="조상욱"></div>
-          <div><h3>자율비행 섹션<small>비행기에게 나는 법을 가르치는</small></h3>
-            <div class="tags" style="margin-top:10px"><span>비행제어시스템</span><span>제어법칙</span><span>HILS</span><span>AI 항공 MRO</span></div></div>
-        </div>
-      </div>
+    <div class="g4 chain" style="--ay:100px">
+      <figure class="shot" data-scene="C01" data-a style="--d:.15s"><figcaption><b>시간의 시작</b>2026년.</figcaption></figure>
+      <figure class="shot" data-scene="C02" data-a style="--d:.3s"><figcaption><b>2026 국방드론 기술전</b>9월</figcaption></figure>
+      <figure class="shot" data-scene="C03" data-a style="--d:.45s"><figcaption><b>도전하는 사람들</b>BTS 2026</figcaption></figure>
+      <figure class="shot" data-scene="C04" data-a style="--d:.6s"><figcaption><b>BEYOND THE LIMITS</b>한계를 넘어, 미래를 향해</figcaption></figure>
     </div>
+    <p class="say big" data-a style="--d:.9s">2027년의 새로운 도전 앞에서, 2026년을 돌아봅니다.</p>
   </div>
-  <aside class="note" data-t="35">
-    <p>대한항공 항공우주사업본부, SW개발팀입니다. 세 섹션이 있습니다.</p>
-    <p>수많은 항공전자장비를 하나로 묶는 <b>항공전자 섹션</b>. 비행제어컴퓨터를 하드웨어부터 소프트웨어까지 만드는 <b>SW 섹션</b>. 그리고 비행기에게 나는 법을 가르치는 <b>자율비행 섹션</b>입니다.</p>
-    <p>한 번의 오류도 허락되지 않는 일을 합니다. 올해 이 사람들이 지나온 길을 따라가 보겠습니다.</p>
+  <aside class="note" data-t="30">
+    <p>2026년입니다. 9월 국방드론 기술전에서 보셨듯이, 기술의 경계가 무너지고 새로운 시대가 시작됐습니다.</p>
+    <p>그리고 그 변화의 중심에는 우리가 있었습니다. 2027년의 새로운 도전을 앞두고, 올해를 돌아보겠습니다.</p>
   </aside>
 </section>
 
-<!-- 04 지나온 길 -->
-<section class="slide body" data-en="The Road We Took">
-  <header><h2>올해, 우리가 지나온 길</h2></header>
-  <p class="lead" data-a>오늘의 비행기를 끝까지 책임지는 동안, 내일의 비행기도 준비했습니다.</p>
+<!-- 03 한 해의 미션 -->
+<section class="slide body" data-en="The Mission of the Year">
+  <header><h2>한 해의 미션 <small>10개의 이야기</small></h2></header>
+  <p class="lead" data-a>현행기술의 성과와 기술변경의 고비를 지나, 미래 확보기술과 AI 항공 MRO의 성취, 그리고 <b>사람들의 이야기</b>로.</p>
   <div class="main">
-    <div class="road">
-      <div data-a style="--d:.15s"><span class="no">01</span><h3>현행기술</h3>
-        <ul><li>UH-60 성능개량</li><li>타격무인기</li><li>저피탐 무인편대기</li><li>MUAV</li></ul></div>
-      <div data-a style="--d:.3s"><span class="no">02</span><h3>조립과 검증</h3>
-        <ul><li>항공전자장비 통합</li><li>FLCC HW·SW</li><li>제어법칙 · 체계 통합</li><li>HILS · STE · 시뮬레이터</li></ul></div>
-      <div data-a style="--d:.45s"><span class="no">03</span><h3>미래 확보기술</h3>
-        <ul><li>개방형 무인기 플랫폼</li><li>AI Pilot</li><li>AI 항공 MRO</li><li>일하는 방식 · 다음 사업</li></ul></div>
-      <div data-a style="--d:.6s"><span class="no">04</span><h3>다시, 사람</h3>
-        <ul><li>우리의 2026</li><li>새로 온 사람들</li><li>인수인계</li></ul></div>
-    </div>
+    <div class="tl" id="tl" style="height:210px" data-a style="--d:.2s"></div>
+    <div class="eps" id="eps" data-a style="--d:.45s"></div>
   </div>
-  <aside class="note" data-t="20">
-    <p>순서는 이렇습니다. 지금 날고 있는 비행기를 책임지는 <b>현행기술</b>, 모든 비행기가 거치는 <b>조립과 검증</b>, 내일을 준비하는 <b>미래 확보기술</b>, 그리고 마지막으로 <b>사람</b> 이야기입니다.</p>
+  <aside class="note" data-t="30">
+    <p>올해의 이야기는 열 개입니다. 칸의 너비가 이야기의 길이입니다.</p>
+    <p>앞쪽은 UH-60, 타격무인기, 저피탐 무인편대기, MUAV까지 <b>현행기술</b>입니다. 이어서 개방형 무인기 플랫폼과 AI Pilot, 가장 긴 AI 항공 MRO가 <b>미래 확보기술</b>이고, 마지막은 <b>사람들</b> 이야기입니다.</p>
+    <p>가장 넓은 칸이 8번, AI 항공 MRO입니다. 올해 성과가 가장 많이 쌓인 곳이라 조금 길게 보겠습니다.</p>
   </aside>
 </section>
 
-<!-- 05 간지 -->
+<!-- 04 간지 -->
 <section class="slide sect" data-sec="1">
   <div class="pat" aria-hidden="true"></div>
-  <div class="pno" data-a>PART 1</div>
+  <div class="pno" data-a>PART 1 · MISSION 01–03 · THE CRISIS</div>
   <h2 class="ptitle" data-a style="--d:.15s">현행<span class="outline">기술</span></h2>
-  <p class="pen" data-a style="--d:.4s">오늘의 비행기를, 끝까지 책임집니다.</p>
-  <div class="plist" data-a style="--d:.6s"><div><span>01</span>UH-60 성능개량</div><div><span>02</span>타격무인기</div><div><span>03</span>저피탐 무인편대기</div><div><span>04</span>MUAV</div></div>
-  <aside class="note" data-t="8"><p>먼저 현행기술입니다. 네 가지 사업을 차례로 보겠습니다.</p></aside>
+  <p class="pen" data-a style="--d:.4s">수많은 기술이, 하나의 시스템으로 완성되기까지.</p>
+  <div class="plist" data-a style="--d:.6s"><div><span>01</span>UH-60 성능개량</div><div><span>02</span>타격무인기 개발</div><div><span>03</span>저피탐 무인편대기</div><div><span>04</span>MUAV 기술변경</div></div>
+  <aside class="note" data-t="6"><p>먼저 현행기술입니다. 세 개의 미션과 한 번의 위기가 있었습니다.</p></aside>
 </section>
 
-<!-- 06 UH-60 ① -->
-<section class="slide body" data-en="UH-60 Upgrade" data-kind="업무">
-  <header><h2>UH-60 성능개량 <small>개조 실사 · 비행조종계통 개조</small></h2></header>
-  <p class="lead" data-a>수십 년을 날아온 헬기에게, <b>새로운 눈과 귀</b>를 달아 주려 합니다.</p>
+<!-- 05 UH-60 ① -->
+<section class="slide body" data-en="Mission 01 · UH-60 Upgrade" data-kind="업무">
+  <header><h2>UH-60 성능개량 <small>Collins 항공전자 개조 · 비행조종계통 개조</small></h2></header>
+  <p class="lead" data-a>수십 년간 하늘을 지켜온 항공기. 그 위에 <b>새로운 기술</b>을 더하다.</p>
   <div class="main">
-    <div class="g2" style="grid-template-columns:1.12fr 1fr;flex:1">
-      <div class="box" data-a style="--d:.15s">
-        <h3>항공전자 Collins 개조 실사</h3>
-        <div class="g2" style="gap:16px">
-          <figure class="shot" data-scene="03a-1"><figcaption>오래된 배선 하나, 커넥터 핀 하나까지 직접 확인</figcaption></figure>
-          <figure class="shot" data-scene="03a-2"><figcaption>핀투핀 도통 확인</figcaption></figure>
-        </div>
-        <p class="say">도면은 책상에서 그리지만, 답은 현장에 있으니까요.</p>
-        <div class="cast" data-scenes="03a-1" style="margin-top:auto"></div>
+    <div class="g4">
+      <figure class="shot" data-scene="C05" data-a style="--d:.15s"><figcaption><b>격납고의 UH-60</b>UH-60 성능개량</figcaption></figure>
+      <figure class="shot" data-scene="C06" data-a style="--d:.3s"><figcaption><b>일곱 엔지니어</b>Collins 항공전자 개조</figcaption></figure>
+      <figure class="shot" data-scene="C07" data-a style="--d:.45s"><figcaption><b>현장 실사 · 협의</b>기존 장비 실사 및 검토</figcaption></figure>
+      <figure class="shot" data-scene="C11" data-a style="--d:.6s"><figcaption><b>비행조종계통 개조</b>AHHS · 대기센서 · 레이더고도계</figcaption></figure>
+    </div>
+    <p class="say big" data-a style="--d:.8s">작은 연결 하나에도, 우리의 정밀함이 담겼다.</p>
+    <div class="cgs" data-credit="UH-60 항공전자 Collins 개조|UH-60 비행조종계통 개조" data-size="m" data-a style="--d:1s;margin-top:auto"></div>
+  </div>
+  <aside class="note" data-t="35">
+    <p>첫 번째 미션은 UH-60 성능개량입니다. 수십 년간 하늘을 지켜온 항공기에 새로운 기술을 더하는 일입니다.</p>
+    <p>BTSA 일곱 분이 격납고에서 Collins 항공전자 개조를 위해 기존 배선과 커넥터, 장착 위치를 하나하나 실사했습니다. 작은 연결 하나에도 정밀함이 담겼습니다.</p>
+    <p>BTSC는 AHHS와 대기센서, 레이더고도계 등 비행조종계통 개조를 맡았습니다.</p>
+  </aside>
+</section>
+
+<!-- 06 UH-60 ② -->
+<section class="slide body" data-en="K-MC OFP Blue Label" data-kind="성과">
+  <header><h2>UH-60 성능개량 <small>K-MC OFP Blue Label 배포</small></h2></header>
+  <p class="lead" data-a>국경을 넘어 기술을 연결하고, 새로운 시스템의 기반을 다졌다. 그 결실을 <b>하나씩 확인했다.</b></p>
+  <div class="main">
+    <div class="g3 chain" style="--ay:140px">
+      <div data-a style="--d:.15s"><figure class="shot" data-scene="C08"><figcaption><em>1차</em><b>CAAS 교육 및 K-MC 연동 협의</b>미국 시더래피드</figcaption></figure><div class="cgs" data-credit="UH-60 K-MC OFP Blue Label" data-only-label="BTSS 1차" data-size="m" style="margin-top:22px"></div></div>
+      <div data-a style="--d:.35s"><figure class="shot" data-scene="C09"><figcaption><em>2차</em><b>CDU 구현 교육</b>2인 1조</figcaption></figure><div class="cgs" data-credit="UH-60 K-MC OFP Blue Label" data-only-label="BTSS 2차" data-size="m" style="margin-top:22px"></div></div>
+      <div data-a style="--d:.55s"><figure class="shot" data-scene="C10"><figcaption><em>3차</em><b>K-MC OFP Blue Label 배포</b>SBC 기반 시현 · 보고</figcaption></figure><div class="cgs" data-credit="UH-60 K-MC OFP Blue Label" data-only-label="BTSS 3차" data-size="m" style="margin-top:22px"></div></div>
+    </div>
+  </div>
+  <aside class="note" data-t="35">
+    <p>UH-60의 또 하나는 K-MC OFP입니다. BTSS가 세 차례에 걸쳐 진행했습니다.</p>
+    <p>1차에는 미국 시더래피드에서 CAAS 교육을 받고 K-MC 연동 방안을 협의했습니다. 2차에는 2인 1조로 CDU 구현 교육을 받았습니다.</p>
+    <p>그리고 3차, 싱글보드컴퓨터 위에서 OFP <b>Blue Label</b>을 시현하고 보고했습니다. 그 결실을 하나씩 확인한 한 해였습니다.</p>
+  </aside>
+</section>
+
+<!-- 07 타격무인기 -->
+<section class="slide body" data-en="Mission 02 · Strike UAV" data-kind="업무">
+  <header><h2>타격무인기 개발 <small>시스템 통합 및 검증</small></h2></header>
+  <p class="lead" data-a>서로 다른 기술과 사람들이, <b>하나의 목표</b>를 향해 움직였다.</p>
+  <div class="main">
+    <div class="g2" style="grid-template-columns:auto 1fr;gap:50px;flex:1">
+      <div class="grid22" style="grid-template-columns:repeat(2,440px);align-content:start">
+        <figure class="shot" data-scene="C12" data-a style="--d:.15s"><figcaption><b>지상통제실</b>시험 검증</figcaption></figure>
+        <figure class="shot" data-scene="C13" data-a style="--d:.3s"><figcaption><b>시험장</b>비행시험 준비</figcaption></figure>
+        <figure class="shot" data-scene="C14" data-a style="--d:.45s"><figcaption><b>협업의 현장</b>BTSA · BTSC · BTSS</figcaption></figure>
+        <figure class="shot" data-scene="C15" data-a style="--d:.6s"><figcaption><b>시험 결과 확인</b>시스템 통합 및 검증</figcaption></figure>
       </div>
-      <div class="box" data-a style="--d:.35s">
-        <h3>비행조종계통 개조</h3>
-        <div class="g2" style="grid-template-columns:1.25fr 1fr;gap:20px;align-items:start">
-          <figure class="shot" data-scene="03c"></figure>
-          <div style="display:flex;flex-direction:column;gap:12px">
-            <div class="tags"><span>제자리비행시스템(AHHS)</span><span>대기센서</span><span>레이더고도계</span></div>
-            <p class="fact">헬기를 하늘에 붙잡아 두는 비행조종계통</p>
-          </div>
-        </div>
-        <p class="say">한 대의 헬기 안에서, 세 섹션이 만났습니다.</p>
-        <div class="cast" data-scenes="03c" style="margin-top:auto"></div>
+      <div style="display:flex;flex-direction:column;gap:20px">
+        <p class="say" data-a style="--d:.5s">수많은 기술이 하나의 시스템으로 완성되기까지.</p>
+        <div class="cgs" data-credit="타격무인기" data-size="s" data-a style="--d:.8s;margin-top:auto;flex-direction:column;gap:14px"></div>
       </div>
     </div>
   </div>
   <aside class="note" data-t="35">
-    <p>첫 번째는 UH-60 성능개량입니다. 수십 년을 날아온 헬기에 새로운 눈과 귀를 달아 주는 일입니다.</p>
-    <p>항공전자 섹션 일곱 분이 김해 격납고에서 개조 실사를 했습니다. 오래된 배선 하나, 커넥터 핀 하나까지 직접 확인했습니다. 도면은 책상에서 그리지만 답은 현장에 있기 때문입니다.</p>
-    <p>자율비행 섹션은 제자리비행시스템과 대기센서, 레이더고도계를 맡았습니다. 한 대의 헬기 안에서 세 섹션이 만난 사업입니다.</p>
+    <p>두 번째 미션은 타격무인기 개발입니다. 지상통제실과 시험장에서 시험 검증을 이어 갔습니다.</p>
+    <p>항공전자, 비행제어, 소프트웨어. BTSA, BTSC, BTSS 스물네 분이 함께 시험 결과와 데이터를 검토했습니다.</p>
+    <p>수많은 기술이 하나의 시스템으로 완성되기까지, 서로 다른 기술과 사람들이 하나의 목표를 향해 움직였습니다.</p>
   </aside>
 </section>
 
-<!-- 07 Blue Label -->
-<section class="slide body" data-en="K-MC OFP Blue Label" data-kind="성과">
-  <header><h2>UH-60 성능개량 <small>K-MC OFP Blue Label 배포</small></h2></header>
-  <p class="lead" data-a>처음에는 배우고, 다음에는 직접 설계하고, 마침내 <b>우리 손으로 완성한 소프트웨어</b>.</p>
+<!-- 08 저피탐 무인편대기 -->
+<section class="slide body" data-en="Mission 03 · Low-Observable Wingman" data-kind="업무">
+  <header><h2>저피탐 무인편대기 <small>장비 기술 협의</small></h2></header>
+  <p class="lead" data-a>보이지 않는 곳에서도, 미래를 위한 준비는 <b>계속되고 있었다.</b></p>
   <div class="main">
-    <div class="g4 chain" style="--ay:105px">
-      <div data-a style="--d:.15s"><figure class="shot" data-scene="03b-1"><figcaption><em>1차</em><b>CAAS 교육 · K-MC 연동 협의</b>미국 시더래피드 Collins</figcaption></figure><div class="cast s" data-scenes="03b-1" style="margin-top:12px"></div></div>
-      <div data-a style="--d:.3s"><figure class="shot" data-scene="03b-2"><figcaption><em>2차</em><b>CDU 구현 교육</b>네트워크 연동과 페이지 설계</figcaption></figure><div class="cast s" data-scenes="03b-2" style="margin-top:12px"></div></div>
-      <div data-a style="--d:.45s"><figure class="shot" data-scene="03b-3"><figcaption><em>3차</em><b>Blue Label 설명회</b>기술연구원 회의실</figcaption></figure><div class="cast s" data-scenes="03b-3" style="margin-top:12px"></div></div>
-      <div data-a style="--d:.6s"><figure class="shot" data-scene="03b-4"><figcaption><em>시현</em><b>SBC 시현</b>싱글보드컴퓨터에 OFP Blue Label</figcaption></figure><div class="cast s" data-scenes="03b-4" style="margin-top:12px"></div></div>
+    <div class="g4">
+      <figure class="shot" data-scene="C16" data-a style="--d:.15s"><figcaption><b>저피탐 무인편대기</b>미래형 실루엣 (콘셉트)</figcaption></figure>
+      <figure class="shot" data-scene="C17" data-a style="--d:.3s"><figcaption><b>ABDR 장비</b>해외 업체 기술 협의</figcaption></figure>
+      <figure class="shot" data-scene="C18" data-a style="--d:.45s"><figcaption><b>EGI(LRU) 장비</b>국내 업체 기술 협의</figcaption></figure>
+      <figure class="shot" data-scene="C19" data-a style="--d:.6s"><figcaption><b>미래 무인편대기</b>콘셉트</figcaption></figure>
     </div>
-    <p class="say" data-a style="--d:.85s;margin:auto 0;font-size:40px">이제 이 프로그램이, 헬기의 머리가 됩니다.</p>
+    <p class="say big" data-a style="--d:.8s">아직 펼쳐지지 않은 가능성을 설계하다.</p>
+    <div class="cgs" data-credit="저피탐 무인편대기" data-a style="--d:1s;margin-top:auto"></div>
   </div>
-  <aside class="note" data-t="45">
-    <p>그 헬기의 머리를 깨울 프로그램을 위해, 바다를 건넜습니다. K-MC OFP입니다.</p>
-    <p>1차에는 미국 시더래피드 Collins에서 CAAS 교육을 받고 K-MC 연동을 협의했습니다. 처음에는 배웠습니다.</p>
-    <p>2차 CDU 구현 교육에서는 직접 설계했습니다. 그리고 3차, 원장님과 부원장님, 팀장님 앞에서 <b>Blue Label</b> 설명회를 했습니다. 우리 손으로 완성한 소프트웨어입니다.</p>
-    <p>싱글보드컴퓨터에 올려 시현까지 마쳤습니다. 이제 이 프로그램이 헬기의 머리가 됩니다.</p>
+  <aside class="note" data-t="30">
+    <p>세 번째 미션은 저피탐 무인편대기입니다. 보이지 않는 곳에서도 준비는 계속되고 있었습니다.</p>
+    <p>ABDR 장비는 해외 업체와, EGI 장비는 국내 업체와 기술 협의를 진행했습니다. 아직 펼쳐지지 않은 가능성을 설계하는 일입니다.</p>
   </aside>
 </section>
 
-<!-- 08 타격무인기 -->
-<section class="slide body" data-en="Strike UAV · ATR" data-kind="성과">
-  <header><h2>타격무인기 <small>영상감지기 · 자동표적인식(ATR)</small></h2></header>
-  <p class="lead" data-a>알아보고, 붙잡고, <b>놓치지 않습니다.</b></p>
+<!-- 09 MUAV ① -->
+<section class="slide body" data-en="The Crisis · ECP" data-kind="추억">
+  <header><h2>MUAV 기술변경 폭탄 <small>일반 1호기 납품을 위한 잔여 ECP 해소</small></h2></header>
+  <p class="lead" data-a>일반 1호기 납품을 앞두고, 남은 ECP를 <b>하나씩 정리해 가던</b> 어느 날.</p>
   <div class="main">
-    <div class="g2" style="grid-template-columns:1fr auto;gap:56px;flex:1">
-      <div style="display:flex;flex-direction:column;gap:26px;justify-content:center">
-        <p class="say" data-a style="--d:.15s">이번에는, 사람이 타지 않는 비행기입니다.</p>
-        <p class="say" data-a style="--d:.3s">조종사는 멀리 떨어진 쉘터에서, 무인기의 눈이 보낸 영상만 봅니다.</p>
-        <p class="say" data-a style="--d:.45s">그 눈을, 이제 AI가 함께 봅니다.</p>
-        <p class="say" data-a style="--d:.9s;font-size:52px;font-weight:700;border-color:var(--db)">한 번의 명중.</p>
-      </div>
-      <div class="grid22">
-        <figure class="shot" data-scene="04a" data-a style="--d:.2s"><figcaption><b>GCS 쉘터</b></figcaption></figure>
-        <figure class="shot" data-scene="04b" data-a style="--d:.35s"><figcaption><b>지휘 텐트</b></figcaption></figure>
-        <figure class="shot" data-scene="04c" data-a style="--d:.5s"><figcaption><b>AI 표적 인식</b></figcaption></figure>
-        <figure class="shot" data-scene="04e" data-a style="--d:.65s"><figcaption><b>명중</b></figcaption></figure>
-      </div>
-    </div>
-  </div>
-  <aside class="note" data-t="40">
-    <p>두 번째는 타격무인기입니다. 사람이 타지 않는 비행기입니다.</p>
-    <p>조종사는 멀리 떨어진 쉘터에서 무인기의 눈이 보낸 영상만 봅니다. 그 눈을 이제 AI가 함께 봅니다. 영상감지기와 자동표적인식입니다.</p>
-    <p>알아보고, 붙잡고, 놓치지 않습니다. 그리고 한 번의 명중으로 이어졌습니다.</p>
-  </aside>
-</section>
-
-<!-- 09 스물세 명 -->
-<section class="slide body" data-en="Twenty-Three" data-kind="추억">
-  <header><h2>타격무인기 <small>그 화면 뒤를 지킨 스물세 명</small></h2></header>
-  <p class="lead" data-a>그 뒤에는, 해 뜨기 전부터 시험장을 지킨 새벽들이 있었습니다.</p>
-  <div class="main">
-    <div class="g2" style="grid-template-columns:760px 1fr;gap:60px;align-items:start">
-      <figure class="shot" data-scene="04g" data-a style="--d:.15s"><figcaption><b>새벽의 시험장</b>장비 상자에 걸터앉아 컵라면과 커피를 들고, 빈 발사대를 바라본다</figcaption></figure>
-      <div class="cast m" data-scenes="04f" data-a style="--d:.35s;gap:22px 0"></div>
+    <div class="g2" style="grid-template-columns:860px 1fr;gap:60px;flex:1;align-items:center">
+      <figure class="shot" data-scene="C20" data-a style="--d:.2s"><figcaption><b>마지막 문서를 저장하며</b>잔여 ECP 정리 · 창작 재연</figcaption></figure>
+      <p class="say big" data-a style="--d:1.2s;font-size:76px;margin:0">“드디어<br>끝났다!”</p>
     </div>
   </div>
   <aside class="note" data-t="20">
-    <p>명중 한 번 뒤에는, 해 뜨기 전부터 시험장을 지킨 새벽들이 있었습니다.</p>
-    <p>그 화면 뒤를 지킨 사람들, <b>스물세 명</b>입니다. 항공전자, SW, 자율비행 섹션이 함께했습니다.</p>
+    <p>이번에는 조금 웃픈 이야기입니다. MUAV 일반 1호기 납품을 위해 남은 ECP, 기술변경을 하나씩 정리하던 어느 날입니다.</p>
+    <p>마지막 문서를 저장하면서 이렇게 외칩니다. “드디어 끝났다!” (잠깐 쉬고 다음 장으로. 그림과 대사는 재미를 위한 창작 재연입니다.)</p>
   </aside>
 </section>
 
-<!-- 10 저피탐 무인편대기 -->
-<section class="slide body" data-en="Low-Observable Wingman" data-kind="업무">
-  <header><h2>저피탐 무인편대기 <small>장비 연동 · 업체 기술협의</small></h2></header>
-  <p class="lead" data-a>처음 만드는 비행기에는, 처음 보는 문제가 생깁니다. <b>함께, 끝까지 풉니다.</b></p>
+<!-- 09 MUAV ② -->
+<section class="slide body" data-en="ECP · The Never Ending Story" data-kind="추억">
+  <header><h2>MUAV 기술변경 폭탄 <small>ECP — THE NEVER ENDING STORY</small></h2></header>
+  <p class="lead" data-a>하지만 그들에게는 예상하지 못한 적이 있었다. 그 이름은… <b>ECP.</b></p>
   <div class="main">
-    <div class="g2" style="grid-template-columns:1fr auto;gap:56px;flex:1">
-      <div style="display:flex;flex-direction:column;gap:24px;justify-content:space-between">
-        <p class="say" data-a style="--d:.15s">바다 건너 업체와, 국내 업체와 마주 앉아 답을 찾습니다.</p>
-        <p class="say" data-a style="--d:.3s">장비 하나가 들어오면, 세 섹션이 한 테이블에 모입니다.</p>
-        <div data-a style="--d:.7s">
-          <div class="label" style="margin-bottom:12px">함께한 사람들</div>
-          <div class="cast" data-scenes="05a,05b,05c" style="gap:12px 0"></div>
-        </div>
+    <div class="g3 chain" style="--ay:140px">
+      <figure class="shot" data-scene="C21" data-a style="--d:.15s"><figcaption><b>새로운 알림</b>신규 기술변경 요청 / 항전개조 미승인 영향</figcaption></figure>
+      <figure class="shot" data-scene="C22" data-a style="--d:.5s"><figcaption><b>서류의 산</b>ECP — THE NEVER ENDING STORY</figcaption></figure>
+      <figure class="shot" data-scene="C23" data-a style="--d:.85s"><figcaption><b>다시 힘을 모으다</b>비행조종 · 항전 · 구동계통 기술변경 대응</figcaption></figure>
+    </div>
+    <p class="say big" data-a style="--d:1.2s">그래도, 우리는 함께 답을 찾아갔다.</p>
+    <div class="cgs" data-credit="MUAV 기술변경" data-size="m" data-a style="--d:1.4s"></div>
+  </div>
+  <aside class="note" data-t="30">
+    <p>그런데 새로운 알림이 옵니다. 신규 기술변경 요청입니다. 예상하지 못한 적, 그 이름은 ECP였습니다.</p>
+    <p>책상 위에는 서류가 다시 쌓였습니다. 끝나지 않는 이야기였죠.</p>
+    <p>그래도 동료들이 커피를 건네고 자료를 나눴습니다. 비행조종, 항전, 구동계통까지, BTSC와 BTSS, BTSA 열한 분이 함께 답을 찾아갔습니다.</p>
+  </aside>
+</section>
+
+<!-- 10 간지 -->
+<section class="slide sect" data-sec="2">
+  <div class="pat" aria-hidden="true"></div>
+  <div class="pno" data-a>PART 2 · THE FUTURE · NEW FRONTIER</div>
+  <h2 class="ptitle" data-a style="--d:.15s">미래 <span class="outline">확보기술</span></h2>
+  <p class="pen" data-a style="--d:.4s">기존의 틀을 넘어.</p>
+  <div class="plist" data-a style="--d:.6s"><div><span>01</span>개방형 무인기 플랫폼</div><div><span>02</span>AI Pilot</div><div><span>03</span>AI 항공 MRO</div><div><span>04</span>2026 한눈에</div></div>
+  <aside class="note" data-t="6"><p>이제 미래 확보기술입니다. 기존의 틀을 넘는 세 가지 이야기입니다.</p></aside>
+</section>
+
+<!-- 11 개방형 ① -->
+<section class="slide body" data-en="The Future · Open Architecture" data-kind="업무">
+  <header><h2>개방형 무인기 플랫폼 <small>K-MOSA · FACE</small></h2></header>
+  <p class="lead" data-a>기존의 틀을 넘어, <b>유연하고 확장 가능한 시스템</b>을 설계하다.</p>
+  <div class="main">
+    <div class="g2" style="grid-template-columns:1fr 1fr;gap:36px">
+      <figure class="shot" data-scene="C24" data-a style="--d:.15s"><figcaption><b>개방형 아키텍처</b>K-MOSA · FACE</figcaption></figure>
+      <figure class="shot" data-scene="C25" data-a style="--d:.4s"><figcaption><b>모듈형 개방 아키텍처</b>개념 시각화 — 모듈로 나뉘고 다시 결합한다</figcaption></figure>
+    </div>
+    <p class="say big" data-a style="--d:.8s">미래는 더 이상 하나의 형태가 아니었다.</p>
+  </div>
+  <aside class="note" data-t="25">
+    <p>미래 확보기술의 첫 번째는 개방형 무인기 플랫폼입니다. K-MOSA와 FACE를 바탕으로 합니다.</p>
+    <p>항공기를 한 덩어리가 아니라 모듈로 보고, 나누고 다시 결합할 수 있게 하는 것. 유연하고 확장 가능한 시스템을 설계하는 일입니다. (그림은 실제 설계가 아닌 개념 그림입니다.)</p>
+  </aside>
+</section>
+
+<!-- 11 개방형 ② -->
+<section class="slide body" data-en="Open Platform · SRR" data-kind="성과">
+  <header><h2>개방형 무인기 플랫폼 <small>SRR 수행 완료</small></h2></header>
+  <p class="lead" data-a>지식을 함께 쌓아가며, <b>새로운 설계의 기반</b>을 만들었다.</p>
+  <div class="main">
+    <div class="g3 chain" style="--ay:140px">
+      <figure class="shot" data-scene="C26" data-a style="--d:.15s"><figcaption><b>공통 아키텍처 스터디</b>매주 수요일 09:00</figcaption></figure>
+      <figure class="shot" data-scene="C27" data-a style="--d:.4s"><figcaption><b>SRR 수행 완료</b>개방형 무인기 플랫폼</figcaption></figure>
+      <figure class="shot" data-scene="C28" data-a style="--d:.65s"><figcaption><b>OPEN PLATFORM</b>미래 확장성</figcaption></figure>
+    </div>
+    <div class="cgs" data-credit="개방형 무인기 플랫폼" data-size="l" data-a style="--d:1s;margin-top:auto"></div>
+  </div>
+  <aside class="note" data-t="30">
+    <p>이 일은 공부에서 시작됐습니다. BTSS 전문가 그룹 일곱 분이 매주 수요일 아침 아홉 시에 모여 공통 아키텍처를 공부했습니다.</p>
+    <p>그렇게 지식을 함께 쌓아서, 올해 개방형 무인기 플랫폼 <b>SRR을 완료</b>했습니다. 새로운 설계의 기반이 만들어진 겁니다.</p>
+  </aside>
+</section>
+
+<!-- 12 AI Pilot ① -->
+<section class="slide body" data-en="AI Revolution · AI Pilot" data-kind="성과">
+  <header><h2>AI Pilot <small>군집비행 및 동시타격 시연 성공 · 9월</small></h2></header>
+  <p class="lead" data-a>새로운 시대의 항공기는 <b>더 많은 가능성</b>을 열었다.</p>
+  <div class="main">
+    <div class="g2" style="grid-template-columns:1fr 1fr;gap:36px">
+      <figure class="shot" data-scene="C29" data-a style="--d:.15s"><figcaption><b>군집비행 기술 시연</b>콘셉트</figcaption></figure>
+      <figure class="shot" data-scene="C30" data-a style="--d:.4s"><figcaption><b>2026 국방드론 기술전</b>군집비행 및 동시타격 시연 성공 · 9월</figcaption></figure>
+    </div>
+    <p class="say big" data-a style="--d:.8s">9월, 군집비행 및 동시타격 시연 성공.</p>
+  </div>
+  <aside class="note" data-t="25">
+    <p>두 번째는 AI Pilot입니다. 프롤로그에서 보신 9월 국방드론 기술전, 그 자리의 주인공이었습니다.</p>
+    <p>여러 대의 무인기가 함께 나는 군집비행, 그리고 동시타격 시연에 <b>성공</b>했습니다. 새로운 시대의 항공기가 더 많은 가능성을 연 순간입니다.</p>
+  </aside>
+</section>
+
+<!-- 12 AI Pilot ② -->
+<section class="slide body" data-en="AI Pilot · Data &amp; Voice" data-kind="업무">
+  <header><h2>AI Pilot <small>AI 기반 데이터 분석 · 음성설명 기술 개발</small></h2></header>
+  <p class="lead" data-a>데이터를 이해하고, <b>기술의 언어를 사람에게 연결했다.</b></p>
+  <div class="main">
+    <div class="g2" style="grid-template-columns:repeat(2,640px) 1fr;gap:36px;flex:1">
+      <figure class="shot" data-scene="C31" data-a style="--d:.15s"><figcaption><b>AI 기반 데이터 분석</b>기술 개발</figcaption></figure>
+      <figure class="shot" data-scene="C32" data-a style="--d:.4s"><figcaption><b>음성설명</b>기술 개발</figcaption></figure>
+      <div class="cast l" data-credit-flat="AI Pilot" data-a style="--d:.8s;gap:26px 20px;justify-content:center;align-content:center"></div>
+    </div>
+  </div>
+  <aside class="note" data-t="25">
+    <p>시연만 한 것이 아닙니다. AI 기반 데이터 분석 기술을 개발했고, 그 결과를 말로 풀어 주는 음성설명 기술도 개발했습니다.</p>
+    <p>데이터를 이해하고, 기술의 언어를 사람에게 연결하는 일입니다. 다섯 분이 함께했습니다.</p>
+  </aside>
+</section>
+
+<!-- 13 MRO ① -->
+<section class="slide body" data-en="New Frontier · AI Aviation MRO" data-kind="성과">
+  <header><h2>AI 항공 MRO <small>06월 — 현장을 향한 첫 번째 성과</small></h2></header>
+  <p class="lead" data-a>기술은 실험실을 넘어 <b>현장으로.</b></p>
+  <div class="main">
+    <div class="g3 chain" style="--ay:140px">
+      <figure class="shot" data-scene="C33" data-a style="--d:.15s"><figcaption><em>2026</em><b>현장과 협력</b>드론 · 로버 · 체크리스트 준비</figcaption></figure>
+      <figure class="shot" data-scene="C34" data-a style="--d:.4s"><figcaption><em>06.05</em><b>유사환경 통합시험 성공</b>드론 1 / 로버 1</figcaption></figure>
+      <figure class="shot" data-scene="C35" data-a style="--d:.65s"><figcaption><em>06~07</em><b>국내 특허 출원 4건 · 해외 2건</b>KCI 논문 2건 게재</figcaption></figure>
+    </div>
+    <p class="say big" data-a style="--d:1s">현장을 향한 첫 번째 성과. 연구의 결실이 쌓이고,</p>
+  </div>
+  <aside class="note" data-t="30">
+    <p>세 번째, 올해 성과의 절정은 <b>AI 항공 MRO</b>입니다. 드론과 로버로 항공기 외관을 검사하는 기술이 실험실을 넘어 현장으로 갔습니다.</p>
+    <p>6월 5일, 유사환경 통합시험에 성공했습니다. 드론 한 대와 로버 한 대였습니다.</p>
+    <p>6월과 7월에는 국내 특허 4건과 해외 2건을 출원하고, KCI 논문 2건을 실었습니다.</p>
+  </aside>
+</section>
+
+<!-- 13 MRO ② -->
+<section class="slide body" data-en="AI Aviation MRO · Real World" data-kind="성과">
+  <header><h2>AI 항공 MRO <small>09~10월 — 실제 환경, 그리고 세계</small></h2></header>
+  <p class="lead" data-a>실제 환경에서 가능성을 확인했다. 그리고 <b>세계와 손을 잡았다.</b></p>
+  <div class="main">
+    <div class="g3 chain" style="--ay:140px">
+      <figure class="shot" data-scene="C36" data-a style="--d:.15s"><figcaption><em>09.04</em><b>실환경 동시 운영 성공</b>드론 2 / 로버 1</figcaption></figure>
+      <figure class="shot" data-scene="C37" data-a style="--d:.4s"><figcaption><em>09.29</em><b>보잉 V&amp;V 계약 체결</b>국제 협력</figcaption></figure>
+      <figure class="shot" data-scene="C38" data-a style="--d:.65s"><figcaption><em>10월</em><b>SAE G-38 의결권한 획득</b>국제 표준화</figcaption></figure>
+    </div>
+    <p class="say big" data-a style="--d:1s">표준화의 무대에도 함께 섰다.</p>
+  </div>
+  <aside class="note" data-t="35">
+    <p>가을에는 실제 환경으로 나갔습니다. 9월 4일, 실환경에서 드론 두 대와 로버 한 대를 <b>동시에 운영</b>하는 데 성공했습니다. 실제 환경에서 가능성을 확인한 겁니다.</p>
+    <p>그리고 9월 29일, <b>보잉과 V&amp;V 계약</b>을 맺었습니다. 세계와 손을 잡았습니다.</p>
+    <p>10월에는 SAE G-38에서 의결권한을 얻었습니다. 표준화의 무대에도 함께 서게 됐습니다.</p>
+  </aside>
+</section>
+
+<!-- 13 MRO ③ -->
+<section class="slide body" data-en="AI Aviation MRO · Into the Field" data-kind="성과">
+  <header><h2>AI 항공 MRO <small>하반기 — 현장에서 쓰는 도구로</small></h2></header>
+  <p class="lead" data-a>기술은 현장에서 사용되는 도구로 발전했다. 하지만 <b>우리의 도전은 끝나지 않았다.</b></p>
+  <div class="main">
+    <div class="g4 chain" style="--ay:100px">
+      <figure class="shot" data-scene="C39" data-a style="--d:.15s"><figcaption><em>하반기</em><b>운용 SW 등록 · 매뉴얼 제작 완료</b>외관검사 자동화</figcaption></figure>
+      <figure class="shot" data-scene="C40" data-a style="--d:.35s"><figcaption><em>11월</em><b>국내 특허 등록 2건</b>또 하나의 결실</figcaption></figure>
+      <figure class="shot" data-scene="C41" data-a style="--d:.55s"><figcaption><em>12월</em><b>업그레이드 · 후속 설계 논의</b>지금도 진행 중</figcaption></figure>
+      <figure class="shot" data-scene="C42" data-a style="--d:.75s"><figcaption><em>NEXT GOAL</em><b>B777 · 드론 4 / 로버 2</b>미래 비전</figcaption></figure>
+    </div>
+    <p class="say big" data-a style="--d:1.1s">더 큰 가능성을 향해 나아간다.</p>
+  </div>
+  <aside class="note" data-t="35">
+    <p>하반기에는 외관검사 자동화 운용 SW를 등록하고, 매뉴얼 제작을 마쳤습니다. 기술이 현장에서 쓰는 도구가 된 겁니다.</p>
+    <p>11월에는 국내 특허 2건이 등록됐습니다. 6월에 출원이었다면, 이번엔 등록입니다.</p>
+    <p>12월인 지금도 시스템 업그레이드와 후속 설계 논의가 계속되고 있습니다. 다음 목표는 B777, 드론 넉 대와 로버 두 대입니다. 이것은 아직 미래 비전입니다.</p>
+  </aside>
+</section>
+
+<!-- 13 MRO 일력 -->
+<section class="slide body" data-en="AI Aviation MRO · 2026 Calendar" data-kind="성과">
+  <header><h2>AI 항공 MRO <small>2026 일력</small></h2></header>
+  <div class="main" style="margin-top:4px">
+    <div class="g2" style="grid-template-columns:600px 1fr;gap:60px;align-items:stretch;flex:1">
+      <div style="display:flex;flex-direction:column">
+        <p class="say big" data-a style="margin:30px 0 0">일곱 사람의<br>한 해.</p>
+        <div class="cast m" data-credit-flat="AI 항공 MRO" data-a style="--d:.4s;margin-top:auto;margin-bottom:40px;gap:22px 14px"></div>
       </div>
-      <div class="grid22">
-        <figure class="shot" data-scene="05a" data-a style="--d:.2s"><figcaption><b>ABDR 협의 <span style="font-weight:400;font-size:.8em">해외 업체</span></b></figcaption></figure>
-        <figure class="shot" data-scene="05b" data-a style="--d:.35s"><figcaption><b>EGI 협의 <span style="font-weight:400;font-size:.8em">국내 업체</span></b></figcaption></figure>
-        <figure class="shot" data-scene="05c" data-a style="--d:.5s"><figcaption><b>통합 시험실</b></figcaption></figure>
-        <figure class="shot" data-scene="05d" data-a style="--d:.65s"><figcaption><b>편대비행</b></figcaption></figure>
-      </div>
+      <ol class="cal mro">
+        <li data-a style="--d:.3s"><time>06.05</time><span>유사환경 <b>통합시험 성공</b> · 드론 1 / 로버 1</span></li>
+        <li data-a style="--d:.4s"><time>06~07</time><span>국내 특허 <b>출원 4건</b> · 해외 2건 · KCI 논문 <b>2건 게재</b></span></li>
+        <li data-a style="--d:.5s"><time>09.04</time><span>실환경 <b>동시 운영 성공</b> · 드론 2 / 로버 1</span></li>
+        <li data-a style="--d:.6s"><time>09.29</time><span><b>보잉 V&amp;V 계약 체결</b></span></li>
+        <li data-a style="--d:.7s"><time>10월</time><span>SAE G-38 <b>의결권한 획득</b></span></li>
+        <li data-a style="--d:.8s"><time>하반기</time><span>외관검사 자동화 운용 SW <b>등록</b> · 매뉴얼 <b>제작 완료</b></span></li>
+        <li data-a style="--d:.9s"><time>11월</time><span>국내 특허 <b>등록 2건</b></span></li>
+        <li data-a style="--d:1s"><time>12월</time><span>시스템 업그레이드 및 후속 설계 논의</span></li>
+        <li data-a style="--d:1.1s"><time>NEXT</time><span>B777 · 드론 4 / 로버 2 <b>(미래 비전)</b></span></li>
+      </ol>
     </div>
   </div>
   <aside class="note" data-t="30">
-    <p>세 번째, 저피탐 무인편대기입니다. 처음 만드는 비행기에는 처음 보는 문제가 생깁니다.</p>
-    <p>ABDR은 바다 건너 업체와, EGI는 국내 업체와 마주 앉아 답을 찾았습니다. 장비 하나가 들어오면 세 섹션이 한 테이블에 모입니다.</p>
-    <p>문제는 혼자 풀지 않습니다. 함께, 끝까지 풉니다.</p>
+    <p>한 장에 모으면 이렇습니다. 6월의 첫 시험부터 12월의 후속 설계 논의까지, 거의 매달 한 줄씩 채워졌습니다.</p>
+    <p>이 일력을 채운 분들이 왼쪽의 일곱 분입니다. 한 해 동안 정말 고생 많으셨습니다. (박수를 청해도 좋습니다.)</p>
   </aside>
 </section>
 
-<!-- 11 MUAV -->
-<section class="slide body" data-en="MUAV No.1 Roll-out" data-kind="성과">
-  <header><h2>MUAV <small>일반 1호기 출고 · 2026.4.8</small></h2></header>
-  <p class="lead" data-a>납품 직전까지 바뀌는 것들이 쏟아집니다. 그래도 <b>한 장씩, 한 계통씩</b> 닫아 갑니다.</p>
-  <div class="main">
-    <div class="g2" style="grid-template-columns:1fr 800px;gap:50px;align-items:start">
-      <div style="display:flex;flex-direction:column;gap:18px">
-        <div class="g2" data-a style="--d:.15s;gap:20px">
-          <figure class="shot" data-scene="06b"><figcaption><b>잔여 ECP 해소</b>포스트잇을 하나씩 ‘완료’ 칸으로</figcaption></figure>
-          <figure class="shot" data-scene="06c"><figcaption><b>1호기 출고</b>격납고 문이 열리고</figcaption></figure>
-        </div>
-        <div data-a style="--d:.35s">
-          <div class="label">비행조종 계통</div>
-          <div class="tags" style="margin:6px 0 12px"><span>VFDR</span><span>WMADS</span><span>FMADS</span></div>
-          <div class="label">항전 계통</div>
-          <div class="tags" style="margin-top:6px"><span>IMC</span><span>FLIR</span><span>AVCU</span><span>IFF</span><span>U/VHF</span><span>TCAS</span></div>
-        </div>
-      </div>
-      <div data-a style="--d:.5s">
-        <figure class="shot" data-scene="06d"><figcaption><b>MUAV 일반 1호기 출고식</b>그날 찍은 단체 사진 한 장. 모두가 웃고 있었습니다.</figcaption></figure>
-        <div class="cast s" data-scenes="06d" style="margin-top:14px;gap:8px 4px"></div>
-      </div>
-    </div>
-  </div>
-  <aside class="note" data-t="40">
-    <p>네 번째는 MUAV입니다. 일반 1호기 납품을 앞두고 남은 기술변경, ECP를 해소하는 일이었습니다.</p>
-    <p>납품 직전까지 바뀌는 것들이 쏟아졌습니다. 비행조종 계통의 VFDR, WMADS, FMADS, 항전 계통의 IMC, FLIR, AVCU, IFF, U/VHF, TCAS. 한 장씩, 한 계통씩 닫아 갔습니다.</p>
-    <p>그리고 4월 8일, <b>첫 번째 일반 1호기가 문을 나섰습니다.</b> 그날 찍은 단체 사진에서 모두가 웃고 있었습니다.</p>
-  </aside>
-</section>
-
-<!-- 12 조립과 검증 -->
-<section class="slide body" data-en="Integration & Verification" data-kind="업무">
-  <header><h2>조립과 검증 <small>모든 비행기가 거치는 같은 순서</small></h2></header>
-  <p class="lead" data-a>이 모든 비행기에는, <b>같은 순서</b>가 있습니다.</p>
-  <div class="main">
-    <div class="g5 chain" style="--ay:80px">
-      <figure class="shot" data-scene="07a" data-a style="--d:.15s"><figcaption><b>항공전자장비 통합</b>PTS · 데이터링크 · IFF · 트랜스폰더</figcaption></figure>
-      <figure class="shot" data-scene="07b" data-a style="--d:.3s"><figcaption><b>FLCC HW·SW</b>비행제어컴퓨터에 소프트웨어가 올라간다</figcaption></figure>
-      <figure class="shot" data-scene="07c" data-a style="--d:.45s"><figcaption><b>제어법칙</b>나는 법을 정한다</figcaption></figure>
-      <figure class="shot" data-scene="07d" data-a style="--d:.6s"><figcaption><b>체계 통합</b>하나의 기체가 된다</figcaption></figure>
-      <figure class="shot" data-scene="07e" data-a style="--d:.75s"><figcaption><b>검증환경</b>HILS · STE · 시뮬레이터</figcaption></figure>
-    </div>
-    <p class="say" data-a style="--d:1s;margin:auto 0;font-size:48px;font-weight:700;border-color:var(--db)">하늘에 오르기 전, 땅 위에서 먼저 수천 번을 납니다.</p>
-  </div>
-  <aside class="note" data-t="35">
-    <p>헬기든 무인기든, 이 모든 비행기에는 같은 순서가 있습니다.</p>
-    <p>항공전자장비가 하나씩 이어지고, 비행제어컴퓨터에 소프트웨어가 올라갑니다. 제어법칙이 나는 법을 정하고, 하나의 기체가 됩니다.</p>
-    <p>그리고 HILS, STE, 시뮬레이터. <b>하늘에 오르기 전, 땅 위에서 먼저 수천 번을 납니다.</b> 세 섹션이 하는 일이 이 한 줄에 다 들어 있습니다.</p>
-  </aside>
-</section>
-
-<!-- 13 간지 -->
-<section class="slide sect" data-sec="2">
-  <div class="pat" aria-hidden="true"></div>
-  <div class="pno" data-a>PART 2</div>
-  <h2 class="ptitle" data-a style="--d:.15s">미래 <span class="outline">확보기술</span></h2>
-  <p class="pen" data-a style="--d:.4s">내일의 비행기도, 준비합니다.</p>
-  <div class="plist" data-a style="--d:.6s"><div><span>01</span>개방형 무인기 플랫폼</div><div><span>02</span>AI Pilot</div><div><span>03</span>AI 항공 MRO</div><div><span>04</span>일하는 방식 · 다음 사업</div></div>
-  <aside class="note" data-t="8"><p>오늘의 비행기를 끝까지 책임지는 동안, 내일의 비행기도 준비했습니다. 미래 확보기술입니다.</p></aside>
-</section>
-
-<!-- 14 개방형 무인기 플랫폼 -->
-<section class="slide body" data-en="Open UAV Platform · SRR" data-kind="성과">
-  <header><h2>개방형 무인기 플랫폼 <small>SRR 수행 완료</small></h2></header>
-  <p class="lead" data-a>처음부터 바꿀 수 있게. <b>블록처럼, 갈아 끼울 수 있게.</b></p>
-  <div class="main">
-    <div class="g3">
-      <figure class="shot" data-scene="08a" data-a style="--d:.15s"><figcaption><b>SRR 수행 완료</b>앞 동체가 서로 다른 후속 기체들</figcaption></figure>
-      <figure class="shot" data-scene="08b" data-a style="--d:.3s"><figcaption><b>K-MOSA · FACE</b>앞 동체가 3개 모듈로 나뉘었다가 다시 결합</figcaption></figure>
-      <figure class="shot" data-scene="08c" data-a style="--d:.45s"><figcaption><b>수요일 아침 9시</b>무인항공전자 공통 아키텍처 전문가 그룹 · 매주 수요일 09:00</figcaption></figure>
-    </div>
-    <div class="g2" data-a style="--d:.7s;grid-template-columns:1fr auto;align-items:end;margin-top:auto">
-      <p class="say" style="font-size:36px">매주 수요일 아침 아홉 시.<br>이 사람들이 모여, 그 설계도를 그립니다.</p>
-      <div class="cast" data-scenes="08c"></div>
-    </div>
-  </div>
-  <aside class="note" data-t="35">
-    <p>첫 번째는 개방형 무인기 플랫폼입니다. 올해 <b>SRR을 완료</b>했습니다.</p>
-    <p>핵심은 처음부터 바꿀 수 있게 만드는 것입니다. K-MOSA와 FACE 표준으로, 블록처럼 갈아 끼울 수 있는 비행기입니다.</p>
-    <p>매주 수요일 아침 아홉 시, 무인항공전자 공통 아키텍처 전문가 그룹 일곱 분이 모여 그 설계도를 그리고 있습니다.</p>
-  </aside>
-</section>
-
-<!-- 15 AI Pilot -->
-<section class="slide body" data-en="AI Pilot" data-kind="성과">
-  <header><h2>AI Pilot <small>군집비행 · 동시타격 시연 성공 (2026 드론공방전)</small></h2></header>
-  <p class="lead" data-a>처음에 본 장면, 기억하시나요? 그 뒤에는 <b>비행기마다 스스로 판단하게 만든 사람들</b>이 있었습니다.</p>
-  <div class="main">
-    <div class="g2">
-      <div class="box" data-a style="--d:.15s">
-        <figure class="shot" data-scene="09a"></figure>
-        <h3>군집비행 · 동시타격 시연 성공<small>통제석에서 군집 경로를 지켜본다</small></h3>
-        <div class="cast" data-scenes="09a"></div>
-      </div>
-      <div class="box" data-a style="--d:.35s">
-        <figure class="shot" data-scene="09b"></figure>
-        <h3>AI 기반 데이터 분석 · 음성설명 기술 개발<small>비행이 끝나면, AI가 데이터를 읽고 사람의 말로 설명합니다</small></h3>
-        <div class="cast" data-scenes="09b"></div>
-      </div>
-    </div>
-  </div>
-  <aside class="note" data-t="35">
-    <p>맨 처음에 본 포천의 장면, 기억하시나요? 그 뒤에는 비행기마다 스스로 판단하게 만든 사람들이 있었습니다. <b>AI Pilot</b>입니다. 군집비행과 동시타격 시연에 성공했습니다.</p>
-    <p>또 하나는 AI 기반 데이터 분석과 음성설명 기술입니다. 비행이 끝나면 AI가 데이터를 읽고, 사람의 말로 설명해 줍니다.</p>
-  </aside>
-</section>
-
-<!-- 16 AI 항공 MRO -->
-<section class="slide body" data-en="AI Aviation MRO" data-kind="성과">
-  <header><h2>AI 항공 MRO <small>일력으로 보는 한 해</small></h2></header>
-  <p class="lead" data-a>하늘에서 배운 것은, 땅에서도 쓰입니다. 정비사의 눈을 <b>드론과 로버</b>가 이어받습니다.</p>
-  <div class="main">
-    <div class="g2" style="grid-template-columns:730px 1fr;gap:50px;align-items:start">
-      <div data-a style="--d:.15s">
-        <figure class="shot" data-scene="10a"><figcaption>MRO 실험실 · 태안비행장 · 김포 OC 행거</figcaption></figure>
-        <div class="cast" data-scenes="10a" style="margin-top:14px;gap:10px 0"></div>
-      </div>
-      <div>
-        <ol class="cal">
-          <li data-a style="--d:.3s"><time>6/5</time><span>한서대 태안비행장 유사환경 <b>통합시험 성공</b></span></li>
-          <li data-a style="--d:.42s"><time>6~7월</time><span>국내 특허 4건 · 해외 특허 2건 <b>출원</b>, KCI 논문 2건 <b>게재</b></span></li>
-          <li data-a style="--d:.54s"><time>9/4</time><span>김포 OC 행거 실환경 <b>동시 운영 성공</b></span></li>
-          <li data-a style="--d:.66s"><time>9/29</time><span><b>보잉 V&amp;V 계약 체결</b></span></li>
-          <li data-a style="--d:.78s"><time>10월</time><span>SAE G-38 항공기 검사 자동화 표준화 협의체 <b>의결권 획득</b></span></li>
-          <li data-a style="--d:.9s"><time>하반기</time><span>외관검사 자동화 운용 SW <b>등록</b> · 운용자 매뉴얼 <b>완성</b></span></li>
-          <li data-a style="--d:1.02s"><time>11월</time><span>국내 특허 <b>등록 2건</b></span></li>
-        </ol>
-        <p class="say" data-a style="--d:1.25s;margin-top:22px">한 장의 일력마다, 한 걸음씩. 다음 목표는, 더 큰 비행기입니다.<cite>B777 · 드론 4대와 로버 2대</cite></p>
-      </div>
-    </div>
-  </div>
-  <aside class="note" data-t="60">
-    <p>하늘에서 배운 것은 땅에서도 쓰입니다. <b>AI 항공 MRO</b>입니다. 여객기 겉면을 살피는 정비사의 눈을, 드론과 로버가 이어받습니다.</p>
-    <p>일곱 분의 한 해를 일력으로 보겠습니다. 6월 5일 태안비행장 유사환경 통합시험 성공. 여름에는 국내 특허 4건, 해외 특허 2건을 출원하고 KCI 논문 2건을 실었습니다.</p>
-    <p>9월 4일에는 김포 OC 행거 실환경에서 동시 운영에 성공했고, 9월 29일 <b>보잉과 V&amp;V 계약</b>을 맺었습니다. 10월에는 SAE G-38 표준화 협의체 의결권을 얻었습니다. 하반기에 운용 SW 등록과 매뉴얼을 마쳤고, 11월에 국내 특허 2건이 등록됐습니다.</p>
-    <p>한 장의 일력마다 한 걸음씩 왔습니다. 다음 목표는 더 큰 비행기, B777입니다.</p>
-  </aside>
-</section>
-
-<!-- 17 일하는 방식 · 다음 사업 -->
-<section class="slide body" data-en="What Comes Next" data-kind="업무">
-  <header><h2>일하는 방식, 그리고 다음 사업</h2></header>
-  <p class="lead" data-a>닫힌 망 안으로 AI를 들이고, <b>다음 사업의 문</b>을 두드립니다.</p>
-  <div class="main">
-    <div class="g2" style="gap:60px">
-      <figure class="shot" data-scene="11a" data-a style="--d:.15s"><figcaption><b>방산망 LLM 도입 · AI 도면검도</b>닫힌 망 안으로, AI를 들이고</figcaption></figure>
-      <figure class="shot" data-scene="11b" data-a style="--d:.35s"><figcaption><b>표적기 · PAI·AIP 제안서</b>다음 사업의 문을 두드립니다</figcaption></figure>
-    </div>
-  </div>
-  <aside class="note" data-t="15">
-    <p>일하는 방식도 바꾸고 있습니다. 방산망 안에 LLM을 들이고, AI로 도면을 검도합니다.</p>
-    <p>그리고 표적기와 PAI·AIP 제안서로 다음 사업의 문을 두드리고 있습니다.</p>
-  </aside>
-</section>
-
-<!-- 18 2026 한눈에 -->
+<!-- 14 2026 한눈에 -->
 <section class="slide dark">
   <div class="in">
     <div class="no" data-a>2026 AT A GLANCE</div>
     <h2 data-a style="--d:.1s">2026 한눈에</h2>
     <ol class="wins">
-      <li data-a style="--d:.3s"><i>01</i><span>K-MC OFP 블루 라벨 배포<small>UH-60 성능개량</small></span></li>
-      <li data-a style="--d:.45s"><i>02</i><span>군집비행 · 동시타격 시연 성공<small>AI Pilot · 2026 드론공방전</small></span></li>
-      <li data-a style="--d:.6s"><i>03</i><span>MUAV 일반 1호기 출고<small>2026.4.8</small></span></li>
-      <li data-a style="--d:.75s"><i>04</i><span>개방형 무인기 플랫폼 SRR 완료<small>K-MOSA · FACE</small></span></li>
-      <li data-a style="--d:.9s"><i>05</i><span>보잉 V&amp;V 계약 체결<small>AI 항공 MRO · 9/29</small></span></li>
-      <li data-a style="--d:1.05s"><i>06</i><span>특허 출원 6건 · 등록 2건 · 논문 2건<small>AI 항공 MRO</small></span></li>
-      <li data-a style="--d:1.2s"><i>07</i><span>SAE G-38 의결권 획득<small>항공기 검사 자동화 표준화 협의체</small></span></li>
+      <li data-a style="--d:.3s"><i>01</i><span>K-MC OFP Blue Label 배포<small>UH-60 성능개량</small></span></li>
+      <li data-a style="--d:.45s"><i>02</i><span>군집비행 및 동시타격 시연 성공<small>AI Pilot · 9월 국방드론 기술전</small></span></li>
+      <li data-a style="--d:.6s"><i>03</i><span>개방형 무인기 플랫폼 SRR 수행 완료<small>K-MOSA · FACE</small></span></li>
+      <li data-a style="--d:.75s"><i>04</i><span>보잉 V&amp;V 계약 체결<small>AI 항공 MRO · 09.29</small></span></li>
+      <li data-a style="--d:.9s"><i>05</i><span>특허 출원 6건 · 등록 2건 · KCI 논문 2건<small>AI 항공 MRO</small></span></li>
+      <li data-a style="--d:1.05s"><i>06</i><span>SAE G-38 의결권한 획득<small>AI 항공 MRO · 10월</small></span></li>
+      <li data-a style="--d:1.2s"><i>07</i><span>유사환경 · 실환경 시험 성공<small>AI 항공 MRO · 06.05 · 09.04</small></span></li>
+      <li data-a style="--d:1.35s"><i>08</i><span>외관검사 자동화 운용 SW 등록<small>AI 항공 MRO · 하반기</small></span></li>
     </ol>
-    <p class="say" data-a style="--d:1.6s">숫자로 남긴, 한 해. 하지만 사진에는, 숫자보다 많은 것이 남았습니다.</p>
+    <p class="say" data-a style="--d:1.7s">하지만 우리의 도전은 끝나지 않았다. 더 큰 가능성을 향해 나아간다.</p>
   </div>
-  <aside class="note" data-t="45">
-    <p>2026년을 한눈에 정리하면 이렇습니다.</p>
-    <p>K-MC OFP 블루 라벨 배포. 군집비행·동시타격 시연 성공. MUAV 일반 1호기 출고. 개방형 무인기 플랫폼 SRR 완료. 보잉 V&amp;V 계약 체결. 특허 출원 6건, 등록 2건, 논문 2건. 그리고 SAE G-38 의결권 획득입니다.</p>
-    <p>숫자로 남긴 한 해입니다. 하지만 사진에는, 숫자보다 많은 것이 남았습니다.</p>
+  <aside class="note" data-t="30">
+    <p>2026년의 성과를 한눈에 모으면 이렇습니다.</p>
+    <p>K-MC OFP Blue Label 배포, 군집비행과 동시타격 시연 성공, 개방형 무인기 플랫폼 SRR 완료. 그리고 AI 항공 MRO에서 보잉 V&amp;V 계약, 특허 출원 6건과 등록 2건, 논문 2건, SAE G-38 의결권한, 두 번의 시험 성공과 운용 SW 등록입니다.</p>
+    <p>하지만 도전은 끝나지 않았습니다. 더 큰 가능성을 향해 나아갑니다.</p>
   </aside>
 </section>
 
-<!-- 19 간지 -->
+<!-- 15 간지 -->
 <section class="slide sect" data-sec="3">
   <div class="pat" aria-hidden="true"></div>
-  <div class="pno" data-a>PART 3</div>
-  <h2 class="ptitle" data-a style="--d:.15s">다시, <span class="outline">사람</span></h2>
-  <p class="pen" data-a style="--d:.4s">새벽 공항에서, 시험장에서, 낯선 도시에서.</p>
-  <div class="plist" data-a style="--d:.6s"><div><span>01</span>우리의 2026</div><div><span>02</span>새로 온 사람들</div><div><span>03</span>인수인계</div><div><span>04</span>그리고, 2027</div></div>
-  <aside class="note" data-t="8"><p>이제 사람 이야기입니다. 새벽 공항에서, 시험장에서, 낯선 도시에서 보낸 우리의 2026년입니다.</p></aside>
+  <div class="pno" data-a>PART 3 · THE PEOPLE · EPILOGUE</div>
+  <h2 class="ptitle" data-a style="--d:.15s">함께한 <span class="outline">사람들</span></h2>
+  <p class="pen" data-a style="--d:.4s">기술을 만드는 것은, 결국 사람이다.</p>
+  <div class="plist" data-a style="--d:.6s"><div><span>01</span>새로운 시작</div><div><span>02</span>다시 우리 곁으로</div><div><span>03</span>새로운 길로</div><div><span>04</span>2027년을 향해</div></div>
+  <aside class="note" data-t="6"><p>마지막은 사람들 이야기입니다. 기술을 만드는 것은 결국 사람이니까요.</p></aside>
 </section>
 
-<!-- 20 우리의 2026 -->
-<section class="slide body" data-en="Our 2026" data-kind="추억">
-  <header><h2>우리의 2026</h2></header>
-  <p class="lead" data-a>밤새 헤맨 기억, 실패하고 나서야 배운 것들. 그리고, <b>함께 웃었던 순간들.</b></p>
+<!-- 16 사업과 섹션 -->
+<section class="slide body" data-en="Projects × Sections">
+  <header><h2>일곱 개의 사업, 세 개의 섹션 <small>누가 어디에 있었나</small></h2></header>
+  <p class="lead" data-a>서로 다른 기술과 사람들이, <b>하나의 목표</b>를 향해 움직였다.</p>
   <div class="main">
-    <div class="g3" style="gap:22px 26px;grid-template-columns:repeat(3,520px);justify-content:space-between">
-      <figure class="shot" data-scene="13a" data-a style="--d:.1s"><figcaption><b>새벽 공항</b></figcaption></figure>
-      <figure class="shot" data-scene="03b-0a" data-a style="--d:.2s"><figcaption><b>미국으로 가는 기내</b></figcaption></figure>
-      <figure class="shot" data-scene="03b-0c" data-a style="--d:.3s"><figcaption><b>시더래피드의 저녁</b> </figcaption></figure>
-      <figure class="shot" data-scene="03a-3" data-a style="--d:.4s"><figcaption><b>격납고 2층의 늦은 저녁</b></figcaption></figure>
-      <figure class="shot" data-scene="06a" data-a style="--d:.5s"><figcaption><b>기술변경 서류가 떨어진 날</b></figcaption></figure>
-      <figure class="shot" data-scene="13c" data-a style="--d:.6s"><figcaption><b>축하의 순간</b></figcaption></figure>
-    </div>
+    <table class="mx" id="mx" data-a style="--d:.2s"></table>
   </div>
-  <aside class="note" data-t="35">
-    <p>새벽 공항에서 장비 가방을 들고 기다리던 시간, 미국으로 가는 기내, 낯선 도시 시더래피드의 저녁. 그래도 넷이라 든든했다고 합니다.</p>
-    <p>실사를 마치고 격납고 2층에서 도시락을 펴던 저녁, 책상 위로 기술변경 서류가 쿵 떨어지던 날도 있었습니다.</p>
-    <p>그리고 계약을 따낸 날, 비행기를 내보낸 날. 우리는 함께 박수를 쳤습니다.</p>
+  <aside class="note" data-t="30">
+    <p>사람 이야기에 앞서, 올해의 일곱 개 사업에 누가 있었는지 한 장으로 보겠습니다. 숫자는 각 섹션에서 참여한 인원입니다.</p>
+    <p>UH-60, 타격무인기, 저피탐 무인편대기, MUAV는 세 섹션이 모두 들어가 있습니다. 한 섹션이 혼자 한 일보다, 함께 한 일이 더 많았습니다.</p>
+    <p>그리고 여러 줄에 이름이 겹치는 분들도 많습니다. 그만큼 바쁜 한 해였습니다.</p>
   </aside>
 </section>
 
-<!-- 21 새로 온 사람들 -->
-<section class="slide body" data-en="Newcomers" data-kind="추억">
-  <header><h2>새로 온 사람들</h2></header>
-  <p class="lead" data-a>이 기억은, 사람이 사람에게 건네야 하죠. 올해, 그걸 이어받을 사람들이 왔습니다.</p>
+<!-- 17 새로운 시작 -->
+<section class="slide body" data-en="Welcome to BTS" data-kind="추억">
+  <header><h2>새로운 시작 <small>WELCOME TO BTS · 새로운 동료들</small></h2></header>
+  <p class="lead" data-a>누군가는 <b>새로운 시작</b>을 맞이했고,</p>
   <div class="main">
-    <div class="g2" style="grid-template-columns:780px 1fr;gap:60px;align-items:start">
-      <figure class="shot" data-scene="14a" data-a style="--d:.15s"><figcaption>로비에 모인 11명이 세 갈래 복도로 나뉘어, 각 섹션 선배들에게 간다</figcaption></figure>
-      <div>
-        <div class="cast l" data-scenes="14a" data-a style="--d:.35s;gap:26px 12px"></div>
-        <p class="say" data-a style="--d:.6s;margin-top:36px;font-size:40px;font-weight:700">어서 오세요.</p>
+    <div class="g2" style="grid-template-columns:430px 1fr;gap:60px;flex:1">
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <figure class="shot" data-scene="C43" data-a style="--d:.15s"><figcaption><b>WELCOME TO BTS</b></figcaption></figure>
+        <figure class="shot" data-scene="C44" data-a style="--d:.35s"><figcaption><b>팀의 환영</b>새로운 동료들</figcaption></figure>
+      </div>
+      <div style="display:flex;flex-direction:column">
+        <p class="say big" data-a style="--d:.5s;margin:10px 0 0">우리의 이야기는 더 풍성해졌다.</p>
+        <div class="cast m" data-credit-flat="새롭게 합류한 인원 / 복귀" data-except="노은정,강재구" data-a style="--d:.8s;margin-top:auto;margin-bottom:30px;gap:24px 20px"></div>
       </div>
     </div>
   </div>
   <aside class="note" data-t="30">
-    <p>이런 기억은 문서로는 다 전해지지 않습니다. 사람이 사람에게 건네야 합니다.</p>
-    <p>올해, 그걸 이어받을 분들이 왔습니다. 열한 분입니다. 세 섹션의 선배들에게로 갔습니다. <b>어서 오세요.</b></p>
+    <p>이제 사람들 이야기입니다. 올해 누군가는 새로운 시작을 맞이했습니다.</p>
+    <p>BTSA에 여섯 분, BTSC에 신입 한 분, BTSS에 부서이동으로 오신 분을 포함해 네 분. 모두 열한 분이 새로 합류했습니다.</p>
+    <p>덕분에 우리의 이야기는 더 풍성해졌습니다. 다시 한번 환영합니다.</p>
   </aside>
 </section>
 
-<!-- 22 인수인계 -->
-<section class="slide body" data-en="Handover" data-kind="추억">
-  <header><h2>한 사람은 건네고, 한 사람은 이어받습니다</h2></header>
-  <p class="lead" data-a>이제, 처음의 질문에 답할 차례입니다. 비행기는, 언제 날기 시작할까요?</p>
+<!-- 18 다시 우리 곁으로 -->
+<section class="slide body" data-en="Back to BTS" data-kind="추억">
+  <header><h2>다시 우리 곁으로 <small>그리고 다시 BTS로</small></h2></header>
+  <p class="lead" data-a>누군가는 또 다른 임무를 마치고, <b>우리 곁으로 돌아왔으며,</b></p>
   <div class="main">
-    <div class="g2" style="grid-template-columns:1040px 1fr;gap:50px;align-items:center">
-      <figure class="shot" data-scene="15c" data-a style="--d:.15s"></figure>
-      <div style="display:flex;flex-direction:column;gap:34px">
-        <div data-a style="--d:.4s;display:flex;align-items:center;gap:6px">
-          <div class="cast xl" data-names="이현석:전 SW개발팀장"></div>
-          <img src="assets/tpl/icon-arrow.png" alt="" style="width:64px;height:64px;margin-bottom:60px">
-          <div class="cast xl" data-names="김재철:SW개발팀장"></div>
-        </div>
-        <p class="say" data-a style="--d:.9s;font-size:46px;font-weight:700;line-height:1.4;border-color:var(--db)">비행기는, 바로 그 순간<br>날기 시작합니다.</p>
-      </div>
+    <div class="g2" style="grid-template-columns:repeat(2,600px) 1fr;gap:36px;flex:1">
+      <figure class="shot" data-scene="C45" data-a style="--d:.15s"><figcaption><b>또 다른 임무</b>육아휴직 · 가상 재연</figcaption></figure>
+      <figure class="shot" data-scene="C46" data-a style="--d:.45s"><figcaption><b>다시 출근</b>그리고 다시 BTS로</figcaption></figure>
+      <div class="cast l" data-credit-flat="새롭게 합류한 인원 / 복귀" data-only="노은정,강재구" data-a style="--d:.8s;flex-direction:column;align-items:center;justify-content:center;gap:40px"></div>
     </div>
   </div>
-  <aside class="note" data-t="45">
-    <p>이제 처음의 질문에 답할 차례입니다. 비행기는, 언제 날기 시작할까요?</p>
-    <p>한 해의 끝에 두 사람이 인사를 나눕니다. 이현석 전 팀장님과 김재철 팀장님입니다. 한 사람은 건네고, 한 사람은 이어받습니다.</p>
-    <p>올해 우리가 한 일도 모두 그랬습니다. 선배가 후배에게, 섹션이 섹션에게, 올해가 내년에게 건넸습니다. <b>비행기는, 바로 그 순간 날기 시작합니다.</b></p>
+  <aside class="note" data-t="25">
+    <p>누군가는 또 다른 임무를 마치고 우리 곁으로 돌아왔습니다. 집에서의 임무도 만만치 않았을 겁니다.</p>
+    <p>휴직을 마치고, 육아휴직을 마치고 돌아온 두 분입니다. 잘 돌아오셨습니다. (그림은 재미를 위한 가상 재연입니다.)</p>
   </aside>
 </section>
 
-<!-- 23 모두 -->
-<section class="slide body" data-en="Everyone">
-  <header><h2>비행기 사진에는 없던 사람들</h2></header>
-  <div class="main" style="gap:12px;margin-top:4px">
-    <div data-a>
-      <div class="label" style="margin-bottom:8px">전 · 현 팀장과 항공전자 섹션</div>
-      <div class="cast grid17" data-group="lead,avionics"></div>
+<!-- 19 새로운 길로 -->
+<section class="slide body" data-en="Thank You" data-kind="추억">
+  <header><h2>새로운 길로 <small>고맙습니다, 함께한 시간</small></h2></header>
+  <p class="lead" data-a>누군가는 <b>새로운 길</b>을 향해 떠났다.</p>
+  <div class="main">
+    <div class="g2" style="grid-template-columns:repeat(2,600px) 1fr;gap:36px;flex:1">
+      <figure class="shot" data-scene="C47" data-a style="--d:.15s"><figcaption><b>새로운 길로</b>고맙습니다, 함께한 시간</figcaption></figure>
+      <figure class="shot" data-scene="C48" data-a style="--d:.45s"><figcaption><b>우리의 이야기</b>함께 만든 2026 · 가상 재연</figcaption></figure>
+      <div class="cast l" data-credit-flat="떠난 사람들" data-a style="--d:.8s;flex-direction:column;align-items:center;justify-content:center;gap:40px"></div>
     </div>
-    <div data-a style="--d:.3s;margin-top:14px">
-      <div class="label" style="margin-bottom:8px">SW 섹션과 자율비행 섹션</div>
-      <div class="cast grid17" data-group="sw_auto"></div>
+    <p class="say big" data-a style="--d:1.1s">하지만 함께했던 시간은, 우리의 이야기로 남았다.</p>
+  </div>
+  <aside class="note" data-t="25">
+    <p>그리고 누군가는 새로운 길을 향해 떠났습니다. BTSC의 두 분입니다.</p>
+    <p>타격무인기와 MUAV 기술변경 장에서 이름을 보셨을 겁니다. 고맙습니다. 함께했던 시간은 우리의 이야기로 남았습니다.</p>
+  </aside>
+</section>
+
+<!-- 17 함께 만든 2026 -->
+<section class="slide body" data-en="Together · 2026">
+  <header><h2>함께 만든 2026 <small>함께했던 시간은 우리의 이야기로 남았다</small></h2></header>
+  <div class="main" style="gap:10px;margin-top:2px">
+    <div data-a><div class="label" style="margin-bottom:8px">BTSA</div><div class="cast grid17 tight" data-group="BTSA"></div></div>
+    <div data-a style="--d:.25s;margin-top:8px"><div class="label" style="margin-bottom:8px">BTSC</div><div class="cast grid17 tight" data-group="BTSC"></div></div>
+    <div data-a style="--d:.5s;margin-top:8px"><div class="label" style="margin-bottom:8px">BTSS</div><div class="cast grid17 tight" data-group="BTSS"></div></div>
+  </div>
+  <aside class="note" data-t="25">
+    <p>올해 이 이야기들에 이름을 올린 분들입니다. BTSA, BTSC, BTSS 모두 쉰아홉 분입니다.</p>
+    <p>함께했던 시간은, 우리의 이야기로 남았습니다.</p>
+  </aside>
+</section>
+
+<!-- 21 인수인계 -->
+<section class="slide body" data-en="From 2026 to 2027">
+  <header><h2>2027년을 향해 <small>FROM 2026 TO 2027</small></h2></header>
+  <p class="lead" data-a>선배가 새 구성원에게 자료를 건네며, <b>다음 임무</b>를 이어 준다.</p>
+  <div class="main">
+    <div class="g2" style="grid-template-columns:1fr 1fr;gap:36px">
+      <figure class="shot" data-scene="C49" data-a style="--d:.15s"><figcaption><b>인수인계</b>FROM 2026 TO 2027</figcaption></figure>
+      <figure class="shot" data-scene="C51" data-a style="--d:.45s"><figcaption><b>함께 미래로</b>열린 격납고 문 너머로</figcaption></figure>
     </div>
+    <p class="say big" data-a style="--d:.9s">함께, 미래로.</p>
   </div>
   <aside class="note" data-t="20">
-    <p>비행기 사진에는 없던 사람들입니다. 전·현 팀장님과 팀원 예순 명, 모두 예순두 명입니다.</p>
-    <p>올해의 성과는 이 얼굴들이 만든 것입니다. 한 분 한 분께 감사드립니다.</p>
+    <p>올해의 일은 내년으로 이어집니다. 선배가 새 구성원에게 자료를 건네고, 다음 임무를 이어 줍니다.</p>
+    <p>그렇게 2026년에서 2027년으로 넘어갑니다.</p>
   </aside>
 </section>
 
-<!-- 24 남은 이야기 -->
+<!-- 18 결국 사람이다 -->
 <section class="slide dark" data-sec="4">
   <div class="in story">
-    <p data-a style="--d:.4s">누군가는 새로운 시작을 맞이했고,</p>
-    <p data-a style="--d:1.9s">누군가는 다시 우리의 곁으로 돌아왔으며,</p>
-    <p data-a style="--d:3.4s">누군가는 새로운 길을 향해 떠났다.</p>
-    <p class="last" data-a style="--d:5.4s">하지만 함께했던 시간은<br>우리의 이야기로 남았다.</p>
+    <p data-a style="--d:.4s">기술을 만드는 것은</p>
+    <p class="last" data-a style="--d:1.8s;font-size:120px;margin-top:20px">결국 사람이다.</p>
   </div>
-  <aside class="note" data-t="20">
-    <p>(문장이 한 줄씩 나옵니다. 천천히 읽습니다.)</p>
-    <p>누군가는 새로운 시작을 맞이했고, 누군가는 다시 우리의 곁으로 돌아왔으며, 누군가는 새로운 길을 향해 떠났습니다.</p>
-    <p>하지만 함께했던 시간은, <b>우리의 이야기로 남았습니다.</b></p>
+  <aside class="note" data-t="12">
+    <p>(천천히) 기술을 만드는 것은, <b>결국 사람입니다.</b></p>
   </aside>
 </section>
 
-<!-- 25 2026 → 2027 -->
+<!-- 19 2026 → 2027 -->
 <section class="slide dark">
   <div class="year" data-a aria-label="2026에서 2027로">202<span class="roll"><span><b>6</b><b>7</b></span></span></div>
   <aside class="note" data-t="6">
@@ -543,25 +562,67 @@
   </aside>
 </section>
 
-<!-- 26 맺음 -->
+<!-- 20 맺음 -->
 <section class="slide end">
   <div class="t">
-    <p class="pre" data-a style="--d:.3s">우리가 만들어온 기술보다 더 위대한 것은,</p>
-    <p class="pre" data-a style="--d:1.6s"><b>그 기술을 함께 만들어온 사람들</b>이다.</p>
-    <h2 data-a style="--d:3.4s">2027년,<br>우리의 이야기는 계속된다.</h2>
+    <p class="pre" data-a style="--d:.3s;font-family:var(--hj);font-weight:700;letter-spacing:.2em;font-size:30px">BTS 2027 · TO BE CONTINUED</p>
+    <h2 data-a style="--d:1.2s">2027년,<br>우리의 이야기는 계속된다.</h2>
+    <p class="pre" data-a style="--d:2.4s;margin-top:44px"><b>함께, 미래로.</b></p>
   </div>
-  <aside class="note" data-t="18">
-    <p>우리가 만들어온 기술보다 더 위대한 것은, 그 기술을 함께 만들어온 <b>사람들</b>입니다.</p>
-    <p>2027년, 우리의 이야기는 계속됩니다. 감사합니다.</p>
+  <aside class="note" data-t="15">
+    <p>2027년, 우리의 이야기는 계속됩니다. 함께, 미래로 가겠습니다. 감사합니다.</p>
   </aside>
 </section>
 
 </div>
-<div id="tip">→ 다음 · ← 이전 · N 대본 · F 전체화면</div>
+<!-- 여는 영상 (lecture 와 같은 방식): 첫 장으로 열면 검은 화면에서 기다린다 → 클릭하면 영상 → 끝나면 표지. 주소에 ?nointro 를 붙이면 건너뛴다. -->
+<div id="intro" class="fx" aria-label="여는 영상">
+  <video src="../lecture/media/intro.mp4" preload="auto" playsinline></video>
+  <div class="i-ready"><i></i>클릭하면 여는 영상 시작<span>Esc — 바로 표지</span></div>
+  <button type="button" class="i-skip" title="건너뛰기 (PageDown)">건너뛰기 →</button>
+  <div class="i-seek"></div>
+  <div class="i-hint"></div>
+</div>
+<div id="tip">→ 다음 · ← 이전 · N 대본 · F 전체화면 · I 여는 영상</div>
 <div id="notes"></div>
 
-<script src="assets/data.js"></script>
+<script src="assets/bts/data.js"></script>
 <script src="assets/faces.js"></script>
+<script>
+window.DECK = { sceneDir: 'assets/bts/scene/', tag: 'AI 콘셉트 · 가상 재연', logo: 'BTS 2026', sup: 'BEYOND THE LIMITS', foot: 'BTS · 2026',
+                secs: ['도입', '현행기술', '미래기술', '사람', '맺음'] };
+/* 한 해의 미션: 에피소드 띠(너비 = 초) + 목록 — 값은 스토리보드 2쪽에서 */
+(function(){
+  var part = function(n){ return n === 1 ? '' : n <= 5 ? 'p1' : n <= 8 ? 'p2' : 'p3'; };
+  var tl = document.getElementById('tl'), eps = document.getElementById('eps');
+  SB.episodes.forEach(function(e){
+    var d = document.createElement('div'); d.className = part(+e.no); d.style.flexGrow = e.sec;
+    d.innerHTML = '<b>' + e.no + '</b><span>' + e.sec + '초</span>'; tl.appendChild(d);
+    var r = document.createElement('div');
+    r.innerHTML = '<i>' + e.no + '</i><b>' + e.title + '</b><em>' + e.en + '</em><time>' + e.t0 + '–' + e.t1 + '</time>'; eps.appendChild(r);
+  });
+})();
+</script>
+<script>
+/* 사업 × 섹션 표: 참여인원 표(SB.credits)에서 섹션별 사람 수를 센다. UH-60 세 갈래는 한 줄로 합친다. */
+(function(){
+  var sec = {}; SB.people.forEach(function(p){ sec[p.name] = p.group; });
+  var ROWS = [['UH-60 성능개량', ['UH-60 항공전자 Collins 개조', 'UH-60 K-MC OFP Blue Label', 'UH-60 비행조종계통 개조']], ['타격무인기', ['타격무인기']],
+              ['저피탐 무인편대기', ['저피탐 무인편대기']], ['MUAV 기술변경', ['MUAV 기술변경']], ['개방형 무인기 플랫폼', ['개방형 무인기 플랫폼']],
+              ['AI Pilot', ['AI Pilot']], ['AI 항공 MRO', ['AI 항공 MRO']]], S = ['BTSA', 'BTSC', 'BTSS'];
+  var h = '<tr><th></th>' + S.map(function(x){ return '<th>' + x + '</th>'; }).join('') + '<th>모두</th></tr>';
+  ROWS.forEach(function(r, i){
+    var names = [];
+    r[1].forEach(function(k){ SB.credits[k].groups.forEach(function(g){ g.names.forEach(function(n){ if(names.indexOf(n) < 0) names.push(n); }); }); });
+    h += '<tr><th><i>' + ('0' + (i + 1)).slice(-2) + '</i>' + r[0] + '</th>' + S.map(function(x){
+      var c = names.filter(function(n){ return sec[n] === x; }).length;
+      return c ? '<td><span style="--w:' + (c * 9 + 40) + 'px">' + c + '</span></td>' : '<td class="z">·</td>';
+    }).join('') + '<td class="t">' + names.length + '명</td></tr>';
+  });
+  document.getElementById('mx').innerHTML = h;
+})();
+</script>
 <script src="assets/deck.js"></script>
+<script src="assets/bts/motion.js"></script>
 </body>
 </html>

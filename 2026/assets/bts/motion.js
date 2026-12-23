@@ -42,16 +42,47 @@
   /* 59명 장: 순서 번호 */
   document.querySelectorAll('.cast.tight').forEach(function(c){ [].forEach.call(c.children, function(p, i){ p.style.setProperty('--i', i); }); });
 
-  /* 영상 장: 들어오면 처음부터 재생, 나가면 멈춤, 끝나면 다음 장 */
-  document.addEventListener('deck:go', function(ev){
-    slides.forEach(function(s, i){
-      var v = s.querySelector('video'); if(!v) return;
-      if(i === ev.detail.cur){ try { v.currentTime = 0; } catch(e){} var p = v.play(); if(p && p.catch) p.catch(function(){ v.muted = true; v.play().catch(function(){}); }); }
-      else v.pause();
+  /* ---- 여는 영상 (lecture 와 같은 방식) ----
+     첫 장으로 열리면(주소에 #2 이상이 없고 ?nointro 아님) 검은 화면에서 기다린다 → 클릭 · Space · Enter · → 로 영상(소리 포함)
+     → 끝나면 표지. 영상 중 ← → = 10초 되감기 · 빨리감기, 클릭 = 멈춤/재생, PageDown · Space · Enter · 건너뛰기 = 표지로, Esc = 바로 표지.
+     장표에서 I = 다시 보기. */
+  var intro = document.getElementById('intro');
+  if(intro){
+    var iv = intro.querySelector('video'), seek = intro.querySelector('.i-seek'), hint = intro.querySelector('.i-hint'), seekT = 0;
+    iv.volume = .45;   // lecture 와 같은 크기
+    var st = function(){ return intro.classList.contains('on') ? intro.getAttribute('data-st') : ''; };
+    var open = function(){ try { iv.pause(); iv.currentTime = 0; } catch(e){} intro.classList.remove('i-muted'); intro.setAttribute('data-st', 'ready'); intro.classList.add('on'); };
+    var close = function(){ iv.pause(); intro.classList.remove('on'); intro.removeAttribute('data-st'); };
+    var play = function(){
+      intro.setAttribute('data-st', 'video'); iv.muted = false;
+      var p = iv.play();
+      if(p && p.catch) p.catch(function(){ iv.muted = true; intro.classList.add('i-muted'); hint.textContent = '소리가 꺼진 채 재생 중 — 클릭하면 켜집니다'; iv.play().catch(close); });
+    };
+    var jump = function(d){ try { iv.currentTime = Math.max(0, Math.min((iv.duration || 0) - .2, iv.currentTime + d)); } catch(e){}
+      seek.textContent = (d < 0 ? '◀ ' : '') + Math.abs(d) + '초' + (d > 0 ? ' ▶' : ''); seek.classList.add('on'); clearTimeout(seekT); seekT = setTimeout(function(){ seek.classList.remove('on'); }, 500); };
+    iv.addEventListener('ended', function(){ if(st() === 'video') close(); });
+    iv.addEventListener('error', function(){ if(st() === 'video') close(); });
+    intro.querySelector('.i-skip').addEventListener('click', function(e){ e.stopPropagation(); close(); });
+    intro.addEventListener('click', function(e){
+      e.stopPropagation();
+      if(st() === 'ready') play();
+      else if(intro.classList.contains('i-muted')){ iv.muted = false; intro.classList.remove('i-muted'); }
+      else if(iv.paused) iv.play(); else iv.pause();
     });
-  });
-  document.querySelectorAll('.slide.video video').forEach(function(v){
-    v.addEventListener('ended', function(){ if(v.closest('.slide').classList.contains('active')) window.__deck.go(window.__deck.cur() + 1); });
-    v.addEventListener('error', function(){ v.style.display = 'none'; });
-  });
+    ['touchstart', 'touchend'].forEach(function(t){ intro.addEventListener(t, function(e){ e.stopPropagation(); }, {passive: true}); });
+    window.addEventListener('keydown', function(e){
+      if(e.metaKey || e.ctrlKey || e.altKey) return;
+      var s = st(), k = e.key;
+      if(!s){ if(k === 'i' || k === 'I' || k === 'ㅑ'){ open(); e.preventDefault(); e.stopPropagation(); } return; }
+      e.stopPropagation();   // 영상이 떠 있는 동안에는 장표가 넘어가지 않게
+      if(k === 'f' || k === 'F') return void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(function(){}));
+      e.preventDefault();
+      if(k === 'Escape') close();
+      else if(s === 'ready'){ if(k === ' ' || k === 'Enter' || k === 'ArrowRight' || k === 'PageDown') play(); }
+      else if(k === 'ArrowLeft') jump(-10); else if(k === 'ArrowRight') jump(10);
+      else if(k === ' ' || k === 'Enter' || k === 'PageDown') close();
+    }, true);
+    if(!/[?&]nointro\b/.test(location.search) && !/^#([2-9]|\d\d)/.test(location.hash)) open();
+    window.__intro = {open: open, close: close, state: st};
+  }
 })();

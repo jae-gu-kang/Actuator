@@ -31,9 +31,10 @@ ai/banshee_model/versions/
 ai/banshee_model/previews/control_frames/
 __pycache__/
 
-# SW개발팀 2026 발표 장표 — 장표(index.html · bts.html)와 assets/ 만 올린다 (2026-12-23 사용자 결정으로 jaegukang.com/2026 공개).
-# 원본 스토리보드 PDF · 인물사진 원본 · 한 파일 판(dist) · 도구는 로컬에만 둔다.
+# SW개발팀 2026 발표 장표 — jaegukang.com/2026 에는 BEYOND THE LIMITS 판(2026/index.html)과 그 자료만 올린다 (2026-12-23 사용자 결정).
+# 통합 스토리보드 판(v14.html)과 그 자료(assets/scene · assets/data.js), 원본 PDF · 인물사진 원본 · dist · 도구는 로컬에만 둔다.
 2026/*
 !2026/index.html
-!2026/bts.html
 !2026/assets/
+2026/assets/scene/
+2026/assets/data.js
