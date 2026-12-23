@@ -140,14 +140,20 @@
 
 /* ---- 맺음 한 장: 어두운 화면의 2026 → 2027, 배경이 서서히 밝아지며 2027 이 문장 속 제자리로 ---- */
 .fin .night{position:absolute;inset:0;background:var(--db)}
-.slide.active.fin .night{animation:dawn 2.8s ease-in-out 3.6s forwards}
+/* 첫 단계(어두운 화면의 문장)에서는 기다리고, 둘째 단계(data-step=1)에서 연도 모션이 시작된다 */
+.fin .q{position:absolute;left:110px;top:118px;right:110px;bottom:84px;z-index:2;display:flex;flex-direction:column;transition:opacity .7s ease}
+.fin[data-step="1"] .q{opacity:0}
+.fin .t .year{opacity:0;transition:opacity .9s ease .5s}
+.fin[data-step="1"] .t .year{opacity:1}
+.slide.active.fin:not([data-step="1"]) .t [data-a],.slide.active.fin:not([data-step="1"]) .year .roll > span,.slide.active.fin:not([data-step="1"]) .sweep .d,.slide.active.fin:not([data-step="1"]) .sweep svg.tr path{animation:none}
+.slide.active.fin[data-step="1"] .night{animation:dawn 2.8s ease-in-out 3.6s forwards}
 @keyframes dawn{to{opacity:0}}
 .fin .t{z-index:1}
 .fin .year{position:relative;inset:auto;display:inline-block;font:inherit;font-size:1em;line-height:1;letter-spacing:inherit;color:#fff;transform-origin:50% 50%;transform:translate(var(--mx,715px),var(--my,190px)) scale(3.9)}
 .fin .year .roll{vertical-align:top}
-.slide.active.fin .year{animation:settle 2.4s cubic-bezier(.6,0,.2,1) 3.9s forwards}
+.slide.active.fin[data-step="1"] .year{animation:settle 2.4s cubic-bezier(.6,0,.2,1) 3.9s forwards}
 @keyframes settle{to{transform:none;color:var(--db)}}
-.slide.active.fin [data-a]{animation-name:fadein;animation-duration:1.1s}
+.slide.active.fin .t [data-a]{animation-name:fadein;animation-duration:1.1s}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.fin .night{display:none} .fin .year{transform:none;color:var(--db)}}
-@media print{.fin .year{transform:none;color:var(--db)}}
+@media (prefers-reduced-motion:reduce){.fin[data-step="1"] .night{display:none} .fin .year{transform:none} .fin[data-step="1"] .year{color:var(--db)}}
+@media print{.fin .night,.fin .q{display:none} .fin .t .year{transform:none;color:var(--db);opacity:1}}

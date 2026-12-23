@@ -258,3 +258,9 @@ body.notes #notes{display:block}
 .mx th i{font-style:normal;font-family:var(--hj);font-size:19px;background:var(--lb);padding:3px 8px 2px;margin-right:16px}
 .mx td span{display:inline-block;width:var(--w);background:var(--lb);font-family:var(--hj);font-weight:700;font-size:26px;padding:5px 12px 4px;box-sizing:border-box}
 .mx td.z{color:var(--pale)} .mx td.t{font-family:var(--hj);font-weight:700;text-align:right}
+
+/* ---- 한 장 안의 단계 (data-steps): → 를 한 번 더 누르면 다음 단계의 내용으로 바뀐다 ---- */
+.stp{display:flex;flex-direction:column;flex:1;min-height:0}
+.slide[data-steps] .stp:not([data-ph="0"]){display:none}
+.slide[data-step="1"] .stp[data-ph="0"]{display:none}
+.slide[data-step="1"] .stp[data-ph="1"]{display:flex}

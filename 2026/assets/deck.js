@@ -132,12 +132,21 @@
 
   /* ---- 이동 ---- */
   var tip = document.getElementById('tip');
+  var step = 0;
+  function steps(i){ return +(slides[i].getAttribute('data-steps') || 0); }
+  function setStep(s){ step = s; if(steps(cur)) slides[cur].setAttribute('data-step', s); }
+  /* 앞 · 뒤로 한 걸음: 단계가 있는 장(data-steps)에서는 단계부터 넘기고, 뒤에서 돌아오면 마지막 단계로 */
+  function move(d){
+    if(d > 0 && step < steps(cur)) return setStep(step + 1);
+    if(d < 0 && step > 0) return setStep(step - 1);
+    var was = cur; go(cur + d); if(d < 0 && cur !== was) setStep(steps(cur));
+  }
   function go(n){
     n = Math.max(0, Math.min(total - 1, n));
     if(n === cur) return;
     if(cur >= 0){ slides[cur].classList.remove('active'); if(!t0 && n > cur){ t0 = Date.now(); clock = setInterval(tickClock, 1000); } }
     var prev = cur;
-    cur = n; slides[cur].classList.add('active');
+    cur = n; setStep(0); slides[cur].classList.add('active');
     document.dispatchEvent(new CustomEvent('deck:go', {detail: {cur: cur, prev: prev}}));
     try { history.replaceState(null, '', '#' + (cur + 1)); } catch(e){}
     drawNotes();
@@ -147,8 +156,8 @@
   document.addEventListener('keydown', function(e){
     if(e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key;
-    if(k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown' || k === ' ' || k === 'Enter'){ go(cur + 1); e.preventDefault(); }
-    else if(k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp' || k === 'Backspace'){ go(cur - 1); e.preventDefault(); }
+    if(k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown' || k === ' ' || k === 'Enter'){ move(1); e.preventDefault(); }
+    else if(k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp' || k === 'Backspace'){ move(-1); e.preventDefault(); }
     else if(k === 'Home'){ go(0); e.preventDefault(); }
     else if(k === 'End'){ go(total - 1); e.preventDefault(); }
     else if(e.code === 'KeyF'){ full(); }
@@ -158,13 +167,13 @@
   document.getElementById('stage').addEventListener('click', function(e){
     var li = e.target.closest('.rail li'); if(li){ go(+li.getAttribute('data-go')); return; }
     var r = e.currentTarget.getBoundingClientRect();
-    go(cur + (e.clientX - r.left > r.width / 2 ? 1 : -1));
+    move(e.clientX - r.left > r.width / 2 ? 1 : -1);
   });
   var tx = null;
   document.addEventListener('touchstart', function(e){ tx = e.touches[0].clientX; }, {passive: true});
-  document.addEventListener('touchend', function(e){ if(tx === null) return; var d = e.changedTouches[0].clientX - tx; tx = null; if(Math.abs(d) > 50) go(cur + (d < 0 ? 1 : -1)); }, {passive: true});
+  document.addEventListener('touchend', function(e){ if(tx === null) return; var d = e.changedTouches[0].clientX - tx; tx = null; if(Math.abs(d) > 50) move(d < 0 ? 1 : -1); }, {passive: true});
   window.addEventListener('hashchange', function(){ var n = parseInt(location.hash.slice(1), 10); if(n) go(n - 1); });
   go((parseInt(location.hash.slice(1), 10) || 1) - 1);
   setTimeout(function(){ tip.classList.add('off'); }, 6000);
-  window.__deck = {go: go, total: total, plan: plan, cur: function(){ return cur; }};
+  window.__deck = {go: go, total: total, plan: plan, cur: function(){ return cur; }, step: function(){ return step; }};
 })();
