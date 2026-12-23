@@ -59,6 +59,22 @@
 #intro .i-seek.on{opacity:1;transition:opacity .08s}
 #intro .i-hint{position:absolute;left:50%;bottom:9%;z-index:3;transform:translateX(-50%);padding:12px 24px;border-radius:999px;background:rgba(4,5,10,.62);border:1px solid rgba(255,255,255,.22);font-size:clamp(14px,1.1vw,19px);opacity:0;pointer-events:none;transition:opacity .4s}
 #intro[data-st="video"].i-muted .i-hint{opacity:1}
+/* 타격까지 10초 세기: 오른쪽 위, 영상 자막(왼쪽 아래)과 겹치지 않게 */
+#intro .i-count{position:absolute;right:5vw;top:7vh;z-index:2;display:flex;flex-direction:column;align-items:flex-end;font-family:var(--hj);color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .3s}
+#intro[data-st="video"] .i-count.on{opacity:1}
+#intro .i-count small{font-size:clamp(12px,1.1vw,20px);font-weight:700;letter-spacing:.42em;margin-right:-.42em;color:var(--lb)}
+#intro .i-count b{font-size:clamp(70px,17vh,200px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+#intro .i-count b.tick{animation:iTick .9s cubic-bezier(.2,.7,.2,1)}
+@keyframes iTick{from{transform:scale(1.35);opacity:.3}30%{opacity:1}to{transform:none}}
+/* 영상 맺음: 로고 화면 대신 */
+#intro .i-out{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:var(--db);opacity:0;pointer-events:none;transition:opacity .25s linear}
+#intro[data-st="video"] .i-out.on{opacity:1}
+#intro .i-out div{display:flex;flex-direction:column;align-items:center;gap:2.4vh}
+#intro .i-out b{font-family:var(--hj);font-size:clamp(80px,22vh,260px);line-height:1;letter-spacing:.06em;color:#fff}
+#intro .i-out span{font-size:clamp(22px,4.6vh,56px);font-weight:700;letter-spacing:.18em;color:var(--lb)}
+#intro .i-out.on b{animation:iUp 1s cubic-bezier(.2,.7,.2,1) .25s both}
+#intro .i-out.on span{animation:iUp 1s cubic-bezier(.2,.7,.2,1) .9s both}
+@keyframes iUp{from{opacity:0;transform:translateY(3vh)}to{opacity:1;transform:none}}
 @media print{#intro{display:none !important}}
 
 /* ---- 조립 장면 ---- */

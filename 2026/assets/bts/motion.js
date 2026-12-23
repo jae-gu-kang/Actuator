@@ -84,7 +84,7 @@
     var iv = intro.querySelector('video'), seek = intro.querySelector('.i-seek'), hint = intro.querySelector('.i-hint'), seekT = 0;
     iv.volume = .45;   // lecture 와 같은 크기
     var st = function(){ return intro.classList.contains('on') ? intro.getAttribute('data-st') : ''; };
-    var open = function(){ try { iv.pause(); iv.currentTime = 0; } catch(e){} intro.classList.remove('i-muted'); intro.setAttribute('data-st', 'ready'); intro.classList.add('on'); };
+    var open = function(){ try { iv.pause(); iv.currentTime = 0; } catch(e){} intro.classList.remove('i-muted'); cnt.classList.remove('on'); outro.classList.remove('on'); shown = ''; intro.setAttribute('data-st', 'ready'); intro.classList.add('on'); };
     var close = function(){ iv.pause(); intro.classList.remove('on'); intro.removeAttribute('data-st'); };
     var play = function(){
       intro.setAttribute('data-st', 'video'); iv.muted = false;
@@ -93,6 +93,16 @@
     };
     var jump = function(d){ try { iv.currentTime = Math.max(0, Math.min((iv.duration || 0) - .2, iv.currentTime + d)); } catch(e){}
       seek.textContent = (d < 0 ? '◀ ' : '') + Math.abs(d) + '초' + (d > 0 ? ' ▶' : ''); seek.classList.add('on'); clearTimeout(seekT); seekT = setTimeout(function(){ seek.classList.remove('on'); }, 500); };
+    /* 영상 속 시각(초): 79.0 = 무인기가 표적에 닿는 순간 → 그 10초 전부터 10…1 을 센다. 80.05 부터는 영상의 맺음 로고 → 「BTS 이제 시작합니다」 로 덮는다(소리는 끝까지).
+       화면은 매번 지금 시각으로 다시 정하므로 되감기 · 빨리감기에도 맞는다. */
+    var T_HIT = 79.0, T_OUT = 80.05, cnt = intro.querySelector('.i-count'), cb = cnt.querySelector('b'), outro = intro.querySelector('.i-out'), shown = '';
+    var sync = function(){
+      var t = iv.currentTime, left = T_HIT - t, n = left > 0 && left <= 10 ? String(Math.ceil(left)) : '';
+      if(n !== shown){ shown = n; cnt.classList.toggle('on', !!n); if(n){ cb.textContent = n; cb.classList.remove('tick'); void cb.offsetWidth; cb.classList.add('tick'); } }
+      outro.classList.toggle('on', t >= T_OUT);
+    };
+    (function loop(){ if(st() === 'video') sync(); requestAnimationFrame(loop); })();
+    iv.addEventListener('seeked', sync); iv.addEventListener('timeupdate', sync);
     iv.addEventListener('ended', function(){ if(st() === 'video') close(); });
     iv.addEventListener('error', function(){ if(st() === 'video') close(); });
     intro.querySelector('.i-skip').addEventListener('click', function(e){ e.stopPropagation(); close(); });
