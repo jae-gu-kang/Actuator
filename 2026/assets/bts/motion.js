@@ -74,7 +74,7 @@
       var set = {}; Object.keys(SBD.credits).forEach(function(k){ if(r[1].test(k)) SBD.credits[k].groups.forEach(function(g){ g.names.forEach(function(n){ set[n] = 1; }); }); }); return {t: r[0], set: set, n: Object.keys(set).length}; });
     var ps = [].slice.call(hs.querySelectorAll('.cast .p')), hbNo = hs.querySelector('.hb-no'), hbT = hs.querySelector('.hb-t'), hbN = hs.querySelector('.hb-n'), hb = hs.querySelector('.hb'), timers = [];
     var banner = function(no, t, n){ hbNo.textContent = no; hbT.textContent = t; hbN.textContent = n; hb.classList.remove('tick'); void hb.offsetWidth; hb.classList.add('tick'); };
-    var reset = function(){ timers.forEach(clearTimeout); timers = []; hs.classList.remove('seq', 'all'); ps.forEach(function(p){ p.classList.remove('lit', 'now'); }); banner('UNSUNG HEROES', '장면 뒤에는, 언제나 사람이 있었다.', ''); };
+    var reset = function(){ timers.forEach(clearTimeout); timers = []; hs.classList.remove('seq', 'all'); ps.forEach(function(p){ p.classList.remove('lit', 'now'); }); banner('BTS 2026', '장면 뒤에는, 언제나 사람이 있었다.', ''); };
     var run = function(){
       reset(); if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
       timers.push(setTimeout(function(){ hs.classList.add('seq'); }, 2600));
