@@ -157,3 +157,46 @@
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.fin[data-step="1"] .night{display:none} .fin .year{transform:none} .fin[data-step="1"] .year{color:var(--db)}}
 @media print{.fin .night,.fin .q{display:none} .fin .t .year{transform:none;color:var(--db);opacity:1}}
+
+/* ---- 큰 그림 배치 (motion.js 가 만든다): 왼쪽 큰 그림 한 장씩, 오른쪽에 차례 · 메시지 · 사람 ---- */
+.main.heroed{display:grid;grid-template-columns:1108px minmax(0,1fr);gap:0 48px;align-items:start}
+.hero{position:relative;width:1108px;aspect-ratio:1108/620;background:var(--db);overflow:hidden}
+.hero .shot{display:none;position:absolute;inset:0}
+.hero .shot.cur{display:block}
+.slide.active .hero .shot.cur{animation:heroIn .8s cubic-bezier(.2,.7,.2,1) both}
+@keyframes heroIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+.hero .shot .im{position:absolute;inset:0;aspect-ratio:auto}
+.hero .shot .im i{font-size:15px;padding:8px 12px}
+.hero .shot figcaption{position:absolute;left:0;right:0;bottom:0;padding:90px 190px 26px 34px;background:linear-gradient(transparent,rgba(5,23,102,.9));color:rgba(255,255,255,.88);font-size:25px;line-height:1.4}
+.hero .shot figcaption b{color:#fff;font-size:44px;line-height:1.25}
+.hero .hn{position:absolute;left:0;top:0;padding:9px 16px 7px;background:var(--db);color:#fff;font-family:var(--hj);font-weight:700;font-size:19px;letter-spacing:.14em}
+.hside{display:flex;flex-direction:column;gap:22px;min-width:0;height:100%}
+.hlist{list-style:none;margin:0;padding:0;counter-reset:h;border-top:2px solid var(--db)}
+.hlist li{counter-increment:h;display:flex;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px solid var(--pale);font-size:24px;font-weight:700;letter-spacing:-.03em;color:var(--taupe);opacity:.55;transition:opacity .3s,color .3s}
+.hlist li::before{content:counter(h,decimal-leading-zero);font-family:var(--hj);font-size:16px;letter-spacing:.1em;color:var(--lb)}
+.hlist li.done{opacity:.85}
+.hlist li.cur{opacity:1;color:var(--db)}
+.hlist li.cur::after{content:'';flex:1;height:8px;margin-left:6px;background:var(--lb);align-self:center}
+.hside .say.big{font-size:32px !important;line-height:1.35;margin:4px 0 0 !important}
+.hside .cgs{gap:10px 22px;margin-top:auto !important}
+@media print{.hero .shot.cur{animation:none}}
+/* 오른쪽 칸의 사람들: 인원에 따라 얼굴 크기 (few ≤11 · some ≤18 · many) */
+.hside .cast{gap:10px 4px !important}
+.hside .cast .p{width:88px !important;font-size:17px !important;gap:4px !important}
+.hside .cast .p img,.hside .cast .p .ph{width:70px !important;height:70px !important;font-size:26px !important}
+.hside.some .cast .p{width:76px !important;font-size:15.5px !important}
+.hside.some .cast .p img,.hside.some .cast .p .ph{width:60px !important;height:60px !important;font-size:22px !important}
+.hside.many .cast{gap:6px 2px !important}
+.hside.many .cast .p{width:60px !important;font-size:13.5px !important;gap:2px !important}
+.hside.many .cast .p img,.hside.many .cast .p .ph{width:46px !important;height:46px !important;font-size:17px !important}
+.hside.many{gap:14px}
+.hside.many .hlist li{padding:6px 0;font-size:22px}
+.hside.many .say.big{font-size:27px !important}
+.hside.many .cgs{gap:6px 14px}
+.hside .cast .p small{display:none !important}
+.hside .cg{gap:5px}
+.hero .shot .im i{top:0;bottom:auto}
+.hside.few .cast .p{width:82px !important}
+.hside.few .cast .p img,.hside.few .cast .p .ph{width:64px !important;height:64px !important}
+.hside.many .hlist{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.hside.many .hlist li.cur::after{display:none}

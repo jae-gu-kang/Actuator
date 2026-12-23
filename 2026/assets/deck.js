@@ -133,8 +133,8 @@
   /* ---- 이동 ---- */
   var tip = document.getElementById('tip');
   var step = 0;
-  function steps(i){ return +(slides[i].getAttribute('data-steps') || 0); }
-  function setStep(s){ step = s; if(steps(cur)) slides[cur].setAttribute('data-step', s); }
+  function steps(i){ return i < 0 ? 0 : +(slides[i].getAttribute('data-steps') || 0); }
+  function setStep(s){ step = s; if(cur >= 0 && steps(cur)){ slides[cur].setAttribute('data-step', s); document.dispatchEvent(new CustomEvent('deck:step', {detail: {cur: cur, step: s}})); } }
   /* 앞 · 뒤로 한 걸음: 단계가 있는 장(data-steps)에서는 단계부터 넘기고, 뒤에서 돌아오면 마지막 단계로 */
   function move(d){
     if(d > 0 && step < steps(cur)) return setStep(step + 1);

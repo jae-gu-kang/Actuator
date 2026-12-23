@@ -39,6 +39,31 @@
     if(s.classList.contains('end')) sweep(s, [860, 1340, 1260, 1000, 1740, 560, 2480, -120], 7);
   });
 
+  /* ---- 큰 그림 배치: 그림이 둘 이상인 본문 장은 그림을 한 장씩 크게 보여 준다 (→ 로 다음 그림, deck.js 의 단계 기능).
+     왼쪽 = 큰 그림(설명은 그림 위에), 오른쪽 = 그림 차례 · 한 줄 메시지 · 참여 인원. 그림은 2배 확대본(scene2x)을 쓴다. ---- */
+  document.querySelectorAll('.slide.body').forEach(function(s){
+    var main = s.querySelector('.main'); if(!main || s.hasAttribute('data-steps')) return;
+    var shots = [].slice.call(main.querySelectorAll('.shot')); if(shots.length < 2) return;
+    var side = [];
+    (function walk(n){ [].slice.call(n.children).forEach(function(c){ if(c.classList.contains('shot')) return; if(c.querySelector('.shot')) walk(c); else if(!c.classList.contains('fx')) side.push(c); }); })(main);
+    var hero = document.createElement('div'), col = document.createElement('div'), list = document.createElement('ol');
+    hero.className = 'hero'; hero.setAttribute('data-a', ''); col.className = 'hside'; list.className = 'hlist'; list.setAttribute('data-a', ''); list.style.setProperty('--d', '.3s');
+    shots.forEach(function(f, i){
+      f.removeAttribute('data-a'); f.removeAttribute('style');
+      var im = f.querySelector('.im img'); if(im && /\/scene\//.test(im.getAttribute('src'))) im.src = im.getAttribute('src').replace('/scene/', '/scene2x/');
+      var b = f.querySelector('figcaption b'), li = document.createElement('li'); li.textContent = b ? b.textContent : ''; list.appendChild(li);
+      var n = document.createElement('span'); n.className = 'hn'; n.textContent = (i + 1) + ' / ' + shots.length; f.appendChild(n);
+      hero.appendChild(f);
+    });
+    col.appendChild(list); side.forEach(function(c){ col.appendChild(c); });
+    var np = col.querySelectorAll('.cast .p').length; col.classList.add(np > 18 ? 'many' : np > 11 ? 'some' : 'few');   // 사람 수에 맞춰 얼굴 크기를 고른다
+    [].slice.call(main.children).forEach(function(c){ if(!c.classList.contains('fx')) main.removeChild(c); });
+    main.insertBefore(col, main.firstChild); main.insertBefore(hero, col); main.classList.add('heroed');
+    s.setAttribute('data-steps', shots.length - 1);
+    var show = function(){ var k = +(s.getAttribute('data-step') || 0); shots.forEach(function(f, i){ f.classList.toggle('cur', i === k); }); [].forEach.call(list.children, function(li, i){ li.classList.toggle('cur', i === k); li.classList.toggle('done', i < k); }); };
+    show(); document.addEventListener('deck:step', show); document.addEventListener('deck:go', show);
+  });
+
   /* ---- 조립 장면: 3D 렌더 그림을 삼각형 조각으로 잘라 흩어 놓고, 덧그림(감지기 · 조종면 · 신호)의 자리는 렌더가 알려 준 좌표로 잡는다 ---- */
   var uav = document.getElementById('uav'), P = window.UAV_PTS;
   if(uav && P){
