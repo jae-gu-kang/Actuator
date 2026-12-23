@@ -67,7 +67,7 @@
     show(); document.addEventListener('deck:step', show); document.addEventListener('deck:go', show);
   });
 
-  /* ---- 이름 없는 주인공들: 59명이 잿빛으로 서 있다가, 사업을 하나씩 부를 때마다 그 일을 한 사람들에게 불이 켜진다 → 마지막엔 모두 ---- */
+  /* ---- 작은 영웅들(UNSUNG HEROES): 59명이 잿빛으로 서 있다가, 사업을 하나씩 부를 때마다 그 일을 한 사람들에게 불이 켜진다 → 마지막엔 모두 ---- */
   var hs = document.querySelector('.slide.heroes'), SBD = window.SB;
   if(hs && SBD && SBD.credits){
     var PJ = [['UH-60 성능개량', /^UH-60/], ['타격무인기 개발', /^타격무인기/], ['저피탐 무인편대기', /^저피탐/], ['MUAV 기술변경', /^MUAV/], ['개방형 무인기 플랫폼', /^개방형/], ['AI Pilot', /^AI Pilot/], ['AI 항공 MRO', /^AI 항공 MRO/]].map(function(r){
