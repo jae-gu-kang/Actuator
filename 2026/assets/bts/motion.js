@@ -56,6 +56,9 @@
       hero.appendChild(f);
     });
     col.appendChild(list); side.forEach(function(c){ col.appendChild(c); });
+    var who = col.querySelector('.cgs, .cast');   // 빌드업: 사업 장마다 '이 장면 뒤의 사람들 N명'
+    if(who){ var names = {}; [].forEach.call(col.querySelectorAll('.cast .p'), function(p){ names[p.getAttribute('data-name')] = 1; });
+      var w = document.createElement('div'); w.className = 'hwho'; w.innerHTML = '이 장면 뒤의 사람들 <b>' + Object.keys(names).length + '</b>명'; who.parentNode.insertBefore(w, who); who.classList.add('hwho-next'); }
     var np = col.querySelectorAll('.cast .p').length; col.classList.add(np > 18 ? 'many' : np > 11 ? 'some' : 'few');   // 사람 수에 맞춰 얼굴 크기를 고른다
     [].slice.call(main.children).forEach(function(c){ if(!c.classList.contains('fx')) main.removeChild(c); });
     main.insertBefore(col, main.firstChild); main.insertBefore(hero, col); main.classList.add('heroed');
@@ -63,6 +66,28 @@
     var show = function(){ var k = +(s.getAttribute('data-step') || 0); shots.forEach(function(f, i){ f.classList.toggle('cur', i === k); }); [].forEach.call(list.children, function(li, i){ li.classList.toggle('cur', i === k); li.classList.toggle('done', i < k); }); };
     show(); document.addEventListener('deck:step', show); document.addEventListener('deck:go', show);
   });
+
+  /* ---- 이름 없는 주인공들: 59명이 잿빛으로 서 있다가, 사업을 하나씩 부를 때마다 그 일을 한 사람들에게 불이 켜진다 → 마지막엔 모두 ---- */
+  var hs = document.querySelector('.slide.heroes'), SBD = window.SB;
+  if(hs && SBD && SBD.credits){
+    var PJ = [['UH-60 성능개량', /^UH-60/], ['타격무인기 개발', /^타격무인기/], ['저피탐 무인편대기', /^저피탐/], ['MUAV 기술변경', /^MUAV/], ['개방형 무인기 플랫폼', /^개방형/], ['AI Pilot', /^AI Pilot/], ['AI 항공 MRO', /^AI 항공 MRO/]].map(function(r){
+      var set = {}; Object.keys(SBD.credits).forEach(function(k){ if(r[1].test(k)) SBD.credits[k].groups.forEach(function(g){ g.names.forEach(function(n){ set[n] = 1; }); }); }); return {t: r[0], set: set, n: Object.keys(set).length}; });
+    var ps = [].slice.call(hs.querySelectorAll('.cast .p')), hbNo = hs.querySelector('.hb-no'), hbT = hs.querySelector('.hb-t'), hbN = hs.querySelector('.hb-n'), hb = hs.querySelector('.hb'), timers = [];
+    var banner = function(no, t, n){ hbNo.textContent = no; hbT.textContent = t; hbN.textContent = n; hb.classList.remove('tick'); void hb.offsetWidth; hb.classList.add('tick'); };
+    var reset = function(){ timers.forEach(clearTimeout); timers = []; hs.classList.remove('seq', 'all'); ps.forEach(function(p){ p.classList.remove('lit', 'now'); }); banner('UNSUNG HEROES', '장면 뒤에는, 언제나 사람이 있었다.', ''); };
+    var run = function(){
+      reset(); if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+      timers.push(setTimeout(function(){ hs.classList.add('seq'); }, 2600));
+      PJ.forEach(function(pj, i){ timers.push(setTimeout(function(){
+        banner('0' + (i + 1) + ' / 07', pj.t, pj.n + '명');
+        ps.forEach(function(p){ var on = !!pj.set[p.getAttribute('data-name')]; p.classList.toggle('now', on); if(on) p.classList.add('lit'); });
+      }, 3600 + i * 1900)); });
+      timers.push(setTimeout(function(){ hs.classList.add('all'); ps.forEach(function(p){ p.classList.remove('now'); p.classList.add('lit'); }); banner('BTS 2026', '드러나지 않은 자리에서 2026년을 만든 사람들', ps.length + '명'); }, 3600 + PJ.length * 1900 + 400));
+    };
+    document.addEventListener('deck:go', function(){ if(hs.classList.contains('active')) run(); else reset(); });
+    if(hs.classList.contains('active')) run();
+    window.__heroes = {run: run, projects: PJ};
+  }
 
   /* ---- 조립 장면: 3D 렌더 그림을 삼각형 조각으로 잘라 흩어 놓고, 덧그림(감지기 · 조종면 · 신호)의 자리는 렌더가 알려 준 좌표로 잡는다 ---- */
   var uav = document.getElementById('uav'), P = window.UAV_PTS;

@@ -200,3 +200,33 @@
 .hside.few .cast .p img,.hside.few .cast .p .ph{width:64px !important;height:64px !important}
 .hside.many .hlist{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
 .hside.many .hlist li.cur::after{display:none}
+
+/* ---- 빌드업: 사업 장 오른쪽 칸의 '이 장면 뒤의 사람들 N명' ---- */
+.hwho{margin-top:auto;display:flex;align-items:baseline;gap:8px;padding-top:10px;border-top:2px solid var(--db);font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--db)}
+.hwho b{margin-left:auto;font-family:var(--hj);font-size:34px;line-height:1;color:var(--db)}
+.hside .hwho + .hwho-next{margin-top:-8px !important}
+.hside.many .hwho{font-size:17px;padding-top:6px} .hside.many .hwho b{font-size:26px}
+/* ---- 이름 없는 주인공들 ---- */
+.heroes .hb{display:flex;align-items:baseline;gap:22px;margin-bottom:14px}
+.heroes .hb-no{font-family:var(--hj);font-size:19px;letter-spacing:.16em;color:var(--taupe);min-width:200px}
+.heroes .hb-t{font-size:40px;line-height:1.2}
+.heroes .hb-n{margin-left:auto;font-family:var(--hj);font-size:52px;line-height:1;background:none}
+.heroes .hb.tick .hb-t,.heroes .hb.tick .hb-n{animation:hbIn .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes hbIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.heroes .cast .p{transition:filter .7s ease}
+.heroes .cast .p img,.heroes .cast .p .ph{transition:box-shadow .4s ease,transform .4s cubic-bezier(.3,1.5,.5,1),border-color .4s}
+.heroes.seq .cast .p{filter:grayscale(1) opacity(.28)}
+.heroes.seq .cast .p.lit{filter:none}
+.heroes.seq .cast .p.now img,.heroes.seq .cast .p.now .ph{border-color:var(--lb);box-shadow:0 0 0 5px var(--lb),0 10px 26px rgba(5,23,102,.28);transform:scale(1.13)}
+.heroes.seq .cast .p.now{font-weight:700;color:var(--db)}
+.heroes.all .cast .p img,.heroes.all .cast .p .ph{border-color:var(--lb);box-shadow:0 0 0 3px var(--lb)}
+/* 인원 수 줄이 들어간 뒤의 얼굴 크기 (한 줄에 few 7 · some 7 · many 9명) */
+.hside.few .cast .p{width:74px !important;font-size:16px !important}
+.hside.few .cast .p img,.hside.few .cast .p .ph{width:58px !important;height:58px !important;font-size:22px !important}
+.hside.some .cast .p{width:74px !important;font-size:15.5px !important}
+.hside.some .cast .p img,.hside.some .cast .p .ph{width:54px !important;height:54px !important;font-size:20px !important}
+.hside.many .cast .p{width:58px !important;font-size:13px !important}
+.hside.many .cast .p img,.hside.many .cast .p .ph{width:44px !important;height:44px !important}
+.hside.some{gap:16px}
+.hside.some .hlist li{padding:7px 0;font-size:23px}
+.hside.some .cast{gap:6px 4px !important}
