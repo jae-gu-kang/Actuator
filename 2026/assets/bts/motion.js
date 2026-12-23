@@ -47,7 +47,7 @@
     var side = [];
     (function walk(n){ [].slice.call(n.children).forEach(function(c){ if(c.classList.contains('shot')) return; if(c.querySelector('.shot')) walk(c); else if(!c.classList.contains('fx')) side.push(c); }); })(main);
     var hero = document.createElement('div'), col = document.createElement('div'), list = document.createElement('ol');
-    hero.className = 'hero'; hero.setAttribute('data-a', ''); col.className = 'hside'; list.className = 'hlist'; list.setAttribute('data-a', ''); list.style.setProperty('--d', '.3s');
+    hero.className = 'hbig'; /* 'hero' 는 표지의 제목 영역 이름이라 쓰면 안 된다 */ hero.setAttribute('data-a', ''); col.className = 'hside'; list.className = 'hlist'; list.setAttribute('data-a', ''); list.style.setProperty('--d', '.3s');
     shots.forEach(function(f, i){
       f.removeAttribute('data-a'); f.removeAttribute('style');
       var im = f.querySelector('.im img'); if(im && /\/scene\//.test(im.getAttribute('src'))) im.src = im.getAttribute('src').replace('/scene/', '/scene2x/');
