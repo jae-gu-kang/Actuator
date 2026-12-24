@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>우리 달력</title>
+<meta name="theme-color" content="#F4F1E8">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="우리 달력">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='24' fill='%23F4F1E8' stroke='%23111' stroke-width='2.5'/%3E%3Cpath d='M3 12h26' stroke='%23111' stroke-width='2.5'/%3E%3Crect x='8' y='16' width='7' height='8' fill='%23FF4D00'/%3E%3Crect x='17' y='16' width='7' height='8' fill='%230097B2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="loading">
+
+<div class="screen" id="loading"><p class="en">불러오는 중 · LOADING</p></div>
+
+<div class="screen" id="login">
+  <div class="hero">
+    <span class="en">OUR DAYS · 둘이 함께 보는 일정표</span>
+    <h1><mark>우리</mark>달력</h1>
+    <button class="btn primary" id="signin">구글 계정으로 로그인</button>
+  </div>
+</div>
+
+<div class="screen" id="denied">
+  <div class="hero">
+    <span class="en">ACCESS · 초대되지 않은 계정</span>
+    <h1 class="sm">들어갈 수 없는 계정</h1>
+    <p><b id="denied-email"></b> 계정은 이 달력에 초대되지 않았습니다.</p>
+    <button class="btn" id="signout2">다른 계정으로 로그인</button>
+  </div>
+</div>
+
+<div class="screen" id="app">
+  <header class="rail">
+    <div class="logo">우리 달력<sup>OUR DAYS</sup></div>
+    <nav class="pills" aria-label="달력 조작">
+      <button class="pill arrow" id="prev" aria-label="이전 달">‹</button>
+      <button class="pill" id="go-today">오늘</button>
+      <button class="pill arrow" id="next" aria-label="다음 달">›</button>
+      <button class="pill" id="open-profile">내 정보</button>
+      <button class="pill only-firebase" id="signout">로그아웃</button>
+      <button class="pill cta" id="add-top">+ 일정</button>
+    </nav>
+  </header>
+
+  <div class="demo-bar only-local">
+    <span class="tag">체험 모드</span>
+    <span class="cap">이 브라우저에만 저장됩니다. 탭 두 개를 열어 서로 다른 사람으로 보면 공유되는 모습을 볼 수 있어요.</span>
+    <span class="seg" id="demo-who"></span>
+  </div>
+
+  <div class="sec-head">
+    <span class="idx" id="month-idx"></span>
+    <h1 id="month-title"></h1>
+    <span class="en" id="month-en"></span>
+  </div>
+
+  <div class="legend" id="legend" aria-label="누구 일정을 볼지"></div>
+
+  <main class="layout">
+    <section class="cal">
+      <div class="weekdays" id="weekdays"></div>
+      <div class="grid" id="grid" aria-label="달력 — 화살표로 날짜 이동, Enter 로 일정 추가"></div>
+    </section>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </main>
+
+  <footer class="foot">
+    <span>우리 달력 · 둘이 함께 보는 일정</span>
+    <span class="r" id="foot-count"></span>
+  </footer>
+</div>
+
+<dialog id="ev-dialog">
+  <form method="dialog" id="ev-form">
+    <h2 id="ev-heading">일정 추가</h2>
+    <label>제목<input name="title" required maxlength="100" autocomplete="off"></label>
+    <div class="row">
+      <label>시작<input type="date" name="start" required></label>
+      <label>끝<input type="date" name="end" required></label>
+    </div>
+    <label>시간 <span class="muted">(비우면 종일)</span><input type="time" name="time"></label>
+    <fieldset>
+      <legend>누구 일정</legend>
+      <div class="seg" id="ev-who"></div>
+    </fieldset>
+    <label>메모<textarea name="memo" rows="3" maxlength="500"></textarea></label>
+    <p class="meta muted" id="ev-meta"></p>
+    <div class="buttons">
+      <button type="button" class="btn danger" id="ev-delete">삭제</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="ev-cancel">취소</button>
+      <button type="submit" class="btn primary" id="ev-save">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="pf-dialog">
+  <form method="dialog" id="pf-form">
+    <h2>내 정보</h2>
+    <p class="muted" id="pf-intro"></p>
+    <label>이름<input name="name" required maxlength="20" autocomplete="nickname"></label>
+    <fieldset>
+      <legend>내 색</legend>
+      <div class="swatches" id="pf-colors"></div>
+    </fieldset>
+    <div class="buttons">
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="pf-cancel">취소</button>
+      <button type="submit" class="btn primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
