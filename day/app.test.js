@@ -135,12 +135,17 @@ test('범례를 누르면 그 사람 일정만 숨겨진다', { skip }, async ()
   assert.equal(await count(A, '#grid .chip'), before);
 });
 
-test('하루 일정이 많으면 3개만 보이고 +n개', { skip }, async () => {
+test('하루 일정이 칸에 다 안 들어가면 들어가는 만큼만 보이고 나머지는 +n개', { skip }, async () => {
   const days = await A.$$eval('.cell:not(.other)', els => els.map(e => e.dataset.day));
   const d = days[20];
   for (const n of ['하나', '둘', '셋', '넷', '다섯']) await addEvent(A, { title: n, start: d, end: d });
-  assert.equal(await count(A, `.cell[data-day="${d}"] .chip`), 3);
-  assert.deepEqual(await texts(A, `.cell[data-day="${d}"] .more`), ['+2개']);
+  const shown = await count(A, `.cell[data-day="${d}"] .chip`);
+  const [more] = await texts(A, `.cell[data-day="${d}"] .more`);
+  assert.ok(shown >= 1 && more, `막대 ${shown}개, 더보기 ${more}`);
+  assert.equal(shown + Number(more.match(/\d+/)[0]), 5);
+  // 막대와 '+n개' 가 칸 밖으로 넘치지 않음
+  const fits = await A.$eval(`.cell[data-day="${d}"]`, c => [...c.querySelectorAll('.chip, .more')].every(x => x.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom + 1));
+  assert.ok(fits);
   assert.equal(await A.$eval('.cell.sel', el => el.dataset.day), d); // 넣은 날이 골라져 있고, 목록에는 모두
   assert.equal(await count(A, '#panel .item'), 5);
 });
@@ -247,6 +252,22 @@ test('지난달에 시작한 여러 날 일정을 이번 달에서 고쳐도 달
   assert.equal(await A.$eval('#month-title', el => el.textContent), title);
 });
 
+test('컴퓨터 화면: 스크롤 없이 한 화면에 모두 보인다', { skip }, async () => {
+  for (const [w, hgt] of [[1280, 900], [1440, 760], [1024, 700]]) {
+    await A.setViewport({ width: w, height: hgt });
+    await A.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const r = await A.evaluate(() => ({
+      sh: document.documentElement.scrollHeight, ih: innerHeight,
+      sw: document.documentElement.scrollWidth, iw: innerWidth,
+      foot: document.querySelector('.foot').getBoundingClientRect().bottom,
+      grid: document.querySelector('.grid').getBoundingClientRect().bottom,
+    }));
+    assert.ok(r.sh <= r.ih && r.sw <= r.iw, `${w}×${hgt}: 문서 ${r.sw}×${r.sh}`);
+    assert.ok(r.foot <= r.ih && r.grid <= r.ih, `${w}×${hgt}: 아래 줄 ${r.foot}, 달력 ${r.grid}`);
+  }
+  await A.setViewport({ width: 1280, height: 900 });
+});
+
 test('휴대폰 폭에서는 칸에 점, 목록은 달력 아래', { skip }, async () => {
   await A.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); // isMobile 바꾸면 다시 읽힘
   await A.reload({ waitUntil: 'networkidle0' });
@@ -260,6 +281,23 @@ test('휴대폰 폭에서는 칸에 점, 목록은 달력 아래', { skip }, asy
   const overflow = await A.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 0, `가로 넘침 ${overflow}px`);
   await shot(A, 'mobile.png');
+  // 여러 폰 크기에서 세로 스크롤 없이 달력·목록 머리가 모두 화면 안
+  for (const [w, hgt] of [[390, 844], [375, 667], [360, 740], [430, 932]]) {
+    await A.setViewport({ width: w, height: hgt, isMobile: true, hasTouch: true });
+    await A.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const r = await A.evaluate(() => ({
+      sh: document.documentElement.scrollHeight, ih: innerHeight,
+      grid: document.querySelector('.grid').getBoundingClientRect().bottom,
+      head: document.querySelector('.panel-head').getBoundingClientRect().bottom,
+      panel: document.querySelector('.panel').getBoundingClientRect().bottom,
+      cell: document.querySelector('.cell').getBoundingClientRect().height,
+    }));
+    assert.ok(r.sh <= r.ih, `${w}×${hgt}: 문서 높이 ${r.sh}`);
+    assert.ok(r.grid <= r.ih && r.head <= r.ih && r.panel <= r.ih + 1, `${w}×${hgt}: ${JSON.stringify(r)}`);
+    assert.ok(r.cell >= 36, `${w}×${hgt}: 칸이 너무 작음 ${r.cell}px`);
+  }
+  await A.setViewport({ width: 375, height: 667, isMobile: true, hasTouch: true });
+  await shot(A, 'mobile-se.png');
 });
 
 test('콘솔 오류·외부 요청 없음', { skip }, () => {

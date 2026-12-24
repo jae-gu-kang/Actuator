@@ -29,10 +29,11 @@ const S = {
   store: null, me: null, email: '',
   members: [], events: [], grid: [],
   view: parse(today()), sel: today(),
-  hidden: new Set(), editing: null,
+  hidden: new Set(), editing: null, maxChips: 3,
   offEv: null, offMb: null, denied: false,
 };
-const MAX_CHIPS = 3;
+// 칸에 보일 일정 막대 수 — 칸 높이에 맞춰 fitChips() 가 정함
+const CHIP_H = 21, CELL_FIXED = 40;
 const MONTH_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
 const whoOf = id => (id === 'both' ? { id, ...together }
@@ -150,11 +151,13 @@ function renderGrid() {
     const d = parse(day), evs = eventsOn(day);
     const cls = ['cell', d.getMonth() !== month && 'other', day === t && 'today', day === S.sel && 'sel',
       i % 7 === 0 && 'sun', i % 7 === 6 && 'sat'].filter(Boolean).join(' ');
-    const chips = evs.slice(0, MAX_CHIPS).map(e => h('span', {
+    // 다 못 넣으면 한 줄은 '+n개' 몫
+    const shown = evs.length > S.maxChips ? Math.max(0, S.maxChips - 1) : evs.length;
+    const chips = evs.slice(0, shown).map(e => h('span', {
       class: 'chip' + (e.start !== e.end ? ' multi' : ''), style: `--c:${whoOf(e.who).color}`,
       title: e.title, onclick: ev => { ev.stopPropagation(); openEvent(e); },
     }, (e.time ? e.time + ' ' : '') + e.title));
-    if (evs.length > MAX_CHIPS) chips.push(h('span', { class: 'more' }, `+${evs.length - MAX_CHIPS}개`));
+    if (evs.length > shown) chips.push(h('span', { class: 'more' }, `+${evs.length - shown}개`));
     const label = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEK[d.getDay()]}요일, 일정 ${evs.length}개`;
     return h('div', {
       class: cls, tabindex: day === S.sel ? '0' : '-1', 'aria-label': label,
@@ -175,6 +178,14 @@ function selectDay(day) {
   if (day.slice(0, 7) !== viewYm) { goMonth(day < S.grid[15] ? -1 : 1, day); return; }
   S.sel = day;
   render();
+}
+
+// 칸 높이가 바뀌면(창 크기·회전) 막대 수를 다시 셈
+function fitChips() {
+  const cell = $('#grid .cell');
+  if (!cell) return;
+  const n = Math.max(1, Math.floor((cell.clientHeight - CELL_FIXED) / CHIP_H));
+  if (n !== S.maxChips) { S.maxChips = n; renderGrid(); }
 }
 
 function pickDay(day) {
@@ -199,7 +210,7 @@ function renderPanel() {
     h('div', { class: 'panel-head' },
       h('h2', {}, rangeLabel(S.sel, S.sel)),
       h('button', { type: 'button', class: 'btn small', onclick: () => openEvent(null, S.sel) }, '+ 추가')),
-    list);
+    h('div', { class: 'list' }, list));
 }
 
 // ── 일정 대화상자 ───────────────────────────────────────────────
@@ -334,6 +345,7 @@ function wireStatic() {
     if (e.key === 'ArrowLeft') goMonth(-1);
     if (e.key === 'ArrowRight') goMonth(1);
   });
+  new ResizeObserver(fitChips).observe($('#grid'));
   // 휴대폰: 좌우로 밀어 달 넘기기
   let x0 = null, y0 = null;
   const grid = $('#grid');
