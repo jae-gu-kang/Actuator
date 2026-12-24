@@ -34,8 +34,16 @@
     }
     slide.appendChild(w);
   }
+  /* 간지 효과. 주소 끝에 ?fx=0 (예전: 무인기가 가로지름) · 1 (빛줄기가 패턴을 훑음, 기본) · 2 (패턴이 한 줄씩 세워짐) · 12 (둘 다) */
+  var FX = (/[?&]fx=(\d+)/.exec(location.search) || [0, '1'])[1];
+  function sectFx(s){
+    if(FX === '0'){ sweep(s, [-160, 700, 500, 720, 1000, 520, 2100, 160], 1); return; }
+    var pat = s.querySelector(':scope > .pat'); if(!pat) return;
+    if(FX.indexOf('2') >= 0){ var sl = document.createElement('div'); sl.className = 'slats fx'; for(var i = 0; i < 24; i++){ var b = document.createElement('i'); b.style.setProperty('--i', i); sl.appendChild(b); } pat.after(sl); }
+    if(FX.indexOf('1') >= 0){ var g = document.createElement('div'); g.className = 'glint fx' + (FX.indexOf('2') >= 0 ? ' late' : ''); g.appendChild(document.createElement('i')); (s.querySelector(':scope > .slats') || pat).after(g); }
+  }
   slides.forEach(function(s){
-    if(s.classList.contains('sect')) sweep(s, [-160, 700, 500, 720, 1000, 520, 2100, 160], 1);
+    if(s.classList.contains('sect')) sectFx(s);
     if(s.classList.contains('end')) sweep(s, [860, 1340, 1260, 1000, 1740, 560, 2480, -120], 7);
   });
 
