@@ -21,7 +21,7 @@
     if(m && m.querySelector('.shot')){ var sc = document.createElement('div'); sc.className = 'scan fx'; m.appendChild(sc); }
   });
 
-  /* 간지: 한 대가 가로지른다 · 맺음: 일곱 대가 V 편대로. pts = 3차 베지어 [x0,y0, x1,y1, x2,y2, x3,y3] */
+  /* 맺음: 일곱 대가 V 편대로. pts = 3차 베지어 [x0,y0, x1,y1, x2,y2, x3,y3] */
   function sweep(slide, pts, count){
     var d = function(ox, oy){ var q = pts.map(function(v, i){ return Math.round(v + (i % 2 ? oy : ox)); }); return 'M' + q[0] + ' ' + q[1] + 'C' + q.slice(2).join(' '); };
     var dx = pts[6] - pts[0], dy = pts[7] - pts[1], L = Math.sqrt(dx * dx + dy * dy), ux = dx / L, uy = dy / L;   // 진행 방향
@@ -34,13 +34,11 @@
     }
     slide.appendChild(w);
   }
-  /* 간지 효과. 주소 끝에 ?fx=0 (예전: 무인기가 가로지름) · 1 (빛줄기가 패턴을 훑음, 기본) · 2 (패턴이 한 줄씩 세워짐) · 12 (둘 다) */
-  var FX = (/[?&]fx=(\d+)/.exec(location.search) || [0, '1'])[1];
+  /* 간지 효과: 오른쪽 패턴이 왼쪽부터 한 줄씩 세워지고(.slats), 그 위로 빛줄기가 지나간다(.glint) */
   function sectFx(s){
-    if(FX === '0'){ sweep(s, [-160, 700, 500, 720, 1000, 520, 2100, 160], 1); return; }
     var pat = s.querySelector(':scope > .pat'); if(!pat) return;
-    if(FX.indexOf('2') >= 0){ var sl = document.createElement('div'); sl.className = 'slats fx'; for(var i = 0; i < 24; i++){ var b = document.createElement('i'); b.style.setProperty('--i', i); sl.appendChild(b); } pat.after(sl); }
-    if(FX.indexOf('1') >= 0){ var g = document.createElement('div'); g.className = 'glint fx' + (FX.indexOf('2') >= 0 ? ' late' : ''); g.appendChild(document.createElement('i')); (s.querySelector(':scope > .slats') || pat).after(g); }
+    var sl = document.createElement('div'); sl.className = 'slats fx'; for(var i = 0; i < 24; i++){ var b = document.createElement('i'); b.style.setProperty('--i', i); sl.appendChild(b); } pat.after(sl);
+    var g = document.createElement('div'); g.className = 'glint fx'; g.appendChild(document.createElement('i')); sl.after(g);
   }
   slides.forEach(function(s){
     if(s.classList.contains('sect')) sectFx(s);
