@@ -11,6 +11,7 @@ test('firebaseConfig 는 비어 있거나(체험 모드) 필수 키를 모두 �
     assert.equal(typeof firebaseConfig[k], 'string', k);
     assert.ok(firebaseConfig[k].length > 0, k);
   }
+  assert.equal(firebaseConfig.authDomain, firebaseConfig.projectId + '.firebaseapp.com');
 });
 
 test('공개 저장소이므로 설정에 이메일 주소를 적지 않는다', async () => {

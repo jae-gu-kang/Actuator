@@ -5,8 +5,9 @@
 //   watchEvents(start, end, cb, onErr) → unsub, add(ev), update(id, ev), remove(id)
 import { firebaseConfig, calendarId, palette } from './config.js';
 
-export async function createStore() {
-  return firebaseConfig && firebaseConfig.apiKey ? firebaseStore() : localStore();
+// cfg 를 주지 않으면 config.js 의 값을 쓴다(테스트는 null 을 넘겨 체험 모드로)
+export async function createStore(cfg = firebaseConfig) {
+  return cfg && cfg.apiKey ? firebaseStore(cfg) : localStore();
 }
 
 const inRange = (e, start, end) => e.start <= end && e.end >= start;
@@ -58,12 +59,12 @@ function localStore() {
 }
 
 // ── Firebase ────────────────────────────────────────────────────
-async function firebaseStore() {
+async function firebaseStore(cfg) {
   const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const [A, Au, F] = await Promise.all([
     import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js'),
   ]);
-  const app = A.initializeApp(firebaseConfig);
+  const app = A.initializeApp(cfg);
   const auth = Au.getAuth(app);
   let db;
   try {

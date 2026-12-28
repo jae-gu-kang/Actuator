@@ -23,13 +23,13 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
 const ev = (o = {}) => ({ title: '저녁', start: '2026-12-24', end: '2026-12-24', time: '', who: 'both', memo: '', ...o });
 
-test('설정이 비어 있으면 체험 모드', async () => {
-  const s = await createStore();
+test('설정을 null 로 주면 체험 모드', async () => {
+  const s = await createStore(null);
   assert.equal(s.mode, 'local');
 });
 
 test('기본 두 사람이 있고, 처음 보는 사람은 a', async () => {
-  const s = await createStore();
+  const s = await createStore(null);
   let members, auth;
   s.watchMembers(m => (members = m));
   s.onAuth(a => (auth = a));
@@ -38,7 +38,7 @@ test('기본 두 사람이 있고, 처음 보는 사람은 a', async () => {
 });
 
 test('추가·수정·삭제가 구독자에게 바로 전달되고 작성자가 기록된다', async () => {
-  const s = await createStore();
+  const s = await createStore(null);
   let got = [];
   s.watchEvents('2026-11-29', '2027-01-09', e => (got = e));
   await s.add(ev());
@@ -57,7 +57,7 @@ test('추가·수정·삭제가 구독자에게 바로 전달되고 작성자가
 });
 
 test('화면 범위와 겹치는 일정만 받는다 (여러 날 일정 포함)', async () => {
-  const s = await createStore();
+  const s = await createStore(null);
   await s.add(ev({ title: '이전', start: '2026-11-01', end: '2026-11-02' }));
   await s.add(ev({ title: '걸침', start: '2026-11-27', end: '2026-12-02' }));
   await s.add(ev({ title: '안', start: '2026-12-10', end: '2026-12-10' }));
@@ -68,7 +68,7 @@ test('화면 범위와 겹치는 일정만 받는다 (여러 날 일정 포함)'
 });
 
 test('구독을 끊으면 더는 전달되지 않는다', async () => {
-  const s = await createStore();
+  const s = await createStore(null);
   let calls = 0;
   const off = s.watchEvents('2026-12-01', '2026-12-31', () => calls++);
   off();
@@ -77,7 +77,7 @@ test('구독을 끊으면 더는 전달되지 않는다', async () => {
 });
 
 test('내 이름·색 저장은 지금 보는 사람에게만 적용', async () => {
-  const s = await createStore();
+  const s = await createStore(null);
   let members;
   s.watchMembers(m => (members = m));
   s.setDemoUser('b');
@@ -87,7 +87,7 @@ test('내 이름·색 저장은 지금 보는 사람에게만 적용', async () 
 });
 
 test('다른 탭에서 바뀌면(storage 이벤트) 다시 읽는다', async () => {
-  const s = await createStore();
+  const s = await createStore(null);
   let got = [];
   s.watchEvents('2026-12-01', '2026-12-31', e => (got = e));
   localStorage.setItem('day.events', JSON.stringify([{ id: 'x', ...ev() }]));

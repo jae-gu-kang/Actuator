@@ -27,7 +27,9 @@ before(async () => {
     const file = path.join(DIR, p.endsWith('/') ? p + 'index.html' : p);
     if (!file.startsWith(DIR)) { res.writeHead(403).end(); return; }
     try {
-      const body = await readFile(file);
+      let body = await readFile(file);
+      // 실제 Firebase 설정이 들어 있어도 이 테스트는 체험 모드로만 돌린다(실제 데이터를 건드리지 않게)
+      if (p === '/config.js') body = String(body).replace(/export const firebaseConfig = \{[\s\S]*?\};/, 'export const firebaseConfig = null;');
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(body);
     } catch { res.writeHead(404).end(); }
   }).listen(0);

@@ -6,17 +6,14 @@
 // 이 값들은 공개돼도 괜찮습니다(웹앱이면 원래 누구나 볼 수 있는 값).
 // 누가 읽고 쓸 수 있는지는 Firestore 보안 규칙이 정합니다.
 // 두 사람의 이메일은 여기 말고 Firebase 콘솔의 규칙에만 적으세요.
-export const firebaseConfig = null;
-/* 예시
 export const firebaseConfig = {
-  apiKey: "AIza...",
-  authDomain: "our-day-xxxx.firebaseapp.com",
-  projectId: "our-day-xxxx",
-  storageBucket: "our-day-xxxx.appspot.com",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abcdef"
+  apiKey: "AIzaSyCBGBbKX0i8ZBfIUo1COGlhMdyWA2kmX5M",
+  authDomain: "family-schedule-b82f6.firebaseapp.com",
+  projectId: "family-schedule-b82f6",
+  storageBucket: "family-schedule-b82f6.firebasestorage.app",
+  messagingSenderId: "410994375165",
+  appId: "1:410994375165:web:b62019805ec9939bd44194"
 };
-*/
 
 // 달력 하나를 가리키는 이름. 바꿀 일은 거의 없습니다.
 export const calendarId = 'home';
