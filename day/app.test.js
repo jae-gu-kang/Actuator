@@ -472,6 +472,29 @@ test('오래전 날짜로 매년 기념일을 넣으면 그 해가 아니라 다
   await A.click('#go-today');
 });
 
+test('일주일 안에 돌아오는 생일은 맨 위 띠에, 누르면 열리고, 닫으면 오늘은 안 보임', { skip }, async () => {
+  const t = await todayOf(A);
+  assert.equal(await A.$eval('#soon', el => el.hidden), true);       // 갑 D-10, 을 D-40 → 아직 없음
+  await addEvent(A, { title: '경 생일', start: plus(t, 5), end: plus(t, 5), repeat: 'yearly' });
+  await addEvent(A, { title: '신 생일', start: t, end: t, repeat: 'yearly' });
+  await addEvent(A, { title: '임 생일', start: plus(t, 8), end: plus(t, 8), repeat: 'yearly' }); // 8일 뒤는 안 나옴
+  await A.click('#go-today');
+  assert.equal(await A.$eval('#soon', el => el.hidden), false);
+  assert.deepEqual(await texts(A, '#soon .soon-item .t'), ['신 생일', '경 생일']);
+  assert.deepEqual(await texts(A, '#soon .soon-item .dday'), ['오늘', 'D-5']);
+  await B.waitForFunction(() => document.querySelectorAll('#soon .soon-item').length === 2); // 상대도 보임
+  await A.click('#soon .soon-item:nth-of-type(2)');
+  await A.waitForSelector('#ev-dialog[open]');
+  assert.equal(await A.$eval('#ev-form [name=title]', el => el.value), '경 생일');
+  await A.click('#ev-cancel');
+  await A.click('#soon-close');
+  assert.equal(await A.$eval('#soon', el => el.hidden), true);
+  await A.reload({ waitUntil: 'networkidle0' });
+  await A.waitForSelector('body[data-screen="app"] .cell');
+  assert.equal(await A.$eval('#soon', el => el.hidden), true);       // 오늘은 다시 안 뜸
+  assert.equal(await B.$eval('#soon', el => el.hidden), false);      // 닫은 건 이 기기만
+});
+
 test('컴퓨터 화면: 스크롤 없이 한 화면에 모두 보인다', { skip }, async () => {
   for (const [w, hgt] of [[1280, 900], [1440, 760], [1024, 700]]) {
     await A.setViewport({ width: w, height: hgt });

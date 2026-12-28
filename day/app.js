@@ -138,6 +138,7 @@ function render() {
   renderLegend();
   renderGrid();
   renderPanel();
+  renderSoon();
   if ($('#an-dialog').open) renderAnnivs();
 }
 
@@ -368,11 +369,32 @@ function annivRow(e, next, onclick) {
   ];
   return h('li', {}, onclick ? h('button', { type: 'button', onclick }, kids) : h('div', {}, kids));
 }
-function renderAnnivs() {
-  const t = today(), horizon = ymd(addDays(parse(t), ANNIV_HORIZON));
-  const rows = S.raw.filter(e => e.repeat === 'yearly' || e.repeat === 'lunar')
+// 매년 · 매년(음력) 반복을 오늘 뒤로 처음 돌아오는 날 순서로 [{ e, next }]
+function upcomingAnnivs(days = ANNIV_HORIZON) {
+  const t = today(), horizon = ymd(addDays(parse(t), days));
+  return S.raw.filter(e => e.repeat === 'yearly' || e.repeat === 'lunar')
     .map(e => ({ e, next: occurrences(e, t, horizon)[0] })).filter(x => x.next)
     .sort((a, b) => (a.next.start < b.next.start ? -1 : a.next.start > b.next.start ? 1 : a.e.title.localeCompare(b.e.title, 'ko')));
+}
+
+// 맨 위 띠: 7일 안에 돌아오는 기념일 (닫으면 이 기기에서 오늘 하루 숨김)
+const SOON_DAYS = 7, K_SOON = 'day.soonHidden';
+function renderSoon() {
+  const rows = upcomingAnnivs(SOON_DAYS);
+  let hiddenOn = null;
+  try { hiddenOn = localStorage.getItem(K_SOON); } catch { /* 사생활 모드 등 */ }
+  $('#soon').hidden = !rows.length || hiddenOn === today();
+  $('#soon-list').replaceChildren(...rows.map(({ e, next }) => {
+    const n = dayDiff(today(), next.start);
+    return h('button', { type: 'button', class: 'soon-item', title: rangeLabel(next.start, next.start), onclick: () => openEvent(next) },
+      h('span', { class: 'dday' }, n <= 0 ? '오늘' : `D-${n}`),
+      h('span', { class: 't' }, e.title),
+      h('span', { class: 'm' }, rangeLabel(next.start, next.start)));
+  }));
+}
+
+function renderAnnivs() {
+  const rows = upcomingAnnivs();
   $('#an-list').replaceChildren(...(rows.length
     ? rows.map(({ e, next }) => annivRow(e, next, () => { $('#an-dialog').close(); openEvent(next); }))
     : [h('li', {}, h('span', { class: 'empty' }, '아직 없습니다. 일정을 넣을 때 반복을 「매년」이나 「매년(음력)」으로 고르면 여기에 모입니다.'))]));
@@ -448,6 +470,11 @@ function wireStatic() {
   $('#add-top').onclick = () => openEvent(null, S.sel);
   $('#open-profile').onclick = () => openProfile(false);
   $('#open-annivs').onclick = openAnnivs;
+  $('#soon-close').onclick = () => {
+    try { localStorage.setItem(K_SOON, today()); } catch { /* 저장 못 해도 지금은 숨김 */ }
+    $('#soon').hidden = true;
+    fitChips();
+  };
   $('#an-close').onclick = () => $('#an-dialog').close();
   $('#an-add').onclick = () => { $('#an-dialog').close(); openEvent(null, S.sel, { repeat: 'yearly' }); };
   $('#im-ok').onclick = doImport;

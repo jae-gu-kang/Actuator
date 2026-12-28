@@ -77,6 +77,20 @@ body:not([data-mode="firebase"]) .only-firebase { display: none !important; }
 }
 .cap { font-size: 13px; color: var(--grey); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* 다가오는 기념일 (7일 안) */
+.soon { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--soft); min-width: 0; }
+.soon-list { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.soon-item {
+  flex: none; display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; padding: 3px 12px;
+  border: 1.5px solid var(--soft); border-radius: 999px; font-size: 14px;
+}
+.soon-item:hover { border-color: var(--accent); }
+.soon .dday { font-weight: 900; color: var(--accent); font-variant-numeric: tabular-nums; }
+.soon .t { font-weight: 800; }
+.soon .m { font-size: 12px; color: var(--grey); font-weight: 600; }
+.soon-close { font-size: 20px; line-height: 1; padding: 2px 8px; color: var(--grey); }
+.soon-close:hover { color: var(--accent); }
+
 /* 달 제목 (sec-head) */
 .sec-head {
   display: grid; grid-template-columns: auto 1fr auto auto; gap: 20px; align-items: baseline;
@@ -243,6 +257,8 @@ fieldset legend { font-size: 13px; font-weight: 800; letter-spacing: .08em; colo
   /* 좁은 칸: 공휴일은 빨간 숫자로만, 음력은 숫자 아래 작게 (이름은 아래 목록 머리에) */
   .cell .top { flex-direction: column; height: auto; gap: 0; }
   .hol-name { display: none; }
+  .soon { gap: 6px; padding: 6px 0; }
+  .soon .tag { display: none; }
   .lunar { margin: 0; font-size: 9px; line-height: 1.1; letter-spacing: -.02em; }
   .chips { display: none; }
   .dots { display: flex; }
