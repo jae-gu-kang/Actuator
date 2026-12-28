@@ -249,8 +249,8 @@ function lunarFromStart() {
   const f = evForm(), l = toLunar(f.start.value);
   if (!l) { $('#lunar-hint').textContent = `음력은 ${LUNAR_RANGE[0].slice(0, 4)}~2049년 날짜만 바꿀 수 있습니다`; return; }
   f.lmonth.value = String(l.m); f.lday.value = String(l.d);
-  $('#lunar-hint').textContent = `양력 ${f.start.value.slice(0, 4)}년 ${rangeLabel(f.start.value, f.start.value)}`
-    + ` — 해마다 음력 ${l.m}월 ${l.d}일에 반복${l.leap ? ' (올해는 윤달)' : ''}`;
+  const [y, m, d] = f.start.value.split('-').map(Number);
+  $('#lunar-hint').textContent = `양력 ${y}.${m}.${d} · 해마다 음력 ${l.m}월 ${l.d}일${l.leap ? ' (올해 윤달)' : ''}`;
 }
 // 음력 월·일 칸 → 날짜 칸(그 음력 해의 양력 날짜, 30일이 없으면 29일)
 function startFromLunar() {
@@ -291,13 +291,13 @@ function openEvent(occ, day, preset = {}) {
   const by = e && e.by ? S.members.find(m => m.id === e.by) : null;
   const series = !!S.occ;
   $('#ev-meta').replaceChildren(...[
-    series ? `${REPEAT[e.repeat]} 반복 일정 · 처음 ${rangeLabel(e.start, e.start)} · 고치면 반복 전체가 바뀝니다` : '',
+    series ? `${REPEAT[e.repeat]} 반복 · 고치면 반복 전체에 적용` : '',
     by ? `마지막으로 고친 사람: ${by.name}` : '',
   ].filter(Boolean).map(t => h('span', {}, t)));
   const del = $('#ev-delete');
-  del.hidden = !e; del.textContent = series ? '반복 전체 삭제' : '삭제'; delete del.dataset.armed;
+  del.hidden = !e; del.textContent = series ? '전체 삭제' : '삭제'; delete del.dataset.armed;
   const skip = $('#ev-skip');
-  skip.hidden = !series; skip.textContent = series ? `이 날만 삭제 (${rangeLabel(S.occ, S.occ)})` : '';
+  skip.hidden = !series; skip.title = series ? `${rangeLabel(S.occ, S.occ)} 하루만 지움` : '';
   $('#ev-dialog').showModal();
   if (!e) f.title.focus();
 }

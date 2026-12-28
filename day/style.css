@@ -177,10 +177,24 @@ body:not([data-mode="firebase"]) .only-firebase { display: none !important; }
 /* 대화상자 */
 dialog {
   border: 2px solid var(--ink); border-radius: 0; padding: 0; background: var(--paper); color: var(--ink);
-  width: min(460px, calc(100vw - 24px)); margin: auto; box-shadow: 12px 12px 0 rgba(17, 17, 17, .12);
+  width: min(460px, calc(100vw - 16px)); margin: auto; box-shadow: 12px 12px 0 rgba(17, 17, 17, .12);
+  max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; /* 아주 낮은 화면에서만 창 안 스크롤 */
 }
 dialog::backdrop { background: rgba(17, 17, 17, .35); }
 dialog form, dialog .dlg { padding: 26px 26px 22px; display: grid; gap: 16px; }
+/* 일정 창은 촘촘하게: 가장 긴 모양도 폰 한 화면에 */
+#ev-form { padding: 18px 20px 16px; gap: 10px; }
+#ev-form h2 { font-size: 22px; padding-left: 12px; border-left-width: 6px; }
+#ev-form label { gap: 1px; }
+#ev-form input, #ev-form select { padding: 5px 2px; }
+#ev-form textarea { padding: 6px 8px; }
+#ev-form .row { gap: 12px; }
+#ev-form .buttons { gap: 6px; padding-top: 2px; }
+#ev-form .btn { padding: 6px 13px; font-size: 14px; }
+.who-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lt { font-size: 13px; font-weight: 800; letter-spacing: .08em; color: var(--grey); white-space: nowrap; }
+.lt .muted { font-weight: 600; letter-spacing: 0; margin-left: 4px; }
+.lunar-in { gap: 4px; }
 /* 기념일 모아보기 · 가져오기 목록 */
 .an-list { list-style: none; max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; border-top: 2px solid var(--ink); }
 .an-list li { border-bottom: 1px solid var(--soft); }
@@ -257,6 +271,12 @@ fieldset legend { font-size: 13px; font-weight: 800; letter-spacing: .08em; colo
   /* 좁은 칸: 공휴일은 빨간 숫자로만, 음력은 숫자 아래 작게 (이름은 아래 목록 머리에) */
   .cell .top { flex-direction: column; height: auto; gap: 0; }
   .hol-name { display: none; }
+  /* 폰: 일정 창을 더 촘촘하게 */
+  #ev-form { padding: 14px 14px 12px; gap: 7px; }
+  #ev-form h2 { font-size: 20px; }
+  #ev-form .row { gap: 10px; }
+  #ev-form .btn { padding: 5px 10px; }
+  #ev-form .meta, #ev-form .hint { font-size: 12px; }
   .soon { gap: 6px; padding: 6px 0; }
   .soon .tag { display: none; }
   .lunar { margin: 0; font-size: 9px; line-height: 1.1; letter-spacing: -.02em; }

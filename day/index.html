@@ -94,7 +94,7 @@
       <label>끝<input type="date" name="end" required></label>
     </div>
     <div class="row">
-      <label>시간 <span class="muted">(비우면 종일)</span><input type="time" name="time"></label>
+      <label><span class="lt">시간 <span class="muted">비우면 종일</span></span><input type="time" name="time"></label>
       <label>반복<select name="repeat">
         <option value="">안 함</option><option value="weekly">매주</option><option value="monthly">매월</option>
         <option value="yearly">매년</option><option value="lunar">매년(음력)</option>
@@ -107,12 +107,12 @@
       </div>
       <p class="muted hint" id="lunar-hint"></p>
     </div>
-    <label id="until-wrap" hidden>반복 끝 <span class="muted">(비우면 계속)</span><input type="date" name="until"></label>
-    <fieldset>
-      <legend>누구 일정</legend>
+    <label id="until-wrap" hidden><span class="lt">반복 끝 <span class="muted">비우면 계속</span></span><input type="date" name="until"></label>
+    <div class="who-row">
+      <span class="lt">누구 일정</span>
       <div class="seg" id="ev-who"></div>
-    </fieldset>
-    <label>메모<textarea name="memo" rows="3" maxlength="500"></textarea></label>
+    </div>
+    <label>메모<textarea name="memo" rows="2" maxlength="500"></textarea></label>
     <p class="meta muted" id="ev-meta"></p>
     <div class="buttons">
       <button type="button" class="btn danger" id="ev-delete">삭제</button>

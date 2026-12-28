@@ -294,7 +294,7 @@ test('반복: 한 날을 열면 반복 전체를 고치고, 이 날만 삭제 ·
   assert.deepEqual(f, { start: s, repeat: 'weekly' });                // 반복 첫날이 보임
   assert.match(await A.$eval('#ev-meta', el => el.textContent), /매주 반복.*반복 전체/);
   assert.equal(await A.$eval('#ev-skip', el => el.hidden), false);
-  assert.equal(await A.$eval('#ev-delete', el => el.textContent), '반복 전체 삭제');
+  assert.equal(await A.$eval('#ev-delete', el => el.textContent), '전체 삭제');
   // 제목을 고치면 모든 날에 반영
   await A.$eval('#ev-form [name=title]', el => { el.value = ''; });
   await A.type('#ev-form [name=title]', '아침 수영');
@@ -541,6 +541,41 @@ test('휴대폰 폭에서는 칸에 점, 목록은 달력 아래', { skip }, asy
   }
   await A.setViewport({ width: 375, height: 667, isMobile: true, hasTouch: true });
   await shot(A, 'mobile-se.png');
+});
+
+test('일정 창은 가장 긴 경우(음력 반복 · 반복 끝 · 고친 사람 · 삭제 단추 셋)에도 스크롤 없이 한 화면에', { skip }, async () => {
+  await A.setViewport({ width: 1280, height: 900 });
+  await A.reload({ waitUntil: 'networkidle0' });
+  await A.waitForSelector('body[data-screen="app"] .cell');
+  const t = await todayOf(A);
+  await addEvent(A, { title: '아주 긴 제목의 음력 생일 일정', start: t, end: t, time: '18:30', repeat: 'lunar', until: plus(t, 3000) });
+  const open = async () => {
+    await A.click(`.cell[data-day="${t}"] .num`);
+    await A.evaluate(() => [...document.querySelectorAll('#panel .item')].find(b => b.textContent.includes('아주 긴 제목')).click());
+    await A.waitForSelector('#ev-dialog[open]');
+  };
+  for (const [w, hgt, mob] of [[1280, 760, false], [1024, 700, false], [375, 667, true], [360, 740, true], [390, 844, true]]) {
+    await A.setViewport({ width: w, height: hgt, isMobile: mob, hasTouch: mob });
+    await A.reload({ waitUntil: 'networkidle0' });
+    await A.waitForSelector('body[data-screen="app"] .cell');
+    await open();
+    const r = await A.evaluate(() => {
+      const d = document.querySelector('#ev-dialog'), b = d.getBoundingClientRect();
+      const btn = [...d.querySelectorAll('.buttons button')].filter(x => !x.hidden).map(x => x.getBoundingClientRect());
+      return { sh: d.scrollHeight, ch: d.clientHeight, top: b.top, bottom: b.bottom, ih: innerHeight, iw: innerWidth,
+        right: Math.max(...btn.map(x => x.right)), dr: b.right, lunar: !document.querySelector('#lunar-wrap').hidden,
+        until: !document.querySelector('#until-wrap').hidden, skip: !document.querySelector('#ev-skip').hidden };
+    });
+    const tag = `${w}×${hgt}: ${JSON.stringify(r)}`;
+    assert.ok(r.lunar && r.until && r.skip, tag);                       // 가장 긴 모양인지
+    assert.ok(r.sh <= r.ch + 1, '창 안 스크롤 ' + tag);
+    assert.ok(r.top >= 0 && r.bottom <= r.ih, '화면 밖 ' + tag);
+    assert.ok(r.right <= r.dr, '단추가 창 밖 ' + tag);
+    if (w === 375) await shot(A, 'dialog-phone.png');
+    if (w === 1280) await shot(A, 'dialog-desk.png');
+    await A.click('#ev-cancel');
+  }
+  await A.setViewport({ width: 1280, height: 900 });
 });
 
 test('콘솔 오류·외부 요청 없음', { skip }, () => {
