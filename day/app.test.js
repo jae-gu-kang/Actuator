@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ymd, parse, addDays } from './dates.js';
 import { holidayOn } from './holidays.js';
-import { lunarLabel, lunarFull } from './lunar.js';
+import { lunarLabel, lunarFull, toLunar, fromLunar } from './lunar.js';
 import { encodeItems } from './importer.js';
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -397,6 +397,39 @@ test('가져오기가 규칙에 막히면 넣었다고 하지 않고, 규칙을 
   assert.doesNotMatch(await A.$eval('#toast', el => el.textContent), /넣었습니다/);
   await A.evaluate(() => window.__restore());
   for (let i = errors.length - 1; i >= 0; i--) if (/denied/.test(errors[i])) errors.splice(i, 1); // 일부러 낸 오류
+});
+
+test('매년(음력)을 고르면 음력 월·일로 넣고, 해마다 그해 양력 날짜에 뜬다', { skip }, async () => {
+  await A.click('#go-today');
+  await A.click('#add-top');
+  assert.equal(await A.$eval('#lunar-wrap', el => el.hidden), true);
+  await A.type('#ev-form [name=title]', '기 생일');
+  await A.$eval('#ev-form', f => { f.repeat.value = 'lunar'; f.repeat.dispatchEvent(new Event('change')); });
+  assert.equal(await A.$eval('#lunar-wrap', el => el.hidden), false);
+  // 음력 8월 21일을 고르면 날짜 칸이 그 양력 날짜로 바뀜
+  await A.$eval('#ev-form', f => {
+    f.lmonth.value = '8'; f.lmonth.dispatchEvent(new Event('change'));
+    f.lday.value = '21'; f.lday.dispatchEvent(new Event('change'));
+  });
+  const { start, ly } = await A.$eval('#ev-form', f => ({ start: f.start.value, ly: f.start.value.slice(0, 4) }));
+  const l = toLunar(start);
+  assert.deepEqual([l.m, l.d], [8, 21], start);
+  assert.match(await A.$eval('#lunar-hint', el => el.textContent), /양력/);
+  await A.click('#ev-save');
+  await A.waitForSelector('#ev-dialog:not([open])');
+  // 다음 해 같은 음력 날짜 (예: 2027-09-21)
+  const next = fromLunar(l.y + 1, 8, 21);
+  for (let i = 0; i < 24; i++) {
+    if (await A.$(`.cell[data-day="${next}"]:not(.other)`)) break;
+    await A.click('#next');
+  }
+  assert.ok((await chipsOn(A, next)).includes('기 생일'), next);
+  // 다시 열면 음력 칸에 8월 21일
+  await A.click(`.cell[data-day="${next}"] .chip`);
+  assert.deepEqual(await A.$eval('#ev-form', f => [f.lmonth.value, f.lday.value]), ['8', '21']);
+  await A.click('#ev-delete'); await A.click('#ev-delete');
+  await A.click('#go-today');
+  assert.ok(ly);
 });
 
 test('기념일 모아보기: 매년·음력 반복만, 다가오는 순서로 D-day', { skip }, async () => {

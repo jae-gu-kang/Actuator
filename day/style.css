@@ -196,6 +196,8 @@ fieldset legend { font-size: 13px; font-weight: 800; letter-spacing: .08em; colo
 .buttons { display: flex; gap: 8px; align-items: center; padding-top: 4px; }
 .spacer { flex: 1; }
 .meta { font-size: 13px; display: grid; gap: 2px; }
+.lunar-in { display: grid; gap: 6px; }
+.hint { font-size: 13px; font-weight: 600; }
 .meta:empty { display: none; }
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
 .swatches button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--paper); background: var(--c); box-shadow: 0 0 0 1px var(--soft); }

@@ -4,7 +4,7 @@ import { WEEK, ymd, parse, addDays, today, monthGrid, rangeLabel } from './dates
 import { REPEAT, expand, occurrences } from './repeat.js';
 import { decodeItems, newItems } from './importer.js';
 import { holidayOn } from './holidays.js';
-import { lunarLabel, lunarFull, toLunar, LUNAR_RANGE } from './lunar.js';
+import { lunarLabel, lunarFull, toLunar, fromLunar, LUNAR_RANGE } from './lunar.js';
 
 // ── 작은 도우미 ─────────────────────────────────────────────────
 const $ = s => document.querySelector(s);
@@ -236,8 +236,31 @@ function renderPanel() {
 
 // ── 일정 대화상자 ───────────────────────────────────────────────
 const evForm = () => $('#ev-form').elements; // form.title·form.name 은 폼 자체 속성이라 elements 로
-// 반복을 고르면 '반복 끝' 칸을 보임
-const syncRepeat = () => { $('#until-wrap').hidden = !REPEAT[evForm().repeat.value]; };
+// 반복을 고르면 '반복 끝' 칸을, 매년(음력)이면 음력 월·일 칸도 보임
+function syncRepeat() {
+  const f = evForm();
+  $('#until-wrap').hidden = !REPEAT[f.repeat.value];
+  $('#lunar-wrap').hidden = f.repeat.value !== 'lunar';
+  if (f.repeat.value === 'lunar') lunarFromStart();
+}
+// 날짜 칸(양력) → 음력 월·일 칸
+function lunarFromStart() {
+  const f = evForm(), l = toLunar(f.start.value);
+  if (!l) { $('#lunar-hint').textContent = `음력은 ${LUNAR_RANGE[0].slice(0, 4)}~2049년 날짜만 바꿀 수 있습니다`; return; }
+  f.lmonth.value = String(l.m); f.lday.value = String(l.d);
+  $('#lunar-hint').textContent = `양력 ${f.start.value.slice(0, 4)}년 ${rangeLabel(f.start.value, f.start.value)}`
+    + ` — 해마다 음력 ${l.m}월 ${l.d}일에 반복${l.leap ? ' (올해는 윤달)' : ''}`;
+}
+// 음력 월·일 칸 → 날짜 칸(그 음력 해의 양력 날짜, 30일이 없으면 29일)
+function startFromLunar() {
+  const f = evForm(), m = Number(f.lmonth.value), d = Number(f.lday.value);
+  const ly = (toLunar(f.start.value) || { y: new Date().getFullYear() }).y;
+  const s = fromLunar(ly, m, d) || (d === 30 ? fromLunar(ly, m, 29) : null);
+  if (!s) { $('#lunar-hint').textContent = '그 해에는 없는 음력 날짜입니다'; return; }
+  const len = f.end.value && f.end.value >= f.start.value ? dayDiff(f.start.value, f.end.value) : 0;
+  f.start.value = s; f.end.value = ymd(addDays(parse(s), len));
+  lunarFromStart();
+}
 let evWho = null;
 function renderWhoPicker() {
   const opts = [...S.members, { id: 'both', ...together }];
@@ -442,7 +465,14 @@ function wireStatic() {
 
   $('#ev-form').addEventListener('submit', saveEvent);
   const f = evForm();
-  f.start.addEventListener('change', () => { if (!f.end.value || f.end.value < f.start.value) f.end.value = f.start.value; });
+  f.start.addEventListener('change', () => {
+    if (!f.end.value || f.end.value < f.start.value) f.end.value = f.start.value;
+    if (f.repeat.value === 'lunar') lunarFromStart();
+  });
+  f.lmonth.replaceChildren(...Array.from({ length: 12 }, (_, i) => h('option', { value: i + 1 }, `${i + 1}월`)));
+  f.lday.replaceChildren(...Array.from({ length: 30 }, (_, i) => h('option', { value: i + 1 }, `${i + 1}일`)));
+  f.lmonth.addEventListener('change', startFromLunar);
+  f.lday.addEventListener('change', startFromLunar);
   $('#ev-cancel').onclick = () => $('#ev-dialog').close();
   $('#ev-delete').onclick = deleteEvent;
   $('#ev-skip').onclick = skipOccurrence;

@@ -94,6 +94,13 @@
         <option value="yearly">매년</option><option value="lunar">매년(음력)</option>
       </select></label>
     </div>
+    <div class="lunar-in" id="lunar-wrap" hidden>
+      <div class="row">
+        <label>음력 월<select name="lmonth"></select></label>
+        <label>음력 일<select name="lday"></select></label>
+      </div>
+      <p class="muted hint" id="lunar-hint"></p>
+    </div>
     <label id="until-wrap" hidden>반복 끝 <span class="muted">(비우면 계속)</span><input type="date" name="until"></label>
     <fieldset>
       <legend>누구 일정</legend>
