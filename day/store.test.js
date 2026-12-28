@@ -67,6 +67,27 @@ test('화면 범위와 겹치는 일정만 받는다 (여러 날 일정 포함)'
   assert.deepEqual(got.map(e => e.title).sort(), ['걸침', '안']);
 });
 
+test('반복 일정은 범위 밖에서 시작했어도 받는다 (펼치기는 화면이 함)', async () => {
+  const s = await createStore(null);
+  await s.add(ev({ title: '매주', start: '2026-01-06', end: '2026-01-06', repeat: 'weekly' }));
+  await s.add(ev({ title: '그냥', start: '2026-01-06', end: '2026-01-06' }));
+  let got = [];
+  s.watchEvents('2026-11-29', '2027-01-09', e => (got = e));
+  assert.deepEqual(got.map(e => e.title), ['매주']);
+  assert.equal(got[0].start, '2026-01-06');
+});
+
+test('이 날만 빼기: update 로 skip 목록만 바꿔도 나머지는 그대로', async () => {
+  const s = await createStore(null);
+  await s.add(ev({ repeat: 'weekly' }));
+  let got = [];
+  s.watchEvents('2026-11-29', '2027-01-09', e => (got = e));
+  await s.update(got[0].id, { skip: ['2026-12-31'] });
+  assert.deepEqual(got[0].skip, ['2026-12-31']);
+  assert.equal(got[0].repeat, 'weekly');
+  assert.equal(got[0].title, '저녁');
+});
+
 test('구독을 끊으면 더는 전달되지 않는다', async () => {
   const s = await createStore(null);
   let calls = 0;

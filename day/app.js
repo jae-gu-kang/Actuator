@@ -1,6 +1,10 @@
 import { createStore } from './store.js';
 import { together, palette } from './config.js';
 import { WEEK, ymd, parse, addDays, today, monthGrid, rangeLabel } from './dates.js';
+import { REPEAT, expand, occurrences } from './repeat.js';
+import { decodeItems, newItems } from './importer.js';
+import { holidayOn } from './holidays.js';
+import { lunarLabel, lunarFull, toLunar, LUNAR_RANGE } from './lunar.js';
 
 // ── 작은 도우미 ─────────────────────────────────────────────────
 const $ = s => document.querySelector(s);
@@ -27,10 +31,10 @@ function toast(msg) {
 // ── 상태 ────────────────────────────────────────────────────────
 const S = {
   store: null, me: null, email: '',
-  members: [], events: [], grid: [],
+  members: [], raw: [], events: [], grid: [], // raw: 저장된 그대로, events: 반복을 화면 범위로 펼친 것
   view: parse(today()), sel: today(),
-  hidden: new Set(), editing: null, maxChips: 3,
-  offEv: null, offMb: null, denied: false,
+  hidden: new Set(), editing: null, occ: null, maxChips: 3,
+  offEv: null, offMb: null, denied: false, loaded: false,
 };
 // 칸에 보일 일정 막대 수 — 칸 높이에 맞춰 fitChips() 가 정함
 const CHIP_H = 21, CELL_FIXED = 40;
@@ -97,8 +101,11 @@ function onStoreError(err) {
 function watchMonth() {
   if (S.offEv) S.offEv();
   S.grid = monthGrid(S.view.getFullYear(), S.view.getMonth());
-  S.events = [];
-  S.offEv = S.store.watchEvents(S.grid[0], S.grid[41], evs => { S.events = evs; render(); }, onStoreError);
+  S.raw = S.events = [];
+  S.offEv = S.store.watchEvents(S.grid[0], S.grid[41], evs => {
+    S.raw = evs; S.events = expand(evs, S.grid[0], S.grid[41]); render();
+    if (!S.loaded) { S.loaded = true; checkImport(); } // 처음 받은 뒤에 (겹치는지 보려고)
+  }, onStoreError);
   render();
 }
 
@@ -124,6 +131,7 @@ function render() {
   renderLegend();
   renderGrid();
   renderPanel();
+  if ($('#an-dialog').open) renderAnnivs();
 }
 
 function renderDemoWho() {
@@ -148,9 +156,9 @@ function renderGrid() {
   const t = today(), month = S.view.getMonth();
   const hadFocus = $('#grid').contains(document.activeElement); // 다시 그려도 키보드 위치 유지
   $('#grid').replaceChildren(...S.grid.map((day, i) => {
-    const d = parse(day), evs = eventsOn(day);
+    const d = parse(day), evs = eventsOn(day), hol = holidayOn(day), lunar = lunarLabel(day);
     const cls = ['cell', d.getMonth() !== month && 'other', day === t && 'today', day === S.sel && 'sel',
-      i % 7 === 0 && 'sun', i % 7 === 6 && 'sat'].filter(Boolean).join(' ');
+      i % 7 === 0 && 'sun', i % 7 === 6 && 'sat', hol && 'hol'].filter(Boolean).join(' ');
     // 다 못 넣으면 한 줄은 '+n개' 몫
     const shown = evs.length > S.maxChips ? Math.max(0, S.maxChips - 1) : evs.length;
     const chips = evs.slice(0, shown).map(e => h('span', {
@@ -158,14 +166,17 @@ function renderGrid() {
       title: e.title, onclick: ev => { ev.stopPropagation(); openEvent(e); },
     }, (e.time ? e.time + ' ' : '') + e.title));
     if (evs.length > shown) chips.push(h('span', { class: 'more' }, `+${evs.length - shown}개`));
-    const label = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEK[d.getDay()]}요일, 일정 ${evs.length}개`;
+    const label = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEK[d.getDay()]}요일${hol ? ', ' + hol : ''}, 일정 ${evs.length}개`;
     return h('div', {
       class: cls, tabindex: day === S.sel ? '0' : '-1', 'aria-label': label,
       'aria-current': day === t ? 'date' : null, dataset: { day },
       onclick: () => pickDay(day),
       onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickDay(day); } },
     },
-    h('span', { class: 'num' }, String(d.getDate())),
+    h('span', { class: 'top' },
+      h('span', { class: 'num' }, String(d.getDate())),
+      hol ? h('span', { class: 'hol-name' }, hol) : null,
+      lunar ? h('span', { class: 'lunar' }, lunar) : null),
     h('span', { class: 'chips' }, chips),
     h('span', { class: 'dots' }, evs.slice(0, 4).map(e => h('span', { class: 'dot', style: `--c:${whoOf(e.who).color}` }))));
   }));
@@ -198,23 +209,28 @@ function renderPanel() {
   const list = evs.length
     ? h('ul', {}, evs.map(e => {
       const w = whoOf(e.who);
-      const when = [e.start !== e.end ? rangeLabel(e.start, e.end) : '', e.time || (e.start === e.end ? '종일' : '')]
-        .filter(Boolean).join(' · ');
+      const when = [e.start !== e.end ? rangeLabel(e.start, e.end) : '', e.time || (e.start === e.end ? '종일' : ''),
+        REPEAT[e.repeat] || ''].filter(Boolean).join(' · ');
       return h('li', {}, h('button', { type: 'button', class: 'item', style: `--c:${w.color}`, onclick: () => openEvent(e) },
         h('span', { class: 't' }, e.title),
         h('span', { class: 'm' }, `${when} · ${w.name}`),
         e.memo ? h('span', { class: 'memo' }, e.memo) : null));
     }))
     : h('p', { class: 'empty' }, '일정이 없습니다.');
+  const hol = holidayOn(S.sel), sub = [hol, lunarFull(S.sel)].filter(Boolean).join(' · ');
   $('#panel').replaceChildren(
     h('div', { class: 'panel-head' },
-      h('h2', {}, rangeLabel(S.sel, S.sel)),
+      h('div', { class: 'ttl' },
+        h('h2', {}, rangeLabel(S.sel, S.sel)),
+        sub ? h('p', { class: 'sub' + (hol ? ' hol' : '') }, sub) : null),
       h('button', { type: 'button', class: 'btn small', onclick: () => openEvent(null, S.sel) }, '+ 추가')),
     h('div', { class: 'list' }, list));
 }
 
 // ── 일정 대화상자 ───────────────────────────────────────────────
 const evForm = () => $('#ev-form').elements; // form.title·form.name 은 폼 자체 속성이라 elements 로
+// 반복을 고르면 '반복 끝' 칸을 보임
+const syncRepeat = () => { $('#until-wrap').hidden = !REPEAT[evForm().repeat.value]; };
 let evWho = null;
 function renderWhoPicker() {
   const opts = [...S.members, { id: 'both', ...together }];
@@ -224,8 +240,10 @@ function renderWhoPicker() {
   }, h('span', { class: 'dot' }), m.name)));
 }
 
-function openEvent(e, day) {
-  S.editing = e;
+function openEvent(occ, day, preset = {}) {
+  // 반복 일정의 한 날을 눌러도 고치는 건 저장된 원래 일정(반복 전체)
+  const e = occ ? S.raw.find(x => x.id === occ.id) || occ : null;
+  S.editing = e; S.occ = occ && e && REPEAT[e.repeat] ? occ.start : null;
   $('#ev-form').reset();
   const f = evForm();
   f.title.value = e ? e.title : '';
@@ -233,13 +251,22 @@ function openEvent(e, day) {
   f.end.value = e ? e.end : day;
   f.time.value = e ? e.time || '' : '';
   f.memo.value = e ? e.memo || '' : '';
+  f.repeat.value = e && REPEAT[e.repeat] ? e.repeat : preset.repeat || '';
+  f.until.value = e ? e.until || '' : '';
+  syncRepeat();
   evWho = e ? e.who : S.me;
   renderWhoPicker();
   $('#ev-heading').textContent = e ? '일정 고치기' : '일정 추가';
   const by = e && e.by ? S.members.find(m => m.id === e.by) : null;
-  $('#ev-meta').textContent = by ? `마지막으로 고친 사람: ${by.name}` : '';
+  const series = !!S.occ;
+  $('#ev-meta').replaceChildren(...[
+    series ? `${REPEAT[e.repeat]} 반복 일정 · 처음 ${rangeLabel(e.start, e.start)} · 고치면 반복 전체가 바뀝니다` : '',
+    by ? `마지막으로 고친 사람: ${by.name}` : '',
+  ].filter(Boolean).map(t => h('span', {}, t)));
   const del = $('#ev-delete');
-  del.hidden = !e; del.textContent = '삭제'; delete del.dataset.armed;
+  del.hidden = !e; del.textContent = series ? '반복 전체 삭제' : '삭제'; delete del.dataset.armed;
+  const skip = $('#ev-skip');
+  skip.hidden = !series; skip.textContent = series ? `이 날만 삭제 (${rangeLabel(S.occ, S.occ)})` : '';
   $('#ev-dialog').showModal();
   if (!e) f.title.focus();
 }
@@ -254,25 +281,99 @@ function saveEvent(ev) {
   if (!data.title) { f.title.focus(); return; }
   if (data.end < data.start) data.end = data.start;
   const editing = !!S.editing;
+  if (f.repeat.value === 'lunar' && !toLunar(data.start)) {
+    // 음력 표 밖이면 반복이 안 되므로 저장하지 않음 (생일은 태어난 해 말고 올해 날짜로)
+    toast(`음력 반복은 ${LUNAR_RANGE[0].slice(0, 4)}~2049년 날짜로 넣어 주세요 (올해 양력 날짜로)`);
+    f.start.focus();
+    return;
+  }
+  if (REPEAT[f.repeat.value]) {
+    data.repeat = f.repeat.value;
+    data.until = f.until.value && f.until.value < data.start ? data.start : f.until.value || '';
+  } else if (editing && S.editing.repeat) {
+    Object.assign(data, { repeat: '', until: '', skip: [] }); // 반복을 끔
+  }
   // 기다리지 않음: 화면엔 바로 반영되고, 오프라인이면 서버 확인은 다시 연결될 때 옴
   (editing ? S.store.update(S.editing.id, data) : S.store.add(data))
     .catch(err => { console.error(err); toast('저장하지 못했습니다'); });
   $('#ev-dialog').close();
   const ym = S.grid[15].slice(0, 7);
-  if (data.end < ym + '-01' || data.start > ym + '-31') {
-    // 이 달과 겹치지 않는 날로 넣었으면 그 달로 이동
-    const d = parse(data.start);
-    goMonth((d.getFullYear() - S.view.getFullYear()) * 12 + d.getMonth() - S.view.getMonth(), data.start);
+  if (!expand([data], ym + '-01', ym + '-31').length) {
+    // 이 달에 하루도 안 보이는 일정이면 그 날이 있는 달로 이동 (반복이면 오늘 뒤로 처음 돌아오는 날)
+    const go = (REPEAT[data.repeat] && occurrences(data, today(), ymd(addDays(parse(today()), ANNIV_HORIZON)))[0]?.start) || data.start;
+    const d = parse(go);
+    goMonth((d.getFullYear() - S.view.getFullYear()) * 12 + d.getMonth() - S.view.getMonth(), go);
   } else if (!editing) { S.sel = data.start < ym + '-01' ? ym + '-01' : data.start; render(); } // 고른 날은 이 달 안으로
   toast(editing ? '고쳤습니다' : '추가했습니다');
 }
 
+// 반복 일정에서 이 날만 빼기 (원래 일정의 skip 목록에 더함)
+function skipOccurrence() {
+  const e = S.editing;
+  S.store.update(e.id, { skip: [...new Set([...(e.skip || []), S.occ])].sort() })
+    .catch(err => { console.error(err); toast('삭제하지 못했습니다'); });
+  $('#ev-dialog').close();
+  toast('이 날만 삭제했습니다');
+}
+
 function deleteEvent() {
   const del = $('#ev-delete');
-  if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = '정말 삭제'; return; } // 두 번 눌러야 삭제
+  if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = S.occ ? '정말 전체 삭제' : '정말 삭제'; return; } // 두 번 눌러야 삭제
   S.store.remove(S.editing.id).catch(err => { console.error(err); toast('삭제하지 못했습니다'); });
   $('#ev-dialog').close();
   toast('삭제했습니다');
+}
+
+// ── 기념일 · 생일 모아보기 ───────────────────────────────────────
+const dayDiff = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+const ANNIV_HORIZON = 1500; // 2월 29일 기념일도 잡히게 4년 남짓 앞까지 봄
+function annivRow(e, next, onclick) {
+  const n = next ? dayDiff(today(), next.start) : null;
+  const kind = e.repeat === 'lunar' ? lunarFull(e.start) : REPEAT[e.repeat] || '한 번';
+  const when = rangeLabel((next || e).start, (next || e).start);
+  const kids = [
+    h('span', { class: 'dday' + (n != null && n <= 0 ? ' today' : '') }, n == null ? '' : n <= 0 ? '오늘' : `D-${n}`),
+    h('span', { class: 't' }, e.title),
+    h('span', { class: 'm' }, `${when} · ${kind} · ${whoOf(e.who).name}`),
+  ];
+  return h('li', {}, onclick ? h('button', { type: 'button', onclick }, kids) : h('div', {}, kids));
+}
+function renderAnnivs() {
+  const t = today(), horizon = ymd(addDays(parse(t), ANNIV_HORIZON));
+  const rows = S.raw.filter(e => e.repeat === 'yearly' || e.repeat === 'lunar')
+    .map(e => ({ e, next: occurrences(e, t, horizon)[0] })).filter(x => x.next)
+    .sort((a, b) => (a.next.start < b.next.start ? -1 : a.next.start > b.next.start ? 1 : a.e.title.localeCompare(b.e.title, 'ko')));
+  $('#an-list').replaceChildren(...(rows.length
+    ? rows.map(({ e, next }) => annivRow(e, next, () => { $('#an-dialog').close(); openEvent(next); }))
+    : [h('li', {}, h('span', { class: 'empty' }, '아직 없습니다. 일정을 넣을 때 반복을 「매년」이나 「매년(음력)」으로 고르면 여기에 모입니다.'))]));
+}
+function openAnnivs() { renderAnnivs(); $('#an-dialog').showModal(); }
+
+// ── 가져오기 링크 (#add=…) ───────────────────────────────────────
+let importing = [];
+function checkImport() {
+  if (!location.hash.startsWith('#add=') || !S.loaded || S.denied || document.body.dataset.screen !== 'app') return;
+  const open = document.querySelector('dialog[open]');
+  if (open) { open.addEventListener('close', checkImport, { once: true }); return; } // 처음 이름 정하기 등이 끝난 뒤
+  const items = decodeItems(location.hash);
+  history.replaceState(null, '', location.pathname + location.search); // 주소에서 지움
+  if (!items.length) { toast('가져올 일정을 읽지 못했습니다'); return; }
+  importing = newItems(items, S.raw);
+  if (!importing.length) { toast('이미 모두 들어 있습니다'); return; }
+  const dup = items.length - importing.length;
+  $('#im-intro').textContent = `${importing.length}개를 「${together.name}」 일정으로 넣습니다.` + (dup ? ` 이미 있는 ${dup}개는 뺐습니다.` : '');
+  $('#im-list').replaceChildren(...importing.map(e => annivRow(e, occurrences(e, today(), ymd(addDays(parse(today()), ANNIV_HORIZON)))[0])));
+  $('#im-dialog').showModal();
+}
+function doImport() {
+  let failed = false;
+  for (const { repeat, until, ...rest } of importing) {
+    S.store.add(repeat ? { ...rest, repeat, until } : rest)
+      .catch(err => { console.error(err); if (!failed) { failed = true; toast('일부를 넣지 못했습니다'); } });
+  }
+  toast(`${importing.length}개를 넣었습니다`);
+  importing = [];
+  $('#im-dialog').close();
 }
 
 // ── 내 정보 대화상자 ─────────────────────────────────────────────
@@ -312,6 +413,12 @@ function wireStatic() {
   $('#go-today').onclick = () => { S.view = parse(today()); goMonth(0, today()); };
   $('#add-top').onclick = () => openEvent(null, S.sel);
   $('#open-profile').onclick = () => openProfile(false);
+  $('#open-annivs').onclick = openAnnivs;
+  $('#an-close').onclick = () => $('#an-dialog').close();
+  $('#an-add').onclick = () => { $('#an-dialog').close(); openEvent(null, S.sel, { repeat: 'yearly' }); };
+  $('#im-ok').onclick = doImport;
+  $('#im-cancel').onclick = () => { importing = []; $('#im-dialog').close(); };
+  window.addEventListener('hashchange', checkImport);
   $('#signin').onclick = () => S.store.signIn().catch(err => {
     if (err && err.code !== 'auth/popup-closed-by-user') { console.error(err); toast('로그인하지 못했습니다'); }
   });
@@ -327,6 +434,8 @@ function wireStatic() {
   f.start.addEventListener('change', () => { if (!f.end.value || f.end.value < f.start.value) f.end.value = f.start.value; });
   $('#ev-cancel').onclick = () => $('#ev-dialog').close();
   $('#ev-delete').onclick = deleteEvent;
+  $('#ev-skip').onclick = skipOccurrence;
+  f.repeat.addEventListener('change', syncRepeat);
 
   $('#pf-form').addEventListener('submit', saveProfile);
   $('#pf-cancel').onclick = () => $('#pf-dialog').close();

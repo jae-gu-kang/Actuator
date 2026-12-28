@@ -4,6 +4,7 @@
 //   watchMembers(cb, onErr) → unsub, saveMe({name,color}, isNew),
 //   watchEvents(start, end, cb, onErr) → unsub, add(ev), update(id, ev), remove(id)
 import { firebaseConfig, calendarId, palette } from './config.js';
+import { REPEAT } from './repeat.js';
 
 // cfg 를 주지 않으면 config.js 의 값을 쓴다(테스트는 null 을 넘겨 체험 모드로)
 export async function createStore(cfg = firebaseConfig) {
@@ -11,6 +12,8 @@ export async function createStore(cfg = firebaseConfig) {
 }
 
 const inRange = (e, start, end) => e.start <= end && e.end >= start;
+// 반복 일정은 언제 시작했든 받아 둠 (화면에서 범위 안으로 펼침)
+const wanted = (e, start, end) => !!REPEAT[e.repeat] || inRange(e, start, end);
 
 // ── 체험 모드 ───────────────────────────────────────────────────
 function localStore() {
@@ -46,7 +49,7 @@ function localStore() {
       write(K_MB, read(K_MB, defaultMembers).map(m => (m.id === me ? { ...m, name, color } : m)));
     },
     watchEvents(start, end, cb) {
-      const f = () => cb(read(K_EV, []).filter(e => inRange(e, start, end)));
+      const f = () => cb(read(K_EV, []).filter(e => wanted(e, start, end)));
       listeners[K_EV].add(f); f();
       return () => listeners[K_EV].delete(f);
     },
@@ -101,9 +104,18 @@ async function firebaseStore(cfg) {
       return F.setDoc(F.doc(mbCol, uid()), { name, color, ...(isNew ? { order: Date.now() } : {}) }, { merge: true });
     },
     watchEvents(start, end, cb, onErr) {
-      // 끝나는 날이 화면 시작 이후인 것만 받고 시작일은 여기서 거름 (복합 색인이 필요 없게)
-      const q = F.query(evCol, F.where('end', '>=', start));
-      return F.onSnapshot(q, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => e.start <= end)), onErr);
+      // ① 끝나는 날이 화면 시작 이후인 것(시작일은 여기서 거름) ② 반복 일정 전부 — 둘 다 단일 필드 조건이라 복합 색인이 필요 없음
+      const docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+      let near = null, rep = null;
+      const emit = () => {
+        if (!near || !rep) return; // 둘 다 처음 도착한 뒤부터
+        const m = new Map();
+        [...near, ...rep].forEach(e => m.set(e.id, e));
+        cb([...m.values()].filter(e => wanted(e, start, end)));
+      };
+      const off1 = F.onSnapshot(F.query(evCol, F.where('end', '>=', start)), s => { near = docs(s); emit(); }, onErr);
+      const off2 = F.onSnapshot(F.query(evCol, F.where('repeat', 'in', Object.keys(REPEAT))), s => { rep = docs(s); emit(); }, onErr);
+      return () => { off1(); off2(); };
     },
     add(ev) { return F.addDoc(evCol, { ...ev, by: uid(), updatedAt: F.serverTimestamp() }); },
     update(id, ev) { return F.updateDoc(F.doc(evCol, id), { ...ev, by: uid(), updatedAt: F.serverTimestamp() }); },

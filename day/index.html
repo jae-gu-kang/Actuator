@@ -39,6 +39,7 @@
   <header class="rail">
     <div class="logo">우리 달력<sup>OUR DAYS</sup></div>
     <nav class="pills" aria-label="메뉴">
+      <button class="pill" id="open-annivs">기념일</button>
       <button class="pill" id="open-profile">내 정보</button>
       <button class="pill only-firebase" id="signout">로그아웃</button>
       <button class="pill cta" id="add-top">+ 일정</button>
@@ -86,7 +87,14 @@
       <label>시작<input type="date" name="start" required></label>
       <label>끝<input type="date" name="end" required></label>
     </div>
-    <label>시간 <span class="muted">(비우면 종일)</span><input type="time" name="time"></label>
+    <div class="row">
+      <label>시간 <span class="muted">(비우면 종일)</span><input type="time" name="time"></label>
+      <label>반복<select name="repeat">
+        <option value="">안 함</option><option value="weekly">매주</option><option value="monthly">매월</option>
+        <option value="yearly">매년</option><option value="lunar">매년(음력)</option>
+      </select></label>
+    </div>
+    <label id="until-wrap" hidden>반복 끝 <span class="muted">(비우면 계속)</span><input type="date" name="until"></label>
     <fieldset>
       <legend>누구 일정</legend>
       <div class="seg" id="ev-who"></div>
@@ -95,11 +103,38 @@
     <p class="meta muted" id="ev-meta"></p>
     <div class="buttons">
       <button type="button" class="btn danger" id="ev-delete">삭제</button>
+      <button type="button" class="btn" id="ev-skip" hidden>이 날만 삭제</button>
       <span class="spacer"></span>
       <button type="button" class="btn" id="ev-cancel">취소</button>
       <button type="submit" class="btn primary" id="ev-save">저장</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="an-dialog">
+  <div class="dlg">
+    <h2>기념일 · 생일</h2>
+    <p class="muted">매년 · 매년(음력) 반복 일정을 다가오는 순서로 모았습니다.</p>
+    <ul class="an-list" id="an-list"></ul>
+    <div class="buttons">
+      <button type="button" class="btn" id="an-add">+ 기념일 추가</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn primary" id="an-close">닫기</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="im-dialog">
+  <div class="dlg">
+    <h2>일정 가져오기</h2>
+    <p class="muted" id="im-intro"></p>
+    <ul class="an-list" id="im-list"></ul>
+    <div class="buttons">
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="im-cancel">취소</button>
+      <button type="button" class="btn primary" id="im-ok">넣기</button>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="pf-dialog">

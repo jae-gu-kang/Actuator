@@ -7,6 +7,10 @@ import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ymd, parse, addDays } from './dates.js';
+import { holidayOn } from './holidays.js';
+import { lunarLabel, lunarFull } from './lunar.js';
+import { encodeItems } from './importer.js';
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -64,16 +68,18 @@ const todayOf = p => p.evaluate(() => {
   const d = new Date(), z = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 });
-async function addEvent(p, { title, start, end, time = '', whoIndex }) {
+async function addEvent(p, { title, start, end, time = '', whoIndex, repeat = '', until = '' }) {
   await p.click('#add-top');
   await p.waitForSelector('#ev-dialog[open]');
   await p.type('#ev-form [name=title]', title);
-  await p.evaluate((s, e, t) => {
+  await p.evaluate((s, e, t, r, u) => {
     const f = document.querySelector('#ev-form');
     if (s) f.start.value = s;
     if (e) f.end.value = e;
     f.time.value = t;
-  }, start, end, time);
+    f.repeat.value = r; f.repeat.dispatchEvent(new Event('change'));
+    f.until.value = u;
+  }, start, end, time, repeat, until);
   if (whoIndex != null) await p.click(`#ev-who button:nth-child(${whoIndex + 1})`);
   await p.click('#ev-save');
   await p.waitForSelector('#ev-dialog:not([open])');
@@ -252,6 +258,166 @@ test('지난달에 시작한 여러 날 일정을 이번 달에서 고쳐도 달
   await A.evaluate(() => [...document.querySelectorAll('#panel .item')].find(b => b.textContent.includes('걸친 일정')).click());
   await A.click('#ev-save');
   assert.equal(await A.$eval('#month-title', el => el.textContent), title);
+});
+
+const plus = (d, n) => ymd(addDays(parse(d), n));
+const chipsOn = (p, d) => texts(p, `.cell[data-day="${d}"] .chip`);
+
+test('반복: 매주 일정은 같은 요일마다 보이고 다음 달에도 이어진다, 상대 탭에도', { skip }, async () => {
+  await A.click('#go-today'); await A.click('#next'); await A.click('#next'); // 다른 일정이 없는 달
+  const s = (await A.$$eval('.cell:not(.other)', els => els.map(e => e.dataset.day)))[2];
+  await A.click('#add-top');
+  assert.equal(await A.$eval('#until-wrap', el => el.hidden), true);   // 반복 안 하면 '반복 끝' 숨김
+  await A.$eval('#ev-form [name=repeat]', el => { el.value = 'weekly'; el.dispatchEvent(new Event('change')); });
+  assert.equal(await A.$eval('#until-wrap', el => el.hidden), false);
+  await A.click('#ev-cancel');
+  await addEvent(A, { title: '수영', start: s, end: s, time: '07:00', repeat: 'weekly' });
+  for (const d of [s, plus(s, 7), plus(s, 14)]) assert.deepEqual(await chipsOn(A, d), ['07:00 수영'], d);
+  assert.deepEqual(await chipsOn(A, plus(s, 1)), []);
+  await A.click(`.cell[data-day="${plus(s, 7)}"] .num`);
+  assert.match(await A.$eval('#panel', el => el.textContent), /수영.*07:00 · 매주 · /);
+  await A.click('#next');
+  const next = (await A.$$eval('.cell:not(.other)', els => els.map(e => e.dataset.day)));
+  const same = next.filter(d => parse(d).getDay() === parse(s).getDay());
+  for (const d of same) assert.deepEqual(await chipsOn(A, d), ['07:00 수영'], d);
+  await A.click('#prev');
+  // B 탭도 같은 달로 가서 확인
+  await B.click('#go-today'); await B.click('#next'); await B.click('#next');
+  await B.waitForFunction(d => document.querySelector(`.cell[data-day="${d}"] .chip`), {}, plus(s, 14));
+});
+
+test('반복: 한 날을 열면 반복 전체를 고치고, 이 날만 삭제 · 전체 삭제(두 번)', { skip }, async () => {
+  const s = (await A.$$eval('.cell:not(.other)', els => els.map(e => e.dataset.day)))[2];
+  await A.click(`.cell[data-day="${plus(s, 7)}"] .chip`);
+  await A.waitForSelector('#ev-dialog[open]');
+  const f = await A.$eval('#ev-form', f => ({ start: f.start.value, repeat: f.repeat.value }));
+  assert.deepEqual(f, { start: s, repeat: 'weekly' });                // 반복 첫날이 보임
+  assert.match(await A.$eval('#ev-meta', el => el.textContent), /매주 반복.*반복 전체/);
+  assert.equal(await A.$eval('#ev-skip', el => el.hidden), false);
+  assert.equal(await A.$eval('#ev-delete', el => el.textContent), '반복 전체 삭제');
+  // 제목을 고치면 모든 날에 반영
+  await A.$eval('#ev-form [name=title]', el => { el.value = ''; });
+  await A.type('#ev-form [name=title]', '아침 수영');
+  await A.click('#ev-save');
+  for (const d of [s, plus(s, 14)]) assert.deepEqual(await chipsOn(A, d), ['07:00 아침 수영'], d);
+  // 이 날만 삭제
+  await A.click(`.cell[data-day="${plus(s, 7)}"] .chip`);
+  await A.click('#ev-skip');
+  await A.waitForSelector('#ev-dialog:not([open])');
+  assert.deepEqual(await chipsOn(A, plus(s, 7)), []);
+  assert.deepEqual(await chipsOn(A, plus(s, 14)), ['07:00 아침 수영']);
+  await B.waitForFunction(d => !document.querySelector(`.cell[data-day="${d}"] .chip`), {}, plus(s, 7));
+  // 전체 삭제
+  await A.click(`.cell[data-day="${s}"] .chip`);
+  await A.click('#ev-delete');
+  assert.deepEqual(await chipsOn(A, s), ['07:00 아침 수영']);           // 한 번으로는 안 지워짐
+  await A.click('#ev-delete');
+  for (const d of [s, plus(s, 14)]) assert.deepEqual(await chipsOn(A, d), [], d);
+});
+
+test('반복을 끄면 하루 일정으로 돌아가고, 반복 끝 뒤로는 없다', { skip }, async () => {
+  const s = (await A.$$eval('.cell:not(.other)', els => els.map(e => e.dataset.day)))[3];
+  await addEvent(A, { title: '레슨', start: s, end: s, repeat: 'weekly', until: plus(s, 7) });
+  assert.deepEqual(await chipsOn(A, plus(s, 7)), ['레슨']);
+  assert.deepEqual(await chipsOn(A, plus(s, 14)), []);
+  await A.click(`.cell[data-day="${s}"] .chip`);
+  await A.$eval('#ev-form [name=repeat]', el => { el.value = ''; el.dispatchEvent(new Event('change')); });
+  await A.click('#ev-save');
+  assert.deepEqual(await chipsOn(A, s), ['레슨']);
+  assert.deepEqual(await chipsOn(A, plus(s, 7)), []);
+  await A.click(`.cell[data-day="${s}"] .chip`);
+  assert.equal(await A.$eval('#ev-skip', el => el.hidden), true);
+  await A.click('#ev-delete'); await A.click('#ev-delete');
+  await A.click('#go-today'); await B.click('#go-today');
+});
+
+test('공휴일은 빨간 날짜에 이름, 음력 1일·15일·말일 표시, 목록 머리에 음력', { skip }, async () => {
+  let hol = null;
+  for (let i = 0; i < 12 && !hol; i++) {
+    const days = await A.$$eval('.cell:not(.other)', els => els.map(e => e.dataset.day));
+    hol = days.find(d => holidayOn(d));
+    if (!hol) await A.click('#next');
+  }
+  assert.ok(hol, '1년 안에 공휴일이 있는 달');
+  assert.ok(await A.$eval(`.cell[data-day="${hol}"]`, el => el.classList.contains('hol')));
+  assert.equal(await A.$eval(`.cell[data-day="${hol}"] .hol-name`, el => el.textContent), holidayOn(hol));
+  const color = await A.$eval(`.cell[data-day="${hol}"] .num`, el => getComputedStyle(el).color);
+  if (!(await A.$eval(`.cell[data-day="${hol}"]`, el => el.classList.contains('today')))) assert.equal(color, 'rgb(255, 77, 0)');
+  // 음력: 42칸 모두 lunarLabel 과 같고, 한 달에 적어도 두 칸
+  const cells = await A.$$eval('.cell', els => els.map(e => [e.dataset.day, e.querySelector('.lunar')?.textContent || '']));
+  for (const [d, t] of cells) assert.equal(t, lunarLabel(d), d);
+  assert.ok(cells.filter(([, t]) => t).length >= 2);
+  await A.click(`.cell[data-day="${hol}"] .num`);
+  const head = await A.$eval('#panel', el => el.textContent);
+  assert.ok(head.includes(holidayOn(hol)) && head.includes(lunarFull(hol)), head);
+  assert.match(await A.$eval(`.cell[data-day="${hol}"]`, el => el.getAttribute('aria-label')), new RegExp(holidayOn(hol)));
+  await shot(A, 'holiday.png');
+  await A.click('#go-today');
+});
+
+test('가져오기 링크: 넣을 목록을 보여 주고, 누르면 넣고, 다시 열면 겹치지 않는다', { skip }, async () => {
+  const t = await todayOf(A);
+  const link = '#add=' + encodeItems([
+    { title: '갑 생일', start: plus(t, 10), repeat: 'yearly' },
+    { title: '을 생일', start: plus(t, 40), repeat: 'lunar' },
+    { title: '병 모임', start: plus(t, 3), repeat: 'weekly' },
+  ]);
+  await A.evaluate(h => { location.hash = h; }, link);
+  await A.waitForSelector('#im-dialog[open]');
+  assert.deepEqual(await texts(A, '#im-list li .t'), ['갑 생일', '을 생일', '병 모임']);
+  await A.click('#im-ok');
+  await A.waitForSelector('#im-dialog:not([open])');
+  assert.equal(await A.evaluate(() => location.hash), '');           // 주소에서 지움
+  await A.waitForFunction(() => document.querySelector('#toast').textContent.includes('3개'));
+  // 다시 열면 이미 있으니 대화상자 없이 알림만
+  await A.evaluate(h => { location.hash = h; }, link);
+  await A.waitForFunction(() => document.querySelector('#toast').textContent.includes('이미'));
+  assert.equal(await A.$('#im-dialog[open]'), null);
+  // 취소하면 아무것도 안 넣음
+  await A.evaluate(h => { location.hash = h; }, '#add=' + encodeItems([{ title: '정 생일', start: t, repeat: 'yearly' }]));
+  await A.waitForSelector('#im-dialog[open]');
+  await A.click('#im-cancel');
+  assert.equal(await A.evaluate(() => location.hash), '');
+});
+
+test('기념일 모아보기: 매년·음력 반복만, 다가오는 순서로 D-day', { skip }, async () => {
+  await A.click('#open-annivs');
+  await A.waitForSelector('#an-dialog[open]');
+  await shot(A, 'annivs.png');
+  const rows = await A.$$eval('#an-list li', els => els.map(li => ({
+    t: li.querySelector('.t').textContent, d: li.querySelector('.dday').textContent, m: li.querySelector('.m').textContent })));
+  assert.deepEqual(rows.map(r => r.t), ['갑 생일', '을 생일']);      // 매주 반복·정 생일은 없음
+  assert.deepEqual(rows.map(r => r.d), ['D-10', 'D-40']);
+  assert.match(rows[0].m, /매년/);
+  assert.match(rows[1].m, /음력 \d+월 \d+일/);
+  await A.click('#an-list li:first-child button');
+  await A.waitForSelector('#ev-dialog[open]');
+  assert.equal(await A.$eval('#ev-form [name=title]', el => el.value), '갑 생일');
+  assert.equal(await A.$('#an-dialog[open]'), null);
+  await A.click('#ev-cancel');
+  // 모아보기에서 바로 추가하면 매년 반복이 골라져 있음
+  await A.click('#open-annivs');
+  await A.click('#an-add');
+  assert.equal(await A.$eval('#ev-form [name=repeat]', el => el.value), 'yearly');
+  await A.click('#ev-cancel');
+});
+
+test('오래전 날짜로 매년 기념일을 넣으면 그 해가 아니라 다음 돌아오는 날로, 2000년 전 음력은 막음', { skip }, async () => {
+  const t = await todayOf(A);
+  const [y, m, d] = plus(t, 45).split('-');
+  await addEvent(A, { title: '옛 기념일', start: `1990-${m}-${d}`, end: `1990-${m}-${d}`, repeat: 'yearly' });
+  const title = await A.$eval('#month-title', el => el.textContent);
+  assert.equal(title, `${y}년 ${Number(m)}월`);
+  assert.ok((await chipsOn(A, `${y}-${m}-${d}`)).includes('옛 기념일'));
+  // 음력 반복은 표(2000~2049) 밖 날짜로는 저장하지 않음
+  await A.click('#add-top');
+  await A.type('#ev-form [name=title]', '옛 음력');
+  await A.$eval('#ev-form', f => { f.start.value = '1960-04-10'; f.end.value = '1960-04-10'; f.repeat.value = 'lunar'; f.repeat.dispatchEvent(new Event('change')); });
+  await A.click('#ev-save');
+  assert.ok(await A.$('#ev-dialog[open]'), '대화상자가 닫히지 않음');
+  assert.match(await A.$eval('#toast', el => el.textContent), /2000/);
+  await A.click('#ev-cancel');
+  await A.click('#go-today');
 });
 
 test('컴퓨터 화면: 스크롤 없이 한 화면에 모두 보인다', { skip }, async () => {

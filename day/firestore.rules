@@ -17,13 +17,17 @@ service cloud.firestore {
     }
 
     function validEvent(d) {
-      return d.keys().hasOnly(['title', 'start', 'end', 'time', 'who', 'memo', 'by', 'updatedAt'])
+      return d.keys().hasOnly(['title', 'start', 'end', 'time', 'who', 'memo', 'by', 'updatedAt', 'repeat', 'until', 'skip'])
         && d.title is string && d.title.size() > 0 && d.title.size() <= 100
         && isDate(d.start) && isDate(d.end) && d.end >= d.start
         && d.time is string && (d.time == '' || d.time.matches('^[0-9]{2}:[0-9]{2}$'))
         && d.who is string && d.who.size() <= 128
         && d.memo is string && d.memo.size() <= 500
-        && d.by == request.auth.uid;
+        && d.by == request.auth.uid
+        // 반복(없어도 됨): 매주 · 매월 · 매년 · 매년(음력), 반복 끝, 이 날만 뺀 날짜 목록
+        && (!('repeat' in d) || d.repeat in ['', 'weekly', 'monthly', 'yearly', 'lunar'])
+        && (!('until' in d) || d.until == '' || isDate(d.until))
+        && (!('skip' in d) || (d.skip is list && d.skip.size() <= 400));
     }
 
     // 일정: 두 사람 모두 읽고·쓰고·지울 수 있음
