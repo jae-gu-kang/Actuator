@@ -22,10 +22,17 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const t = $('#toast');
   t.textContent = msg; t.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
+}
+// 저장 실패 안내 — 서버 규칙에 막힌 것이면 무엇을 해야 하는지까지
+const RULES_MSG = 'Firebase 보안 규칙이 예전 것이라 저장되지 않았습니다. 콘솔에서 새 규칙을 게시한 뒤 다시 해 주세요.';
+function failToast(err, what = '저장하지 못했습니다') {
+  console.error(err);
+  if (err && err.code === 'permission-denied') toast(RULES_MSG, 8000);
+  else toast(what);
 }
 
 // ── 상태 ────────────────────────────────────────────────────────
@@ -295,7 +302,7 @@ function saveEvent(ev) {
   }
   // 기다리지 않음: 화면엔 바로 반영되고, 오프라인이면 서버 확인은 다시 연결될 때 옴
   (editing ? S.store.update(S.editing.id, data) : S.store.add(data))
-    .catch(err => { console.error(err); toast('저장하지 못했습니다'); });
+    .catch(err => failToast(err));
   $('#ev-dialog').close();
   const ym = S.grid[15].slice(0, 7);
   if (!expand([data], ym + '-01', ym + '-31').length) {
@@ -365,15 +372,19 @@ function checkImport() {
   $('#im-list').replaceChildren(...importing.map(e => annivRow(e, occurrences(e, today(), ymd(addDays(parse(today()), ANNIV_HORIZON)))[0])));
   $('#im-dialog').showModal();
 }
-function doImport() {
-  let failed = false;
-  for (const { repeat, until, ...rest } of importing) {
-    S.store.add(repeat ? { ...rest, repeat, until } : rest)
-      .catch(err => { console.error(err); if (!failed) { failed = true; toast('일부를 넣지 못했습니다'); } });
-  }
-  toast(`${importing.length}개를 넣었습니다`);
+async function doImport() {
+  const list = importing;
   importing = [];
   $('#im-dialog').close();
+  toast(`${list.length}개를 넣는 중…`, 60000);
+  // 다 끝난 뒤에 결과를 알림 (서버가 거절하면 화면에 잠깐 보였다가 사라지므로)
+  const res = await Promise.allSettled(list.map(({ repeat, until, ...rest }) =>
+    S.store.add(repeat ? { ...rest, repeat, until } : rest)));
+  const bad = res.filter(r => r.status === 'rejected');
+  if (!bad.length) { toast(`${list.length}개를 넣었습니다`); return; }
+  const denied = bad.find(r => r.reason && r.reason.code === 'permission-denied');
+  if (denied) { failToast(denied.reason); return; }
+  failToast(bad[0].reason, `${list.length}개 중 ${bad.length}개를 넣지 못했습니다`);
 }
 
 // ── 내 정보 대화상자 ─────────────────────────────────────────────

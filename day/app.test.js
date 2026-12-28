@@ -380,6 +380,25 @@ test('가져오기 링크: 넣을 목록을 보여 주고, 누르면 넣고, 다
   assert.equal(await A.evaluate(() => location.hash), '');
 });
 
+test('가져오기가 규칙에 막히면 넣었다고 하지 않고, 규칙을 게시하라고 알려 준다', { skip }, async () => {
+  const t = await todayOf(A);
+  await A.evaluate(() => {   // 서버가 거절하는 상황 흉내: 일정 저장이 permission-denied 로 실패
+    const orig = Storage.prototype.setItem;
+    window.__restore = () => { Storage.prototype.setItem = orig; };
+    Storage.prototype.setItem = function (k, v) {
+      if (k === 'day.events') throw Object.assign(new Error('denied'), { code: 'permission-denied' });
+      return orig.call(this, k, v);
+    };
+  });
+  await A.evaluate(h => { location.hash = h; }, '#add=' + encodeItems([{ title: '무 생일', start: t, repeat: 'yearly' }]));
+  await A.waitForSelector('#im-dialog[open]');
+  await A.click('#im-ok');
+  await A.waitForFunction(() => document.querySelector('#toast').textContent.includes('규칙'));
+  assert.doesNotMatch(await A.$eval('#toast', el => el.textContent), /넣었습니다/);
+  await A.evaluate(() => window.__restore());
+  for (let i = errors.length - 1; i >= 0; i--) if (/denied/.test(errors[i])) errors.splice(i, 1); // 일부러 낸 오류
+});
+
 test('기념일 모아보기: 매년·음력 반복만, 다가오는 순서로 D-day', { skip }, async () => {
   await A.click('#open-annivs');
   await A.waitForSelector('#an-dialog[open]');
